@@ -9,6 +9,13 @@ export const US_FEDERAL_COMPOSITION_CONTRACT = Object.freeze({
   formReference: 'https://www.irs.gov/pub/irs-pdf/f1040.pdf',
   niitReference: 'https://www.irs.gov/pub/irs-pdf/f1040s2.pdf',
 } as const)
+const SECTION_1291_COMPOSITION_CONTRACT = Object.freeze({
+  ...US_FEDERAL_COMPOSITION_CONTRACT,
+  id: 'us-federal-line24-section-1291-review-v2',
+  formula: 'max(0, regularTax + section1291AdditionalTax + line17 - line21) + niit + otherLine23ExcludingNiitAndSection1291Interest + section1291Interest',
+  section1291Reference: 'https://www.irs.gov/instructions/i8621',
+} as const)
+const SECTION_1291_PLACEMENT = 'tax-excluded-from-regular-component-and-interest-excluded-from-other-line23'
 
 type ReviewNote = { state: 'reviewed' | 'unknown' | 'unsupported'; reason: string; sourceRefs: string[]; reviewedAt: string | null }
 type Bridge = Omit<ReviewNote, 'state'> & { state: 'reviewed-input' | 'not-applicable' | 'unknown' | 'unsupported'; amountMinor: string | null }
@@ -16,6 +23,11 @@ export type UsFederalCompositionReview = {
   schemaVersion: 1; boundary: 'US:federal:1040-line24'; inputSha256: string; rulePackSha256: string
   coverage: ReviewNote; line17: Bridge; line21: Bridge; otherLine23: Bridge
   niit: ReviewNote & { placement: 'excluded-from-other-line23' | 'included-in-other-line23' | 'unknown' }
+  section1291?: ReviewNote & {
+    placement: typeof SECTION_1291_PLACEMENT | 'unknown'
+    additionalTax: Bridge
+    interest: Bridge
+  }
 }
 /** A supplied history projection, not an attestation that a live store/evidence was inspected. */
 export type RecordedFederalBoundary = {
@@ -26,7 +38,8 @@ export type RecordedFederalBoundary = {
 }
 export type FederalComparisonMappingReview = ReviewNote & { compositionSha256: string; historySha256: string }
 export type FederalCompositionReadiness = {
-  contractId: typeof US_FEDERAL_COMPOSITION_CONTRACT.id; contractSha256: string; status: 'contract-ready' | 'blocked'
+  contractId: typeof US_FEDERAL_COMPOSITION_CONTRACT.id | typeof SECTION_1291_COMPOSITION_CONTRACT.id
+  contractSha256: string; status: 'contract-ready' | 'blocked'
   calculationScope: 'contract-only'; annualTotal: null; comparisonEligible: false; blockers: string[]
   components: AnnualComponentResult[]
 }
@@ -78,40 +91,65 @@ function federalInput(value: unknown) {
   return input
 }
 
+function validateBridge(value: unknown, sources: Set<string>) {
+  const bridge = reviewNote(value, sources, ['reviewed-input', 'not-applicable', 'unknown', 'unsupported'], ['amountMinor'])
+  if (bridge.state === 'unknown' || bridge.state === 'unsupported') requireValue(bridge.amountMinor === null, 'unknown bridge must remain null')
+  else {
+    minor(bridge.amountMinor, true)
+    if (bridge.state === 'not-applicable') requireValue(bridge.amountMinor === '0', 'not-applicable bridge must explicitly be zero')
+  }
+}
+
+function bridgeIsReviewed(bridge: Bridge) {
+  return bridge.state === 'reviewed-input' || bridge.state === 'not-applicable'
+}
+
 /** Strict metadata validation; declared source hashes/locators never cause a file read. */
 export function validateUsFederalCompositionReview(value: unknown, inputValue: AnnualEstimateInput): UsFederalCompositionReview {
   const input = federalInput(inputValue)
   annualJsonDigest(value) // Reject sparse arrays, non-JSON objects and undefined, even in unknown fields.
   const r = object(value)
-  exactKeys(r, ['schemaVersion', 'boundary', 'inputSha256', 'rulePackSha256', 'coverage', 'line17', 'line21', 'otherLine23', 'niit'])
+  const hasSection1291 = Object.hasOwn(r, 'section1291')
+  exactKeys(r, [
+    'schemaVersion', 'boundary', 'inputSha256', 'rulePackSha256', 'coverage', 'line17', 'line21', 'otherLine23', 'niit',
+    ...(hasSection1291 ? ['section1291'] : []),
+  ])
   requireValue(r.schemaVersion === 1 && r.boundary === US_FEDERAL_COMPOSITION_CONTRACT.boundary, 'unsupported contract boundary/version')
   digest(r.inputSha256); digest(r.rulePackSha256)
   const sources = new Set(input.sources.map(source => source.id))
   reviewNote(r.coverage, sources, ['reviewed', 'unknown', 'unsupported'])
-  for (const field of ['line17', 'line21', 'otherLine23']) {
-    const bridge = reviewNote(r[field], sources, ['reviewed-input', 'not-applicable', 'unknown', 'unsupported'], ['amountMinor'])
-    if (bridge.state === 'unknown' || bridge.state === 'unsupported') requireValue(bridge.amountMinor === null, 'unknown bridge must remain null')
-    else {
-      minor(bridge.amountMinor, true)
-      if (bridge.state === 'not-applicable') requireValue(bridge.amountMinor === '0', 'not-applicable bridge must explicitly be zero')
-    }
-  }
+  for (const field of ['line17', 'line21', 'otherLine23']) validateBridge(r[field], sources)
   const niit = reviewNote(r.niit, sources, ['reviewed', 'unknown', 'unsupported'], ['placement'])
   requireValue(['excluded-from-other-line23', 'included-in-other-line23', 'unknown'].includes(niit.placement as string), 'invalid NIIT placement')
+  if (hasSection1291) {
+    requireValue(input.specialMethod.state === 'section-1291-reviewed', 'section 1291 review requires a matching input profile')
+    const section1291 = reviewNote(r.section1291, sources, ['reviewed', 'unknown', 'unsupported'], ['placement', 'additionalTax', 'interest'])
+    requireValue(section1291.placement === SECTION_1291_PLACEMENT || section1291.placement === 'unknown', 'invalid section 1291 placement')
+    validateBridge(section1291.additionalTax, sources)
+    validateBridge(section1291.interest, sources)
+  }
   return structuredClone(value) as UsFederalCompositionReview
 }
 
 /** Recompute components, never trust a supplied result or turn this review into an annual-total. */
 export function assessUsFederalComposition(inputValue: unknown, reviewValue: unknown): FederalCompositionReadiness {
   const input = federalInput(inputValue), review = validateUsFederalCompositionReview(reviewValue, input)
+  const usesSection1291 = input.specialMethod.state === 'section-1291-reviewed'
+  const contract = usesSection1291 ? SECTION_1291_COMPOSITION_CONTRACT : US_FEDERAL_COMPOSITION_CONTRACT
   const pack = getAnnualRulePack(2025, input.rulePackId), result = calculateAnnualComponents(input), blockers: string[] = []
   if (review.inputSha256 !== annualInputDigest(input)) blockers.push('stale-input-review')
   if (review.rulePackSha256 !== pack.contentSha256) blockers.push('stale-rule-review')
   if (review.coverage.state !== 'reviewed') blockers.push('coverage-unresolved')
   for (const field of ['line17', 'line21', 'otherLine23'] as const) {
-    if (!['reviewed-input', 'not-applicable'].includes(review[field].state)) blockers.push(`${field}-unresolved`)
+    if (!bridgeIsReviewed(review[field])) blockers.push(`${field}-unresolved`)
   }
   if (review.niit.state !== 'reviewed' || review.niit.placement !== 'excluded-from-other-line23') blockers.push('niit-placement-unresolved')
+  if (usesSection1291) {
+    const section1291 = review.section1291
+    if (!section1291 || section1291.state !== 'reviewed' || section1291.placement !== SECTION_1291_PLACEMENT) blockers.push('section-1291-placement-unresolved')
+    if (section1291 && !bridgeIsReviewed(section1291.additionalTax)) blockers.push('section-1291-tax-unresolved')
+    if (section1291 && !bridgeIsReviewed(section1291.interest)) blockers.push('section-1291-interest-unresolved')
+  }
   if (!result.components.some(c => c.id === 'us.regular.ordinary' || c.id === 'us.regular.qdcg')) blockers.push('regular-component-missing')
   if (!result.components.some(c => c.id === 'us.niit')) blockers.push('niit-component-missing')
   for (const component of result.components) {
@@ -121,8 +159,8 @@ export function assessUsFederalComposition(inputValue: unknown, reviewValue: unk
     }
   }
   return {
-    contractId: US_FEDERAL_COMPOSITION_CONTRACT.id,
-    contractSha256: annualJsonDigest({ contract: US_FEDERAL_COMPOSITION_CONTRACT, inputSha256: annualInputDigest(input), rulePackSha256: pack.contentSha256, review }),
+    contractId: contract.id,
+    contractSha256: annualJsonDigest({ contract, inputSha256: annualInputDigest(input), rulePackSha256: pack.contentSha256, review }),
     status: blockers.length ? 'blocked' : 'contract-ready', calculationScope: 'contract-only', annualTotal: null, comparisonEligible: false,
     blockers: [...new Set(blockers)], components: result.components,
   }

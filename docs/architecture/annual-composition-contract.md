@@ -28,6 +28,14 @@ This expression defines the arithmetic contract. This review module checks prere
 
 Supplied hashes, references, current/evidenced flags and dates are **metadata claims**, not file verification, authentication or human attestation. Synthetic examples may satisfy this contract without representing a real return. `contract-ready` therefore means only that these supplied prerequisites are internally consistent; `annualTotal` is always null and `comparisonEligible` always false.
 
+## Reviewed section 1291 amounts
+
+For the 2025 US federal boundary, `specialMethod.state = section-1291-reviewed` attests that the supplied bases and the ordinary/QDCG and NIIT methods have been reviewed for all applicable PFIC effects. The regular component excludes the separate section 1291 additional tax. Any applicable current-year income effects must already be reflected in the appropriate reviewed bases and any related credit restrictions in the reviewed line-21 amount. An unresolved or otherwise unsupported method keeps the case blocked.
+
+The composition review requires a dated, sourced `section1291` object with reviewed `additionalTax` and `interest` bridges and the placement `tax-excluded-from-regular-component-and-interest-excluded-from-other-line23`. Each amount follows the existing whole-dollar bridge rules, including an explicit sourced zero for a reviewed nonapplicable amount. Missing or unresolved section 1291 review blocks the annual total. An input using the general `none-reviewed` profile cannot carry this object.
+
+[Form 8621 line 16e](https://www.irs.gov/instructions/i8621) contributes to Form 1040 line 16. Form 8621 line 16f contributes to Form 1040 line 23 via [Schedule 2 line 17p](https://www.irs.gov/instructions/i1040gi). The section 1291 composition contract binds these separately reviewed amounts and placement to the input and numerical approval. It does not calculate the underlying Form 8621 amounts.
+
 ## Comparison mapping
 
 `RecordedFederalBoundary` is a caller-supplied history selection, not a store reader or history-schema change. It contains the obligation/effective basis identity, store revision/digest, basis revision, liability and evidence identifiers together with the tax boundary/profile. Missing form-line mapping stays null; it is never inferred from a liability amount.

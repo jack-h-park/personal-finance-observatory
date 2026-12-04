@@ -220,3 +220,90 @@ test('unsupported line-16 version and unreviewed comparison mapping do not gain 
   const blocked=composeUsFederalAnnualEstimate(i,review(i))
   assert.ok(blocked.blockers.includes('component-blocked:us.regular.qdcg'));assert.equal(blocked.annualTotal,null)
 })
+
+function section1291Input() {
+  const i = input()
+  i.specialMethod = { ...note(), state: 'section-1291-reviewed' }
+  return i
+}
+
+function section1291Review(i = section1291Input()) {
+  const r = review(i, '10000', '1700000', '4000')
+  r.section1291 = {
+    ...note(),
+    placement: 'tax-excluded-from-regular-component-and-interest-excluded-from-other-line23',
+    additionalTax: { ...note(), state: 'reviewed-input', amountMinor: '81200' },
+    interest: { ...note(), state: 'reviewed-input', amountMinor: '2300' },
+  }
+  return r
+}
+
+test('reviewed section 1291 tax is added before credits and interest is added once after credits', () => {
+  const i = section1291Input(), r = section1291Review(i)
+  const h = history('96300')
+  const result = compareUsFederalAnnualEstimate(i, r, h, approval(i, r, h))
+  assert.equal(result.status, 'compared')
+  assert.equal(result.differenceMinor, '0')
+  assert.equal(result.estimate.calculationVersion, 'us-federal-line24-calculation-v2')
+  assert.equal(trace(result.estimate, '16-regular').amountMinor, '1622800')
+  assert.equal(trace(result.estimate, '16-section-1291-tax').origin, 'reviewed-input')
+  assert.deepEqual(trace(result.estimate, '16').operandsMinor, ['1622800', '81200'])
+  assert.equal(trace(result.estimate, '22').amountMinor, '14000')
+  assert.equal(trace(result.estimate, '23-section-1291-interest').amountMinor, '2300')
+  assert.equal(trace(result.estimate, '23').amountMinor, '82300')
+  assert.equal(result.estimate.annualTotal?.minor, '96300')
+})
+
+test('section 1291 composition requires reviewed inputs and confirmed placement', () => {
+  const i = section1291Input()
+  for (const update of [
+    (r: any) => { delete r.section1291 },
+    (r: any) => { r.section1291.placement = 'unknown' },
+    (r: any) => { r.section1291.interest = { ...note(), state: 'unknown', amountMinor: null } },
+    (r: any) => { r.section1291.additionalTax = { ...note(), state: 'unsupported', amountMinor: null } },
+  ]) {
+    const r = section1291Review(i)
+    update(r)
+    const result = composeUsFederalAnnualEstimate(i, r)
+    assert.equal(result.annualTotal, null)
+    assert.equal(result.status, 'blocked')
+  }
+  for (const update of [
+    (r: any) => { r.section1291.interest.amountMinor = '1' },
+    (r: any) => { r.section1291.additionalTax.sourceRefs = [] },
+    (r: any) => { r.section1291.interest.state = 'not-applicable' },
+  ]) {
+    const r = section1291Review(i)
+    update(r)
+    assert.throws(() => composeUsFederalAnnualEstimate(i, r))
+  }
+  assert.throws(() => composeUsFederalAnnualEstimate(input(), section1291Review(input())))
+})
+
+test('changing either section 1291 amount invalidates comparison approval', () => {
+  const i = section1291Input(), h = history()
+  for (const field of ['additionalTax', 'interest']) {
+    const r = section1291Review(i), a = approval(i, r, h)
+    r.section1291[field].amountMinor = '12100'
+    const result = compareUsFederalAnnualEstimate(i, r, h, a)
+    assert.ok(result.blockers.includes('stale-calculation-review'))
+    assert.ok(result.blockers.includes('stale-composition-mapping'))
+    assert.equal(result.differenceMinor, null)
+  }
+})
+
+test('section 1291 preserves residency and evidence gates and accepts an explicit reviewed zero', () => {
+  const i = section1291Input(), r = section1291Review(i)
+  r.section1291.interest = { ...note(), state: 'not-applicable', amountMinor: '0' }
+  const result = composeUsFederalAnnualEstimate(i, r)
+  assert.equal(trace(result, '23-section-1291-interest').origin, 'not-applicable')
+  assert.equal(result.annualTotal?.minor, '94000')
+
+  i.residency = { ...note(), state: 'unknown' }
+  const blocked = composeUsFederalAnnualEstimate(i, section1291Review(i))
+  assert.equal(blocked.annualTotal, null)
+  assert.ok(blocked.blockers.includes('component-blocked:us.niit'))
+
+  i.specialMethod.sourceRefs = []
+  assert.throws(() => validateAnnualEstimateInput(i), /reviewed facts require sources/)
+})

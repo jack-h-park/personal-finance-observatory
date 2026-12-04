@@ -4,7 +4,9 @@ Status: source command merged in #339 with synthetic validation; no private exec
 
 ## Invocation contract
 
-`pnpm --silent tax:annual:compare` calls the unchanged [read-only adapter](annual-comparison-adapter.md). Unlike the component preview, it reads explicitly selected history and related evidence and returns a reviewed annual liability comparison. It supports the adapter's existing 2025 federal Single/MFJ scope; no tax method or history schema changes.
+`pnpm --silent tax:annual:compare` calls the [read-only adapter](annual-comparison-adapter.md). It reads explicitly selected history and related evidence and returns a reviewed annual liability comparison within the 2025 federal Single/MFJ scope.
+
+The same invocation accepts the [reviewed section 1291 profile](annual-composition-contract.md#reviewed-section-1291-amounts) through the selected input and composition review. The two separately reviewed amounts are covered by the existing review pin and numerical approval. CLI flags, history schema and file access are unchanged.
 
 Every invocation requires `--input`, `--history`, `--review`, `--records-root`, exactly one of `--tax-root` or `--no-tax-root`, and the external pins `--review-id`, `--review-revision`, `--review-sha256`. File/root paths must be normalized absolute paths. A null tax root is explicit, never inferred. All flags are unique; unknown/positional flags and mixed help are rejected before data access. Revisions are canonical positive safe integers; SHA256 pins are lowercase hexadecimal.
 

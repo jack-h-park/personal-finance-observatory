@@ -132,6 +132,7 @@
         "state": {
           "enum": [
             "none-reviewed",
+            "section-1291-reviewed",
             "unknown",
             "unsupported"
           ]

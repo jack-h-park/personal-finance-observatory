@@ -7,14 +7,15 @@ import {
 } from './us-composition-contract'
 
 export const US_FEDERAL_CALCULATION_VERSION = 'us-federal-line24-calculation-v1' as const
+const SECTION_1291_CALCULATION_VERSION = 'us-federal-line24-calculation-v2' as const
 export type FederalCompositionTrace = {
-  line: '16' | '17' | '18' | '21' | '22' | 'niit' | '23-other' | '23' | '24'
+  line: '16-regular' | '16-section-1291-tax' | '16' | '17' | '18' | '21' | '22' | 'niit' | '23-other' | '23-section-1291-interest' | '23' | '24'
   origin: 'computed' | 'reviewed-input' | 'not-applicable' | 'derived'
   operation: 'component' | 'reviewed' | 'add' | 'subtract-floor-zero'
   amountMinor: string; operandsMinor: string[]; sourceRefs: string[]
 }
 export type FederalAnnualEstimate = {
-  schemaVersion: 1; calculationVersion: typeof US_FEDERAL_CALCULATION_VERSION; calculationSha256: string
+  schemaVersion: 1; calculationVersion: typeof US_FEDERAL_CALCULATION_VERSION | typeof SECTION_1291_CALCULATION_VERSION; calculationSha256: string
   status: 'composed' | 'blocked'; calculationScope: 'annual-total'; coverage: 'composed'; verification: 'supplied-metadata-only'
   boundary: typeof US_FEDERAL_COMPOSITION_CONTRACT.boundary; taxYear: 2025; taxUnitId: string
   authority: 'US:federal'; currency: 'USD'; taxType: 'income'; filingStatus: 'single' | 'mfj'
@@ -51,29 +52,42 @@ export function composeUsFederalAnnualEstimate(inputValue: unknown, reviewValue:
   if (readiness.status === 'contract-ready') {
     const regular = readiness.components.find(c => c.id === 'us.regular.ordinary' || c.id === 'us.regular.qdcg')!
     const niitComponent = readiness.components.find(c => c.id === 'us.niit')!
-    const line16 = BigInt(regular.amountMinor!), niit = BigInt(niitComponent.amountMinor!)
+    const regularTax = BigInt(regular.amountMinor!), niit = BigInt(niitComponent.amountMinor!)
+    const section1291 = review.section1291
+    const additionalTax = section1291 ? BigInt(section1291.additionalTax.amountMinor!) : 0n
+    const interest = section1291 ? BigInt(section1291.interest.amountMinor!) : 0n
     const line17 = BigInt(review.line17.amountMinor!), line21 = BigInt(review.line21.amountMinor!), other = BigInt(review.otherLine23.amountMinor!)
+    const line16 = regularTax + additionalTax
     const line18 = line16 + line17
     const afterCredits = line18 - line21
     const line22 = afterCredits > 0n ? afterCredits : 0n
-    const line23 = niit + other, line24 = line22 + line23
+    const line23 = niit + other + interest, line24 = line22 + line23
     const addTrace = (
       line: FederalCompositionTrace['line'], origin: FederalCompositionTrace['origin'], operation: FederalCompositionTrace['operation'],
       amount: bigint, operands: bigint[], sourceRefs: string[],
     ) => trace.push({ line, origin, operation, amountMinor: String(amount), operandsMinor: operands.map(String), sourceRefs: [...sourceRefs] })
-    addTrace('16', 'computed', 'component', line16, [], regular.sourceRefs)
-    addTrace('17', review.line17.state as 'reviewed-input' | 'not-applicable', 'reviewed', line17, [], review.line17.sourceRefs)
+    const addBridgeTrace = (line: FederalCompositionTrace['line'], bridge: typeof review.line17, amount: bigint) =>
+      addTrace(line, bridge.state as 'reviewed-input' | 'not-applicable', 'reviewed', amount, [], bridge.sourceRefs)
+    if (section1291) {
+      addTrace('16-regular', 'computed', 'component', regularTax, [], regular.sourceRefs)
+      addBridgeTrace('16-section-1291-tax', section1291.additionalTax, additionalTax)
+      addTrace('16', 'derived', 'add', line16, [regularTax, additionalTax], [])
+    } else {
+      addTrace('16', 'computed', 'component', line16, [], regular.sourceRefs)
+    }
+    addBridgeTrace('17', review.line17, line17)
     addTrace('18', 'derived', 'add', line18, [line16, line17], [])
-    addTrace('21', review.line21.state as 'reviewed-input' | 'not-applicable', 'reviewed', line21, [], review.line21.sourceRefs)
+    addBridgeTrace('21', review.line21, line21)
     addTrace('22', 'derived', 'subtract-floor-zero', line22, [line18, line21], [])
     addTrace('niit', 'computed', 'component', niit, [], niitComponent.sourceRefs)
-    addTrace('23-other', review.otherLine23.state as 'reviewed-input' | 'not-applicable', 'reviewed', other, [], review.otherLine23.sourceRefs)
-    addTrace('23', 'derived', 'add', line23, [niit, other], [])
+    addBridgeTrace('23-other', review.otherLine23, other)
+    if (section1291) addBridgeTrace('23-section-1291-interest', section1291.interest, interest)
+    addTrace('23', 'derived', 'add', line23, section1291 ? [niit, other, interest] : [niit, other], [])
     addTrace('24', 'derived', 'add', line24, [line22, line23], [])
     annualTotal = { currency: 'USD', minor: String(line24) }
   }
   const payload: Omit<FederalAnnualEstimate, 'calculationSha256'> = {
-    schemaVersion: 1, calculationVersion: US_FEDERAL_CALCULATION_VERSION,
+    schemaVersion: 1, calculationVersion: input.specialMethod.state === 'section-1291-reviewed' ? SECTION_1291_CALCULATION_VERSION : US_FEDERAL_CALCULATION_VERSION,
     status: readiness.status === 'contract-ready' ? 'composed' : 'blocked', calculationScope: 'annual-total', coverage: 'composed', verification: 'supplied-metadata-only',
     boundary: US_FEDERAL_COMPOSITION_CONTRACT.boundary, taxYear: 2025, taxUnitId: input.taxUnit.id,
     authority: 'US:federal', currency: 'USD', taxType: 'income', filingStatus: input.filingStatus as 'single' | 'mfj',
