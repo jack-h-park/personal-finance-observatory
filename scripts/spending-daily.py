@@ -649,6 +649,15 @@ def resolve_inbox_workbook_holds(root, directory, prior, account):
             JOIN spending_transaction txn ON txn.id = review.transaction_id
             WHERE batch.record_sha256 = ? AND txn.account_id = ? AND review.workbook = 'banksalad'
         """, (checksum, account))}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'spending_banksalad_evidence'").fetchone():
+            linked.update(row for row, in db.execute("""
+                SELECT review.row_number
+                FROM spending_banksalad_evidence review
+                JOIN spending_banksalad_batch batch ON batch.id = review.batch_id
+                JOIN spending_transaction txn ON txn.id = review.transaction_id
+                WHERE json_extract(batch.pointer, '$.bankSaladSha256') = ?
+                  AND txn.account_id = ? AND batch.account_id = ?
+            """, (checksum, account, account)))
     packet = json.loads(prior)
     holds = packet['snapshot']['holds']
     remaining = []
