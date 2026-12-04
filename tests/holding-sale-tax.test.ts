@@ -142,6 +142,21 @@ test('only the current owner’s reconciled brokerage balance can supply sale lo
     const refreshed = getHoldingsForSale('2026-11-27')
     assert.equal(refreshed?.positions.find(row => row.accountLabel === position.accountLabel)?.id, position.id)
     assert.equal(new Set(refreshed?.positions.map(row => row.id)).size, 2)
+
+    assert.equal(refreshed?.fx, null)
+    db.exec(`
+      create table fx_rates (id integer primary key, from_currency text, to_currency text, as_of_date text, rate real);
+      insert into fx_rates (from_currency, to_currency, as_of_date, rate) values ('USD', 'KRW', '2026-12-04', 1415);
+      create table historical_fx_rates (price_date text primary key, rate real);
+      insert into historical_fx_rates values ('2026-12-02', 1400), ('2026-12-03', 1405), ('2026-12-07', 1420);
+    `)
+    assert.deepEqual(getHoldingsForSale('2026-12-03')?.fx, { date: '2026-12-03', rate: 1405 })
+    assert.deepEqual(getHoldingsForSale('2026-12-02')?.fx, { date: '2026-12-02', rate: 1400 })
+    assert.deepEqual(getHoldingsForSale('2026-12-05')?.fx, { date: '2026-12-04', rate: 1415 })
+    assert.deepEqual(getHoldingsForSale('2026-12-08')?.fx, { date: '2026-12-04', rate: 1415 })
+    assert.equal(getHoldingsForSale('2026-12-01')?.fx, null)
+    db.exec('drop table fx_rates')
+    assert.deepEqual(getHoldingsForSale('2026-12-08')?.fx, { date: '2026-12-07', rate: 1420 })
   } finally {
     db.close()
     rmSync(dir, { recursive: true, force: true })

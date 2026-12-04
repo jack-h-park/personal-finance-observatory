@@ -5520,6 +5520,8 @@ export function getHoldingsForSale(date: string): HoldingsForSale | null {
     )
     // Older books cannot establish the ownership and wrapper for this comparison.
     if (!columns('tax_lots_all').has('owner') || !columns('holdings_all').has('owner')) return null
+    const positive = (amount: number | null | undefined) =>
+      amount != null && Number.isFinite(amount) && amount > 0 ? amount : null
     const priceColumns = columns('historical_prices')
     const fxColumns = columns('fx_rates')
     const readQuote = priceColumns.size ? conn.prepare(
@@ -5532,7 +5534,14 @@ export function getHoldingsForSale(date: string): HoldingsForSale | null {
         where from_currency = 'USD' and to_currency = 'KRW' and substr(as_of_date, 1, 10) <= ?
         order by as_of_date desc, id desc limit 1`
     ) : null
-    const fx = readFx?.get(date) as { date: string; rate: number } | undefined
+    const spotFx = readFx?.get(date) as { date: string; rate: number } | undefined
+    const historicalFx = positive(spotFx?.rate) == null && columns('historical_fx_rates').size
+      ? conn.prepare(
+          `select price_date as date, rate from historical_fx_rates
+            where price_date <= ? and rate > 0 order by price_date desc limit 1`
+        ).get(date) as { date: string; rate: number } | undefined
+      : undefined
+    const fx = historicalFx ?? spotFx
     const goldFunds = new Set<string>(GOLD_ETF_TICKERS)
     const positionKey = (brokerage: string | null, account: string, ticker: string) =>
       JSON.stringify([brokerage ?? '', account, ticker])
@@ -5550,8 +5559,6 @@ export function getHoldingsForSale(date: string): HoldingsForSale | null {
     const quotes = new Map<string, SalePosition['quote']>()
     const lots = getTaxPlanningLots(-1, undefined, { allWrappers: true, selfOnly: true })
       .sort((a, b) => (a.acquired_date ?? '').localeCompare(b.acquired_date ?? '') || a.id - b.id)
-    const positive = (amount: number | null | undefined) =>
-      amount != null && Number.isFinite(amount) && amount > 0 ? amount : null
     for (const lot of lots) {
       const ticker = lot.ticker.trim().toUpperCase()
       if (!ticker || goldFunds.has(ticker) || lot.market !== 'US' || lot.currency !== 'USD' || lot.account_wrapper !== 'taxable') continue
