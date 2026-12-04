@@ -16,7 +16,7 @@ import { validateTaxHistory } from '../lib/domain/taxes/history'
 const root=path.resolve(import.meta.dirname,'..'),entry=path.join(root,'scripts/annual-tax-compare.ts'),loader=path.join(root,'node_modules/tsx/dist/loader.mjs')
 const sha=(bytes:string)=>createHash('sha256').update(bytes).digest('hex')
 const fact=(sourceRefs=['public-example'])=>({state:'reviewed',reason:'Synthetic CLI review',sourceRefs,reviewedAt:'2026-11-17'})
-function fixture(t:TestContext){
+function fixture(t:TestContext, section1291 = false){
   const dir=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'annual-compare-cli-')))
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}))
   const records=path.join(dir,'records root'),tax=path.join(dir,'tax root');fs.mkdirSync(records);fs.mkdirSync(path.join(tax,'synthetic'),{recursive:true})
@@ -25,7 +25,19 @@ function fixture(t:TestContext){
   const input:any=structuredClone(example);input.taxUnit={id:'self-2025',kind:'individual',ownerIds:['synthetic-owner']};input.filingStatus='single';input.requestedComponents=['us.regular.ordinary','us.niit']
   input.amounts.niitMagi={...input.amounts.taxableIncome,minor:'30000000'};input.amounts.netInvestmentIncome={...input.amounts.taxableIncome,minor:'2000000'}
   const bridge=()=>({...fact(),state:'not-applicable',amountMinor:'0'})
-  const compositionReview={schemaVersion:1,boundary:'US:federal:1040-line24',inputSha256:annualInputDigest(validateAnnualEstimateInput(input)),rulePackSha256:getAnnualRulePack(2025).contentSha256,coverage:fact(),line17:bridge(),line21:bridge(),otherLine23:bridge(),niit:{...fact(),placement:'excluded-from-other-line23'}}
+  if (section1291) input.specialMethod = { ...fact(), state: 'section-1291-reviewed' }
+  const compositionReview = {
+    schemaVersion: 1, boundary: 'US:federal:1040-line24',
+    inputSha256: annualInputDigest(validateAnnualEstimateInput(input)), rulePackSha256: getAnnualRulePack(2025).contentSha256,
+    coverage: fact(), line17: bridge(), line21: bridge(), otherLine23: bridge(),
+    niit: { ...fact(), placement: 'excluded-from-other-line23' },
+    ...(section1291 ? { section1291: {
+      ...fact(),
+      placement: 'tax-excluded-from-regular-component-and-interest-excluded-from-other-line23',
+      additionalTax: { ...fact(), state: 'reviewed-input', amountMinor: '81200' },
+      interest: { ...fact(), state: 'reviewed-input', amountMinor: '2300' },
+    } } : {}),
+  }
   const storeSha256=annualJsonDigest(validateTaxHistory(store))
   const recorded={schemaVersion:1,taxUnitId:'self-2025',taxYear:2025,authority:'US:federal',currency:'USD',taxType:'income',boundary:'US:federal:1040-line24',calculationScope:'annual-total',filingStatus:'single',residency:'reviewed-full-year',storeRevision:0,storeSha256,obligationId:'us-2025',basisId:'assessment-1',basisRevision:1,current:true,evidenceIds:['doc-1'],liabilityMinor:'11000'}
   const bundle:any={schemaVersion:1,id:'synthetic-cli-review',revision:1,selectionReview:{...fact(['doc-1']),obligationId:'us-2025',basisKind:'assessment',basisId:'assessment-1',basisRevision:1,taxUnitRevision:1,obligationRevision:1,storeRevision:0,storeSha256,boundary:'US:federal:1040-line24',filingStatus:'single',residency:'reviewed-full-year'},compositionReview,comparisonApproval:{schemaVersion:1,calculationSha256:composeUsFederalAnnualEstimate(input,compositionReview).calculationSha256,mappingReview:{...fact(['doc-1']),compositionSha256:assessUsFederalComposition(input,compositionReview).contractSha256,historySha256:annualJsonDigest(recorded)}}}
@@ -49,6 +61,15 @@ test('actual CLI returns deterministic compared JSON with explicit files/pins, w
   assert.equal(parsed.verification,'selected-history-evidence-and-review-pins-checked');assert.equal(parsed.review.revision,1)
   assert.equal(result.stdout,f.run().stdout);assert.ok(result.stdout.endsWith('\n'));assert.ok(!result.stdout.includes(f.dir))
   assert.deepEqual(f.inventory(),before)
+})
+
+test('the read-only CLI accepts separately reviewed section 1291 amounts through the existing review bundle', t => {
+  const f = fixture(t, true), before = f.inventory(), result = f.run()
+  assert.equal(result.status, 0, result.stderr)
+  const parsed = JSON.parse(result.stdout)
+  assert.equal(parsed.differenceMinor, '2313200')
+  assert.equal(parsed.comparison.estimate.calculationVersion, 'us-federal-line24-calculation-v2')
+  assert.deepEqual(f.inventory(), before)
 })
 
 test('stale pins, input/history versions and changed evidence return blocked JSON with exit 1',t=>{
