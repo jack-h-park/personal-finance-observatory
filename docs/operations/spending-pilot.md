@@ -597,3 +597,29 @@ across the two feeds. The normal
 review token gates publication. Unchanged captures reuse the same batch;
 an empty capture has no economic effect. An issuer statement is useful
 for a specific unresolved classification or overlap.
+
+
+### Samsung and BankSalad folder intake
+
+The Studio review runner can be configured with a private `workbookInbox`
+object with absolute `folder` and `binding` paths. Use the validated Samsung
+workbook binding. The Studio runtime user owns access to the inbox and intake
+state. Copy the original BankSalad workbook and Samsung domestic activity XLSX
+with their downloaded names. The scanner waits for a stable file, identifies the
+workbook by sheet structure, and archives its original bytes by SHA-256. It
+retains either file when its companion has not arrived.
+
+The next review tick pairs intersecting observation windows. Only issuer rows
+inside the BankSalad window can enter the review. Unsupported payment instruments
+and missing issuer coverage require evidence. An eligible preview approves the
+exact token, posts supported issuer transactions, links matching evidence and
+retains unresolved rows. The existing immutable publication receipt makes
+identical replays safe. The authorized copy path and receipts are private.
+The runtime `intake-status.json` reports file and pair status. Other file types
+are retained as unsupported until their parser contract has been validated.
+Keep the general finance inbox and the dedicated spending drop separate.
+
+The operating acceptance test is a normal Studio tick with a matching pair,
+a repeat drop and an overlapping export, plus recovery when a companion arrives
+on a later tick. Check current file and review receipts and the live spending
+view after publication.

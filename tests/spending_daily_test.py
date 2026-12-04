@@ -91,6 +91,30 @@ class DailySpendingTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'invalid_applied_evidence'):
             daily.applied_evidence(directory, digest)
 
+    def test_folder_intake_processes_only_one_reviewed_pair_and_reuses_receipt(self):
+        from types import SimpleNamespace
+
+        stage = self.root / 'intake'
+        config = {**self.config, 'workbookInbox': {'folder': str(self.root / 'drop'),
+            'binding': str(self.binding)}, 'workbookPython': 'python', 'checkout': str(self.root)}
+        capture = {'files': [], 'pairs': []}
+        with patch.object(daily.subprocess, 'run') as scan, patch.object(daily, 'enqueue_workbook') as enqueue:
+            scan.return_value = SimpleNamespace(returncode=0, stdout=daily.encode(capture))
+            report = daily.tick_workbook_inbox(self.root, config)
+            self.assertEqual(report['pairs'], [])
+            enqueue.assert_not_called()
+            capture['pairs'].append({'bank': 'a' * 64, 'issuer': 'b' * 64,
+                                     'start': '2026-10-01', 'end': '2026-11-30'})
+            scan.return_value.stdout = daily.encode(capture)
+            directory = self.root / 'runs/workbook-sample'
+            directory.mkdir()
+            (directory / 'published.json').write_bytes(daily.encode(dict(status='published')))
+            enqueue.return_value = dict(run=directory.name)
+            report = daily.tick_workbook_inbox(self.root, config)
+            self.assertEqual(report['pairs'][0]['status'], 'already_published')
+            enqueue.assert_called_once()
+            self.assertEqual(enqueue.call_args.args[3], stage / 'originals' / ('a' * 64 + '.xlsx'))
+
     def cli(self, config, directory, apply_token=None):
         result = {}
         if apply_token:

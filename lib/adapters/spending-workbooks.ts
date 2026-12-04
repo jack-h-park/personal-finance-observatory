@@ -34,6 +34,7 @@ export function loadSpendingWorkbooks(options: {
   binding: string
   from?: string
   to?: string
+  constrainIssuer?: boolean
   accountIds: Set<string>
 }) {
   const periodStart = strictIsoDate(options.from)
@@ -50,7 +51,7 @@ export function loadSpendingWorkbooks(options: {
   const banksalad = workbookBytes(options.banksalad)
   const result = spawnSync(resolvePythonBin(), [reader], {
     encoding: 'utf8',
-    input: JSON.stringify({ binding, periodStart, periodEnd, samsung: samsung.toString('base64'), banksalad: banksalad.toString('base64') }),
+    input: JSON.stringify({ binding, periodStart, periodEnd, constrainIssuer: options.constrainIssuer, samsung: samsung.toString('base64'), banksalad: banksalad.toString('base64') }),
     maxBuffer: 24 * 1024 * 1024,
     timeout: 60_000,
   })

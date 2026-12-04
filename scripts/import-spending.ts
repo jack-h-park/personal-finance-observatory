@@ -13,7 +13,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     workspace: { type: 'string' }, accounts: { type: 'string' }, input: { type: 'string' },
     source: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' },
-    banksalad: { type: 'string' }, binding: { type: 'string' },
+    banksalad: { type: 'string' }, binding: { type: 'string' }, 'issuer-window': { type: 'boolean' },
     'chase-csv': { type: 'string' }, 'snaptrade-fallback': { type: 'boolean' }, 'snaptrade-decisions': { type: 'string' },
     'simplefin-config': { type: 'string' }, 'connector-repo': { type: 'string' }, decisions: { type: 'string' },
     apply: { type: 'boolean' }, 'review-token': { type: 'string' },
@@ -87,7 +87,7 @@ async function main() {
     }
     const input = loadSpendingWorkbooks({
       samsung: values.input, banksalad: values.banksalad, binding: values.binding,
-      from: values.from, to: values.to, accountIds,
+      from: values.from, to: values.to, constrainIssuer: values['issuer-window'], accountIds,
     })
     console.log(JSON.stringify(importSpending({ ...common, ...input }), null, 2))
   } else {
