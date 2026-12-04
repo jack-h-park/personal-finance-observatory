@@ -42,11 +42,24 @@ def legal_merchant_name(name):
     return merchant_name(re.sub(rf'^{marker}\s*|\s*{marker}$', '', name))
 
 
+def recurring_merchant(name):
+    aliases = {
+        'adobeadobe': 'adobe',
+        '넷플릭스서비시스코리아': 'netflixcom',
+        '구글페이먼트코리아': '구글페이먼트',
+    }
+    if re.fullmatch(r'sk통신료\d{2}월\d+', name):
+        return 'sk통신료'
+    if re.fullmatch(r'바로알림서비스\d{1,2}월이용료', name):
+        return '바로알림서비스'
+    return aliases.get(name, name)
+
+
 def identifier(*values):
     return sha256(json.dumps(values, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
-def samsung(book, card, account):
+def samsung(book, card, account, restrict=None):
     (_, summary), = sheet(book, '■ 카드이용내역', SAMSUNG_SUMMARY)
     window = re.fullmatch(r'(\d{4}\.\d{2}\.\d{2})\s*~\s*(\d{4}\.\d{2}\.\d{2})', summary[0])
     if not window or summary[1] != '국내':
@@ -64,6 +77,8 @@ def samsung(book, card, account):
         day = date.fromisoformat(approval_day.replace('.', '-')).isoformat()
         if not start <= day <= end:
             raise ValueError('invalid_issuer_period')
+        if restrict and not restrict[0] <= day <= restrict[1]:
+            continue
         amount = -integer(gross)
         if isinstance(merchant, str):
             candidates[(day, amount, merchant_name(merchant))].append(row)
@@ -118,15 +133,27 @@ def samsung(book, card, account):
     return start, end, accepted, candidates, economic_candidates, held
 
 
-def banksalad(book, label, start, end, issuer_start, issuer_end, eligible, economics, accepted, held):
+def banksalad(book, label, start, end, issuer_start, issuer_end, eligible, economics, accepted, held, inbox=False):
     grouped = defaultdict(list)
     bank_economics = defaultdict(list)
+    fingerprints = {}
+    occurrence = defaultdict(int)
     for row, values in sheet(book, '가계부 내역', BANKSALAD_COLUMNS):
         raw_date, _, kind, _, _, desc, amount, currency, name, _ = values
         day = (raw_date.date() if isinstance(raw_date, datetime) else raw_date).isoformat()
         if not start <= day <= end:
             raise ValueError('invalid_banksalad_period')
-        if name != label or not issuer_start <= day <= issuer_end:
+        if name != label:
+            continue
+        if inbox and kind == '지출' and currency == 'KRW' and isinstance(desc, str) and integer(amount):
+            signed = integer(amount)
+            signature = (label, day, signed, merchant_name(desc))
+            occurrence[signature] += 1
+            fingerprints[row] = dict(fingerprint=dict(postedDate=day, amountMinor=signed),
+                                     observationKey=identifier(*signature, occurrence[signature]))
+        if not issuer_start <= day <= issuer_end:
+            if row in fingerprints:
+                held.append(dict(workbook='banksalad', row=row, reason='unconfirmed_match'))
             continue
         if kind != '지출' or currency != 'KRW' or not isinstance(desc, str) or not merchant_name(desc) or not integer(amount):
             held.append(dict(workbook='banksalad', row=row, reason='unsupported_banksalad_row'))
@@ -146,13 +173,18 @@ def banksalad(book, label, start, end, issuer_start, issuer_end, eligible, econo
             bank_amount = bank_economics[key[:2]]
             if len(bank_amount) == 1:
                 row, merchant = bank_amount[0]
-                aliases = [issuer for issuer, name in same_amount if len(merchant) >= 2 and merchant == name]
+                aliases = [issuer for issuer, name in same_amount if len(merchant) >= 2 and
+                           (merchant == name or inbox and recurring_merchant(merchant) == recurring_merchant(name))]
                 if len(same_amount) == len(aliases) == 1 and aliases[0] in accepted:
                     links.append(dict(row=row, issuerRow=aliases[0], basis='legal_name_marker'))
                     continue
                 ambiguous = ambiguous or bool(aliases and len(same_amount) > 1)
         reason = 'ambiguous_match' if ambiguous else 'unconfirmed_match'
         held.extend(dict(workbook='banksalad', row=row, reason=reason) for row in bank_rows)
+    if inbox:
+        for item in held:
+            if item['workbook'] == 'banksalad' and item['row'] in fingerprints:
+                item.update(fingerprints[item['row']])
     return sorted(links, key=lambda item: item['row'])
 
 
@@ -163,11 +195,13 @@ def main():
     sources = [BytesIO(base64.b64decode(data[name], validate=True)) for name in ('samsung', 'banksalad')]
     issuer, bank = [load_workbook(source, read_only=True, data_only=True, keep_links=False) for source in sources]
     try:
-        issuer_start, issuer_end, accepted, eligible, economics, held = samsung(issuer, binding['samsungCardNumber'], binding['accountId'])
+        restrict = (start, end) if data.get('constrainIssuer') is True else None
+        issuer_start, issuer_end, accepted, eligible, economics, held = samsung(
+            issuer, binding['samsungCardNumber'], binding['accountId'], restrict)
         if max(start, issuer_start) > min(end, issuer_end):
             raise ValueError('disjoint_workbook_periods')
         links = banksalad(bank, binding['bankSaladPaymentMethod'], start, end, issuer_start, issuer_end,
-                          eligible, economics, accepted, held)
+                          eligible, economics, accepted, held, inbox=restrict is not None)
         print(json.dumps(dict(issuerStart=issuer_start, issuerEnd=issuer_end,
                               transactions=[dict(row=row, transaction=event) for row,event in sorted(accepted.items())],
                               links=links, held=held)))

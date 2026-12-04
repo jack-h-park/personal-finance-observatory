@@ -187,6 +187,8 @@ def cli(config, directory, apply_token=None):
             require(digest((directory / name).read_bytes()) == pointer[key], 'workbook_input_changed')
         command.extend(['--input', str(directory / 'issuer.xlsx'), '--banksalad', str(directory / 'banksalad.xlsx'),
                         '--from', pointer['from'], '--to', pointer['to']])
+        if pointer.get('issuerWindow') is True:
+            command.append('--issuer-window')
     else:
         command.extend(['--input', str(directory / 'pointer.json'), '--simplefin-config', config['simplefinConfig'],
                         '--connector-repo', config['connectorRepo']])
@@ -353,6 +355,50 @@ def collect_snaptrade_fallback(config, runs, key):
     return status
 
 
+def tick_workbook_inbox(root, config):
+    inbox = config['workbookInbox']
+    stage = root / 'intake'
+    binding = Path(inbox['binding'])
+    result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/spending-inbox.py'),
+                             inbox['folder'], str(stage), str(binding)], capture_output=True, timeout=120)
+    require(result.returncode == 0, 'spending_inbox_scan_failed')
+    packet = json.loads(result.stdout)
+    reviews = []
+    for pair in packet['pairs']:
+        bank, issuer = pair['bank'], pair['issuer']
+        require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
+        key = 'inbox-' + digest(encode(pair))
+        scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
+                  'binding': str(binding), 'pointer': str(stage / 'pairs' / (key + '.json'))}
+        combined = {**config, 'sources': {key: scoped}}
+        existing = Path(scoped['pointer'])
+        if existing.is_file():
+            run = read(existing)['runId']
+            require(RUN_ID.fullmatch(run), 'invalid_run_id')
+            if (root / 'runs' / run / 'published.json').is_file():
+                reviews.append({**pair, 'run': run, 'status': 'already_published'})
+                continue
+        queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
+                                  stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
+        run = queued['run']
+        directory = root / 'runs' / run
+        if (directory / 'published.json').is_file():
+            reviews.append({**pair, 'run': run, 'status': 'already_published'})
+            continue
+        active = active_run(root)
+        review = preview(root, scoped, active, directory)
+        info = {**pair, 'run': run, 'status': review['status'], 'inserted': review['inserted'],
+                'matched': review['matched'], 'held': len(review['held'])}
+        if review['status'] == 'preview':
+            if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
+                approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
+                info['status'] = apply(root, scoped, active, directory, review)['status']
+            else:
+                info['status'] = 'awaiting_review'
+        reviews.append(info)
+    return {'files': packet['files'], 'pairs': reviews}
+
+
 def tick(root, config):
     runs = root / 'runs'
     runs.mkdir(exist_ok=True)
@@ -386,8 +432,16 @@ def tick(root, config):
             if any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
                    for item in runs.iterdir()):
                 break
-    return dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
-                else 'checked', sources=results)
+    report = dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
+                  else 'checked', sources=results)
+    if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
+            not (item / 'published.json').is_file() for item in runs.iterdir()):
+        try:
+            report['inbox'] = tick_workbook_inbox(root, config)
+        except Exception as error:
+            report.update(status='attention_required', inbox={'status': 'failed', 'reason': safe_reason(error)})
+        atomic(root / 'intake-status.json', encode(report['inbox']))
+    return report
 
 
 def active_run(root):
@@ -462,6 +516,8 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False)
                 'from': start, 'to': end, 'bindingSha256': digest(Path(source['binding']).read_bytes())}
     if source['kind'] == 'banksalad-evidence':
         metadata['issuerFile'] = issuer_name
+    if source.get('issuerWindow') is True and source['kind'] == 'workbook':
+        metadata['issuerWindow'] = True
     metadata['runId'] = prefix + digest(encode(metadata))
     pointer = Path(source['pointer'])
     if pointer.is_file():
@@ -582,6 +638,44 @@ def accepted(directory, result):
             and (not result['held'] or result.get('keepHoldsAllowed') is True))
 
 
+def resolve_inbox_workbook_holds(root, directory, prior, account):
+    pointer = read(directory / 'pointer.json')
+    checksum = pointer['bankSaladSha256']
+    with closing(db_at(directory / STORAGE)) as db:
+        linked = {row for row, in db.execute("""
+            SELECT review.row_number
+            FROM spending_workbook_review review
+            JOIN spending_workbook batch ON batch.batch_id = review.batch_id
+            JOIN spending_transaction txn ON txn.id = review.transaction_id
+            WHERE batch.record_sha256 = ? AND txn.account_id = ? AND review.workbook = 'banksalad'
+        """, (checksum, account))}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'spending_banksalad_evidence'").fetchone():
+            linked.update(row for row, in db.execute("""
+                SELECT review.row_number
+                FROM spending_banksalad_evidence review
+                JOIN spending_banksalad_batch batch ON batch.id = review.batch_id
+                JOIN spending_transaction txn ON txn.id = review.transaction_id
+                WHERE json_extract(batch.pointer, '$.bankSaladSha256') = ?
+                  AND txn.account_id = ? AND batch.account_id = ?
+            """, (checksum, account, account)))
+    packet = json.loads(prior)
+    holds = packet['snapshot']['holds']
+    remaining = []
+    for hold in holds:
+        if isinstance(hold, dict) and hold.get('source') == 'banksalad' and \
+                hold.get('accountId') == account and hold.get('row') in linked:
+            run = str(hold.get('ingestSource', '')).rsplit(':', 1)[-1]
+            if RUN_ID.fullmatch(run):
+                origin = root / 'runs' / run / 'pointer.json'
+                if origin.is_file() and read(origin).get('bankSaladSha256') == checksum:
+                    continue
+        remaining.append(hold)
+    if remaining == holds:
+        return prior, linked
+    packet['snapshot']['holds'] = remaining
+    return encode(packet), linked
+
+
 def apply(root, config, active, directory, preview_result):
     result = cli(config, directory, preview_result['reviewToken'])
     require(result['status'] == 'applied' and not result['issues']
@@ -596,9 +690,13 @@ def apply(root, config, active, directory, preview_result):
         # An overlapping export may omit earlier unresolved observations.
         # Keep those receipts unless a separate evidence review resolves them.
         source_key = f'{source_key}:{directory.name}'
-    after = projection(parent / STORAGE, directory / STORAGE, before, account, result['inserted'],
+    prior, linked = (resolve_inbox_workbook_holds(root, directory, before, account)
+                     if config.get('issuerWindow') is True else (before, set()))
+    holds = [hold for hold in result['held']
+             if hold.get('workbook') != 'banksalad' or hold['row'] not in linked]
+    after = projection(parent / STORAGE, directory / STORAGE, prior, account, result['inserted'],
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
-                       result['held'] if preview_result.get('keepHoldsAllowed') else None,
+                       holds if preview_result.get('keepHoldsAllowed') else None,
                        result.get('resolvedKeys', ()))
     atomic(directory / 'snapshot.json', after)
     journal = dict(parentRun=active, parentSnapshotSha256=digest(before), snapshotSha256=digest(after),
