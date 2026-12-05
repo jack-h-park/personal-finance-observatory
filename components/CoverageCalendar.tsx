@@ -34,7 +34,7 @@ function squareClass(status: CoverageMonthStatus) {
 function cellLabel(cell: CoverageCell, copy: Copy, language: Language) {
   const parts = [copy.cellLabel(copy.statuses[cell.status], fmtMonth(cell.month, language, { year: true }))]
   if (cell.sources.length) {
-    parts.push(copy.sourceCount(fmtNumber(cell.sources.length)))
+    parts.push(copy.sourceCount(cell.sources.length, fmtNumber(cell.sources.length)))
     for (const source of cell.sources) {
       const name = source.sha256Prefix ? `${source.source} ${source.sha256Prefix}` : source.source
       const period = copy.period(source.start && fmtDate(source.start, language), fmtDate(source.end, language))
@@ -93,7 +93,9 @@ export function CoverageCalendarGrid({ calendar, language, groups, actionHref, f
     </ul>
     {sections.length ? sections.map(({ group, rows }) => <div key={group} className="mt-4">
       <h3 className="mb-2 font-medium">{copy.groups[group]}</h3>
-      <DataTable caption={copy.groups[group]} rows={rows} getRowKey={row => row.id} pinFirstColumn size="caption" columns={[
+      {/* No minimum width: the month strip is hidden below md, so the account and covered-runs columns must fit a
+          phone's card without sideways scroll. From md the strip's own width keeps the table as wide as it needs. */}
+      <DataTable caption={copy.groups[group]} rows={rows} getRowKey={row => row.id} pinFirstColumn size="caption" minWidth="0" columns={[
         { key: 'account', label: copy.columns.account, render: row => <div>
           <div>{maskAccountLabel(row.label)}</div>
           {row.receiptState === 'conflicting' ? <>

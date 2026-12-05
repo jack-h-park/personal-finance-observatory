@@ -42,8 +42,7 @@ test('one declared period covers whole months', () => {
   }
   assert.equal(status(cal, '2026-04').status, 'missing')
   assert.equal(status(cal, '2026-05').status, 'missing')
-  assert.equal(status(cal, '2026-06').status, 'missing')
-  assert.equal(status(cal, '2026-06').daysInRange, 15)
+  assert.equal(status(cal, '2026-06').status, 'outside')
   for (const month of ['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12']) {
     assert.equal(status(cal, month).status, 'outside')
     assert.equal(status(cal, month).daysInRange, 0)
@@ -81,9 +80,9 @@ test('a historyFrom after today puts every month outside', () => {
   assert.equal(cal.rows[0].expectationRecorded, true)
 })
 
-test('historyFrom with no periods is missing from that month on', () => {
+test('historyFrom with no periods is missing from that month on, up to the running month', () => {
   const cal = build([row({ historyFrom: '2026-04-01', periods: [], receiptState: 'declared' })])
-  assert.deepEqual(statuses(cal, ['2026-04', '2026-05', '2026-06']), ['missing', 'missing', 'missing'])
+  assert.deepEqual(statuses(cal, ['2026-04', '2026-05', '2026-06']), ['missing', 'missing', 'outside'])
   assert.ok(cal.rows[0].cells.filter(cell => cell.month < '2026-04').every(cell => cell.status === 'outside'))
 })
 
@@ -113,10 +112,50 @@ test('a period ending after today credits nothing past today', () => {
 })
 
 test('the first day of a month has one day in range', () => {
-  const cal = build([row({ periods: [declared('2026-01-01', '2026-05-31')] })], '2026-06-01')
-  assert.equal(status(cal, '2026-06').status, 'missing')
+  const cal = build([row({ periods: [declared('2026-01-01', '2026-06-01')] })], '2026-06-01')
+  assert.equal(status(cal, '2026-06').status, 'covered')
   assert.equal(status(cal, '2026-06').daysInRange, 1)
   assert.equal(status(cal, '2026-05').status, 'covered')
+})
+
+test('the running month with no evidence reaching into it carries no expectation', () => {
+  const cal = build([row({ periods: [declared('2026-01-01', '2026-05-31')] })])
+  assert.deepEqual(status(cal, '2026-06'), { month: '2026-06', status: 'outside', sources: [], coveredDays: 0, daysInRange: 0 })
+  assert.deepEqual(statuses(cal, ['2026-03', '2026-04', '2026-05']), ['covered', 'covered', 'covered'])
+  assert.deepEqual(coveredRuns(cal.rows[0]), [{ start: '2026-01', end: '2026-05' }])
+  // On its first day too, and with a recorded history start.
+  assert.equal(status(build([row({ periods: [declared('2026-01-01', '2026-05-31')] })], '2026-06-01'), '2026-06').status, 'outside')
+  assert.equal(status(build([row({ historyFrom: '2026-01-01', periods: [declared('2026-01-01', '2026-05-31')] })]), '2026-06').status, 'outside')
+  // Earlier gaps are still missing: only the month that has not closed is spared.
+  const gap = build([row({ periods: [declared('2026-01-01', '2026-03-31')] })])
+  assert.deepEqual(statuses(gap, ['2026-04', '2026-05', '2026-06']), ['missing', 'missing', 'outside'])
+})
+
+test('the running month keeps its credit when evidence reaches into it', () => {
+  const through = build([row({ periods: [declared('2026-05-01', '2026-06-30')] })])
+  assert.equal(status(through, '2026-06').status, 'covered')
+  assert.deepEqual(coveredRuns(through.rows[0]), [{ start: '2026-05', end: '2026-06' }])
+  const part = build([row({ periods: [declared('2026-05-01', '2026-06-10')] })])
+  assert.equal(status(part, '2026-06').status, 'partial')
+  assert.equal(status(part, '2026-06').coveredDays, 10)
+  assert.deepEqual(coveredRuns(part.rows[0]), [{ start: '2026-05', end: '2026-05' }])
+  const endOnly = build([row({ periods: [declared('2026-01-01', '2026-05-31'), confirmed('2026-06-15')] })])
+  assert.equal(status(endOnly, '2026-06').status, 'covered')
+  // A conflicting row stays conflicting in the running month.
+  const conflicting = build([row({ receiptState: 'conflicting', disputedSources: ['x.pdf'], periods: [declared('2026-01-01', '2026-05-31')] })])
+  assert.equal(status(conflicting, '2026-06').status, 'conflicting')
+})
+
+test('a retiredOn before today closes the range, so its month is judged as before', () => {
+  const retired = build([row({ retiredOn: '2026-06-10', periods: [declared('2026-01-01', '2026-04-30')] })])
+  assert.equal(status(retired, '2026-06').status, 'missing')
+  assert.equal(status(retired, '2026-06').daysInRange, 10)
+  assert.equal(status(retired, '2026-05').status, 'missing')
+  const earlier = build([row({ retiredOn: '2026-03-31', periods: [declared('2026-01-01', '2026-02-28')] })])
+  assert.deepEqual(statuses(earlier, ['2026-03', '2026-06']), ['missing', 'outside'])
+  // A retiredOn after today leaves the running month open.
+  const later = build([row({ retiredOn: '2026-12-31', periods: [declared('2026-01-01', '2026-05-31')] })])
+  assert.equal(status(later, '2026-06').status, 'outside')
 })
 
 test('overlapping periods union and duplicates both count', () => {

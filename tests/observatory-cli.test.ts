@@ -302,7 +302,8 @@ test('sources:calendar: window, group filter, bank rows from declared and end-on
   assert.equal(bank.group, 'bankCma')
   const cell = (offset: number) => bank.cells.find((c: any) => c.month === firstOfMonth(offset).slice(0, 7))
   for (const offset of [-5, -4, -3, -2, -1]) assert.equal(cell(offset).status, 'covered', `month ${offset}`)
-  assert.equal(cell(0).status, 'missing')
+  // The running month has no evidence reaching into it, so it carries no expectation yet.
+  assert.equal(cell(0).status, 'outside')
   assert.ok(
     cell(-1).sources.some((s: any) => JSON.stringify(s) === JSON.stringify({ start: null, end: lastOfMonth(-1), basis: 'confirmed', source: 'ledger.pdf', sha256Prefix: 'bbbbbbbb' })),
     JSON.stringify(cell(-1).sources)
