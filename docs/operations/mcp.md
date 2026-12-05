@@ -67,7 +67,7 @@ Each tool is one CLI command, with `:` replaced by `_` in its name. The argument
 - While a refresh holds `.refresh.lock`, the result is `isError: true` with `error: "refresh-in-progress"`. Retry later, as the subprocess wrapper does on exit code 3.
 - A usage error also carries a `usage` field with the command's usage line, so the caller can correct the call.
 - `initialize` negotiates protocol version `2025-03-26` or `2025-06-18`; any other requested version is answered with `2025-06-18`. The server is stateless: no sessions, no streaming, no resources or prompts.
-- Each `tools/call` writes one line to `logs/observatory.out.log`: `[mcp] tool=<name> ms=<n> ok=<true|false>`, followed by ` error=<usage|refresh-in-progress|error|unknown-tool>` when it fails. The line never contains an argument value. A `tools/call` with no `params` or a non-string `name` is answered `-32602` and writes no line.
+- Each `tools/call` writes one line to `logs/observatory.out.log`: `[mcp] tool=<name> ms=<n> ok=<true|false>`, followed by ` error=<usage|refresh-in-progress|error|unknown-tool|internal>` when it fails (`internal` is a result that could not be serialized, answered as JSON-RPC `-32603`). The line never contains an argument value. A `tools/call` with no `params` or a non-string `name` is answered `-32602` and writes no line.
 
 ## What it never returns
 
@@ -77,7 +77,7 @@ HTTP behavior of the route (`app/mcp/route.ts`):
 
 - `404`, empty body, on every method including `GET`, when `FINANCE_MCP_TOKEN` is unset or shorter than 32 characters.
 - `401` with `WWW-Authenticate: Bearer` when the bearer token is missing or wrong.
-- `405` with `Allow: POST` for `GET`, `PUT`, `DELETE` and `PATCH` when the token is configured.
+- `405` with `Allow: POST` for `GET`, `PUT`, `DELETE`, `PATCH` and `OPTIONS` when the token is configured.
 - `202`, empty body, for a JSON-RPC notification (no `id`, or `id: null`); nothing runs.
 - JSON-RPC errors: `-32700` (parse error) and `-32600` (invalid request) are HTTP `400`; `-32601` (method not found) and `-32602` (invalid params, unknown tool) are HTTP `200`.
 
