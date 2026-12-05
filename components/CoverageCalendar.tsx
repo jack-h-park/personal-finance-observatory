@@ -69,8 +69,8 @@ export function CoverageCalendarGrid({ calendar, language, groups, actionHref, f
   language: Language
   /** Which groups to draw, in this order; a group with no rows is skipped. */
   groups: readonly CoverageGroup[]
-  /** Where a missing or conflicting cell links: the group's existing section anchor. */
-  actionHref: Partial<Record<CoverageGroup, string>>
+  /** Where a missing or conflicting cell links: one anchor per group, or per row when a group spans sections. */
+  actionHref: Partial<Record<CoverageGroup, string>> | ((row: CoverageCalendarRow) => string | undefined)
   /** When set (the /accounts grid), a `TextLink` with `copy.fullCalendar` is drawn under the tables. */
   fullCalendarHref?: string
 }) {
@@ -104,7 +104,7 @@ export function CoverageCalendarGrid({ calendar, language, groups, actionHref, f
           {!row.expectationRecorded && row.receiptState === 'declared' ? <div className="mt-1 text-label text-ink-3">{copy.noExpectation}</div> : null}
         </div> },
         { key: 'months', label: monthsLabel, priority: 'secondary', render: row => <div className="flex gap-0.5">
-          {row.cells.map(cell => <Cell key={cell.month} cell={cell} href={actionHref[group]} copy={copy} language={language} />)}
+          {row.cells.map(cell => <Cell key={cell.month} cell={cell} href={typeof actionHref === 'function' ? actionHref(row) : actionHref[group]} copy={copy} language={language} />)}
         </div> },
         { key: 'runs', label: copy.columns.runs, render: row => runsText(row, copy, language) },
       ]} />

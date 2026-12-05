@@ -5,7 +5,7 @@ import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } fro
 import { readStatementPeriodEvidence, type StatementPeriodEvidence } from '@/lib/domain/assets/statement-periods'
 import { collectAssetCoverage, dateRange } from '@/lib/application/asset-coverage'
 import { getFinanceOverview } from '@/lib/application/finance-overview'
-import type { CoverageCalendarRowInput, CoveragePeriod } from '@/lib/application/coverage-calendar'
+import { SUPPLEMENTARY_KR_ACCOUNT, type CoverageCalendarRowInput, type CoveragePeriod } from '@/lib/application/coverage-calendar'
 import { maskFileName } from '@/lib/cli/sources-status'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -4446,7 +4446,7 @@ export function getAccountCoverage(): AccountCoverageSummary {
     const accountHints = getBrokerageAccountHints()
     // Declared quiet statements and registered accounts remain visible without rows.
     const registered = [...accountHints.keys(), ...Object.keys(krStatementMetadata?.statementPeriods?.accounts ?? {})]
-      .filter(account => !/IRP|연금|금현물/.test(account))
+      .filter(account => !SUPPLEMENTARY_KR_ACCOUNT.test(account))
       .map(account => ({ market: 'KR', brokerage: account.includes('미래에셋') ? '미래에셋증권' : account.includes('삼성') ? '삼성증권' : account.includes('토스') ? '토스증권' : '', account, account_type: null, covered_through: null }))
       .filter(row => row.brokerage)
     for (const entry of robinhoodSnapshot?.accounts ?? []) {
