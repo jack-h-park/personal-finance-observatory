@@ -362,7 +362,9 @@ def tick_workbook_inbox(root, config):
     stage = root / 'intake'
     binding = Path(inbox['binding'])
     result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/spending-inbox.py'),
-                             inbox['folder'], str(stage), str(binding)], capture_output=True, timeout=120)
+                             inbox['folder'], str(stage), str(binding),
+                             str(root / 'runs' / active_run(root) / STORAGE),
+                             json.dumps(inbox.get('chaseDocuments', {}))], capture_output=True, timeout=120)
     require(result.returncode == 0, 'spending_inbox_scan_failed')
     packet = json.loads(result.stdout)
     reviews = []
@@ -398,7 +400,7 @@ def tick_workbook_inbox(root, config):
             else:
                 info['status'] = 'awaiting_review'
         reviews.append(info)
-    return {'files': packet['files'], 'pairs': reviews}
+    return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
 
 
 def tick(root, config):

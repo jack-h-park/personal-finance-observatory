@@ -630,3 +630,12 @@ descriptions. The runner proposes purchases only for unique posted debits
 with no same-amount ledger observation on the card within three days.
 Existing exact approvals may carry forward. Unapproved merchants, repeated
 postings, credits, and bank transfers continue through manual review.
+
+Chase documents can be enabled with the inbox's `chaseDocuments` map from
+issuer card suffix to canonical ledger account. The supported CSV names are
+the original Chase activity export name and the documented archive name.
+CSV posting groups are reconciled with multiplicity against the ledger.
+A text PDF with the Chase account suffix and a balanced statement summary
+reports the purchase total and ledger difference for the statement window.
+These formats provide evidence and flag differences. They do not create
+spend from an unmatched CSV row or a statement total.
