@@ -145,8 +145,37 @@ test('end-only evidence alone covers one day', () => {
   const cal = build([row({ periods: [confirmed('2026-02-10')] })])
   assert.equal(status(cal, '2026-02').status, 'partial')
   assert.equal(status(cal, '2026-02').coveredDays, 1)
-  assert.equal(status(cal, '2026-02').daysInRange, 19)
+  assert.equal(status(cal, '2026-02').daysInRange, 28)
   assert.equal(status(cal, '2026-01').status, 'outside')
+})
+
+test('a lone month-end confirmation is partial, never covered', () => {
+  const cell = status(build([row({ periods: [confirmed('2026-03-31')] })]), '2026-03')
+  assert.equal(cell.status, 'partial')
+  assert.equal(cell.coveredDays, 1)
+  assert.equal(cell.daysInRange, 31)
+})
+
+test('an end-only date before the first declared period is outside, not missing', () => {
+  const cal = build([row({ periods: [confirmed('2025-12-31'), declared('2026-03-01', '2026-03-31')] })])
+  assert.deepEqual(statuses(cal, ['2025-12', '2026-01', '2026-02', '2026-03']), ['outside', 'outside', 'outside', 'covered'])
+})
+
+test('end-only evidence between two declared periods fills the gap after the earlier one', () => {
+  const confirmation = confirmed('2026-04-15')
+  const cal = build([row({ periods: [declared('2026-01-01', '2026-03-31', 'q1.pdf'), confirmation, declared('2026-05-01', '2026-06-30', 'q2.pdf')] })], '2026-06-30')
+  const april = status(cal, '2026-04')
+  assert.equal(april.status, 'partial')
+  assert.equal(april.coveredDays, 15)
+  assert.deepEqual(april.sources, [confirmation])
+  assert.equal(status(cal, '2026-05').status, 'covered')
+  assert.equal(status(cal, '2026-06').status, 'covered')
+})
+
+test('end-only evidence dated inside a later declared period does not reach backwards', () => {
+  const cal = build([row({ periods: [declared('2026-01-01', '2026-01-31'), declared('2026-03-01', '2026-03-31'), confirmed('2026-03-15')] })])
+  assert.equal(status(cal, '2026-02').status, 'missing')
+  assert.equal(status(cal, '2026-03').sources.length, 1)
 })
 
 test('end-only evidence older than the last declared end has no effect', () => {

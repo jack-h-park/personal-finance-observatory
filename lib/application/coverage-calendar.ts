@@ -70,15 +70,21 @@ function rowIsValid(row: CoverageCalendarRowInput): boolean {
     && (period.start === null || (strictIsoDate(period.start) !== null && period.start <= period.end)))
 }
 
-/** The days each period credits: declared periods their own range, end-only evidence only the days after the latest declared end. */
+/**
+ * The days each period credits. A declared period credits its own range. End-only evidence (no start)
+ * credits the days from the day after the latest declared end before it up to its end date, and when
+ * no declared period ends before it, only the end date itself. End-only evidence dated inside a declared
+ * period credits nothing, so it never reaches backwards past that period's start.
+ */
 function coveredSpans(periods: readonly CoveragePeriod[]): Span[] {
-  const declaredEnds = periods.filter(period => period.start !== null).map(period => dayNumber(period.end))
-  const latestDeclaredEnd = declaredEnds.length ? Math.max(...declaredEnds) : null
+  const declared = periods.flatMap(period => (period.start === null ? [] : [{ first: dayNumber(period.start), last: dayNumber(period.end) }]))
+  const declaredEnds = declared.map(span => span.last)
   return periods.map(period => {
     const end = dayNumber(period.end)
     if (period.start !== null) return { first: dayNumber(period.start), last: end }
-    if (latestDeclaredEnd === null) return { first: end, last: end }
-    return latestDeclaredEnd < end ? { first: latestDeclaredEnd + 1, last: end } : null
+    if (declared.some(span => span.first <= end && end <= span.last)) return null
+    const earlier = declaredEnds.filter(declaredEnd => declaredEnd < end)
+    return earlier.length ? { first: Math.max(...earlier) + 1, last: end } : { first: end, last: end }
   })
 }
 
@@ -91,8 +97,11 @@ function projectRow(row: CoverageCalendarRowInput, months: readonly string[], to
   if (!rowIsValid(row)) return { ...base, expectationRecorded: false, cells: blankCells(months, 'unavailable') }
 
   const expectationRecorded = row.historyFrom !== undefined
-  const starts = row.periods.map(period => period.start ?? period.end)
-  const rangeStart = row.historyFrom ?? (starts.length ? starts.reduce((a, b) => (b < a ? b : a)) : undefined)
+  // End-only evidence has no start, so it opens the range only when no declared period exists, and then at its month's first day.
+  const earliest = (dates: string[]) => (dates.length ? dates.reduce((a, b) => (b < a ? b : a)) : undefined)
+  const earliestDeclaredStart = earliest(row.periods.flatMap(period => (period.start === null ? [] : [period.start])))
+  const earliestEndOnlyEnd = earliest(row.periods.filter(period => period.start === null).map(period => period.end))
+  const rangeStart = row.historyFrom ?? earliestDeclaredStart ?? (earliestEndOnlyEnd === undefined ? undefined : `${earliestEndOnlyEnd.slice(0, 7)}-01`)
   if (rangeStart === undefined) return { ...base, expectationRecorded, cells: blankCells(months, 'outside') }
 
   const rangeEnd = row.retiredOn !== undefined && row.retiredOn < today ? row.retiredOn : today

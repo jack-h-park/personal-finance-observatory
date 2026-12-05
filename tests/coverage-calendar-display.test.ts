@@ -79,6 +79,9 @@ test('cells carry accessible labels and missing or conflicting cells link to the
   for (const language of languages) {
     const html = dataOps(language)
     assert.ok((html.match(/aria-label="/g) ?? []).length >= 4 * 12 + 1)
+    // Squares are not tab stops; the only tabindex left is each table's scroll container.
+    assert.doesNotMatch(html, /<span role="img"[^>]*tabindex=/i, 'only the linked cells take focus')
+    assert.equal((html.match(/tabindex=/gi) ?? []).length, (html.match(/<table[\s>]/g) ?? []).length)
     const supplementary = anchorsTo(html, '#supplementary-coverage')
     assert.ok(supplementary.some(tag => (language === 'en' ? /Missing/ : /누락/).test(tag)))
     assert.ok(supplementary.some(tag => (language === 'en' ? /Conflicting receipts/ : /기간 충돌/).test(tag)))

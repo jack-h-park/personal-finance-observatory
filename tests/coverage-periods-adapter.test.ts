@@ -41,6 +41,7 @@ declared.run('Example Bank','Old savings','old.pdf','2024-01-01','2024-03-31','c
 declared.run('tossbank','Sample FX','fx-20250101-20250131.pdf','2025-01-01','2025-01-31','f'.repeat(64))
 const confirm=db.prepare('insert into source_coverage_confirmations values (?,?,?,?,?,?,?,?)')
 confirm.run('bank','Sample Securities','CMA','transactions','2025-04-30','cma-confirm.csv','d'.repeat(64),0)
+confirm.run('bank','tossbank','Sample FX (USD)','transactions','2025-02-28','fx-confirm.csv','9'.repeat(64),0)
 confirm.run('investment','Example Broker','Taxable','transactions','2025-04-30','x.csv','e'.repeat(64),0)
 db.close()
 
@@ -87,9 +88,10 @@ test('a multi-currency account is one row',async()=>{
  const toss=getCoveragePeriods().filter(r=>r.label.startsWith('tossbank'))
  assert.equal(toss.length,1)
  assert.equal(toss[0].label,'tossbank Sample FX')
- assert.equal(toss[0].periods.length,1)
+ assert.equal(toss[0].periods.length,2)
  assert.equal(toss[0].periods[0].basis,'declared')
  assert.equal(toss[0].periods[0].end,'2025-01-31')
+ assert.deepEqual(toss[0].periods[1],{start:null,end:'2025-02-28',basis:'confirmed',source:'fx-confirm.csv',sha256Prefix:'99999999'})
 })
 
 test('investment rows follow the receipt reader and drop retired accounts',async()=>{

@@ -52,7 +52,8 @@ function Cell({ cell, href, copy, language }: { cell: CoverageCell; href?: strin
     // A plain anchor: the target is a section anchor, often on the same page.
     return <a href={href} title={label} aria-label={`${label} · ${copy.openAction}`} className={clsx(squareClass(cell.status), 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40')} />
   }
-  return <span role="img" tabIndex={0} title={label} aria-label={label} className={clsx(squareClass(cell.status), 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40')} />
+  // Every other square is a labelled image, not a tab stop: only the cells that lead somewhere take focus.
+  return <span role="img" title={label} aria-label={label} className={clsx(squareClass(cell.status), 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40')} />
 }
 
 function runsText(row: CoverageCalendarRow, copy: Copy, language: Language) {

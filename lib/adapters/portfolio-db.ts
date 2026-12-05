@@ -5005,7 +5005,7 @@ export function getCoveragePeriods(): CoverageCalendarRowInput[] {
           .filter((row) => row.institution === institution && group(institution, row.account) === name)
           .map((row): CoveragePeriod => ({ start: row.period_start ?? null, end: row.period_end, basis: row.period_start == null ? 'confirmed' : 'declared', source: maskFileName(String(row.source ?? '')), sha256Prefix: prefix(row.sha256) })),
         ...bankConfirmations
-          .filter((row) => row.institution === institution && row.account === name)
+          .filter((row) => row.institution === institution && group(institution, row.account) === name)
           .map((row): CoveragePeriod => ({ start: null, end: row.through_date, basis: 'confirmed', source: maskFileName(String(row.source ?? '')), sha256Prefix: prefix(row.sha256) })),
       ]
       const entry = entries?.find((item) => item?.institution === institution && bankAccountName(item) === name)
