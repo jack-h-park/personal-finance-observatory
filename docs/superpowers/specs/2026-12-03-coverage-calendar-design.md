@@ -1,6 +1,6 @@
 # Source coverage calendar
 
-Status: design for review. Item 1 of the [Sure reference review](../../product/sure-reference-review-2026-12-03.md). Read-only; no new persisted file, write control, network access, classifier change or deployment is part of it.
+Status: implemented (source delivery); see ../../architecture/coverage-calendar.md. Item 1 of the [Sure reference review](../../product/sure-reference-review-2026-12-03.md). Read-only; no new persisted file, write control, network access, classifier change or deployment is part of it.
 
 ## Why
 
