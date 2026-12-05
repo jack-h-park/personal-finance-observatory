@@ -1,5 +1,6 @@
 import type { Command } from '@/lib/cli/common'
 import { fbarTableCommand } from '@/lib/cli/fbar-table'
+import { sourcesCalendarCommand } from '@/lib/cli/sources-calendar'
 import { sourcesStatusCommand } from '@/lib/cli/sources-status'
 import { taxCalendarCommand } from '@/lib/cli/tax-calendar'
 import { taxRealizedCommand } from '@/lib/cli/tax-realized'
@@ -11,5 +12,6 @@ export const commands: Record<string, Command> = {
   'tax:calendar': taxCalendarCommand,
   'tax:realized': taxRealizedCommand,
   'sources:status': sourcesStatusCommand,
+  'sources:calendar': sourcesCalendarCommand,
   'fbar:table': fbarTableCommand,
 }

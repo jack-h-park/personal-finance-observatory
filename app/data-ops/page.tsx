@@ -4,14 +4,18 @@ import { summarizeAccountCoverage } from '@/lib/application/account-coverage-sum
 import { InvestmentUpdateAction, coverageDetailLabel, type CoverageCopy } from '@/components/AccountUpdateAction'
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
+import { CoverageCalendarGrid, CoverageWindowChips } from '@/components/CoverageCalendar'
+import { buildCoverageCalendar, resolveCoverageWindow } from '@/lib/application/coverage-calendar'
 import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, TextLink, marketTone } from '@/components/ui'
 import {
   getAccountCoverage,
+  getCoveragePeriods,
   getDataOpsReview,
   getSupplementaryCoverage,
+  portfolioToday,
   type AccountCoverage,
   type DataOpsReview,
   type TickerlessSuggestion,
@@ -51,11 +55,13 @@ function coverageLagLabel(row: AccountCoverage, c: CoverageCopy): string {
   return days(row.lagDays)
 }
 
-export default async function DataOpsPage() {
+export default async function DataOpsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams
   const language = await getLanguage()
   const money = createMoneyFormatter(await getCurrencyPreferences())
   const copy = getPageCopy('dataOps', language)
   const updatesCopy = getPageCopy('accountUpdates', language)
+  const calendarCopy = getPageCopy('coverageCalendar', language)
   const glossary = getGlossary(language)
   const priorityLabels = getUiCopy(language).priority
   const incomeCategoryLabels = getUiCopy(language).incomeCategories
@@ -67,6 +73,8 @@ export default async function DataOpsPage() {
   const issueCount = priorityWork.issues.count
   const tiles = dataOpsQueueTiles(ops.actionQueue)
   const coverageCopy = copy.coverage
+  const months = resolveCoverageWindow(params.months)
+  const calendar = buildCoverageCalendar({ rows: getCoveragePeriods() }, { today: portfolioToday(), months })
 
   return (
     <>
@@ -79,6 +87,12 @@ export default async function DataOpsPage() {
       />
 
       <AccountCoverageSummary freshness={summarizeSupplementaryFreshness(supplementary.rows)} language={language} summary={summarizeAccountCoverage({ investmentRows: coverage.rows, supplementaryRows: supplementary.rows })} />
+
+      <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} className="mb-5"
+        action={<CoverageWindowChips months={months} language={language} hrefFor={(m) => `/data-ops?months=${m}#coverage-calendar`} />}>
+        <CoverageCalendarGrid calendar={calendar} language={language} groups={['investments', 'bankCma', 'crypto']}
+          actionHref={{ investments: '#account-coverage', bankCma: '#supplementary-coverage', crypto: '#account-coverage' }} />
+      </Card>
 
       <SpendingAccountPanel mode="review" language={language} />
 

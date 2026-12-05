@@ -55,6 +55,8 @@ Each tool is one CLI command, with `:` replaced by `_` in its name. The argument
 | | | `until` | string (date) | Last sale date, YYYY-MM-DD; defaults to today. |
 | | | `include-gold` | boolean | Add physical gold sales as collectibles. |
 | `sources_status` | Age of the last source push, newest file per folder and what the coverage reminder says is due. | none | | |
+| `sources_calendar` | Month-by-month statement coverage per account from parser-declared periods and reviewed confirmations. | `months` | string | Window length in months: 12, 24 or 36; defaults to 24. |
+| | | `group` | string | Restrict rows to one group: investments, bankCma or crypto. |
 | `fbar_table` | Each foreign account's maximum value in a calendar year with how it was found. | `year` | string | Four-digit calendar year; defaults to the last complete year. |
 | | | `csv` | boolean | Also return the table as a CSV string in the csv field. |
 

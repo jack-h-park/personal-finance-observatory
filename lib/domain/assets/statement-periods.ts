@@ -1,6 +1,10 @@
 export type StatementPeriodReceipt = { source: string; sha256: string; page: 1; start: string; end: string }
-export type StatementPeriodEvidence = { state: 'declared' | 'conflicting' | 'unconfirmed'; periodEnd: string | null; sources: StatementPeriodReceipt[] }
-const unknown = (): StatementPeriodEvidence => ({ state: 'unconfirmed', periodEnd: null, sources: [] })
+export type StatementPeriodEvidence = {
+  state: 'declared' | 'conflicting' | 'unconfirmed'; periodEnd: string | null; sources: StatementPeriodReceipt[]
+  /** Source names whose receipts disagree, sorted. When the extractor marked the entry conflicting and no pair disagrees, every source name in the entry. Empty otherwise. */
+  disputedSources: string[]
+}
+const unknown = (): StatementPeriodEvidence => ({ state: 'unconfirmed', periodEnd: null, sources: [], disputedSources: [] })
 const object = (value: unknown): value is Record<string, any> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
 function date(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value
@@ -29,5 +33,6 @@ export function readStatementPeriodEvidence(value: unknown, account: string): St
   const stableSources = sources.filter(source => !disputed.has(source.source))
   stableSources.sort((a, b) => a.end < b.end ? -1 : a.end > b.end ? 1 : a.source < b.source ? -1 : a.source > b.source ? 1 : 0)
   const state = conflict ? 'conflicting' : entry.state === 'declared' && stableSources.length ? 'declared' : 'unconfirmed'
-  return { state, periodEnd: state === 'declared' ? stableSources.at(-1)!.end : null, sources: stableSources }
+  const disputedSources = disputed.size ? [...disputed].sort() : entry.state === 'conflicting' ? sources.map(source => source.source).sort() : []
+  return { state, periodEnd: state === 'declared' ? stableSources.at(-1)!.end : null, sources: stableSources, disputedSources }
 }

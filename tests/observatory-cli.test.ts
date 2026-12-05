@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
+import Database from 'better-sqlite3'
+import { todayLosAngeles } from '../lib/cli/common'
 import { AS_OF, buildCliFixture, CASH, FX, runCli, TAXABLE, type Fixture } from './cli-fixture'
 
 // The read-only CLIs end to end, against a scratch database of synthetic lots
@@ -38,6 +40,7 @@ test('every command is read-only: the database and the policy are byte-for-byte 
   ok(f, ['tax:calendar', '--as-of', AS_OF])
   ok(f, ['tax:realized', '--since', '2026-01-01'])
   ok(f, ['sources:status'])
+  ok(f, ['sources:calendar'])
   assert.equal(sha(f.dbPath), before.db)
   assert.equal(statSync(f.dbPath).mtimeMs, before.dbMtime)
   assert.equal(sha(f.policyPath), before.policy)
@@ -48,7 +51,7 @@ test('a held refresh lock exits 3 with the refresh-in-progress envelope; a stale
   const f = buildCliFixture()
   mkdirSync(f.lockPath)
   writeFileSync(path.join(f.lockPath, 'pid'), `${process.pid}\n`)
-  for (const args of [['tax:scenario', '--scenario', 'sell-all', '--json'], ['tax:calendar'], ['tax:realized', '--since', '2026-01-01', '--json'], ['sources:status', '--json']]) {
+  for (const args of [['tax:scenario', '--scenario', 'sell-all', '--json'], ['tax:calendar'], ['tax:realized', '--since', '2026-01-01', '--json'], ['sources:status', '--json'], ['sources:calendar', '--json']]) {
     const result = runCli(f, args)
     assert.equal(result.code, 3, args.join(' '))
     assert.deepEqual(JSON.parse(result.stdout), { ok: false, error: 'refresh-in-progress', schemaVersion: 1 })
@@ -68,6 +71,8 @@ test('usage errors exit 2; a missing database exits 1 with the error envelope', 
     ['tax:scenario', '--scenario', 'sell-all', '--as-of', '2026-02-30', '--json'],
     ['tax:scenario', '--scenario', 'sell-all', '--sel-date', '2026-12-01', '--json'],
     ['tax:realized', '--json'],
+    ['sources:calendar', '--months', '18', '--json'],
+    ['sources:calendar', '--group', 'pension', '--json'],
   ]) {
     const result = runCli(fixture, args)
     assert.equal(result.code, 2, `${args.join(' ')}: ${result.stdout}${result.stderr}`)
@@ -252,6 +257,74 @@ test('sources:status: last push, newest file per folder with account digits mask
   assert.equal(json.due[0].kind, 'account')
   assert.deepEqual(json.due[0].accounts, [TAXABLE])
   assert.equal(json.due[0].status, 'action_needed')
+})
+
+/** The first and last day of the month `offset` months from today's month (America/Los_Angeles), as YYYY-MM-DD. */
+function monthDay(offset: number, last: boolean) {
+  const [year, month] = todayLosAngeles().split('-').map(Number)
+  const date = last ? new Date(Date.UTC(year, month + offset, 0)) : new Date(Date.UTC(year, month - 1 + offset, 1))
+  return date.toISOString().slice(0, 10)
+}
+const firstOfMonth = (offset: number) => monthDay(offset, false)
+const lastOfMonth = (offset: number) => monthDay(offset, true)
+
+test('sources:calendar: window, group filter, bank rows from declared and end-only periods', () => {
+  const f = buildCliFixture()
+  const db = new Database(f.dbPath)
+  const insert = db.prepare('insert into bank_statement_coverage (institution, account, source, period_start, period_end, sha256) values (?, ?, ?, ?, ?, ?)')
+  insert.run('Example Bank', 'Checking', 'checking-4321-a.pdf', firstOfMonth(-5), lastOfMonth(-3), 'a'.repeat(64))
+  insert.run('Example Bank', 'Checking', 'ledger.pdf', null, lastOfMonth(-1), 'b'.repeat(64))
+  db.close()
+  const krDir = path.join(f.dir, 'kr-metadata')
+  mkdirSync(krDir, { recursive: true })
+  writeFileSync(
+    path.join(krDir, 'as-of.json'),
+    JSON.stringify({
+      statementPeriods: {
+        schemaVersion: 1,
+        accounts: {
+          'Example Securities': { state: 'declared', sources: [{ source: 'securities-statement.pdf', sha256: 'c'.repeat(64), page: 1, start: firstOfMonth(-2), end: lastOfMonth(-1) }] },
+        },
+      },
+    })
+  )
+  const g: Fixture = { ...f, env: { ...f.env, STOCK_KR_STATEMENTS_DIR: krDir } }
+
+  const json = ok(g, ['sources:calendar'])
+  assert.equal(json.inputs.months, 24)
+  assert.equal(json.inputs.group, null)
+  assert.match(json.inputs.today, /^\d{4}-\d{2}-\d{2}$/)
+  assert.equal(json.calendar.months.length, 24)
+  assert.equal(json.calendar.months.at(-1), json.inputs.today.slice(0, 7))
+
+  const bank = json.calendar.rows.find((r: any) => r.label === 'Example Bank Checking')
+  assert.ok(bank, 'the bank row is present')
+  assert.equal(bank.group, 'bankCma')
+  const cell = (offset: number) => bank.cells.find((c: any) => c.month === firstOfMonth(offset).slice(0, 7))
+  for (const offset of [-5, -4, -3, -2, -1]) assert.equal(cell(offset).status, 'covered', `month ${offset}`)
+  assert.equal(cell(0).status, 'missing')
+  assert.ok(
+    cell(-1).sources.some((s: any) => JSON.stringify(s) === JSON.stringify({ start: null, end: lastOfMonth(-1), basis: 'confirmed', source: 'ledger.pdf', sha256Prefix: 'bbbbbbbb' })),
+    JSON.stringify(cell(-1).sources)
+  )
+  const securities = json.calendar.rows.find((r: any) => r.label === 'Example Securities')
+  assert.ok(securities, 'the investments row is present')
+  assert.equal(securities.group, 'investments')
+  // Only the calendar: provenance.policySha256 is a full hash by design, and the temp dir path is random.
+  const text = JSON.stringify(json.calendar)
+  assert.doesNotMatch(text, /[0-9a-f]{64}/)
+  assert.ok(!text.includes('4321'), 'account digits in a filename never leave the app')
+
+  const narrowed = ok(g, ['sources:calendar', '--months', '12', '--group', 'bankCma'])
+  assert.equal(narrowed.calendar.months.length, 12)
+  assert.equal(narrowed.inputs.group, 'bankCma')
+  assert.ok(narrowed.calendar.rows.length > 0)
+  assert.ok(narrowed.calendar.rows.every((r: any) => r.group === 'bankCma'))
+
+  const plain = runCli(g, ['sources:calendar'])
+  assert.equal(plain.code, 0, plain.stderr)
+  assert.match(plain.stdout, /^sources:calendar — 24 months/)
+  assert.match(plain.stdout, /not tax advice/)
 })
 
 test('the FX table is what the fixture says it is', () => {
