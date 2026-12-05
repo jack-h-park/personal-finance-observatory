@@ -623,3 +623,10 @@ The operating acceptance test is a normal Studio tick with a matching pair,
 a repeat drop and an overlapping export, plus recovery when a companion arrives
 on a later tick. Check current file and review receipts and the live spending
 view after publication.
+
+US card sources can opt in to `autoCardPolicy` with a start date (`from`) and
+an account-specific `merchants` list of exact, independently reviewed
+descriptions. The runner proposes purchases only for unique posted debits
+with no same-amount ledger observation on the card within three days.
+Existing exact approvals may carry forward. Unapproved merchants, repeated
+postings, credits, and bank transfers continue through manual review.
