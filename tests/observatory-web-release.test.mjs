@@ -33,9 +33,11 @@ function fixture(t, { held = false } = {}) {
   stub('id', 'if [ "$1" = -un ]; then echo runtime; else echo 502; fi')
   stub('plutil', 'case "$2" in UserName) echo runtime;; WorkingDirectory) echo "$APP";; EnvironmentVariables.PATH) echo "$PATH";; KeepAlive.SuccessfulExit) echo false;; *) exit 1;; esac')
   stub('launchctl', `[[ "$*" = "print system/${label}" ]] && printf '  pid = 100\\n'`)
-  stub('lsof', 'cat "$FIXTURE/pid"')
+  stub('lsof', 'if [ "${NO_BIND:-0}" = 1 ] && [ "$(cat "$FIXTURE/serving")" = new-build ]; then exit 1; fi; cat "$FIXTURE/pid"')
+  stub('sleep', 'exit 0')
+  stub('tar', 'if [ "${DROP_CANDIDATE:-0}" = 1 ]; then cat >/dev/null; rmdir "$4"; else exec /usr/bin/tar "$@"; fi')
   stub('ps', 'case "$*" in *user=*) echo runtime;; *ppid=*) echo 100;; *) exit 1;; esac')
-  stub('kill', 'test "$1" = -KILL; test "$2" = "$(cat "$FIXTURE/pid")"; echo "$(($2 + 1))" > "$FIXTURE/pid"; cat "$APP/.next/BUILD_ID" > "$FIXTURE/serving"')
+  stub('kill', 'test "$1" = -KILL; if [ "$2" != "$(cat "$FIXTURE/pid")" ]; then test "$2" = 100 && test "${NO_BIND:-0}" = 1; fi; echo "$(($2 + 1))" > "$FIXTURE/pid"; cat "$APP/.next/BUILD_ID" > "$FIXTURE/serving"')
   stub('pnpm', `case "$1" in
     install) test "$2" = --frozen-lockfile; mkdir -p node_modules; echo candidate > node_modules/revision ;;
     exec) test "$2" = node ;;
@@ -161,5 +163,27 @@ test('main CI cannot clear the Section 1291 operating hold', t => {
   assert.notEqual(release.status, 0)
   assert.match(release.stderr, /Section 1291 profile held from operation/)
   assert.equal(f.git('rev-parse', 'HEAD'), f.previous)
+  assert.equal(f.listener(), 'old-build')
+})
+
+
+test('startup failure without a bound port restarts the web job on the prior build', t => {
+  const f = fixture(t)
+  const release = f.deploy({ NO_BIND: '1' })
+  assert.notEqual(release.status, 0)
+  assert.match(release.stderr, /Restored.*old-build/)
+  assert.equal(f.git('rev-parse', 'HEAD'), f.previous)
+  assert.equal(f.listener(), 'old-build')
+})
+
+
+test('a missing staging directory cannot install or build in the serving checkout', t => {
+  const f = fixture(t)
+  const release = f.deploy({ DROP_CANDIDATE: '1' })
+  assert.notEqual(release.status, 0)
+  assert.match(release.stderr, /Candidate build failed/)
+  assert.equal(f.git('rev-parse', 'HEAD'), f.previous)
+  assert.equal(f.build(), 'old-build')
+  assert.equal(f.dependencies(), 'old')
   assert.equal(f.listener(), 'old-build')
 })

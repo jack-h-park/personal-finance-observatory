@@ -28,14 +28,28 @@ serves_build() {
     cmp -s "$receipt/served-manifest.js" ".next/static/$build/_buildManifest.js"
 }
 
+web_supervisor() {
+  local pid
+  pid=$(launchctl print "$system_target" | awk '/^[[:blank:]]+pid = / && !seen++ { print $3 }') || return 1
+  [[ "$pid" =~ ^[0-9]+$ ]] &&
+    [ "$(ps -p "$pid" -o user= | tr -d ' ')" = runtime ] || return 1
+  printf '%s\n' "$pid"
+}
+
 listener() {
   local pid supervisor
   pid=$(lsof -nP -tiTCP@127.0.0.1:3101 -sTCP:LISTEN 2>/dev/null) || return 1
   [[ "$pid" =~ ^[0-9]+$ ]] || return 1
-  supervisor=$(launchctl print "$system_target" | awk '/^[[:blank:]]+pid = / && !seen++ { print $3 }') || return 1
+  supervisor=$(web_supervisor) || return 1
   [ "$(ps -p "$pid" -o user= | tr -d ' ')" = runtime ] &&
     [ "$(ps -p "$pid" -o ppid= | tr -d ' ')" = "$supervisor" ] || return 1
   printf '%s\n' "$pid"
+}
+
+restart_target() {
+  # A failed startup may leave pnpm running before Next binds. In that case
+  # restart the verified runtime LaunchDaemon process itself.
+  listener || web_supervisor
 }
 
 wait_for_build() {
@@ -93,8 +107,8 @@ restore_previous() {
     fi
   done
   git checkout --no-overwrite-ignore --detach "$previous_commit" || return 1
-  if [ "$restart_requested" = yes ] && pid=$(listener); then
-    env kill -KILL "$pid" || return 1
+  if [ "$restart_requested" = yes ] || [ "$(listener || true)" != "$previous_pid" ]; then
+    if pid=$(restart_target); then env kill -KILL "$pid" || return 1; fi
   fi
   verify_serving "$previous_build"
 }
@@ -135,7 +149,11 @@ export PATH="$(plutil -extract EnvironmentVariables.PATH raw -o - "$plist")"
 [ -z "$(git status --porcelain)" ] || fail 'The serving checkout must be clean.'
 previous_commit=$(git rev-parse HEAD)
 previous_build=$(cat .next/BUILD_ID)
-previous_pid=$(listener) || fail 'No loopback listener owned by the registered web LaunchDaemon.'
+if [ "$action" = deploy ]; then
+  previous_pid=$(listener) || fail 'No loopback listener owned by the registered web LaunchDaemon.'
+else
+  previous_pid=$(restart_target) || fail 'No running process owned by the registered web LaunchDaemon.'
+fi
 
 releases="$(git rev-parse --absolute-git-dir)/observatory-web-releases"
 mkdir -p "$releases"
@@ -175,7 +193,7 @@ if [ "$action" = deploy ]; then
   mkdir "$incoming"
   git archive "$target_commit" | tar -xf - -C "$incoming"
   (
-    cd "$incoming"
+    cd "$incoming" || exit 1
     env -i HOME="$HOME" PATH="$PATH" CI=1 NEXT_TELEMETRY_DISABLED=1 \
       FINANCE_MODE=sample STOCK_ALLOW_NO_ACCOUNT_MAP=1 /bin/bash -ec '
         pnpm install --frozen-lockfile
@@ -183,7 +201,7 @@ if [ "$action" = deploy ]; then
         pnpm seed:sample
         pnpm build
       '
-  ) > "$receipt/build.log" 2>&1 || fail "Candidate build failed. See $receipt/build.log."
+  ) </dev/null > "$receipt/build.log" 2>&1 || fail "Candidate build failed. See $receipt/build.log."
   # pnpm includes absolute paths in its bin shims. Keep its installation where
   # it was built, and make the web checkout point there for this release.
   mkdir "$receipt/staged"
@@ -208,7 +226,7 @@ done
 test "$(git rev-parse HEAD)" = "$previous_commit"
 test -z "$(git status --porcelain)"
 test "$(cat .next/BUILD_ID)" = "$previous_build"
-test "$(listener)" = "$previous_pid"
+test "$(restart_target)" = "$previous_pid"
 printf '%s\n' "$previous_commit" > "$receipt/previous-commit"
 printf '%s\n' "$previous_build" > "$receipt/previous-build"
 printf '%s\n' "$target_commit" > "$receipt/active-commit"
@@ -228,7 +246,7 @@ for part in "${bundle_parts[@]}"; do
   mv "$part" "$receipt/previous/$part"
   mv "$incoming/$part" "$part"
 done
-test "$(listener)" = "$previous_pid"
+test "$(restart_target)" = "$previous_pid"
 # A nonzero exit lets the existing KeepAlive policy restart just this web job.
 restart_requested=yes
 env kill -KILL "$previous_pid"

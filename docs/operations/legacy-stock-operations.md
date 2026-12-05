@@ -375,8 +375,8 @@ owner HTTPS. A successful recovery still returns a release failure. A
 To roll back an accepted release, pass the receipt printed by the currently
 serving release. The command restores its prior source and bundle and verifies
 the same HTTPS checks on the restored build. The current release can have
-failing HTTPS checks. The command still needs the registered runtime-owned
-loopback process so it can restart that service safely.
+failing HTTPS checks. The command verifies the runtime-owned LaunchDaemon
+process before restarting it, even when the web listener has not bound.
 
 ```bash
 make rollback-web RECEIPT="$release_receipt"
