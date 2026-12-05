@@ -6,6 +6,7 @@ import {
   CAVEAT_SEVERITY,
   CHANGE_SEVERITY,
   CHECK_RESULT_SEVERITY,
+  COVERAGE_CALENDAR_TONE,
   COVERAGE_SEVERITY,
   DRIFT_BAND_SEVERITY,
   EVIDENCE_LINK_SEVERITY,
@@ -313,5 +314,11 @@ test('the tone class tables give the classes the replaced class-string ternaries
     paused: 'bg-warning',
     refreshing: 'bg-info motion-safe:animate-pulse',
     live: 'bg-success/70',
+  })
+})
+
+test('coverage calendar statuses map to the spec tones', () => {
+  assert.deepEqual(COVERAGE_CALENDAR_TONE, {
+    covered: 'success', partial: 'warning', missing: 'danger', conflicting: 'danger', outside: 'neutral', unavailable: 'neutral',
   })
 })

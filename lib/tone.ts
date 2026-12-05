@@ -10,6 +10,7 @@
  * functions (two of them byte-identical), and six local `Record<_, Tone>`
  * maps. They are collected here so a status can only mean one colour.
  */
+import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
 import type { ProposalStatus } from '@/lib/rebalance/proposal-store'
 import type { SavedInstructionStatus } from '@/lib/tax-plan-store'
 
@@ -222,6 +223,16 @@ export const SUPPLEMENTARY_FRESHNESS_TONE: Record<'current' | 'due_soon' | 'acti
   action_needed: 'warning',
   missing: 'warning',
   unconfirmed: 'warning',
+}
+
+/** A coverage calendar month. Outside and unavailable are muted: nothing is owed and nothing is known. */
+export const COVERAGE_CALENDAR_TONE: Record<CoverageMonthStatus, Tone> = {
+  covered: 'success',
+  partial: 'warning',
+  missing: 'danger',
+  conflicting: 'danger',
+  outside: 'neutral',
+  unavailable: 'neutral',
 }
 
 /**
