@@ -158,3 +158,12 @@ test('the data-ops page mounts the calendar between the summary and the spending
   assert.ok(source.indexOf('<AccountCoverageSummary') < source.indexOf('id="coverage-calendar"') && source.indexOf('id="coverage-calendar"') < source.indexOf('<SpendingAccountPanel'))
   assert.match(source, /months=\$\{m\}#coverage-calendar/)
 })
+
+test('the accounts page mounts the bank grid below the banks table with a link to the full calendar', () => {
+  const source = readFileSync(join(process.cwd(), 'app/accounts/page.tsx'), 'utf8')
+  assert.ok(source.includes('id="bank-coverage-calendar"'))
+  assert.ok(source.includes("groups={['bankCma']}"))
+  assert.ok(source.includes('fullCalendarHref="/data-ops#coverage-calendar"'))
+  assert.ok(source.includes('DEFAULT_COVERAGE_WINDOW'))
+  assert.ok(source.indexOf('banksTitle') < source.indexOf('id="bank-coverage-calendar"') && source.indexOf('id="bank-coverage-calendar"') < source.indexOf('id="accounts-holdings"'))
+})

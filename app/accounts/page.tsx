@@ -2,6 +2,8 @@ import { AccountInventoryReview } from '@/components/AccountInventoryReview'
 import { getAccountInventoryReview } from '@/lib/adapters/account-inventory'
 import { AccountTimeline, TimelineLegend, TimelineScale, timelineAxis } from '@/components/AccountTimeline'
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
+import { CoverageCalendarGrid } from '@/components/CoverageCalendar'
+import { DEFAULT_COVERAGE_WINDOW, buildCoverageCalendar } from '@/lib/application/coverage-calendar'
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
@@ -9,7 +11,7 @@ import { Badge, Card, EmptyState, MetricField, TextLink, marketTone } from '@/co
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { CardRow } from '@/components/layout'
-import { getAccountAllocation, getAccountDataRanges, getMeta, getSupplementaryCoverage, getBrokerageAccountHints } from '@/lib/adapters/portfolio-db'
+import { getAccountAllocation, getAccountDataRanges, getCoveragePeriods, getMeta, getSupplementaryCoverage, getBrokerageAccountHints, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { maskAccountLabel } from '@/lib/account-label'
 import { summarizeAccountRanges, type AccountDataRange, type DateRange } from '@/lib/account-ranges'
 import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
@@ -24,11 +26,14 @@ export const generateMetadata = routeMetadata('/accounts')
 export default async function AccountsPage() {
   const language = await getLanguage()
   const copy = getPageCopy('accounts', language)
+  const calendarCopy = getPageCopy('coverageCalendar', language)
   const meta = getMeta()
   const inventoryReview = getAccountInventoryReview()
   const accounts = getAccountDataRanges()
   const hints = getBrokerageAccountHints()
   const supplementary = getSupplementaryCoverage()
+  const bankLabels = new Set(supplementary.rows.filter(row => row.kind === 'deposit' || row.kind === 'cma').map(row => row.label))
+  const calendar = buildCoverageCalendar({ rows: getCoveragePeriods().filter(row => row.group === 'bankCma' && bankLabels.has(row.label)) }, { today: portfolioToday(), months: DEFAULT_COVERAGE_WINDOW })
   const holdingsByAccount = getAccountAllocation()
   const money = createMoneyFormatter(await getCurrencyPreferences())
   const bankAccounts = accounts.filter(account => account.assetType === 'cash')
@@ -163,6 +168,10 @@ export default async function AccountsPage() {
       </Card>
       <Card className="mt-5" title={copy.banksTitle} info={copy.banksInfo} action={<TextLink href="/data-ops#supplementary-coverage">{copy.nextDownloads}</TextLink>}>
         <SupplementaryCoverageTable language={language} accounts={bankAccounts} rows={supplementary.rows.filter(row => row.kind === 'deposit' || row.kind === 'cma')} />
+      </Card>
+      <Card className="mt-5" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
+        <CoverageCalendarGrid calendar={calendar} language={language} groups={['bankCma']}
+          actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops#coverage-calendar" />
       </Card>
       <Card className="mt-5" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
         {holdingsByAccount.length === 0 ? (
