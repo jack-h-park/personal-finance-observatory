@@ -91,6 +91,10 @@ test('prototype keys in a flags object are unknown options, not a way around the
   const ctor = executeCommand(commands['tax:realized'], { since: '2026-01-01', constructor: 'x' })
   assert.equal(ctor.code, 2)
   assert.equal(ctor.envelope.error, 'unknown option: --constructor')
+
+  const argvCtor = executeCommand(commands['tax:realized'], ['--since', '2026-01-01', '--constructor', 'x'])
+  assert.equal(argvCtor.code, 2)
+  assert.equal(argvCtor.envelope.error, 'unknown option: --constructor')
 })
 
 test('runCli turns a throw while printing a success into exit 1, not an escaped exception', async () => {

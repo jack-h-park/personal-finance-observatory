@@ -24,6 +24,8 @@ Claude Desktop, as a stdio bridge in `claude_desktop_config.json`:
 {"mcpServers": {"observatory": {"command": "npx", "args": ["-y", "mcp-remote", "https://<finance host>/mcp", "--header", "Authorization: Bearer <token>"]}}}
 ```
 
+The bridge process receives the token and forwards it on every request, so it runs only on an approved device.
+
 The server contract is only the URL and the `Authorization` header. Any bridge that forwards both works; which bridge to use is the client's choice.
 
 A manual `initialize` request:
@@ -56,7 +58,7 @@ Each tool is one CLI command, with `:` replaced by `_` in its name. The argument
 | `fbar_table` | Each foreign account's maximum value in a calendar year with how it was found. | `year` | string | Four-digit calendar year; defaults to the last complete year. |
 | | | `csv` | boolean | Also return the table as a CSV string in the csv field. |
 
-`tax_scenario` has no `prices` argument over MCP: the CLI's `--prices` reads a local file, so the tool always prices from the stored snapshot. The schemas set `additionalProperties: false`; an unknown argument is a usage error. Omitting `arguments` runs the tool as `{}`; `arguments: null` or an array is a usage error, `arguments must be an object`.
+`tax_scenario` has no `prices` argument over MCP: the CLI's `--prices` reads a local file, so the tool always prices from the stored snapshot. The schemas set `additionalProperties: false`; an unknown argument is a usage error. Omitted or `null` arguments run the tool as an empty object, `{}`; an array or any other non-object is a usage error, `arguments must be an object`.
 
 ## Result contract
 
@@ -76,7 +78,7 @@ HTTP behavior of the route (`app/mcp/route.ts`):
 - `404`, empty body, on every method including `GET`, when `FINANCE_MCP_TOKEN` is unset or shorter than 32 characters.
 - `401` with `WWW-Authenticate: Bearer` when the bearer token is missing or wrong.
 - `405` with `Allow: POST` for `GET`, `PUT`, `DELETE` and `PATCH` when the token is configured.
-- `202`, empty body, for a JSON-RPC notification (no `id`); nothing runs.
+- `202`, empty body, for a JSON-RPC notification (no `id`, or `id: null`); nothing runs.
 - JSON-RPC errors: `-32700` (parse error) and `-32600` (invalid request) are HTTP `400`; `-32601` (method not found) and `-32602` (invalid params, unknown tool) are HTTP `200`.
 
 ## Compatibility

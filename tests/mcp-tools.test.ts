@@ -83,6 +83,13 @@ test('callTool rejects a cliOnly flag and malformed arguments before anything ru
 
   const notObject = callTool(commands['sources:status'], [])
   assert.equal(JSON.parse(notObject.result.content[0].text).error, 'arguments must be an object')
+  assert.equal(JSON.parse(callTool(commands['sources:status'], 'x').result.content[0].text).error, 'arguments must be an object')
+
+  // null runs exactly like omitted arguments; this file has no database, so
+  // both stop at the same envelope, which is not the object-shape error.
+  const nullArgs = callTool(commands['tax:realized'], null)
+  assert.deepEqual(nullArgs, callTool(commands['tax:realized'], {}))
+  assert.notEqual(JSON.parse(nullArgs.result.content[0].text).error, 'arguments must be an object')
 
   const wrongType = callTool(commands['fbar:table'], { year: 2026 })
   assert.equal(JSON.parse(wrongType.result.content[0].text).error, '--year must be a string')

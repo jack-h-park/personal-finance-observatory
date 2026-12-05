@@ -62,7 +62,7 @@ export function parseFlags(argv: string[], spec: FlagSpec): ParsedFlags {
     if (!arg.startsWith('--')) throw new UsageError(`unexpected argument: ${arg}`)
     const eq = arg.indexOf('=')
     const name = arg.slice(2, eq >= 0 ? eq : undefined)
-    const kind = spec[name]
+    const kind = Object.hasOwn(spec, name) ? spec[name] : undefined
     if (!kind) throw new UsageError(`unknown option: --${name}`)
     if (kind === 'boolean') {
       if (eq >= 0) throw new UsageError(`--${name} takes no value`)

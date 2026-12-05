@@ -66,7 +66,7 @@ function usageFailure(message: string): Execution {
 }
 
 function execute(command: Command, args: unknown): Execution {
-  const input = args === undefined ? {} : args
+  const input = args === undefined || args === null ? {} : args
   if (!isPlainObject(input)) return usageFailure('arguments must be an object')
   let flags: ParsedFlags
   try {

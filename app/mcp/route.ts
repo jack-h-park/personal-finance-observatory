@@ -92,9 +92,15 @@ function handleToolCall(id: RpcId, params: unknown) {
     logCall(name, start, 'unknown-tool')
     return rpcError(id, -32602, `unknown tool: ${name}`)
   }
-  const { code, result } = callTool(command, params.arguments)
-  logCall(name, start, code === EXIT.ok ? null : errorWord(code))
-  return rpcResult(id, result)
+  let outcome: ReturnType<typeof callTool>
+  try {
+    outcome = callTool(command, params.arguments)
+  } catch (error) {
+    logCall(name, start, 'internal')
+    throw error
+  }
+  logCall(name, start, outcome.code === EXIT.ok ? null : errorWord(outcome.code))
+  return rpcResult(id, outcome.result)
 }
 
 function dispatch(id: RpcId, method: string, params: unknown) {
@@ -132,7 +138,14 @@ export async function POST(request: Request): Promise<Response> {
   }
   if (body.id === undefined || body.id === null) return empty(202)
 
-  return json(200, dispatch(body.id as RpcId, body.method, body.params))
+  const id = body.id as RpcId
+  // A command result that cannot be serialized (inside callTool or here) is a
+  // JSON-RPC internal error with no detail, never an escaped 500.
+  try {
+    return json(200, dispatch(id, body.method, body.params))
+  } catch {
+    return json(200, rpcError(id, -32603, 'internal error'))
+  }
 }
 
 export async function GET(): Promise<Response> {
@@ -140,4 +153,4 @@ export async function GET(): Promise<Response> {
   return empty(405, { Allow: 'POST' })
 }
 
-export { GET as PUT, GET as DELETE, GET as PATCH }
+export { GET as PUT, GET as DELETE, GET as PATCH, GET as OPTIONS }
