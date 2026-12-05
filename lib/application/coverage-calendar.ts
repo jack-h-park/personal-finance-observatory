@@ -32,6 +32,20 @@ export type CoverageCalendarRow = {
 }
 export type CoverageCalendar = { months: string[]; rows: CoverageCalendarRow[] }
 
+/**
+ * Korean statement accounts the account coverage table leaves to the supplementary
+ * table (IRP, pension savings, gold), matched on the statement account name.
+ * `getAccountCoverage` filters with this, so the two stay in step.
+ */
+export const SUPPLEMENTARY_KR_ACCOUNT = /IRP|연금|금현물/
+
+/** The Data Ops section that lists a calendar row's freshness and next action. */
+export function coverageDetailAnchor(row: Pick<CoverageCalendarRow, 'group' | 'label'>): '#account-coverage' | '#supplementary-coverage' {
+  if (row.group === 'bankCma') return '#supplementary-coverage'
+  if (row.group === 'investments' && SUPPLEMENTARY_KR_ACCOUNT.test(row.label)) return '#supplementary-coverage'
+  return '#account-coverage'
+}
+
 /** Runs of consecutive `covered` months as `{ start, end }` in `YYYY-MM` (a single month has `start === end`); `partial` months break a run. Formatting per language is the component's job. */
 export type CoveredRun = { start: string; end: string }
 
