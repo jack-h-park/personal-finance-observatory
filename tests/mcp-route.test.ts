@@ -110,6 +110,38 @@ const MINIMAL: Record<string, Record<string, unknown>> = {
   fbar_table: { year: '2025' },
 }
 
+/**
+ * Every string in a tool result that still carries a run of five or more
+ * digits once dates, compact dates, hash prefixes and years are blanked out.
+ * Keys ending in Path or Sha256 are exempt whole; numbers, booleans and null
+ * are never reported. Array elements carry the array's property name as key.
+ * A `csv` string is checked cell by cell because it carries the same rows the
+ * JSON returns, and its numeric cells are the numbers the JSON form exempts.
+ */
+function digitRunOffenders(value: unknown, key?: string): string[] {
+  if (typeof value === 'string' && key === 'csv') {
+    return value
+      .split(/\r?\n/)
+      .flatMap((line) => line.split(','))
+      .filter((cell) => !/^-?\d+(\.\d+)?$/.test(cell))
+      .flatMap((cell) => digitRunOffenders(cell, 'csv-cell').map(() => `csv: ${cell}`))
+  }
+  if (typeof value === 'string') {
+    if (/(Path|Sha256)$/.test(key ?? '')) return []
+    const remaining = value
+      .replace(/\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?/g, '')
+      .replace(/\b(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b/g, '')
+      .replace(/\b(?=[0-9a-f]*[a-f])[0-9a-f]{8}\b/g, '')
+      .replace(/\b(19|20)\d{2}\b/g, '')
+    return /\d{5,}/.test(remaining) ? [`${key}: ${value}`] : []
+  }
+  if (Array.isArray(value)) return value.flatMap((item) => digitRunOffenders(item, key))
+  if (value !== null && typeof value === 'object') {
+    return Object.entries(value).flatMap(([k, v]) => digitRunOffenders(v, k))
+  }
+  return []
+}
+
 test('without a configured token every method answers 404 with an empty body', async () => {
   const { GET, POST } = await routeModule
   delete process.env.FINANCE_MCP_TOKEN
@@ -349,6 +381,33 @@ test('one log line per call names the tool and never an argument value', async (
     assert.equal(lines.length, 1)
     assert.ok(lines[0].endsWith('error=refresh-in-progress'))
   })
+})
+
+test('no string value in any tool result carries a digit run of five or more', async () => {
+  assert.deepEqual(digitRunOffenders({ a: 'x-12345' }), ['a: x-12345'])
+  assert.deepEqual(digitRunOffenders({ a: '20260610' }), [])
+  assert.deepEqual(digitRunOffenders({ a: '2026-06-15T10:00:00.000Z' }), [])
+  assert.deepEqual(digitRunOffenders({ a: 'deadbeef' }), [])
+  assert.deepEqual(digitRunOffenders({ dbPath: '/tmp/1234567' }), [])
+  assert.deepEqual(digitRunOffenders({ a: '12345678' }), ['a: 12345678'])
+  assert.deepEqual(digitRunOffenders({ a: 'example-checking-****-20260501-20260531.pdf' }), [])
+  assert.deepEqual(digitRunOffenders({ csv: 'account,max_krw\nexample,1234567' }), [])
+  assert.deepEqual(digitRunOffenders({ csv: 'account,max_krw\nacct-1234567,1' }), ['csv: acct-1234567'])
+  assert.deepEqual(digitRunOffenders({ note: 'example,1234567' }), ['note: example,1234567'])
+
+  const calls: [tool: string, args: Record<string, unknown>][] = [
+    ...PARITY.map(([tool, args]): [string, Record<string, unknown>] => [tool, args]),
+    ...['lt-now', 'wait-lt', 'harvest', 'filing-compare'].map((scenario): [string, Record<string, unknown>] => [
+      'tax_scenario',
+      { scenario, 'as-of': AS_OF },
+    ]),
+  ]
+  for (const [name, args] of calls) {
+    const label = `${name} ${JSON.stringify(args)}`
+    const { result, parsed } = await callTool(name, args)
+    assert.equal(result.isError, false, label)
+    assert.deepEqual(digitRunOffenders(parsed), [], label)
+  }
 })
 
 test('the database and the policy are byte-for-byte unchanged after the whole run', () => {
