@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -146,4 +148,13 @@ test('empty calendar renders the empty state and no table', () => {
     assert.ok(html.includes(language === 'en' ? 'No account with period metadata.' : '기간 정보가 있는 계좌가 없습니다.'))
     assert.doesNotMatch(html, /<table/)
   }
+})
+
+test('the data-ops page mounts the calendar between the summary and the spending panel and reads ?months=', () => {
+  const source = readFileSync(join(process.cwd(), 'app/data-ops/page.tsx'), 'utf8')
+  assert.ok(source.includes('id="coverage-calendar"'))
+  assert.ok(source.includes('resolveCoverageWindow(params.months)'))
+  assert.ok(source.includes('getCoveragePeriods()'))
+  assert.ok(source.indexOf('<AccountCoverageSummary') < source.indexOf('id="coverage-calendar"') && source.indexOf('id="coverage-calendar"') < source.indexOf('<SpendingAccountPanel'))
+  assert.match(source, /months=\$\{m\}#coverage-calendar/)
 })
