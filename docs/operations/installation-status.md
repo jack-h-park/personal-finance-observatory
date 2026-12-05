@@ -1,6 +1,6 @@
 # Owner installation observation
 
-Updated December 3, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the outcome of the later one-time comparison.
+Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 section records the bounded acceptance of the read-only MCP endpoint and source coverage calendar release. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
 
 | Layer | Verified state | Interpretation |
 | --- | --- | --- |
@@ -170,4 +170,31 @@ An owner-authorized, one-time read-only comparison of the accepted 2025 US feder
 
 The difference was traced to rounding intermediate amounts in the Qualified Dividends and Capital Gain Tax Worksheet. The calculator retains cents through the sum and then rounds the total, in line with the [2025 IRS Form 1040 instructions](https://www.irs.gov/instructions/i1040gi) and the [worksheet's addition step](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf#page=38). The rounding review is closed with no calculator change required.
 
+The one-time run used a separate pinned source revision. [#525](https://github.com/jack-h-park/personal-finance-observatory/pull/525) keeps that comparison profile out of the shared operating source on main.
+
 The filing, evidence, and operating records were preserved. Detailed amounts and execution receipts remain private. This comparison required no web deployment.
+
+## Read-only MCP endpoint and source coverage calendar release acceptance: December 5, 2026
+
+[#517](https://github.com/jack-h-park/personal-finance-observatory/pull/517) (read-only CLI commands served as MCP tools) and [#518](https://github.com/jack-h-park/personal-finance-observatory/pull/518) (month-by-month source coverage calendar) were installed as two release commits on a per-PR release branch based on the previous serving source `dfa4eab`, not by moving the installation to `main`. The owner rebuilt and restarted the app service. Roughly twenty merged PRs between them and the previous release remain deliberately uninstalled. The checks below are the bounded acceptance the calendar design's rollout section asks for. They were made afterwards from an approved owner device and through read-only commands the owner approved.
+
+| Layer | Verified result | Boundary |
+| --- | --- | --- |
+| Installed source and build | Source `db65a40f47cde85c21c2277a490348c5c686aaed`, build `5b_MM4Ivf2mb85E3sZUfj` (previous build `P0H6po7gYWGfMGidiEoK5`). Working tree clean, no refresh lock present, app service running. | Identity read on the host; served-manifest bytes were not compared in this check. |
+| MCP endpoint | `FINANCE_MCP_TOKEN` is unset. GET and POST `/mcp` (an `initialize` request) both returned 404 through owner HTTPS. | The endpoint stays disabled. Setting the token is a separate owner decision. |
+| Data Ops calendar | Korean and English desktop views showed the legend, the 12 / 24 / 36 window chips with the active one marked, and one table per source group (investments, banks and CMA, crypto). `?months=12`, `24` and `36` drew 12, 24 and 36 month columns; `?months=7` and `?months=abc` fell back to 24. | Browser text, accessibility labels and screenshots. Not a physical-device or assistive-technology check. |
+| Narrow viewport | In a 375 px frame, in both languages and on both pages, the month strip is hidden, the covered-runs column remains in the DOM and the page does not overflow horizontally. | See finding 3: the runs column is reached only by scrolling the card sideways. |
+| Accounts calendar | The bank and CMA card lists only that group, links to the full calendar on Data Ops, and every missing-cell link goes to the supplementary section. | Same browser scope. |
+| Row parity | The bank and CMA calendar rows match the bank rows of the supplementary table in labels and order, with retired accounts absent. The crypto rows match the crypto rows of the account coverage table. The investment rows are the Korean statement accounts. | US brokerage rows, pensions without statement periods and the gold price stay out of the grid by design. |
+| Masking | `pnpm sources:calendar --json` on the host and both rendered cards carried account tokens masked in file names, no hex string longer than eight characters, hash prefixes of exactly eight characters, and no digit run of five or more outside dates and hash prefixes. Neither card has a form or a write control. | The shared provenance block carries the policy file hash in full by design. |
+| Preservation | Stat listings (modification time, size, path) of the environment file, the checkout data directory and the private source data tree, taken before and after the CLI run, differed only in the SQLite shared-memory file's modification time, with the same size. | The listings bracket the CLI run, not the later browser page loads. Those were GET requests only. |
+| Metadata coverage | Rows whose producer recorded no period metadata show "no period metadata" for every month, as the rollout note expects. | Regenerating that metadata needs a separately authorized extraction. |
+
+Findings for the owner. None was fixed in this check:
+
+1. On Data Ops, missing cells in four investment rows (the IRP, the gold account and the two child pension savings accounts) link to the account coverage section. Those rows appear only in the supplementary section, so the link lands where the row and its action are absent. The page maps each calendar group to one anchor, and the investment group spans both detail sections.
+2. Every row with declared periods marks the current month missing, and some rows mark earlier months missing too, because the expected range runs to today. The linked cell's accessible label offers "Open this row's action", while several of the linked detail rows read as current and need no additional data. The design's rule allows this, but the "missing" status and the link wording promise an action the detail section does not show.
+3. Below the `md` breakpoint each row's explanatory note widens the account column, which pushes the covered-runs column past the right edge of a 375 px viewport. It is reachable only by scrolling the card sideways, so the narrow-viewport text column is not visible at first sight.
+4. In English, a single-source cell's accessible label reads "1 sources".
+
+No refresh, ingest, extraction, database change, mapping change, environment change or access-policy edit ran in this acceptance. Account labels, figures, periods and file names seen during the check remain private.

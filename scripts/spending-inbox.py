@@ -71,12 +71,14 @@ def save(target, body):
             pending.unlink(missing_ok=True)
 
 
-def scan(folder, stage, binding, now=time.time):
+def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None):
     originals = stage / 'originals'
     index = stage / 'index'
     for path in (originals, index):
         path.mkdir(parents=True, exist_ok=True, mode=0o700)
     files = []
+    documents = []
+    reconcile = runpy.run_path(str(Path(__file__).with_name('spending-issuer-document.py')))['reconcile'] if accounts else None
     for path in sorted(folder.iterdir()):
         if path.name.startswith('.') or path.suffix.lower() not in ('.xlsx', '.xls', '.csv', '.pdf'):
             continue
@@ -104,6 +106,14 @@ def scan(folder, stage, binding, now=time.time):
                 report.update(marker)
         except (OSError, ValueError) as error:
             report['status'] = 'waiting_for_copy' if str(error) == 'waiting_for_copy' else 'failed'
+        if reconcile and report['status'] == 'unsupported_format' and report.get('suffix') in ('.csv', '.pdf'):
+            try:
+                document = reconcile(originals / (checksum + report['suffix']), path.name, ledger, accounts)
+                if document:
+                    report['status'] = 'reconciled'
+                    documents.append({**document, 'sha256': checksum})
+            except (ValueError, OSError, TypeError, KeyError, ArithmeticError):
+                report['status'] = 'issuer_review_needed'
         files.append(report)
     catalog = {path.stem: json.loads(path.read_bytes()) for path in sorted(index.glob('*.json'))}
     banks = [(key, value) for key, value in catalog.items() if value.get('kind') == 'banksalad']
@@ -114,10 +124,12 @@ def scan(folder, stage, binding, now=time.time):
     for report in files:
         if report['status'] == 'archived' and not any(report['sha256'] in (p['bank'], p['issuer']) for p in pairs):
             report['status'] = 'waiting_for_companion'
-    return {'files': files, 'pairs': pairs}
+    return {'files': files, 'pairs': pairs, 'documents': documents}
 
 
 if __name__ == '__main__':
     os.umask(0o077)
-    inbox, work, binding_file = map(Path, sys.argv[1:])
-    print(json.dumps(scan(inbox, work, json.loads(binding_file.read_bytes()))))
+    inbox, work, binding_file = map(Path, sys.argv[1:4])
+    ledger = Path(sys.argv[4]) if len(sys.argv) > 4 else None
+    accounts = json.loads(sys.argv[5]) if ledger else None
+    print(json.dumps(scan(inbox, work, json.loads(binding_file.read_bytes()), ledger=ledger, accounts=accounts)))

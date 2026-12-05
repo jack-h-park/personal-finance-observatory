@@ -13,7 +13,7 @@ export type AnnualEstimateInput = {
   authority: Authority; currency: Currency; taxType: 'income'; filingStatus: 'single' | 'mfj' | 'individual'
   requestedComponents: AnnualComponentId[]
   residency: Provenance & { state: 'reviewed-full-year' | 'unknown' | 'unsupported' }
-  specialMethod: Provenance & { state: 'none-reviewed' | 'section-1291-reviewed' | 'unknown' | 'unsupported' }
+  specialMethod: Provenance & { state: 'none-reviewed' | 'unknown' | 'unsupported' }
   regularTaxMethod: Provenance & { state: 'ordinary-reviewed' | 'qdcg-reviewed' | 'general-reviewed' | 'unknown' | 'unsupported' }
   qdcgWorksheet?: Provenance & { state: 'schedule-d-reviewed' | 'distributions-only-reviewed' | 'unknown' | 'unsupported' }
   sources: { id: string; sha256: string; locator: string }[]
@@ -70,8 +70,7 @@ export function validateAnnualEstimateInput(value: unknown): AnnualEstimateInput
   const sources = new Set(input.sources.map(source => source.id))
   requireCondition(sources.size === input.sources.length, 'duplicate source IDs')
   provenance(input.residency, sources, input.residency.state === 'reviewed-full-year')
-  requireCondition(us || input.specialMethod.state !== 'section-1291-reviewed', 'section 1291 requires a federal scenario')
-  provenance(input.specialMethod, sources, input.specialMethod.state.endsWith('-reviewed'))
+  provenance(input.specialMethod, sources, input.specialMethod.state === 'none-reviewed')
   provenance(input.regularTaxMethod, sources, input.regularTaxMethod.state.endsWith('-reviewed'))
   requireCondition(us ? input.regularTaxMethod.state !== 'general-reviewed' : !['ordinary-reviewed', 'qdcg-reviewed'].includes(input.regularTaxMethod.state), 'authority/method mismatch')
   if (input.qdcgWorksheet) {
@@ -102,10 +101,10 @@ export function getAnnualComponentBlocker(input: AnnualEstimateInput, id: Annual
 /** Input eligibility only, not rule readiness or permission to emit a computed amount. */
 export function getAnnualComponentInputBlocker(input: AnnualEstimateInput, id: AnnualComponentId): { mode: 'unknown' | 'unsupported'; reason: string } | null {
   for (const [name, fact, ready] of [
-    ['residency', input.residency, input.residency.state === 'reviewed-full-year'],
-    ['special method', input.specialMethod, input.specialMethod.state.endsWith('-reviewed')],
+    ['residency', input.residency, 'reviewed-full-year'],
+    ['special method', input.specialMethod, 'none-reviewed'],
   ] as const) {
-    if (!ready) return { mode: fact.state === 'unsupported' ? 'unsupported' : 'unknown', reason: `Unreviewed/unsupported ${name}` }
+    if (fact.state !== ready) return { mode: fact.state === 'unsupported' ? 'unsupported' : 'unknown', reason: `Unreviewed/unsupported ${name}` }
   }
   if (id !== 'us.niit') {
     const method = id === 'us.regular.ordinary' ? 'ordinary-reviewed' : id === 'us.regular.qdcg' ? 'qdcg-reviewed' : 'general-reviewed'

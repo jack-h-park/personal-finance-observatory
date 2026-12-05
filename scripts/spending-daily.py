@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Review saved SimpleFIN runs and publish approved spending snapshots."""
 import argparse
+from collections import Counter
+from decimal import Decimal
 from contextlib import closing, contextmanager
 from datetime import date, datetime, timedelta
 import fcntl
@@ -360,7 +362,9 @@ def tick_workbook_inbox(root, config):
     stage = root / 'intake'
     binding = Path(inbox['binding'])
     result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/spending-inbox.py'),
-                             inbox['folder'], str(stage), str(binding)], capture_output=True, timeout=120)
+                             inbox['folder'], str(stage), str(binding),
+                             str(root / 'runs' / active_run(root) / STORAGE),
+                             json.dumps(inbox.get('chaseDocuments', {}))], capture_output=True, timeout=120)
     require(result.returncode == 0, 'spending_inbox_scan_failed')
     packet = json.loads(result.stdout)
     reviews = []
@@ -396,7 +400,7 @@ def tick_workbook_inbox(root, config):
             else:
                 info['status'] = 'awaiting_review'
         reviews.append(info)
-    return {'files': packet['files'], 'pairs': reviews}
+    return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
 
 
 def tick(root, config):
@@ -413,7 +417,7 @@ def tick(root, config):
     results = {}
     for key, source in sources.items():
         require(RUN_ID.fullmatch(key) and isinstance(source, dict) and
-                source.keys() <= {'pointer', 'binding', 'simplefinConfig', 'accountLabels', 'carryDecisions', 'kind', 'keepHeld', 'fallbackCapture'},
+                source.keys() <= {'pointer', 'binding', 'simplefinConfig', 'accountLabels', 'carryDecisions', 'kind', 'keepHeld', 'fallbackCapture', 'autoCardPolicy'},
                 'invalid_review_source')
         try:
             scoped = {**config, **source, 'sourceKey': key}
@@ -554,6 +558,56 @@ def reject_workbook(root, config, key, run):
     return dict(status='rejected', run=run)
 
 
+def auto_card_choices(rows, held, merchants, existing, earliest):
+    postings = Counter((row['postedAt'][:10], int(Decimal(row['amount']) * 100))
+                       for row in rows if row['state'] == 'posted')
+    indexed = {row['providerTransactionId']: row for row in rows}
+    choices = []
+    for item in held:
+        fp = item.get('fingerprint')
+        if item['reason'] != 'unreviewed_transaction' or not fp:
+            continue
+        row = indexed.get(fp['sourceId'])
+        day, amount = fp['postedDate'], fp['amountMinor']
+        if not row or row['description'] not in merchants or amount >= 0 or day < earliest.isoformat():
+            continue
+        if (row['state'] != 'posted' or row['currency'] != 'USD' or row['postedAt'][:10] != day or
+                Decimal(row['amount']) * 100 != amount or digest(row['description'].encode()) != fp['descriptionSha256'] or
+                postings[day, amount] != 1):
+            continue
+        if any(value == amount and abs((date.fromisoformat(posted) - date.fromisoformat(day)).days) <= 3
+               for posted, value in existing):
+            continue
+        choices.append({**fp, 'kind': 'purchase', 'basis': 'Exact merchant approved in the account-specific auto-review policy.'})
+    return choices
+
+
+def apply_auto_card_policy(root, config, active, directory, result):
+    policy = config['autoCardPolicy']
+    binding = read(Path(config['binding']))
+    if binding.get('accountKind') != 'credit_card' or (directory / 'decisions.json').is_file() or result['issues']:
+        return result
+    require(isinstance(policy['merchants'], list) and all(isinstance(x, str) and x for x in policy['merchants']),
+            'invalid_auto_card_policy')
+    source = read(Path(config['simplefinConfig']))
+    normalized = Path(source['recordsDir']) / 'simplefin/live/runs' / directory.name / 'normalized/transactions.json'
+    with closing(db_at(root / 'runs' / active / STORAGE)) as db:
+        existing = set(db.execute("SELECT posted_date, amount_minor FROM spending_transaction WHERE account_id=? AND currency='USD'",
+                                  (binding['accountId'],)))
+    decisions = auto_card_choices(read(normalized), result['held'], policy['merchants'], existing,
+                                  date.fromisoformat(policy['from']))
+    if decisions:
+        carried = directory / 'carried-decisions.json'
+        prior = read(carried)['decisions'] if carried.is_file() else []
+        new = {x['sourceId']: x for x in (*prior, *decisions)}
+        atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=list(new.values()))))
+        result = preview(root, config, active, directory)
+    if not result['issues'] and (result['inserted'] or result['matched']) and (
+            not result['held'] or result.get('keepHoldsAllowed')):
+        approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
+    return result
+
+
 def tick_source(root, config, runs, active, key=None):
     file = Path(config['pointer'])
     if key is not None and not file.is_file():
@@ -592,6 +646,8 @@ def tick_source(root, config, runs, active, key=None):
         return dict(status='already_applied', run=run, inserted=0, matched=0)
     if no_posted_activity(result):
         return dict(status='no_posted_activity', run=run, pendingIgnored=result['pendingIgnored'])
+    if 'autoCardPolicy' in config and not (directory / 'approval.json').is_file():
+        result = apply_auto_card_policy(root, config, active, directory, result)
     if accepted(directory, result):
         return apply(root, config, active, directory, result)
     return dict(status='awaiting_review', run=run, held=len(result['held']), inserted=result['inserted'], matched=result['matched'])
