@@ -1,10 +1,12 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
-import { cryptoStatementCoverageEnd, strictIsoDate } from '@/lib/domain/assets/query-coverage'
+import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
 import { readStatementPeriodEvidence, type StatementPeriodEvidence } from '@/lib/domain/assets/statement-periods'
 import { collectAssetCoverage, dateRange } from '@/lib/application/asset-coverage'
 import { getFinanceOverview } from '@/lib/application/finance-overview'
+import type { CoverageCalendarRowInput, CoveragePeriod } from '@/lib/application/coverage-calendar'
+import { maskFileName } from '@/lib/cli/sources-status'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createHash } from 'node:crypto'
@@ -4941,6 +4943,129 @@ export function getSupplementaryCoverage(): SupplementaryCoverage {
         ).map((row) => row.name)
       : []
     return { rows, failingChecks }
+  } finally {
+    conn.close()
+  }
+}
+
+/**
+ * Every declared or confirmed period each account's sources cover, for the
+ * coverage calendar (lib/application/coverage-calendar.ts decides what a month
+ * shows). Bank and CMA rows are the supplementary adapter's bank rows, in its
+ * order and with its retired accounts dropped; investment rows are the Korean
+ * statement receipts; crypto rows are the accepted crypto statements. Only an
+ * eight-character hash prefix and a masked file name leave this function.
+ */
+export function getCoveragePeriods(): CoverageCalendarRowInput[] {
+  const conn = db()
+  try {
+    const hasTable = (name: string) =>
+      Boolean(conn.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name))
+    let accountMap: ReturnType<typeof loadAccountMap> | null = null
+    try {
+      accountMap = loadAccountMap(config.stockAccountMapPath)
+    } catch {
+      accountMap = null
+    }
+    const entries: BankAccountEntry[] | undefined = accountMap?.bankAccounts
+    const group = (institution: string, account: string) => bankAccountGroup(entries, institution, account)
+    const prefix = (sha256: unknown) => String(sha256 ?? '').slice(0, 8)
+
+    // Bank and CMA: the keys getSupplementaryCoverage collects, in its order.
+    const retired = retiredBankAccounts(entries)
+    const declaredBanks = hasTable('bank_statement_coverage')
+      ? (conn.prepare('select institution, account, source, period_start, period_end, sha256 from bank_statement_coverage').all() as { institution: string; account: string; source: string; period_start: string | null; period_end: string; sha256: string }[])
+      : []
+    const bankConfirmations = hasTable('source_coverage_confirmations')
+      ? (conn.prepare("select institution, account, through_date, source, sha256 from source_coverage_confirmations where scope = 'bank' and kind = 'transactions'").all() as { institution: string; account: string; through_date: string; source: string; sha256: string }[])
+      : []
+    const bankKeys: { institution: string; name: string }[] = []
+    const seenBanks = new Set<string>()
+    const addBank = (institution: string, name: string) => {
+      const key = `${institution}|${name}`
+      if (retired.has(key) || seenBanks.has(key)) return
+      seenBanks.add(key)
+      bankKeys.push({ institution, name })
+    }
+    if (hasTable('cash_balances')) {
+      for (const row of conn.prepare('select institution, account from cash_balances group by institution, account order by institution, account').all() as { institution: string; account: string }[]) {
+        addBank(row.institution, group(row.institution, row.account))
+      }
+    }
+    for (const row of [...declaredBanks, ...bankConfirmations]) addBank(row.institution, group(row.institution, row.account))
+    for (const entry of entries ?? []) {
+      if (!entry?.institution) continue
+      const hanaLedgerKey = entry.institution === 'hana' && entry.kind === 'fx' ? 'Hana Bank|USD account' : null
+      if (hanaLedgerKey && seenBanks.has(hanaLedgerKey)) continue
+      addBank(String(entry.institution), bankAccountName(entry))
+    }
+    const rows: CoverageCalendarRowInput[] = bankKeys.map(({ institution, name }) => {
+      const periods: CoveragePeriod[] = [
+        ...declaredBanks
+          .filter((row) => row.institution === institution && group(institution, row.account) === name)
+          .map((row): CoveragePeriod => ({ start: row.period_start ?? null, end: row.period_end, basis: row.period_start == null ? 'confirmed' : 'declared', source: maskFileName(String(row.source ?? '')), sha256Prefix: prefix(row.sha256) })),
+        ...bankConfirmations
+          .filter((row) => row.institution === institution && row.account === name)
+          .map((row): CoveragePeriod => ({ start: null, end: row.through_date, basis: 'confirmed', source: maskFileName(String(row.source ?? '')), sha256Prefix: prefix(row.sha256) })),
+      ]
+      const entry = entries?.find((item) => item?.institution === institution && bankAccountName(item) === name)
+      return {
+        id: `bankCma:${institution}|${name}`,
+        group: 'bankCma',
+        label: `${institution} ${name}`,
+        periods,
+        receiptState: periods.length ? 'declared' : 'unavailable',
+        disputedSources: [],
+        historyFrom: strictIsoDate(entry?.historyFrom) ?? undefined,
+      }
+    })
+
+    // Investments: the Korean statement receipts, minus closed accounts.
+    const krMetadata = readJson(path.join(config.stockKrStatementsDir, 'as-of.json'))
+    const statementAccounts = krMetadata?.statementPeriods?.accounts
+    const retiredBrokerage = retiredBrokerageAccounts(accountMap?.brokerageAccounts)
+    const receiptStates = { declared: 'declared', conflicting: 'conflicting', unconfirmed: 'unavailable' } as const
+    const investments: CoverageCalendarRowInput[] = (statementAccounts && typeof statementAccounts === 'object' && !Array.isArray(statementAccounts) ? Object.keys(statementAccounts) : [])
+      .filter((account) => !retiredBrokerage.has(account))
+      .map((account): CoverageCalendarRowInput => {
+        const evidence = readStatementPeriodEvidence(krMetadata, account)
+        return {
+          id: `investments:${account}`,
+          group: 'investments',
+          label: account,
+          periods: evidence.sources.map((source): CoveragePeriod => ({ start: source.start, end: source.end, basis: 'declared', source: maskFileName(source.source), sha256Prefix: prefix(source.sha256) })),
+          receiptState: receiptStates[evidence.state],
+          disputedSources: evidence.disputedSources.map(maskFileName),
+        }
+      })
+      .sort((a, b) => a.label.localeCompare(b.label))
+
+    // Crypto: one row per venue and account, from the accepted statements of both kinds.
+    const activity = readJson(config.stockCryptoActivityPath)
+    const categories = ['bithumb_statement', 'robinhood_crypto_statement']
+    const cryptoAccounts = new Map<string, { venue: string; account: string }>()
+    for (const doc of Array.isArray(activity?.documents) ? activity.documents : []) {
+      if (!doc || typeof doc !== 'object' || !categories.includes(doc.category) || typeof doc.venue !== 'string' || typeof doc.account !== 'string') continue
+      cryptoAccounts.set(`${doc.venue}|${doc.account}`, { venue: doc.venue, account: doc.account })
+    }
+    const today = portfolioToday()
+    const crypto: CoverageCalendarRowInput[] = [...cryptoAccounts.values()]
+      .map(({ venue, account }): CoverageCalendarRowInput => {
+        const periods = categories.flatMap((category) =>
+          cryptoStatementPeriods(activity, { venue, account, category, today }).map((period): CoveragePeriod => ({ start: period.start, end: period.end, basis: 'declared', source: maskFileName(period.source) }))
+        )
+        return {
+          id: `crypto:${venue}|${account}`,
+          group: 'crypto',
+          label: account,
+          periods,
+          receiptState: periods.length ? 'declared' : 'unavailable',
+          disputedSources: [],
+        }
+      })
+      .sort((a, b) => a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
+
+    return [...rows, ...investments, ...crypto]
   } finally {
     conn.close()
   }
