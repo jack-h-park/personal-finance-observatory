@@ -94,3 +94,8 @@ test('ordinary method needs reviewed eligibility and rejects contradictory prefe
     const f:any=fixture();f.amounts[key]=amount('1000000');assert.throws(()=>validateAnnualEstimateResult(result(f),validateAnnualEstimateInput(f)),/preferential/)
   }
 })
+
+test('the shared annual input contract excludes the isolated Section 1291 profile', () => {
+  const input = { ...fixture(), specialMethod: fact('section-1291-reviewed') }
+  assert.throws(() => validateAnnualEstimateInput(input), /specialMethod|special method/i)
+})
