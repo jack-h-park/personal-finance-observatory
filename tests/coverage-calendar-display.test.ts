@@ -93,7 +93,8 @@ test('cells carry accessible labels and missing or conflicting cells link to the
     const february = labels.find(label => label.startsWith(language === 'en' ? 'Covered, Feb 2026' : '확인됨, 2026년 2월') && label.includes('confirm.csv'))
     assert.ok(february, 'Checking February cell')
     assert.ok(february.includes(language === 'en' ? 'confirmed end date only' : '확인된 종료일만'))
-    if (language === 'en') assert.equal((html.match(/Open this row/g) ?? []).length, 15)
+    // The running month carries no expectation, so it never offers the action.
+    if (language === 'en') assert.equal((html.match(/Open this row/g) ?? []).length, 13)
   }
 })
 
@@ -143,6 +144,41 @@ test('window chips mark the current window and link to the given hrefs', () => {
     assert.ok(html.includes(language === 'en' ? '36 months' : '36개월'))
     assert.ok(html.includes(language === 'en' ? 'role="group" aria-label="Window"' : 'role="group" aria-label="기간"'))
   }
+})
+
+test('below md each row reads as account plus covered runs, with no minimum table width', () => {
+  // The month strip is hidden below md, so the table must not keep the shared 48rem minimum
+  // that would push the runs column past the right edge of a phone's card.
+  for (const language of languages) {
+    for (const html of [dataOps(language), accounts(language)]) {
+      const tables = [...html.matchAll(/<table[^>]*>/g)].map(match => match[0])
+      assert.ok(tables.length > 0)
+      for (const table of tables) assert.match(table, /style="min-width:0"/)
+      const headers = [...html.matchAll(/<th [^>]*>/g)].map(match => match[0])
+      assert.equal(headers.length, tables.length * 3)
+      for (let i = 0; i < headers.length; i += 3) {
+        assert.doesNotMatch(headers[i], /hidden/, 'account column always shown')
+        assert.match(headers[i + 1], /hidden md:table-cell/, 'month strip hidden below md')
+        assert.doesNotMatch(headers[i + 2], /hidden/, 'covered-runs column always shown')
+      }
+    }
+  }
+})
+
+test('a cell names its source count with English plural agreement', () => {
+  const period = (source: string) => ({ start: '2026-01-01', end: '2026-01-31', basis: 'declared', source }) as const
+  const cal = buildCoverageCalendar({
+    rows: [
+      { id: 'bankCma:Example Bank|One', group: 'bankCma', label: 'Example Bank One', receiptState: 'declared', disputedSources: [], periods: [period('one-****.pdf')] },
+      { id: 'bankCma:Example Bank|Two', group: 'bankCma', label: 'Example Bank Two', receiptState: 'declared', disputedSources: [], periods: [period('two-a-****.pdf'), period('two-b-****.pdf')] },
+    ],
+  }, { today: '2026-06-15', months: 12 })
+  const january = (language: Language, source: string) => ariaLabels(accounts(language, cal)).find(label => label.includes(source) && label.includes(language === 'en' ? 'Jan 2026' : '2026년 1월'))
+  assert.match(january('en', 'one-****.pdf') ?? '', / · 1 source · /)
+  assert.doesNotMatch(january('en', 'one-****.pdf') ?? '', /1 sources/)
+  assert.match(january('en', 'two-a-****.pdf') ?? '', / · 2 sources · /)
+  assert.match(january('ko', 'one-****.pdf') ?? '', / · 자료 1건 · /)
+  assert.match(january('ko', 'two-a-****.pdf') ?? '', / · 자료 2건 · /)
 })
 
 test('empty calendar renders the empty state and no table', () => {

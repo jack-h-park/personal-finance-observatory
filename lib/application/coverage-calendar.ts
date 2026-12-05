@@ -143,6 +143,13 @@ function projectRow(row: CoverageCalendarRowInput, months: readonly string[], to
       for (let day = from; day <= to; day++) covered[day - first] = true
     })
     const coveredDays = covered.filter(Boolean).length
+    // The running month has not closed, so no statement for it can exist yet: with no evidence reaching
+    // into it, it carries no expectation instead of demanding an action. Evidence that does reach into it
+    // keeps its credit (covered or partial over the days up to today). A range that ended at an earlier
+    // retiredOn is closed, so a retirement month is judged like any other.
+    if (coveredDays === 0 && rangeEnd === today && monthFirst <= rangeLast && rangeLast <= monthLast) {
+      return { month, status: 'outside', sources: [], coveredDays: 0, daysInRange: 0 }
+    }
     const status: CoverageMonthStatus = coveredDays === daysInRange ? 'covered' : coveredDays === 0 ? 'missing' : 'partial'
     return { month, status, sources, coveredDays, daysInRange }
   })
