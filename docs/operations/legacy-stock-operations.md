@@ -299,9 +299,9 @@ hold a `stock-portfolio-observatory.db` with different ingestion dates.
 So: a number is a fact about the machine it was read on. When reporting the
 state of the portfolio, read it on the host, or say which machine answered.
 
-Production deploys run from the checkout named by the system plist. Build
-under runtime and activate from an administrator session. The process starts
-serving the new build after activation.
+Production deploys run from the checkout named by the system plist. Run the
+web-only release as runtime. Use the separate administrator activation
+procedure for maintenance that includes a refresh.
 
 **The alias is `ops-host`.** `imac-hermes` and `imac-runner` appear in older
 prose; neither reaches production.
@@ -330,7 +330,68 @@ scheduler on the host. The [source push](#source-push) runs on the laptop
 where broker exports land. LaunchAgent targets for those tasks are separate
 from web service deployment.
 
-**Production web deploy with refresh**
+### Production web-only release
+
+Use this procedure for an authorized web release that works with the existing
+operating data. Run as `runtime` on `ops-host` in the exact checkout recorded
+by the system LaunchDaemon. Review the full commit and its release scope before
+starting. The commit must be on the first-parent history of `origin/main` and
+have a successful main CI run for that exact SHA. Use the full approved SHA
+even when newer commits have reached main.
+
+Keep the [#514 deployment hold](../architecture/annual-comparison-cli.md#validation-and-adoption-boundary).
+The command refuses the held Section 1291 profile or schema. The Studio
+spending review and collector LaunchDaemons keep their own installed source
+and configuration. The web command does not run a refresh, ingest, importer,
+publisher or scheduler action. Owner gateway and runtime settings continue to
+come from the operating configuration.
+
+```bash
+make deploy-web COMMIT="$approved_commit"
+```
+
+For the first release from a checkout that predates the command, load the
+command from the reviewed commit without moving the serving checkout first.
+
+```bash
+git fetch origin main
+git show "$approved_commit:deploy/observatory-web-release.sh" | bash -s -- deploy "$approved_commit"
+```
+
+The command builds an isolated sample-mode checkout with locked dependencies
+and the web service's toolchain. It retains the serving source, build and
+dependencies while staging, then switches local `main` and restarts only
+the registered loopback web listener. It compares the new on-disk build
+manifest with the loopback and owner HTTPS responses and requires HTTP 200
+from Health, Holdings, Spending, Data Ops, Taxes and annual tax planning.
+Complete any additional acceptance checks for the specific release.
+
+Record the printed release receipt along with the approved SHA, build ID and
+acceptance results. If the switch or live validation fails, the command
+attempts to restore the previous source, build and dependencies and rechecks
+owner HTTPS. A successful recovery still returns a release failure. A
+`recovery-required` receipt means the rollback could not be verified.
+
+To roll back an accepted release, pass the receipt printed by the currently
+serving release. The command restores its prior source and bundle and verifies
+the same HTTPS checks on the restored build. The current release can have
+failing HTTPS checks. The command still needs the registered runtime-owned
+loopback process so it can restart that service safely.
+
+```bash
+make rollback-web RECEIPT="$release_receipt"
+```
+
+Rollback pins the prior source in a detached checkout. A subsequent verified
+deploy switches back to local `main`. Receipts and retained dependencies live
+under `observatory-web-releases/` inside the checkout's Git directory. Keep
+the active dependency directory and the retained rollback bundle. A runtime
+process killed before recovery can leave the release lock behind. Inspect the
+receipt, checkout, listener and build before clearing a stale lock, and
+recover the previous source and bundle from the receipt if they are mixed.
+Run one production maintenance procedure at a time.
+
+### Production web deploy with refresh
 
 Use the deployed checkout as runtime on `ops-host`. Confirm that the
 planned maintenance includes a data refresh. Then run:
@@ -349,9 +410,8 @@ sudo launchctl kickstart -k system/com.jackpark.stock-observatory
 ```
 
 As runtime, run `make wait-listen status` and verify the existing health
-and owner routes. For releases whose approved scope is application-only,
-follow the [installation record](installation-status.md) and keep refresh
-out of that release.
+and owner routes. Use the [web-only release](#production-web-only-release)
+when the approved maintenance excludes a refresh.
 
 **System plist staging**
 

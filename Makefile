@@ -153,6 +153,13 @@ redeploy prepare-system-redeploy: require-tools
 	$(if $(filter redeploy,$@),@$(MAKE) wait-listen status,@echo "Build and refresh completed. From an administrator session run: sudo launchctl kickstart -k system/$(PLIST_LABEL)")
 	$(if $(filter prepare-system-redeploy,$@),@echo "Then run 'make wait-listen status' and check the service health.")
 
+.PHONY: deploy-web rollback-web
+deploy-web:
+	@bash deploy/observatory-web-release.sh deploy "$${COMMIT:-}"
+
+rollback-web:
+	@bash deploy/observatory-web-release.sh rollback "$${RECEIPT:-}"
+
 install-service: require-tools
 	@$(SERVICE) gui-only install-service
 	@$(MAKE) build
