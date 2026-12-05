@@ -17,7 +17,7 @@ const summary = () => summarizeNetWorth({ stocksKrw: 100, cryptoKrw: 0, usdKrw: 
 ] })
 const readers = () => ({
   accounts: () => ({ rows: [
-    { status: 'action_needed', statementPeriodEnd: '2026-06-30', statementPeriodEvidence: { state: 'declared' as const, periodEnd: '2026-06-30', sources: [{ source: 'example.pdf', sha256: 'a'.repeat(64), page: 1 as const, start: '2026-01-01', end: '2026-06-30' }] } },
+    { status: 'action_needed', statementPeriodEnd: '2026-06-30', statementPeriodEvidence: { state: 'declared' as const, periodEnd: '2026-06-30', sources: [{ source: 'example.pdf', sha256: 'a'.repeat(64), page: 1 as const, start: '2026-01-01', end: '2026-06-30' }], disputedSources: [] } },
     // Legacy lot/transaction cutoff is deliberately not a declared period end.
     { status: 'missing', statementCoveredThrough: '2026-11-11' },
   ] }),
@@ -187,7 +187,7 @@ test('an unbacked date field cannot create a declared-period range', () => {
 })
 
 test('declared, conflicting and unconfirmed period counts stay distinct in both languages', () => {
-  const evidence = (state: 'declared' | 'conflicting' | 'unconfirmed') => ({ state, periodEnd: state === 'declared' ? '2026-06-30' : null, sources: [] })
+  const evidence = (state: 'declared' | 'conflicting' | 'unconfirmed') => ({ state, periodEnd: state === 'declared' ? '2026-06-30' : null, sources: [], disputedSources: [] })
   const review = collectAssetCoverage(summary(), { ...readers(), accounts: () => ({ rows: [
     { status: 'current', statementPeriodEvidence: evidence('declared') },
     { status: 'current', statementPeriodEvidence: evidence('conflicting') },

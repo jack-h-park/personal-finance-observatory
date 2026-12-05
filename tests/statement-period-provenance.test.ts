@@ -116,3 +116,10 @@ with tempfile.TemporaryDirectory() as folder:
 `
   assert.equal(execFileSync(PYTHON_BIN, ['-c', code], { encoding: 'utf8' }).trim(), 'ok')
 })
+
+test('disputed receipts are named, and a conflicting entry with no disputed pair names every source', () => {
+  assert.deepEqual(readStatementPeriodEvidence(metadata('declared', [receipt(), { ...receipt(), end: '2026-07-31' }]), 'Example').disputedSources, ['example.pdf'])
+  assert.deepEqual(readStatementPeriodEvidence(metadata('conflicting', [receipt('a.pdf'), receipt('b.pdf')]), 'Example').disputedSources, ['a.pdf', 'b.pdf'])
+  assert.deepEqual(readStatementPeriodEvidence(metadata(), 'Example').disputedSources, [])
+  assert.deepEqual(readStatementPeriodEvidence({}, 'Example').disputedSources, [])
+})
