@@ -234,6 +234,10 @@ export const taxCalendarCommand: Command = {
   name: 'tax:calendar',
   usage: 'pnpm tax:calendar [--as-of YYYY-MM-DD] [--json]',
   flags: { 'as-of': 'string' },
+  description: 'Open wash-sale windows, recent dividend reinvestment and cash-account settlement limits.',
+  flagDocs: {
+    'as-of': { description: 'Reference date, YYYY-MM-DD; defaults to today in America/Los_Angeles.', format: 'date' },
+  },
   run: runTaxCalendar as Command['run'],
   text: textTaxCalendar,
 }

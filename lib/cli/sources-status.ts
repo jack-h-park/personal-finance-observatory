@@ -138,6 +138,7 @@ export const sourcesStatusCommand: Command = {
   name: 'sources:status',
   usage: 'pnpm sources:status [--json]',
   flags: {},
+  description: 'Age of the last source push, newest file per folder and what the coverage reminder says is due.',
   run: runSourcesStatus as Command['run'],
   text: textSourcesStatus,
 }

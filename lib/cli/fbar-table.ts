@@ -197,6 +197,11 @@ export const fbarTableCommand: Command = {
   name: 'fbar:table',
   usage: 'pnpm fbar:table [--year YYYY] [--csv | --json]',
   flags: { year: 'string', csv: 'boolean' },
+  description: "Each foreign account's maximum value in a calendar year with how it was found.",
+  flagDocs: {
+    year: { description: 'Four-digit calendar year; defaults to the last complete year.' },
+    csv: { description: 'Also return the table as a CSV string in the csv field.' },
+  },
   run: runFbarTable as Command['run'],
   text: textFbarTable,
 }

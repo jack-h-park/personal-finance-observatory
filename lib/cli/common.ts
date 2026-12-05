@@ -256,10 +256,17 @@ export function round(value: number | null | undefined, digits: number): number 
 export const usd = (value: number | null | undefined) => round(value, 2)
 export const krw = (value: number | null | undefined) => round(value, 0)
 
+/** What an MCP client is told about one flag. `cliOnly` keeps it off the tool schema. */
+export type FlagDoc = { description: string; cliOnly?: boolean; format?: 'date' }
+
 export type Command = {
   name: string
   usage: string
   flags: FlagSpec
+  /** One sentence for an MCP client; falls back to `usage`. */
+  description?: string
+  /** Per-flag documentation; a flag without one is described by its name. */
+  flagDocs?: Partial<Record<string, FlagDoc>>
   /** Builds the command-specific part of the success object. */
   run: (flags: ParsedFlags, ctx: CliContext) => Record<string, unknown> & { provenance: Provenance }
   /** The plain-text rendering, for a person at a terminal. */
