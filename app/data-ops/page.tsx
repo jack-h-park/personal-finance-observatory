@@ -3,6 +3,7 @@ import { AccountCoverageSummary } from '@/components/AccountCoverageSummary'
 import { summarizeAccountCoverage } from '@/lib/application/account-coverage-summary'
 import { InvestmentUpdateAction, coverageDetailLabel, type CoverageCopy } from '@/components/AccountUpdateAction'
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
+import { SpendingOwnerReview } from '@/components/SpendingOwnerReview'
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { CoverageCalendarGrid, CoverageWindowChips } from '@/components/CoverageCalendar'
 import { buildCoverageCalendar, resolveCoverageWindow } from '@/lib/application/coverage-calendar'
@@ -95,6 +96,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
       </Card>
 
       <SpendingAccountPanel mode="review" language={language} />
+      <SpendingOwnerReview language={language} />
 
       <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} className="mb-5" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
         <Columns columns="3" gap={3} className="mb-4">

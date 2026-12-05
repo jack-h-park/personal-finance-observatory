@@ -1,0 +1,41 @@
+import { loadSpendingPilot } from '@/lib/adapters/spending-view'
+import { ownerReviewDirectory, ownerReviewKey, ownerReviewOrigin, reviewOutcomes, saveReviewNote } from '@/lib/adapters/spending-owner-review'
+
+export async function POST(request: Request) {
+  const directory = ownerReviewDirectory()
+  if (!directory || !ownerReviewOrigin(request.headers.get('origin'), request.headers.get('sec-fetch-site')))
+    return new Response(null, { status: 403 })
+  if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))
+    return new Response(null, { status: 415 })
+  const reader = request.body?.getReader()
+  if (!reader) return new Response(null, { status: 400 })
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  let size = 0
+  let raw = ''
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.length
+      if (size > 8192) {
+        await reader.cancel()
+        return new Response(null, { status: 413 })
+      }
+      raw += decoder.decode(value, { stream: true })
+    }
+    raw += decoder.decode()
+  } catch {
+    return new Response(null, { status: 400 })
+  }
+  const form = new URLSearchParams(raw)
+  const key = form.get('key')
+  const note = form.get('note')?.trim()
+  const outcome = reviewOutcomes.find(value => value === form.get('outcome'))
+  if (!key || !/^[a-f0-9]{64}$/.test(key) || !note || !outcome || note.length > 500 || note.includes('\0'))
+    return new Response(null, { status: 400 })
+  const spending = loadSpendingPilot()
+  const hold = spending.status === 'available' ? spending.snapshot.holds.find(e => ownerReviewKey(e) === key) : undefined
+  if (!hold) return new Response(null, { status: 409 })
+  saveReviewNote(directory, hold, note, outcome)
+  return new Response(null, { status: 303, headers: { Location: '/data-ops#spending-owner-review' } })
+}
