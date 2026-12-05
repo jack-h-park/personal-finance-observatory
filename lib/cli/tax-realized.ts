@@ -211,6 +211,12 @@ export const taxRealizedCommand: Command = {
   name: 'tax:realized',
   usage: 'pnpm tax:realized --since YYYY-MM-DD [--until YYYY-MM-DD] [--include-gold] [--json]',
   flags: { since: 'string', until: 'string', 'include-gold': 'boolean' },
+  description: 'US realized lots in a date range with the source of each figure.',
+  flagDocs: {
+    since: { description: 'First sale date, YYYY-MM-DD; required.', format: 'date' },
+    until: { description: 'Last sale date, YYYY-MM-DD; defaults to today.', format: 'date' },
+    'include-gold': { description: 'Add physical gold sales as collectibles.' },
+  },
   run: runTaxRealized as Command['run'],
   text: textTaxRealized,
 }

@@ -62,7 +62,7 @@ export function parseFlags(argv: string[], spec: FlagSpec): ParsedFlags {
     if (!arg.startsWith('--')) throw new UsageError(`unexpected argument: ${arg}`)
     const eq = arg.indexOf('=')
     const name = arg.slice(2, eq >= 0 ? eq : undefined)
-    const kind = spec[name]
+    const kind = Object.hasOwn(spec, name) ? spec[name] : undefined
     if (!kind) throw new UsageError(`unknown option: --${name}`)
     if (kind === 'boolean') {
       if (eq >= 0) throw new UsageError(`--${name} takes no value`)
@@ -230,7 +230,7 @@ export function buildProvenance({
   }
 }
 
-/** Everything a command needs to read. Opened after the lock check, closed by runCli. */
+/** Everything a command needs to read. Opened after the lock check, closed by executeCommand. */
 export type CliContext = {
   conn: Database.Database
   policyState: TaxPolicyState
@@ -256,10 +256,17 @@ export function round(value: number | null | undefined, digits: number): number 
 export const usd = (value: number | null | undefined) => round(value, 2)
 export const krw = (value: number | null | undefined) => round(value, 0)
 
+/** What an MCP client is told about one flag. `cliOnly` keeps it off the tool schema. */
+export type FlagDoc = { description: string; cliOnly?: boolean; format?: 'date' }
+
 export type Command = {
   name: string
   usage: string
   flags: FlagSpec
+  /** One sentence for an MCP client; falls back to `usage`. */
+  description?: string
+  /** Per-flag documentation; a flag without one is described by its name. */
+  flagDocs?: Partial<Record<string, FlagDoc>>
   /** Builds the command-specific part of the success object. */
   run: (flags: ParsedFlags, ctx: CliContext) => Record<string, unknown> & { provenance: Provenance }
   /** The plain-text rendering, for a person at a terminal. */
@@ -273,9 +280,72 @@ const defaultIo: Io = {
   stderr: (text) => process.stderr.write(text),
 }
 
+/** Validates a flags object against `spec`; throws UsageError. Drops `undefined` values. */
+export function checkFlags(flags: ParsedFlags, spec: FlagSpec): ParsedFlags {
+  const out: ParsedFlags = {}
+  for (const [name, value] of Object.entries(flags)) {
+    // Own keys only: `__proto__` or `constructor` must not resolve through the
+    // prototype chain, or a structured caller could slip past the type checks.
+    const kind = Object.hasOwn(spec, name) ? spec[name] : undefined
+    if (!kind) throw new UsageError(`unknown option: --${name}`)
+    if (value === undefined) continue
+    if (kind === 'string' && typeof value !== 'string') throw new UsageError(`--${name} must be a string`)
+    if (kind === 'boolean' && typeof value !== 'boolean') throw new UsageError(`--${name} must be true or false`)
+    out[name] = value
+  }
+  return out
+}
+
+export type Envelope = { ok: boolean; schemaVersion: number } & Record<string, unknown>
+export type Execution = { code: number; envelope: Envelope }
+
+/** `--json` and `--help` are the runner's own flags; a command never sees them. */
+function withoutRunnerFlags(flags: ParsedFlags): ParsedFlags {
+  const rest = { ...flags }
+  delete rest.json
+  delete rest.help
+  return rest
+}
+
+function failure(code: number, error: string): Execution {
+  return { code, envelope: { ok: false, error, schemaVersion: SCHEMA_VERSION } }
+}
+
 /**
- * Run one command and return its exit code. Never throws: every failure becomes
- * the error envelope on stdout (with --json) or a line on stderr.
+ * Run one command and return its exit code and envelope. Never prints and never
+ * throws. argv is parsed the way the CLI parses it, with `--json` and `--help`
+ * accepted and dropped; a flags object is checked with checkFlags.
+ */
+export function executeCommand(command: Command, input: string[] | ParsedFlags): Execution {
+  let flags: ParsedFlags
+  try {
+    flags = Array.isArray(input)
+      ? withoutRunnerFlags(parseFlags(input, { ...command.flags, json: 'boolean', help: 'boolean' }))
+      : checkFlags(input, command.flags)
+  } catch (error) {
+    return failure(EXIT.usage, (error as Error).message)
+  }
+
+  // Before anything is opened: during a refresh the database is being rebuilt.
+  if (refreshLockHeld()) return failure(EXIT.refreshInProgress, 'refresh-in-progress')
+
+  let ctx: CliContext | null = null
+  try {
+    ctx = openContext()
+    const body = command.run(flags, ctx)
+    return { code: EXIT.ok, envelope: { ok: true, schemaVersion: SCHEMA_VERSION, generatedAt: new Date().toISOString(), ...body } }
+  } catch (error) {
+    const code = error instanceof CliError ? error.exitCode : EXIT.error
+    return failure(code, (error as Error)?.message ?? String(error))
+  } finally {
+    ctx?.conn.close()
+  }
+}
+
+/**
+ * Run one command, print its result and return its exit code. Never throws:
+ * every failure becomes the error envelope on stdout (with --json) or a line on
+ * stderr.
  */
 export function runCli(command: Command, argv: string[], io: Io = defaultIo): number {
   const wantsJson = argv.includes('--json')
@@ -297,29 +367,25 @@ export function runCli(command: Command, argv: string[], io: Io = defaultIo): nu
     return EXIT.ok
   }
 
-  // Before anything is opened: during a refresh the database is being rebuilt.
-  // The envelope goes to stdout with or without --json: a caller that only
-  // checks the exit code and one that parses stdout both see the same answer.
-  if (refreshLockHeld()) {
-    io.stdout(`${JSON.stringify({ ok: false, error: 'refresh-in-progress', schemaVersion: SCHEMA_VERSION })}\n`)
+  const { code, envelope } = executeCommand(command, withoutRunnerFlags(flags))
+  if (code === EXIT.ok) {
+    try {
+      // Built in full before anything is written, so a throw leaves stdout clean.
+      const text = wantsJson ? JSON.stringify(envelope, null, 2) : command.text(envelope)
+      io.stdout(`${text}\n`)
+      return code
+    } catch (error) {
+      return fail(EXIT.error, (error as Error)?.message ?? String(error))
+    }
+  }
+  if (code === EXIT.refreshInProgress) {
+    // The envelope goes to stdout with or without --json: a caller that only
+    // checks the exit code and one that parses stdout both see the same answer.
+    io.stdout(`${JSON.stringify(envelope)}\n`)
     if (!wantsJson) io.stderr(`${command.name}: a refresh is in progress (${refreshLockPath()} is held); try again when it finishes\n`)
-    return EXIT.refreshInProgress
+    return code
   }
-
-  let ctx: CliContext | null = null
-  try {
-    ctx = openContext()
-    const body = command.run(flags, ctx)
-    const result = { ok: true, schemaVersion: SCHEMA_VERSION, generatedAt: new Date().toISOString(), ...body }
-    if (wantsJson) io.stdout(`${JSON.stringify(result, null, 2)}\n`)
-    else io.stdout(`${command.text(result)}\n`)
-    return EXIT.ok
-  } catch (error) {
-    const code = error instanceof CliError ? error.exitCode : EXIT.error
-    return fail(code, (error as Error)?.message ?? String(error))
-  } finally {
-    ctx?.conn.close()
-  }
+  return fail(code, String(envelope.error))
 }
 
 /** A plain-text table: header row, then rows, columns padded to width. */

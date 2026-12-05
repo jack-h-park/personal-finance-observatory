@@ -419,6 +419,15 @@ export const taxScenarioCommand: Command = {
   usage:
     'pnpm tax:scenario --scenario lt-now|wait-lt|sell-all|harvest|filing-compare|date-shift [--as-of YYYY-MM-DD] [--sell-date YYYY-MM-DD] [--tickers A,B] [--filing us-only|us-kr] [--prices file.json] [--json]',
   flags: { scenario: 'string', 'as-of': 'string', 'sell-date': 'string', tickers: 'string', filing: 'string', prices: 'string' },
+  description: 'Estimated US and Korea tax on a set of US sales under a named scenario.',
+  flagDocs: {
+    scenario: { description: 'One of lt-now, wait-lt, sell-all, harvest, filing-compare, date-shift.' },
+    'as-of': { description: 'Valuation and default sale date, YYYY-MM-DD; defaults to today in America/Los_Angeles.', format: 'date' },
+    'sell-date': { description: 'Sale date for date-shift, YYYY-MM-DD.', format: 'date' },
+    tickers: { description: 'Comma-separated tickers to restrict the sale set.' },
+    filing: { description: 'us-only or us-kr.' },
+    prices: { description: 'Path to a quotes file on the server; CLI only.', cliOnly: true },
+  },
   run: runTaxScenario as Command['run'],
   text: textTaxScenario,
 }
