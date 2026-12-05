@@ -1,6 +1,6 @@
 # Owner installation observation
 
-Updated November 20, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The final section records the combined annual-review/hypothetical-planning release and a subsequent read-only identity check. This documentation update performs no deployment, financial adoption or operating change.
+Updated December 3, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the outcome of the later one-time comparison.
 
 | Layer | Verified state | Interpretation |
 | --- | --- | --- |
@@ -49,11 +49,11 @@ The installed read-only inventory/coverage adapters were invoked with network an
 
 The inventory remains unconfirmed because ownership/scope decisions are unresolved; zero explicit expected registrations and observed review groups are not a complete account denominator. Existing legacy pension closure/non-load annotations remain visible without a new source request. Investment freshness is within configured windows, while bank/CMA rows separately retain update-needed, unknown-query-period, no-recorded-data and historical-gap signals. The current labelled sections are not demonstrated to miscalculate their own totals. The [next source proposal](../product/account-coverage-follow-up-scope.md) is a read-only summary/navigation improvement across them, without mapping adoption or threshold changes.
 
-The private readiness observation and non-executable minimum-input proposal are complete. The selected historical federal reference retains the owner-accepted final version; it was not reopened. Available reviewed inputs do not establish an eligible supported actual 2025 calculation, so the actual comparison remains blocked. No operating input/review artifact, human role assignment or numerical approval was adopted. Do not install the missing CLI or expand unsupported methods as an incidental follow-up.
+The private readiness observation and non-executable minimum-input proposal are complete. The selected historical federal reference retains the owner-accepted final version; it was not reopened. At this checkpoint the reviewed inputs did not support an actual 2025 calculation, so the comparison was blocked. No operating input/review artifact, human role assignment or numerical approval was adopted. Do not install the missing CLI or expand unsupported methods as an incidental follow-up.
 
 Financial/source inventories, DB/WAL contents, mappings and protection settings were preserved within the observed scope. The SQLite SHM read-lock transport had an mtime-only change with equal bytes; it is not a financial record change or evidence of a new capture. The environment, service configuration, persisted/live gateway identity and installed source/build were unchanged. Owner-device notice and disabled web writes remain in effect. This is preservation observation, not another cross-device authorization test.
 
-Automatic briefing publication remained disabled/paused. Actual generation/archive writes, web publication, Hometax, operating settings changes, deployment and actual 2025 comparison remain held. No backup, restore, maintenance or cleanup was run. Prior scope/capture/recovery proof remains separate from future scheduled results and future artifacts. Exact account identities, figures, filenames, inventories and receipts remain in private session artifacts, not this public repository.
+Automatic briefing publication remained disabled/paused. Actual generation/archive writes, web publication, Hometax, operating settings changes, deployment and actual 2025 comparison were held at this checkpoint. No backup, restore, maintenance or cleanup was run. Prior scope/capture/recovery proof remains separate from future scheduled results and future artifacts. Exact account identities, figures, filenames, inventories and receipts remain in private session artifacts, not this public repository.
 
 
 ## Coverage summary release acceptance: November 17, 2026
@@ -73,7 +73,7 @@ The deployed summary uses existing review states and explicitly leaves pre-gap f
 
 The operating checkout intentionally differs from repository main: later comparison-CLI and unrelated GUI changes were not installed by this release. CLI #339 remains absent. A fresh read-only source/build/hold check during this documentation task corroborated the release identity, owner-device notice, `FINANCE_STATE_WRITABLE=0`, disabled/paused briefing job and absent comparison CLI. This is identity/hold observation, not another release or renewed owner acceptance.
 
-Actual 2025 tax comparison remains blocked; no supported private input, human role assignment or numerical approval was adopted. Actual generation/archive writes, briefing web publication, automatic resume and Hometax remain held. Future deployments or reconciliation of held main changes need separate scope; #347 is completed work, not permission for another rollout. The earlier read-only audit sections retain their historical installation identities and holds.
+At this release the actual 2025 tax comparison was still blocked; no supported private input, human role assignment or numerical approval was adopted. Actual generation/archive writes, briefing web publication, automatic resume and Hometax remain held. Future deployments or reconciliation of held main changes need separate scope; #347 is completed work, not permission for another rollout. The earlier read-only audit sections retain their historical installation identities and holds.
 
 The previous build and baseline source/receipts remain privately retained for controlled rollback/reconciliation and owner review. No cleanup was performed. Detailed financial figures, account labels, paths, snapshots and screenshots remain outside this public repository.
 
@@ -93,7 +93,7 @@ The previous build and baseline source/receipts remain privately retained for co
 
 The release retains the existing combined-status styling and action/reminder behavior. The older operating tone module lacks the later main severity helpers; a dedicated freshness-only map marks stale/missing/unconfirmed source freshness as warning, with current as success, following shared UX D6. At the November 18 release, this additive compatibility map and its regression test were on the release branch, not main. The current source-only reconciliation PR copies the exact map and adds bilingual consumer regressions without changing combined decisions; it does not install or deploy anything. The historical release identity and acceptance remain separate from that unmerged source work. The adapter capture's added/removed lines match #350 exactly; the pure reader, summary projection, summary component and copy match their approved source.
 
-Only the app was switched and restarted after a synthetic candidate build. Package/lockfile, reminder implementation and briefing-summary transport were unchanged. No refresh, ingest, acquisition, tax import, backup, restore, actual tax comparison, actual generation or briefing publication was run. Comparison CLI #339 remains absent. Actual 2025 comparison stays blocked; automatic briefing stays disabled/paused; web writes remain disabled. Original material, mappings and unresolved decisions were not adopted or edited. The previous build, receipts and release checkout remain retained for rollback/reconciliation and review; no cleanup occurred.
+Only the app was switched and restarted after a synthetic candidate build. Package/lockfile, reminder implementation and briefing-summary transport were unchanged. No refresh, ingest, acquisition, tax import, backup, restore, actual tax comparison, actual generation or briefing publication was run. Comparison CLI #339 was absent at this release, when the actual 2025 comparison was still blocked. Automatic briefing stayed disabled/paused and web writes stayed disabled. Original material, mappings and unresolved decisions were not adopted or edited. The previous build, receipts and release checkout remain retained for rollback/reconciliation and review; no cleanup occurred.
 
 ### Later read-only access observation: November 18, 2026
 
@@ -105,7 +105,7 @@ The shared gateway was changed after the release: both its full fingerprint and 
 
 Therefore do not claim that the old fixed device allowlist or the entire gateway stayed unchanged after release. Owner-account-only access and a fixed reviewed-device list are different policies; the current UI notice does not itself enforce either. This documentation task makes no access change or retrospective approval of that replacement. Confirm the intended device-versus-account policy before any later access or notice change, using the gateway's current ownership contract. Other service configuration is outside this PR.
 
-Actual 2025 comparison, generation, briefing web publication, automatic resumption and Hometax remain held. Any further source reconciliation, operating change or deployment requires its own scope. Exact device/account identities, source intervals, figures, private paths, hashes and screenshots remain outside this public repository.
+Actual 2025 comparison, generation, briefing web publication, automatic resumption and Hometax were held at this observation. Any further source reconciliation, operating change or deployment requires its own scope. Exact device/account identities, source intervals, figures, private paths, hashes and screenshots remain outside this public repository.
 
 ## Annual review and hypothetical planning release acceptance: November 20, 2026
 
@@ -144,7 +144,7 @@ The checks below record the two approved data changes on the existing owner web 
 | Evidence from Total Assets | [#478](https://github.com/jack-h-park/personal-finance-observatory/pull/478) merged as `77d5e86`. The serving build already included the deposit shortcut and evidence reader. After the two reviewed Robinhood checking and savings entries were placed in the operating private index, the deposit rows showed the statement period, closing balance, PDF page reference and separately dated owner-confirmed balance in English desktop and Korean mobile views. The covered total and every displayed deposit balance and valuation matched before and after. | Both CSV export periods remain unconfirmed. Original statements and the private evidence receipts stay in their existing archives. |
 | 2024 US federal payment history | The latest-state preview at ledger revision 1 found one new IRS-posted payment, zero duplicate matches and zero updates to existing records. The scoped import advanced the ledger to revision 2. Both languages displayed the annual amount and IRS posting date. The original and the private HTTPS evidence download matched by SHA-256, and the download used `private, no-store` caching. | The bank debit date, final liability, outstanding amount and refund remain unconfirmed. The payment appears in the tax-year view and is excluded from cash totals bounded by occurrence date. |
 
-The checks preserved existing financial records, prior-year projections, original evidence, account mappings and the effective access restrictions. Web tax-history writes remain disabled. The actual 2025 comparison remains blocked and further deployment is held. Both data changes were verified on the existing build. Detailed figures, exact evidence dates, paths and private identifiers remain in the operator's receipts.
+The checks preserved existing financial records, prior-year projections, original evidence, account mappings and the effective access restrictions. Web tax-history writes remain disabled. The actual 2025 comparison and further deployment were held at this checkpoint. Both data changes were verified on the existing build. Detailed figures, exact evidence dates, paths and private identifiers remain in the operator's receipts.
 
 ## 2027 US income tax worksheet and Korea–US stock sale comparison: November 26, 2026
 
@@ -162,4 +162,12 @@ The release waited for an existing scheduled refresh to finish before taking its
 
 The supported 2027 planning workflow is complete within the released scope. The combined view takes the two countries' annual inputs for the same sale and applies one independently determined current-year credit direction and limit. Treaty eligibility, sourcing or resourcing, statutory limit determination, special methods and credit carryovers remain outside the model. Revisit those only if an actual investment decision depends on them. See the [US worksheet](../product/investment-tax-reserve-2027.md) and [cross-border scope](../product/cross-border-sale-tax-2027.md).
 
-The accepted 2025 v5 return remains closed to review and the actual 2025 comparison remains blocked. This documentation records verifications from the authorized release and the later read-only identity check.
+At this release, the accepted 2025 v5 return remained closed to filing review and the actual 2025 comparison was still blocked.
+
+## 2025 US federal comparison closeout: December 3, 2026
+
+An owner-authorized, one-time read-only comparison of the accepted 2025 US federal return against the calculator completed for Form 1040 line 24. The isolated run used the merged source from [#514](https://github.com/jack-h-park/personal-finance-observatory/pull/514), confirmed the selected recorded return basis, and verified the linked evidence hashes.
+
+The difference was traced to rounding intermediate amounts in the Qualified Dividends and Capital Gain Tax Worksheet. The calculator retains cents through the sum and then rounds the total, in line with the [2025 IRS Form 1040 instructions](https://www.irs.gov/instructions/i1040gi) and the [worksheet's addition step](https://www.irs.gov/pub/irs-pdf/i1040gi.pdf#page=38). The rounding review is closed with no calculator change required.
+
+The filing, evidence, and operating records were preserved. Detailed amounts and execution receipts remain private. This comparison required no web deployment.
