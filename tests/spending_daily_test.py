@@ -115,6 +115,26 @@ class DailySpendingTest(unittest.TestCase):
             enqueue.assert_called_once()
             self.assertEqual(enqueue.call_args.args[3], stage / 'originals' / ('a' * 64 + '.xlsx'))
 
+    def test_us_auto_review_requires_unique_posting_and_exact_merchant(self):
+        from datetime import date
+        rows = [
+            dict(providerTransactionId='one', description='Known merchant', state='posted', currency='USD',
+                 amount='-4.00', postedAt='2026-11-24T12:00:00Z'),
+            dict(providerTransactionId='two', description='Known merchant', state='posted', currency='USD',
+                 amount='-7.00', postedAt='2026-11-24T12:00:00Z'),
+            dict(providerTransactionId='three', description='Known merchant', state='posted', currency='USD',
+                 amount='-7.00', postedAt='2026-11-24T12:00:00Z'),
+        ]
+        def fingerprint(row):
+            return dict(sourceId=row['providerTransactionId'], postedDate='2026-11-24',
+                        amountMinor=int(float(row['amount'])*100),
+                        descriptionSha256=daily.digest(row['description'].encode()))
+        holds = [dict(reason='unreviewed_transaction', fingerprint=fingerprint(row)) for row in rows]
+        self.assertEqual([r['sourceId'] for r in daily.auto_card_choices(
+            rows, holds, ['Known merchant'], set(), date(2026,11,24))], ['one'])
+        self.assertEqual(daily.auto_card_choices(
+            rows, holds, ['Known merchant'], {('2026-11-23', -400)}, date(2026,11,24)), [])
+
     def cli(self, config, directory, apply_token=None):
         result = {}
         if apply_token:
