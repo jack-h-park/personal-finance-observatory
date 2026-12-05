@@ -3,6 +3,7 @@ import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomes } from '@/lib/adapters/spending-owner-review'
 import { spendingOwnerReviewCopy } from '@/lib/ui-copy/spending-owner-review'
 import type { Language } from '@/lib/i18n'
+import { EMPTY_VALUE } from '@/lib/format'
 import { formatMoneyIn } from '@/lib/currency'
 
 export function SpendingOwnerReview({ language }: { language: Language }) {
@@ -19,12 +20,12 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
         const label = spending.accounts[language].get(hold.accountId)?.label ?? hold.accountId
         const value = hold.currency && hold.amountMinor !== null
           ? formatMoneyIn(hold.currency === 'USD' ? hold.amountMinor / 100 : hold.amountMinor, hold.currency)
-          : '—'
+          : EMPTY_VALUE
         const saved = reviewNote(directory, key)
         return (
           <form key={key} action="/api/spending-review" method="post" className="mb-4 grid gap-2">
             <input type="hidden" name="key" value={key} />
-            <div>{label} · {hold.date ?? '—'} · {value} · {copy.row} {hold.row}</div>
+            <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {copy.row} {hold.row}</div>
             <label htmlFor={key + '-outcome'}>{copy.outcome}</label>
             <select className="w-full rounded-md border border-line bg-surface p-2" id={key + '-outcome'} name="outcome"
               defaultValue={saved?.outcome ?? 'needs_evidence'}>
