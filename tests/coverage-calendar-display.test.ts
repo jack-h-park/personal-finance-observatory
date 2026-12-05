@@ -165,5 +165,7 @@ test('the accounts page mounts the bank grid below the banks table with a link t
   assert.ok(source.includes("groups={['bankCma']}"))
   assert.ok(source.includes('fullCalendarHref="/data-ops#coverage-calendar"'))
   assert.ok(source.includes('DEFAULT_COVERAGE_WINDOW'))
+  assert.ok(source.includes("row.group === 'bankCma'"))
+  assert.ok(!source.includes('bankLabels'))
   assert.ok(source.indexOf('banksTitle') < source.indexOf('id="bank-coverage-calendar"') && source.indexOf('id="bank-coverage-calendar"') < source.indexOf('id="accounts-holdings"'))
 })
