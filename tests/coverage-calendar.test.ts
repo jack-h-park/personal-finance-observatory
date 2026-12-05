@@ -176,6 +176,10 @@ test('reversed or invalid dates make the whole row unavailable', () => {
     row({ periods: [declared('2026-02-30', '2026-03-31')] }),
     row({ periods: [confirmed('2026-13-01')] }),
     row({ receiptState: 'unavailable', periods: [declared('2026-01-01', '2026-03-31')] }),
+    row({ historyFrom: 'abc', periods: [declared('2026-01-01', '2026-03-31')] }),
+    row({ historyFrom: '2026-02-30', periods: [declared('2026-01-01', '2026-03-31')] }),
+    row({ retiredOn: '', periods: [declared('2026-01-01', '2026-03-31')] }),
+    row({ retiredOn: 'abc', periods: [declared('2026-01-01', '2026-03-31')] }),
   ]
   for (const input of cases) {
     const cal = build([input])
@@ -186,6 +190,8 @@ test('reversed or invalid dates make the whole row unavailable', () => {
   }
   const valid = build([row({ periods: [confirmed('2026-03-31')] })])
   assert.ok(valid.rows[0].cells.every(cell => cell.status !== 'unavailable'))
+  const ranged = build([row({ historyFrom: '2026-01-01', retiredOn: '2026-03-31', periods: [declared('2026-01-01', '2026-03-31')] })])
+  assert.ok(ranged.rows[0].cells.every(cell => cell.status !== 'unavailable'))
 })
 
 test('no periods and no historyFrom is outside everywhere', () => {

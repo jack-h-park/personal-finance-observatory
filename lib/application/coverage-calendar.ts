@@ -63,6 +63,8 @@ type Span = { first: number; last: number } | null
 
 function rowIsValid(row: CoverageCalendarRowInput): boolean {
   if (row.receiptState === 'unavailable') return false
+  if (row.historyFrom !== undefined && strictIsoDate(row.historyFrom) === null) return false
+  if (row.retiredOn !== undefined && strictIsoDate(row.retiredOn) === null) return false
   return row.periods.every(period =>
     strictIsoDate(period.end) !== null
     && (period.start === null || (strictIsoDate(period.start) !== null && period.start <= period.end)))
