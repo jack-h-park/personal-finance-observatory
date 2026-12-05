@@ -30,7 +30,7 @@ Only the first eight hex characters of a SHA-256 and `maskFileName`-masked file 
 - Crypto cells show the masked document file name rather than a category label; the category is the group heading.
 - A multi-currency bank account is one calendar row, its currency series folded together and labelled `${institution} ${mapName}` by its map entry, while the supplementary table shows one row per currency series. The `/accounts` grid therefore shows every `bankCma` row from `getCoveragePeriods()` rather than joining on the supplementary table's labels.
 - The month strip is the `priority: 'secondary'` column and the covered-runs column is always shown, so below the `md` breakpoint a row reads as account plus covered runs with no grid. Runs are formatted with `fmtMonth` per language.
-- On a linked `missing` or `conflicting` cell only `aria-label` carries the "open action" wording; `title` holds the plain label. Cell links are plain anchors to the group's existing section.
+- On a linked `missing` or `conflicting` cell only `aria-label` carries the "open action" wording; `title` holds the plain label. Cell links are plain anchors to the existing section that lists the row: `coverageDetailAnchor` sends bank and CMA rows, and the IRP, pension savings and gold investment rows (`SUPPLEMENTARY_KR_ACCOUNT`, the same filter `getAccountCoverage` applies), to `#supplementary-coverage`, and every other row to `#account-coverage`.
 
 ## What the calendar must not do
 

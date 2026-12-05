@@ -5,7 +5,7 @@ import { InvestmentUpdateAction, coverageDetailLabel, type CoverageCopy } from '
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { CoverageCalendarGrid, CoverageWindowChips } from '@/components/CoverageCalendar'
-import { buildCoverageCalendar, resolveCoverageWindow } from '@/lib/application/coverage-calendar'
+import { buildCoverageCalendar, coverageDetailAnchor, resolveCoverageWindow } from '@/lib/application/coverage-calendar'
 import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { PageHeader } from '@/components/PageHeader'
@@ -91,7 +91,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
       <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} className="mb-5"
         action={<CoverageWindowChips months={months} language={language} hrefFor={(m) => `/data-ops?months=${m}#coverage-calendar`} />}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['investments', 'bankCma', 'crypto']}
-          actionHref={{ investments: '#account-coverage', bankCma: '#supplementary-coverage', crypto: '#account-coverage' }} />
+          actionHref={coverageDetailAnchor} />
       </Card>
 
       <SpendingAccountPanel mode="review" language={language} />
