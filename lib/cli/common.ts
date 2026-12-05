@@ -277,7 +277,9 @@ const defaultIo: Io = {
 export function checkFlags(flags: ParsedFlags, spec: FlagSpec): ParsedFlags {
   const out: ParsedFlags = {}
   for (const [name, value] of Object.entries(flags)) {
-    const kind = spec[name]
+    // Own keys only: `__proto__` or `constructor` must not resolve through the
+    // prototype chain, or a structured caller could slip past the type checks.
+    const kind = Object.hasOwn(spec, name) ? spec[name] : undefined
     if (!kind) throw new UsageError(`unknown option: --${name}`)
     if (value === undefined) continue
     if (kind === 'string' && typeof value !== 'string') throw new UsageError(`--${name} must be a string`)
@@ -360,9 +362,14 @@ export function runCli(command: Command, argv: string[], io: Io = defaultIo): nu
 
   const { code, envelope } = executeCommand(command, withoutRunnerFlags(flags))
   if (code === EXIT.ok) {
-    if (wantsJson) io.stdout(`${JSON.stringify(envelope, null, 2)}\n`)
-    else io.stdout(`${command.text(envelope)}\n`)
-    return code
+    try {
+      // Built in full before anything is written, so a throw leaves stdout clean.
+      const text = wantsJson ? JSON.stringify(envelope, null, 2) : command.text(envelope)
+      io.stdout(`${text}\n`)
+      return code
+    } catch (error) {
+      return fail(EXIT.error, (error as Error)?.message ?? String(error))
+    }
   }
   if (code === EXIT.refreshInProgress) {
     // The envelope goes to stdout with or without --json: a caller that only

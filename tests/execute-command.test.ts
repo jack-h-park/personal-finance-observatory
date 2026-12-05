@@ -16,7 +16,8 @@ Object.assign(process.env, fixture.env)
 async function load() {
   const { checkFlags, executeCommand } = await import('../lib/cli/common')
   const { commands } = await import('../lib/cli/commands')
-  return { checkFlags, executeCommand, commands }
+  const { runCli } = await import('../lib/cli/common')
+  return { checkFlags, executeCommand, commands, runCli }
 }
 
 test('a flags object runs the command and returns the success envelope', async () => {
@@ -79,4 +80,45 @@ test('a thrown CliError carries its exit code', async () => {
   assert.equal(code, 2)
   assert.equal(envelope.ok, false)
   assert.match(envelope.error as string, /--year must be a four-digit year/)
+})
+
+test('prototype keys in a flags object are unknown options, not a way around the type check', async () => {
+  const { executeCommand, commands } = await load()
+  const proto = executeCommand(commands['tax:realized'], JSON.parse('{"since":"2026-01-01","__proto__":{"include-gold":"yes"}}'))
+  assert.equal(proto.code, 2)
+  assert.equal(proto.envelope.error, 'unknown option: --__proto__')
+
+  const ctor = executeCommand(commands['tax:realized'], { since: '2026-01-01', constructor: 'x' })
+  assert.equal(ctor.code, 2)
+  assert.equal(ctor.envelope.error, 'unknown option: --constructor')
+})
+
+test('runCli turns a throw while printing a success into exit 1, not an escaped exception', async () => {
+  const { runCli } = await load()
+  const command = {
+    name: 'fake:throws',
+    usage: 'fake:throws [--json]',
+    flags: {},
+    run: () => ({ provenance: {} as never, value: BigInt(1) }),
+    text: () => {
+      throw new Error('renderer failed')
+    },
+  }
+  const capture = () => {
+    const out = { stdout: '', stderr: '' }
+    return { out, io: { stdout: (text: string) => void (out.stdout += text), stderr: (text: string) => void (out.stderr += text) } }
+  }
+
+  const plain = capture()
+  assert.equal(runCli(command, [], plain.io), 1)
+  assert.equal(plain.out.stdout, '')
+  assert.equal(plain.out.stderr, 'fake:throws: renderer failed\n')
+
+  const json = capture()
+  assert.equal(runCli(command, ['--json'], json.io), 1)
+  const envelope = JSON.parse(json.out.stdout)
+  assert.equal(envelope.ok, false)
+  assert.equal(envelope.schemaVersion, 1)
+  assert.match(envelope.error, /BigInt/)
+  assert.equal(json.out.stderr, '')
 })
