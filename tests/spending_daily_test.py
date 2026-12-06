@@ -135,6 +135,38 @@ class DailySpendingTest(unittest.TestCase):
         self.assertEqual(daily.auto_card_choices(
             rows, holds, ['Known merchant'], {('2026-11-23', -400)}, date(2026,11,24)), [])
 
+    def test_owner_exclusion_is_published_and_replays_without_spending(self):
+        from contextlib import closing
+
+        baseline = json.loads(self.original)
+        hold = dict(accountId='checking', source='banksalad', row=3, date='2026-11-24',
+                    currency='KRW', amountMinor=-300, reason='unconfirmed_match')
+        baseline['snapshot']['holds'] = [hold]
+        body = daily.encode(baseline)
+        self.remote.write_bytes(body)
+        (self.root / 'runs/seed/snapshot.json').write_bytes(body)
+        review = self.root / 'owner-review'
+        review.mkdir()
+        (review / '.enabled').touch()
+        key = daily.owner_hold_key(hold)
+        (review / (key + '.json')).write_bytes(daily.encode(dict(key=key, hold=hold,
+               outcome='exclude', note='Owner reimbursed', reviewedAt='2026-11-25T00:00:00Z')))
+        def publish(config, expected, candidate):
+            self.assertEqual(expected, daily.digest(self.remote.read_bytes()))
+            self.remote.write_bytes(candidate)
+            return dict(snapshotSha256=daily.digest(candidate))
+        config = {**self.config, 'publishCommand': ['receive', str(self.remote), 'url'],
+                  'ownerReview': True, 'sources': {}}
+        with patch.object(daily, 'publish', publish):
+            self.assertEqual(daily.apply_owner_decisions(self.root, config)['excluded'], 1)
+            current = self.remote.read_bytes()
+            self.assertEqual(json.loads(current)['snapshot']['holds'], [])
+            self.assertEqual(json.loads(current)['snapshot']['rows'], [])
+            self.assertEqual(daily.apply_owner_decisions(self.root, config)['excluded'], 0)
+            self.assertEqual(current, self.remote.read_bytes())
+        with closing(daily.db_at(self.root / 'runs' / daily.active_run(self.root) / daily.STORAGE)) as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM spending_owner_exclusion').fetchone(), (1,))
+
     def cli(self, config, directory, apply_token=None):
         result = {}
         if apply_token:
