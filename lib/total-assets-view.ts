@@ -1,27 +1,29 @@
 import type { TotalAssetsPoint } from '@/lib/net-worth'
 import type { ClassKey } from '@/lib/total-assets-change'
 
-export const ASSET_CLASS_KEYS: readonly ClassKey[] = ['stocks', 'crypto', 'cash', 'pensions', 'gold']
+import { FINANCE_ASSET_CLASSES } from '@/lib/domain/assets/overview'
+
+export const ASSET_CLASS_KEYS: readonly ClassKey[] = FINANCE_ASSET_CLASSES
 
 /**
  * The classes a `?classes=` value names, in stack order. Absent, empty or
  * naming no known class: every class, so the chart is never blank.
  */
-export function resolveClasses(param: string | string[] | undefined): ClassKey[] {
+export function resolveClasses(param: string | string[] | undefined, available = ASSET_CLASS_KEYS): ClassKey[] {
   const raw = Array.isArray(param) ? param[0] : param
   const named = new Set((raw ?? '').split(',').map((part) => part.trim()))
-  const picked = ASSET_CLASS_KEYS.filter((key) => named.has(key))
-  return picked.length ? picked : [...ASSET_CLASS_KEYS]
+  const picked = available.filter((key) => named.has(key))
+  return picked.length ? picked : [...available]
 }
 
 /**
  * The `?classes=` value after toggling one class, or null for "every class"
  * (no parameter). Turning off the last class is refused: the selection stays.
  */
-export function toggleClass(selected: readonly ClassKey[], key: ClassKey): string | null {
-  const next = selected.includes(key) ? selected.filter((item) => item !== key) : ASSET_CLASS_KEYS.filter((item) => item === key || selected.includes(item))
-  if (!next.length) return selected.length === ASSET_CLASS_KEYS.length ? null : selected.join(',')
-  return next.length === ASSET_CLASS_KEYS.length ? null : next.join(',')
+export function toggleClass(selected: readonly ClassKey[], key: ClassKey, available = ASSET_CLASS_KEYS): string | null {
+  const next = selected.includes(key) ? selected.filter((item) => item !== key) : available.filter((item) => item === key || selected.includes(item))
+  if (!next.length) return selected.length === available.length ? null : selected.join(',')
+  return next.length === available.length ? null : next.join(',')
 }
 
 /**
@@ -46,6 +48,7 @@ export function viewPoints(points: readonly TotalAssetsPoint[], classes: readonl
       cash: value('cash'),
       pensions: value('pensions'),
       gold: value('gold'),
+      ...(point.memberCapital === undefined ? {} : { memberCapital: value('memberCapital') }),
       total: share ? (total === 0 ? 0 : 100) : total,
     }
   })

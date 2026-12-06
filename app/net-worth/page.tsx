@@ -32,7 +32,7 @@ import { maskAccountLabel } from '@/lib/account-label'
 import { nonInvestmentMonths, type NonInvestmentMonth } from '@/lib/non-investment-change'
 import { getNetWorthSettings, thresholdsFrom } from '@/lib/net-worth-settings'
 import { investmentResult, monthEndBefore, previousYearEnd, totalAssetsChange, type InvestmentPoint, type TotalAssetsChange } from '@/lib/total-assets-change'
-import { ASSET_CLASS_KEYS, historyRows, resolveClasses, resolveHistoryWindow, toggleClass, viewPoints } from '@/lib/total-assets-view'
+import { historyRows, resolveClasses, resolveHistoryWindow, toggleClass, viewPoints } from '@/lib/total-assets-view'
 import { keepsSelection, resolveRangeSelection, trendRangeCovering } from '@/lib/range-selection'
 import { rangeBreakdownView } from '@/lib/range-breakdown-view'
 
@@ -77,7 +77,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
       </span>,
     ]),
   ) as Partial<Record<AllocationClass, React.ReactNode>>
-  const classes = ASSET_CLASSES
+  const classes = ASSET_CLASSES.filter(key => key !== 'memberCapital' || netWorth.byClass.memberCapital !== 0)
   // Every snapshot date, plus today. The month-end table keeps the last point of
   // each month: the month's last snapshot, and today for the current month.
   const totalAssets = getTotalAssetsSeries(getSnapshotDates(100 * 365), netWorth)
@@ -125,8 +125,8 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
   // Chart filters: which classes to draw (?classes=, every class when absent)
   // and amounts or shares (?view=share). Both shape the chart only; the total
   // and the period changes above it always cover every class.
-  const selectedClasses = resolveClasses(params.classes)
-  const allClasses = selectedClasses.length === ASSET_CLASS_KEYS.length
+  const selectedClasses = resolveClasses(params.classes, classes)
+  const allClasses = selectedClasses.length === classes.length
   const shareView = (Array.isArray(params.view) ? params.view[0] : params.view) === 'share'
   const classesParam = allClasses ? null : selectedClasses.join(',')
   const historyParam = (Array.isArray(params.history) ? params.history[0] : params.history) ?? null
@@ -282,10 +282,10 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
               />
             </ChipGroup>
             <ChipGroup label={copy.classFilter}>
-              {ASSET_CLASS_KEYS.map((key) => (
+              {classes.map((key) => (
                 <LinkChip
                   key={key}
-                  href={hrefWith({ classes: toggleClass(selectedClasses, key) })}
+                  href={hrefWith({ classes: toggleClass(selectedClasses, key, classes) })}
                   active={selectedClasses.includes(key)}
                   ariaCurrent="none"
                   swatch={ASSET_CLASS_COLOR[key]}
@@ -347,7 +347,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           {shareView && includeChildren ? <Note>{copy.shareChildrenNote}</Note> : null}
           <StackedAssetChart
             points={chartPoints.map((point) => {
-              const value = (v: number | null) => (v == null ? null : shareView ? v : toDisplay(v))
+              const value = (v: number | null | undefined) => (v == null ? null : shareView ? v : toDisplay(v))
               const child = childrenOn.get(point.date)
               return {
                 date: point.date,
@@ -356,6 +356,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
                 cash: value(point.cash),
                 pensions: value(point.pensions),
                 gold: value(point.gold),
+                memberCapital: value(point.memberCapital),
                 total: shareView ? point.total : toDisplay(point.total),
                 ...(childrenBandShown ? { children: child == null ? null : toDisplay(child) } : {}),
               }
@@ -549,7 +550,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
                   label: copy.historyColumns[key],
                   align: 'right' as const,
                   priority: 'secondary' as const,
-                  render: (row: ShownHistoryRow) => amount(row[key]),
+                  render: (row: ShownHistoryRow) => amount(row[key] ?? null),
                 })),
                 {
                   key: 'total',

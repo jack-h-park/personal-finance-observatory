@@ -12,7 +12,7 @@
  */
 import { classify, type InstrumentClasses } from './rebalance/instrument-classes'
 
-export const ALLOCATION_CLASSES = ['kr_equity', 'us_equity', 'bonds', 'gold', 'crypto', 'pension', 'cash', 'unclassified'] as const
+export const ALLOCATION_CLASSES = ['kr_equity', 'us_equity', 'bonds', 'gold', 'crypto', 'pension', 'cash', 'memberCapital', 'unclassified'] as const
 export type AllocationClass = (typeof ALLOCATION_CLASSES)[number]
 export const ALLOCATION_WRAPPERS = ['taxable', 'isa', 'pension'] as const
 export type AllocationWrapper = (typeof ALLOCATION_WRAPPERS)[number]
@@ -46,6 +46,7 @@ const marketClass = (market: string): AllocationClass | null => (market === 'KR'
 
 function classOf(row: AllocationSecurity, classes: InstrumentClasses): { key: AllocationClass; byMarket: boolean } {
   if (row.asset_class === 'cash' || /^PENSION:[^:]+:cash:/.test(row.ticker)) return { key: 'cash', byMarket: false }
+  if (row.asset_class === 'memberCapital') return { key: 'memberCapital', byMarket: false }
   const mapped = classify(row, classes)
   if (mapped) return { key: mapped, byMarket: false }
   if (PENSION_WRAPPERS.has(row.wrapper)) return { key: 'pension', byMarket: false }

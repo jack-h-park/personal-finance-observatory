@@ -1,4 +1,5 @@
 import { matchGoldLots } from '@/scripts/gold-lots.mjs'
+import { FINANCE_ASSET_CLASSES, type FinanceAssetClass } from '@/lib/domain/assets/overview'
 
 /**
  * Net worth across asset classes, kept free of the database so the conversion
@@ -6,8 +7,8 @@ import { matchGoldLots } from '@/scripts/gold-lots.mjs'
  * as unpriced and left out of the total — never counted as zero, never at 1:1.
  */
 export type CashAccountBalance = { institution: string; account: string; kind: string; currency: 'KRW' | 'USD'; asOfDate: string; balance: number; derived: boolean }
-export type AssetClassKey = 'stocks' | 'crypto' | 'cash' | 'pensions' | 'gold'
-export const ASSET_CLASSES: readonly AssetClassKey[] = ['stocks', 'crypto', 'cash', 'pensions', 'gold']
+export type AssetClassKey = FinanceAssetClass
+export const ASSET_CLASSES = FINANCE_ASSET_CLASSES
 /**
  * A value taken from a dated snapshot, held at cost, or (cash) read from a
  * balance that is not today's: shown with its date next to its class.
@@ -39,7 +40,7 @@ export function summarizeNetWorth(input: {
 }): NetWorth {
   const cash = input.cash.map((row) => ({ ...row, krw: toKrw(row.currency, row.balance, input.usdKrw) }))
   const cashKrw = cash.reduce((sum, row) => sum + (row.krw ?? 0), 0)
-  const byClass = { stocks: input.stocksKrw, crypto: input.cryptoKrw, cash: cashKrw, pensions: input.pensionsKrw ?? 0, gold: input.goldKrw ?? 0 }
+  const byClass = { stocks: input.stocksKrw, crypto: input.cryptoKrw, cash: cashKrw, pensions: input.pensionsKrw ?? 0, gold: input.goldKrw ?? 0, memberCapital: 0 }
   // Nonzero cash is as old as its stalest priced balance: the account whose latest
   // balance is the oldest names the date.
   const stalest = cash.filter((row) => row.krw != null && row.balance !== 0).sort((a, b) => a.asOfDate.localeCompare(b.asOfDate))[0]
@@ -99,6 +100,7 @@ export type TotalAssetsPoint = {
   cash: number | null
   pensions: number | null
   gold: number | null
+  memberCapital?: number | null
   total: number
 }
 export type TotalAssetsSeries = { points: TotalAssetsPoint[]; startsOn: Partial<Record<AssetClassKey, string>> }
@@ -184,7 +186,7 @@ export function totalAssetsSeries(input: {
       if (last) pensions = (pensions ?? 0) + last.valueKrw
     }
     const gold = historicalGoldValue(input.gold.trades, prices, date)
-    const classes = { stocks: value(input.stocks, date), crypto: value(input.crypto, date), cash: value(input.cash, date), pensions, gold }
+    const classes: Omit<TotalAssetsPoint, 'date' | 'total'> = { stocks: value(input.stocks, date), crypto: value(input.crypto, date), cash: value(input.cash, date), pensions, gold }
     const total = ASSET_CLASSES.reduce((sum, key) => sum + (classes[key] ?? 0), 0)
     return { date, ...classes, total }
   })

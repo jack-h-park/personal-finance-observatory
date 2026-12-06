@@ -1,4 +1,5 @@
 import { FinanceTaxSummary } from '@/components/FinanceTaxSummary'
+import { ASSET_CLASSES } from '@/lib/net-worth'
 import { CoverageLine } from '@/components/CoverageLine'
 import { ValuationBasisStrip } from '@/components/ValuationBasisStrip'
 import { PageHeader } from '@/components/PageHeader'
@@ -295,6 +296,7 @@ export default async function OverviewPage({
                   cash: point.cash == null ? null : displayBaseValue(point.cash),
                   pensions: point.pensions == null ? null : displayBaseValue(point.pensions),
                   gold: point.gold == null ? null : displayBaseValue(point.gold),
+                  memberCapital: point.memberCapital == null ? null : displayBaseValue(point.memberCapital),
                   total: displayBaseValue(point.total),
                 }))}
                 startsOn={assetsSeries.startsOn}
@@ -324,7 +326,7 @@ export default async function OverviewPage({
             info={copy.portfolioValueInfo}
             eyebrow={copy.allMarkets}
             value={money(globalValue, 'KRW')}
-            hint={assetView === 'stocks' && (netWorthSummary.cash.length > 0 || netWorthSummary.byClass.pensions > 0 || netWorthSummary.byClass.gold > 0) ? (
+            hint={assetView === 'stocks' && (netWorthSummary.cash.length > 0 || netWorthSummary.byClass.pensions > 0 || netWorthSummary.byClass.gold > 0 || netWorthSummary.byClass.memberCapital > 0) ? (
               <>
                 {copy.valueHint}
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5 text-caption">
@@ -479,7 +481,7 @@ export default async function OverviewPage({
             <ShareSummary
               title={copy.byAssetClass}
               action={<TextLink href="/net-worth">{copy.openTotalAssets}</TextLink>}
-              items={(['stocks', 'crypto', 'cash', 'pensions', 'gold'] as const).map((key) => ({
+              items={ASSET_CLASSES.filter(key => key !== 'memberCapital' || netWorth.byClass.memberCapital !== 0).map((key) => ({
                 key,
                 label: copy.assetClasses[key],
                 color: ASSET_CLASS_COLOR[key],

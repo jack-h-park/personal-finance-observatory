@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { summarizeFinanceAssets, type AssetObservation } from '@/lib/domain/assets/overview'
 
 export const approvedCurrentAssetsFile = 'approved-current-assets.json'
+export const approvedFirstBalancesFile = 'approved-first-balances.json'
 const maxBytes = 128 * 1024
 const text = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= 250 && value.trim() === value && !/[\u0000-\u001f\u007f]/.test(value)
@@ -15,10 +16,10 @@ const date = (value: unknown): value is string => {
 }
 const key = (accountId: string, assetKey: string) => JSON.stringify([accountId, assetKey])
 
-function readApproved(stateDir: string): unknown {
+function readApproved(stateDir: string, filename: string): unknown {
   let fd: number | undefined
   try {
-    fd = openSync(join(stateDir, approvedCurrentAssetsFile), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    fd = openSync(join(stateDir, filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
     const info = fstatSync(fd)
     if (!info.isFile() || info.size > maxBytes || (info.mode & 0o077) !== 0) return undefined
     return JSON.parse(readFileSync(fd, 'utf8'))
@@ -34,7 +35,7 @@ export function applyApprovedCurrentAssets(
 ): { observations: AssetObservation[]; approvedConnectorRows: number } {
   const existing = { observations, approvedConnectorRows: 0 }
   if (!stateDir || rate == null) return existing
-  const approved = readApproved(stateDir) as { schemaVersion?: unknown; observations?: unknown } | undefined
+  const approved = readApproved(stateDir, approvedCurrentAssetsFile) as { schemaVersion?: unknown; observations?: unknown } | undefined
   if (approved?.schemaVersion !== 1 || !Array.isArray(approved.observations) ||
       approved.observations.length === 0 || approved.observations.length > 500) return existing
   const active = new Map(summarizeFinanceAssets(observations).included.map(row => [key(row.accountId, row.assetKey), row]))
@@ -74,4 +75,40 @@ export function applyApprovedCurrentAssets(
       ...replacements.values()],
     approvedConnectorRows: replacements.size,
   }
+}
+
+/** Add approved first observations by the canonical account identity. An existing
+ * source observation takes precedence, regardless of owner or valuation status. */
+export function addApprovedFirstBalances(observations: AssetObservation[], stateDir?: string): AssetObservation[] {
+  if (!stateDir) return observations
+  const approved = readApproved(stateDir, approvedFirstBalancesFile) as { schemaVersion?: unknown; observations?: unknown } | undefined
+  if (approved?.schemaVersion !== 1 || !Array.isArray(approved.observations) || approved.observations.length > 500) return observations
+
+  const active = new Set(observations.map(row => row.accountId))
+  const seen = new Set<string>()
+  const additions: AssetObservation[] = []
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format()
+  for (const row of approved.observations) {
+    if (!row || Object.keys(row).length !== 6 || !text(row.institution) || !text(row.account) ||
+        !date(row.asOf) || row.asOf > today || !Number.isSafeInteger(row.balanceWon) || row.balanceWon < 0 ||
+        typeof row.sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(row.sourceSha256) ||
+        (row.kind !== 'housing-subscription' && row.kind !== 'membership-capital')) return observations
+    const accountId = JSON.stringify([row.institution, row.account])
+    if (seen.has(accountId)) return observations
+    seen.add(accountId)
+    if (active.has(accountId)) continue
+    const isCapital = row.kind === 'membership-capital'
+    additions.push({
+      owner: 'self', accountId,
+      assetKey: isCapital ? 'memberCapital:KRW' : 'cash:KRW',
+      assetClass: isCapital ? 'memberCapital' : 'cash',
+      asset_class: isCapital ? 'memberCapital' : 'cash',
+      cashKind: row.kind,
+      asOf: row.asOf, method: 'snapshot', valueKrw: row.balanceWon,
+      institution: row.institution, account: row.account, currency: 'KRW', nativeAmount: row.balanceWon,
+    })
+  }
+  return additions.length ? [...observations, ...additions] : observations
 }

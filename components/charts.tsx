@@ -1,5 +1,6 @@
 'use client'
 
+import { FINANCE_ASSET_CLASSES, type FinanceAssetClass } from '@/lib/domain/assets/overview'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
@@ -324,8 +325,7 @@ export function PortfolioMultiTrendChart({
   )
 }
 
-type AssetClass = 'stocks' | 'crypto' | 'cash' | 'pensions' | 'gold'
-const STACK_ORDER: readonly AssetClass[] = ['stocks', 'crypto', 'cash', 'pensions', 'gold']
+type AssetClass = FinanceAssetClass
 
 /**
  * `children` is the children's accounts, present only when the page includes
@@ -344,7 +344,7 @@ type StackedSeriesPoint = { date: string; total: number; children?: number | nul
  */
 export function StackedAssetChart({
   labels,
-  classes = STACK_ORDER,
+  classes = FINANCE_ASSET_CLASSES,
   ...rest
 }: Omit<Parameters<typeof StackedSeriesChart>[0], 'series' | 'totalLabel' | 'points'> & {
   points: StackedAssetPoint[]
@@ -352,7 +352,7 @@ export function StackedAssetChart({
   /** The classes drawn, in any order (stack order is fixed); a class left out draws no area, start line or tooltip row. */
   classes?: readonly AssetClass[]
 }) {
-  const series = STACK_ORDER.filter((key) => classes.includes(key)).map((key) => ({ key, label: labels[key], color: ASSET_CLASS_COLOR[key] }))
+  const series = FINANCE_ASSET_CLASSES.filter((key) => classes.includes(key) && (key !== 'memberCapital' || rest.points.some(point => point.memberCapital != null))).map((key) => ({ key, label: labels[key], color: ASSET_CLASS_COLOR[key] }))
   return <StackedSeriesChart {...rest} series={series} totalLabel={labels.total} />
 }
 
