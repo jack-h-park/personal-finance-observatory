@@ -63,7 +63,7 @@ test('the actual reader keeps self accounts separate, excludes child trades and 
   db.exec("insert into gold_prices values ('2025-01-01',200),('2025-03-01',9999)");db.close()
   config.stockDbPath=file
   const {getTotalAssetsSeries}=await import('../lib/adapters/portfolio-db')
-  const current={totalKrw:77,byClass:{stocks:77,crypto:0,cash:0,pensions:0,gold:0},asOfNotes:[],cash:[],unpricedCash:[]}
+  const current={totalKrw:77,byClass:{stocks:77,crypto:0,cash:0,pensions:0,gold:0,memberCapital:0},asOfNotes:[],cash:[],unpricedCash:[]}
   const r=getTotalAssetsSeries(['2025-01-31','2025-02-28'],current)
   assert.deepEqual(r.points.slice(0,2).map(p=>p.gold),[1600,400])
   assert.equal(r.points.at(-1)?.total,77)

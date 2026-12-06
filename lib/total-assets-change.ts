@@ -1,7 +1,8 @@
 import type { TotalAssetsPoint } from '@/lib/net-worth'
 
-const CLASS_KEYS = ['stocks', 'crypto', 'cash', 'pensions', 'gold'] as const
-export type ClassKey = (typeof CLASS_KEYS)[number]
+import { FINANCE_ASSET_CLASSES as CLASS_KEYS, type FinanceAssetClass } from '@/lib/domain/assets/overview'
+
+export type ClassKey = FinanceAssetClass
 
 export type TotalAssetsChange = {
   /** The snapshot the change is measured from: the latest one on or before `since`. */
