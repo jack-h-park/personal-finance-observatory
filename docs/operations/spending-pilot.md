@@ -639,3 +639,13 @@ A text PDF with the Chase account suffix and a balanced statement summary
 reports the purchase total and ledger difference for the statement window.
 These formats provide evidence and flag differences. They do not create
 spend from an unmatched CSV row or a statement total.
+
+The Studio runner's `ownerReview` option enables processing of decisions
+saved from Data Ops. It reads the private owner-review folder next to the
+published snapshot. An exact current exclusion is recorded in the ledger
+and clears only the corresponding hold. An affirmative personal-spending
+decision can promote an exact archived SimpleFIN debit when it has a
+verified account, stable provider identity, and no competing same-amount
+ledger entry. Other sources and requests for more evidence remain held.
+Replay keeps the journal and the financial totals stable. The operating
+web release and the review runner can be installed independently.

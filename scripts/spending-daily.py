@@ -403,6 +403,144 @@ def tick_workbook_inbox(root, config):
     return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
 
 
+def owner_hold_key(hold):
+    fields = ('accountId', 'source', 'row', 'date', 'currency', 'amountMinor', 'reason')
+    return digest(json.dumps([hold.get(k) for k in fields], ensure_ascii=False, separators=(',', ':')).encode())
+
+
+def keep_unresolved_owner_holds(ledger, packet):
+    with closing(db_at(ledger)) as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='spending_owner_exclusion'").fetchone():
+            return
+        exclusions = {(key, account) for key, account in db.execute(
+            'SELECT identity, account_id FROM spending_owner_exclusion')}
+    holds = packet['snapshot']['holds']
+    holds[:] = [h for h in holds if not isinstance(h, dict) or
+                (h.get('observationKey') or owner_hold_key(h), h.get('accountId')) not in exclusions]
+
+
+def apply_owner_exclusions(root, config, active, before, exclusions):
+    parent = root / 'runs' / active
+    name = 'owner-exclude-' + digest(encode([active, exclusions]))
+    directory = root / 'runs' / name
+    ledger = directory / STORAGE
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    clone(parent / STORAGE, ledger)
+    copy_evidence(parent / STORAGE, ledger)
+    with closing(sqlite3.connect(ledger)) as db, db:
+        db.execute("""CREATE TABLE IF NOT EXISTS spending_owner_exclusion (
+            identity TEXT NOT NULL, account_id TEXT NOT NULL, decision TEXT NOT NULL,
+            PRIMARY KEY(identity, account_id)
+        )""")
+        for choice in exclusions:
+            hold = choice['hold']
+            db.execute('INSERT OR IGNORE INTO spending_owner_exclusion VALUES (?,?,?)',
+                       (hold.get('observationKey') or choice['key'], hold['accountId'], encode(choice).decode()))
+    candidate = json.loads(before)
+    keep_unresolved_owner_holds(ledger, candidate)
+    result = encode(candidate)
+    atomic(directory / 'snapshot.json', result)
+    journal = dict(parentRun=active, parentSnapshotSha256=digest(before), snapshotSha256=digest(result),
+                   ledgerSha256=digest(ledger.read_bytes()), inserted=0, matched=0)
+    atomic(directory / 'prepared.json', encode(journal))
+    finish(root, config, name, journal)
+
+
+def reviewed_capture_name(name, run):
+    return name in (run, f'review-{run}') or bool(re.fullmatch(r'review-' + re.escape(run) + r'-[0-9a-f]{12}', name))
+
+
+def apply_owner_purchase(root, config, choice):
+    hold = choice['hold']
+    key = hold.get('ingestSource')
+    source = config.get('sources', {}).get(key, {})
+    if (hold.get('source') != 'simplefin' or hold.get('currency') != 'USD' or
+            type(hold.get('amountMinor')) is not int or hold['amountMinor'] >= 0 or not hold.get('date') or
+            'simplefinConfig' not in source or not source.get('carryDecisions')):
+        return False
+    runs = root / 'runs'
+    active = active_run(root)
+    ancestor = active
+    while ancestor:
+        item = runs / ancestor
+        receipt = item / 'published.json'
+        if not receipt.is_file():
+            return False
+        published = read(receipt)
+        if published.get('evidenceSha256') and has_source(item, key):
+            break
+        ancestor = published['parentRun']
+    else:
+        return False
+    evidence = applied_evidence(item, published['evidenceSha256'])
+    rows = read(item / 'preview.json')['held']
+    matches = [row['fingerprint'] for row in rows if row['row'] == hold['row'] and
+               row['reason'] == 'unreviewed_transaction' and row.get('fingerprint', {}).get('postedDate') == hold['date'] and
+               row['fingerprint']['amountMinor'] == hold['amountMinor']]
+    if len(matches) != 1 or read(Path(source['binding']))['accountId'] != hold['accountId']:
+        return False
+    with closing(db_at(runs / active / STORAGE)) as db:
+        if db.execute("""SELECT 1 FROM spending_transaction WHERE account_id=? AND currency='USD' AND amount_minor=?
+                         AND abs(julianday(posted_date)-julianday(?))<=3 LIMIT 1""",
+                      (hold['accountId'], hold['amountMinor'], hold['date'])).fetchone():
+            return False
+    pointer = read(item / 'pointer.json')
+    directory = runs / ('review-' + pointer['runId'] + '-' + digest(encode(choice))[:12])
+    directory.mkdir(exist_ok=True)
+    atomic(directory / 'pointer.json', encode(pointer))
+    atomic(directory / 'owner-decision.json', encode(choice))
+    atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=[
+        *evidence['decisions'], {**matches[0], 'kind': 'purchase',
+                                'basis': 'Owner confirmed personal spending for this exact posted observation.'}
+    ])))
+    scoped = {**config, **source, 'sourceKey': key, 'keepHeld': True}
+    result = preview(root, scoped, active, directory)
+    if result['issues'] or result['inserted'] != 1 or any(x.get('fingerprint') == matches[0] for x in result['held']):
+        return False
+    approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
+    apply(root, scoped, active, directory, result)
+    return True
+
+
+def apply_owner_decisions(root, config):
+    folder = Path(config['publishCommand'][-2]).parent / 'owner-review'
+    result = dict(excluded=0, posted=0, awaiting_evidence=0, stale=0)
+    if not (folder / '.enabled').is_file():
+        return result
+    active = active_run(root)
+    before = (root / 'runs' / active / 'snapshot.json').read_bytes()
+    current = {}
+    for hold in json.loads(before)['snapshot']['holds']:
+        if isinstance(hold, dict):
+            current.setdefault(owner_hold_key(hold), []).append(hold)
+    exclusions, purchases = [], []
+    for received in sorted(folder.glob('*.json')):
+        if not HEX.fullmatch(received.stem) or received.is_symlink() or received.stat().st_size > 8192:
+            continue
+        try:
+            choice = read(received)
+            if choice['key'] != received.stem or current.get(received.stem) != [choice['hold']] or not choice['note']:
+                result['stale'] += 1
+                continue
+            if choice['outcome'] == 'exclude':
+                exclusions.append(choice)
+            elif choice['outcome'] == 'personal_expense':
+                purchases.append(choice)
+            else:
+                result['awaiting_evidence'] += 1
+        except (ValueError, KeyError, TypeError):
+            result['stale'] += 1
+    if exclusions:
+        apply_owner_exclusions(root, config, active, before, exclusions)
+        result['excluded'] = len(exclusions)
+    for choice in purchases:
+        if apply_owner_purchase(root, config, choice):
+            result['posted'] += 1
+        else:
+            result['awaiting_evidence'] += 1
+    return result
+
+
 def tick(root, config):
     runs = root / 'runs'
     runs.mkdir(exist_ok=True)
@@ -410,6 +548,7 @@ def tick(root, config):
     recovered = recover(root, config, runs, active)
     if recovered:
         return recovered
+    owner_result = apply_owner_decisions(root, config) if config.get('ownerReview') is True else None
     sources = config.get('sources')
     if sources is None:
         return tick_source(root, config, runs, active)
@@ -438,6 +577,8 @@ def tick(root, config):
                 break
     report = dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
                   else 'checked', sources=results)
+    if owner_result is not None:
+        report['ownerReview'] = owner_result
     if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
             not (item / 'published.json').is_file() for item in runs.iterdir()):
         try:
@@ -468,7 +609,7 @@ def applied_evidence(directory, evidence_hash):
     pointer = read(directory / 'pointer.json')
     run = pointer['runId']
     # An explicit evidence review may reuse a published provider capture.
-    require(RUN_ID.fullmatch(run) and directory.name in (run, f'review-{run}') and
+    require(RUN_ID.fullmatch(run) and reviewed_capture_name(directory.name, run) and
             evidence['manifestSha256'] == pointer['manifestSha256'] and
             evidence['run']['manifest']['runId'] == run and
             isinstance(evidence['decisions'], list), 'invalid_applied_evidence')
@@ -656,7 +797,7 @@ def tick_source(root, config, runs, active, key=None):
 def preview(root, config, active, directory):
     run = read(directory / 'pointer.json')['runId']
     require(RUN_ID.fullmatch(directory.name) and RUN_ID.fullmatch(run) and
-            (directory.name == run or (config.get('kind') is None and directory.name == f'review-{run}')),
+            (directory.name == run or (config.get('kind') is None and reviewed_capture_name(directory.name, run))),
             'invalid_review_directory')
     ledger = directory / STORAGE
     ledger.parent.mkdir(parents=True, exist_ok=True)
@@ -754,6 +895,12 @@ def apply(root, config, active, directory, preview_result):
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
                        holds if preview_result.get('keepHoldsAllowed') else None,
                        result.get('resolvedKeys', ()))
+    if config.get('ownerReview') is True:
+        packet = json.loads(after)
+        original_holds = list(packet['snapshot']['holds'])
+        keep_unresolved_owner_holds(directory / STORAGE, packet)
+        if packet['snapshot']['holds'] != original_holds:
+            after = encode(packet)
     atomic(directory / 'snapshot.json', after)
     journal = dict(parentRun=active, parentSnapshotSha256=digest(before), snapshotSha256=digest(after),
                    ledgerSha256=digest((directory / STORAGE).read_bytes()), inserted=result['inserted'],
