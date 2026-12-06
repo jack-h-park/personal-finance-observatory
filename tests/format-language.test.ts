@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { normalizeLanguage } from '../lib/i18n'
+import { readFileSync } from 'node:fs'
+import { LANGUAGE_COOKIE, normalizeLanguage, resolveLanguage } from '../lib/i18n'
+import { readCookie } from '../lib/studio-ui/preferences'
 import { EMPTY_VALUE, fmtDate, fmtDateShort, fmtDateTime, fmtDuration, fmtDurationDays, fmtMonth } from '../lib/format'
 
 // A date-only value must not move a day west of UTC, and CI runs in UTC, so pin
@@ -39,9 +41,37 @@ test('fmtDate keeps the ISO calendar date in Korean', () => {
   assert.equal(fmtDate('2026-08-11', 'ko'), '2026-08-11')
 })
 
-test('new sessions default to Korean while documented language cookies still work', () => {
-  assert.equal(normalizeLanguage(undefined), 'ko')
-  assert.equal(normalizeLanguage('invalid'), 'ko')
+test('new sessions default to English while documented language cookies still work', () => {
+  assert.equal(normalizeLanguage(undefined), 'en')
+  assert.equal(normalizeLanguage('invalid'), 'en')
   assert.equal(normalizeLanguage('ko'), 'ko')
   assert.equal(normalizeLanguage('en'), 'en')
+})
+
+const fromHeader = (header: string) => resolveLanguage(name => readCookie(header, name))
+
+test('a request with no language cookie resolves to English', () => {
+  assert.equal(fromHeader(''), 'en')
+  assert.equal(fromHeader('jhp_theme=dark'), 'en')
+  assert.equal(fromHeader('jhp_lang=fr'), 'en')
+})
+
+test('jhp_lang=ko still yields Korean, and jhp_lang wins over the older cookie', () => {
+  assert.equal(fromHeader('jhp_lang=ko'), 'ko')
+  assert.equal(fromHeader('jhp_lang=en'), 'en')
+  assert.equal(fromHeader(`${LANGUAGE_COOKIE}=ko; jhp_lang=en`), 'en')
+  assert.equal(fromHeader(`${LANGUAGE_COOKIE}=en; jhp_lang=ko`), 'ko')
+  // A browser that chose Korean before jhp_lang existed keeps it until it picks again.
+  assert.equal(fromHeader(`${LANGUAGE_COOKIE}=ko`), 'ko')
+})
+
+test('the root layout renders <html lang> from the resolved language', () => {
+  const layout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8')
+  assert.match(layout, /const language = await getLanguage\(\)/)
+  assert.match(layout, /<html\s+lang=\{language\}/)
+})
+
+test('the language switch lists English first', () => {
+  const nav = readFileSync(new URL('../components/StudioAppNavigation.tsx', import.meta.url), 'utf8')
+  assert.match(nav, /languages=\{\['en', 'ko'\]\}/)
 })

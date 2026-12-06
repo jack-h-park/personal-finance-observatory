@@ -1,12 +1,12 @@
 import { cookies } from 'next/headers'
-import { LANGUAGE_COOKIE, normalizeLanguage, type Language } from '@/lib/i18n'
-import { LANG_COOKIE, THEME_COOKIE, parseTheme, themeAttribute } from '@/lib/studio-ui/preferences'
+import { resolveLanguage, type Language } from '@/lib/i18n'
+import { THEME_COOKIE, parseTheme, themeAttribute } from '@/lib/studio-ui/preferences'
 
 /** The interface language: the jhp_lang cookie every *.jackpark.me app shares (set in the
- *  Studio app bar's display settings row), then this app's older cookie, then the default. */
+ *  Studio app bar's display settings row), then this app's older cookie, then English. */
 export async function getLanguage(): Promise<Language> {
   const cookieStore = await cookies()
-  return normalizeLanguage(cookieStore.get(LANG_COOKIE)?.value ?? cookieStore.get(LANGUAGE_COOKIE)?.value)
+  return resolveLanguage(name => cookieStore.get(name)?.value)
 }
 
 /** The <html data-theme> value from the shared jhp_theme cookie; undefined follows the OS.

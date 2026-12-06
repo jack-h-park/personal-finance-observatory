@@ -19,7 +19,7 @@ export function StudioAppNavigation({ language: locale }: { language: Language }
       currentId="stock"
       locale={locale}
       language={locale}
-      languages={['ko', 'en']}
+      languages={['en', 'ko']}
       onLanguageChange={next => {
         document.documentElement.lang = next
         router.refresh()
