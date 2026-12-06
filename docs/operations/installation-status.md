@@ -1,6 +1,6 @@
 # Owner installation observation
 
-Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 sections record the bounded acceptance of the read-only MCP endpoint and source coverage calendar release, and the English-default web-only release. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
+Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 sections record the bounded acceptance of the read-only MCP endpoint and source coverage calendar release, the English-default web-only release, and enabling the read-only MCP endpoint on the operating host. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
 
 | Layer | Verified state | Interpretation |
 | --- | --- | --- |
@@ -24,11 +24,9 @@ Earlier #290 tax-summary and #283/#286 gold/coverage acceptance retain their ori
 
 Hometax remains held; Korean line-specific reporting quantization is unresolved. The security-release authorization was completed and does not authorize another deployment. This documentation update changes no financial record, original evidence, access rule, web-write setting or operating configuration. Recheck source/build and protections before a later authorized release. Private figures, account identifiers, paths, snapshot IDs and detailed receipts remain outside this public repository.
 
-
 ## Later design-time observation: November 15, 2026
 
 During the authority/path design, a fresh read-only observation found operating source `9c5e82adeaf09c87c4e2fc6a8b1df2639714f5e3` (#321) and build `XcfRnEjcmKuRsif7tYO7e`, unchanged across that design task. This source includes the #318/#320 commits by ancestry, unlike the preceding audit table. Neither the #322 documentation merge nor the design task installed or deployed that change. Source/build presence is not new browser acceptance of the account review surface or adoption of the private account proposal. Current repository main at the design branch base is #322, `fcf663ba352a469f4f71f27f4e15d10fcc6070be`; it is distinct from the observed operating source. The table above retains the preceding audit as historical evidence rather than attributing its checks to this later build. No additional deployment is authorized.
-
 
 ## Latest read-only observation and recovery checkpoint: November 17, 2026
 
@@ -39,7 +37,6 @@ The briefing producer is installed at the merged #76 source, with reviewed produ
 No real generation, archive record write, static publication or application restart was performed by those acceptance tasks. A concurrent gateway edit was observed during recovery; the pre-edit backup matched the baseline hash and the finance route was identical in pre-edit, post-edit and live configuration. This is finance-route preservation, not a claim that the entire gateway was unchanged. Original financial material, account maps and web-write prohibition were retained.
 
 Actual generation and later publication remain separately held. A future scheduled run, future output custody, retention/cleanup, full fleet recovery and full application failover are not established by source installation or this scoped restore. Hometax remains held. Exact private evidence stays outside this repository.
-
 
 ## Account coverage and private tax readiness observation: November 17, 2026
 
@@ -54,7 +51,6 @@ The private readiness observation and non-executable minimum-input proposal are 
 Financial/source inventories, DB/WAL contents, mappings and protection settings were preserved within the observed scope. The SQLite SHM read-lock transport had an mtime-only change with equal bytes; it is not a financial record change or evidence of a new capture. The environment, service configuration, persisted/live gateway identity and installed source/build were unchanged. Owner-device notice and disabled web writes remain in effect. This is preservation observation, not another cross-device authorization test.
 
 Automatic briefing publication remained disabled/paused. Actual generation/archive writes, web publication, Hometax, operating settings changes, deployment and actual 2025 comparison were held at this checkpoint. No backup, restore, maintenance or cleanup was run. Prior scope/capture/recovery proof remains separate from future scheduled results and future artifacts. Exact account identities, figures, filenames, inventories and receipts remain in private session artifacts, not this public repository.
-
 
 ## Coverage summary release acceptance: November 17, 2026
 
@@ -76,7 +72,6 @@ The operating checkout intentionally differs from repository main: later compari
 At this release the actual 2025 tax comparison was still blocked; no supported private input, human role assignment or numerical approval was adopted. Actual generation/archive writes, briefing web publication, automatic resume and Hometax remain held. Future deployments or reconciliation of held main changes need separate scope; #347 is completed work, not permission for another rollout. The earlier read-only audit sections retain their historical installation identities and holds.
 
 The previous build and baseline source/receipts remain privately retained for controlled rollback/reconciliation and owner review. No cleanup was performed. Detailed financial figures, account labels, paths, snapshots and screenshots remain outside this public repository.
-
 
 ## Supplementary freshness release acceptance: November 18, 2026
 
@@ -211,3 +206,24 @@ No refresh, ingest, extraction, database change, mapping change, environment cha
 | Default language | Without a `jhp_lang` cookie the root page rendered `<html lang="en">`; with `jhp_lang=ko` it rendered `<html lang="ko">`, both on loopback and through owner HTTPS with HTTP 200. | Document language attribute only; translated copy was covered by the PR's tests, not re-read in the browser. |
 
 No refresh, ingest, importer, publisher, database change, environment change or access-policy edit ran in this release.
+
+## Read-only MCP endpoint enabled: December 5, 2026
+
+The owner decided to turn on the [read-only MCP endpoint](mcp.md), which the previous section recorded as disabled. The only host change was one new line in the checkout's host-owned environment file, followed by an app service restart. The checks below come from an approved owner device. Every host command was approved by the owner before it ran.
+
+| Layer | Verified result | Boundary |
+| --- | --- | --- |
+| Local rehearsal | Before the host was touched, a sample-mode server with a throwaway token answered `GET /mcp` with 405 and `Allow: POST`, an unauthenticated POST with 401 and `WWW-Authenticate: Bearer`, `tools/list` with the six tools, and `sources_status` with `ok: true`. | Synthetic database only. |
+| Host precondition | The append ran only after checking that the checkout was on `main` at `8866f68`, had a clean working tree, and had no `FINANCE_MCP_TOKEN` line yet. | The build identity was not re-read in this check. |
+| Token | A 64-character hexadecimal value from `openssl rand -hex 32`, generated on the owner's laptop. It was sent to the host over SSH standard input and appended to the environment file there; afterwards only its length was printed. The value was never displayed, logged or committed, and it is not stored anywhere in this repository. | The environment file is host-owned, and `scripts/push-sources.sh` does not carry it. A source push cannot change or remove the token. |
+| Restart | The owner ran `launchctl kickstart -k` on the app service from an admin session. The service then showed state `running` with a new process that had started about a minute before the check. | No rebuild, source change or other service restart. |
+| Loopback behavior | On the host, `GET /mcp` returned 405 with `Allow: POST`, and a POST without a bearer token returned 401 with `WWW-Authenticate: Bearer`. The service error log has no `[mcp]` line, so the short-token warning did not fire. | Run through loopback on the host. |
+| Gateway, end to end | From the owner's approved laptop through the finance gateway: a POST without a token returned 401; `initialize` returned 200 with server `personal-finance-observatory` and protocol `2025-06-18`; `tools/list` returned 200 with `tax_scenario`, `tax_calendar`, `tax_realized`, `sources_status`, `sources_calendar` and `fbar_table`; `tools/call` of `sources_status` returned 200, `isError: false`, envelope `ok: true`, schema version 1, in well under two seconds. | The gateway passed both the `Authorization` header and the POST body. |
+| Result masking | Leaving out ISO dates and the policy file hash (shown in full by design), every run of five or more digits in the `sources_status` result was a compact date (`YYYYMMDD` or `YYYYMM`) inside a source file name. No account identifier appeared. | One tool's result only. |
+| Client | The owner's Claude Code on that laptop has a user-scope HTTP server named `observatory`, registered with `claude mcp add` as described in [Clients](mcp.md#clients). The bearer token sits in the server's header in the user's Claude Code configuration file, `~/.claude.json`. `claude mcp list` reports it connected. | Claude Desktop and other clients were not configured. |
+
+Items from the [operating-host acceptance list](mcp.md#acceptance-on-the-operating-host) that this check did not cover: calling each of the other four tools and timing it from the `[mcp]` log line; comparing `sources_status` over MCP with `pnpm sources:status --json` run on the host; a request from an unapproved address receiving 403; and confirming that the gateway's proxy timeout covers the slowest tool.
+
+To turn the endpoint off again, remove the line from the host's environment file and restart the service. The route then returns 404 on every method. Rotating the token means replacing that line and the client's header together.
+
+No refresh, ingest, extraction, database change, mapping change, access-policy edit, or any environment change besides the one new line ran in this change. Figures, file names and account labels seen during the check remain private.
