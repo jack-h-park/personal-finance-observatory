@@ -25,6 +25,13 @@ Each module is wrapped in `defineCopy({ en, ko })`, which infers the shape from
 sentence that silently stays English — seven pages had drifted to English-only
 before that existed, and `/health` still had no module at all as late as P4.
 
+**Language.** English is the default (UX guidelines D1, D16): with no `jhp_lang`
+cookie the pages render English and `<html lang="en">`. Korean is the second
+language, chosen in the Studio app bar's display settings, which writes
+`jhp_lang=ko` for every `*.jackpark.me` app. The older
+`stock-observatory-language` cookie is still read when `jhp_lang` is absent.
+`resolveLanguage` in `lib/i18n.ts` is the one place that decides.
+
 Two rules that are not obvious:
 
 - **Read `tax_term` through `copy.terms`, and `cost_note` from its
