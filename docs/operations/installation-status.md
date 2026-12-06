@@ -1,6 +1,6 @@
 # Owner installation observation
 
-Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 section records the bounded acceptance of the read-only MCP endpoint and source coverage calendar release. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
+Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 sections record the bounded acceptance of the read-only MCP endpoint and source coverage calendar release, and the English-default web-only release. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
 
 | Layer | Verified state | Interpretation |
 | --- | --- | --- |
@@ -198,3 +198,16 @@ Findings for the owner. None was fixed in this check:
 4. In English, a single-source cell's accessible label reads "1 sources".
 
 No refresh, ingest, extraction, database change, mapping change, environment change or access-policy edit ran in this acceptance. Account labels, figures, periods and file names seen during the check remain private.
+
+## English-default web-only release: December 5, 2026
+
+[#528](https://github.com/jack-h-park/personal-finance-observatory/pull/528) (English as the default interface language, Korean second) merged as `4f60bce73c455bc3ba3bbf5716f5225509a2dbf9` and was installed with the [web-only release command](legacy-stock-operations.md#production-web-only-release) from [#527](https://github.com/jack-h-park/personal-finance-observatory/pull/527). The checkout predated the command, so it was loaded from the approved commit as the procedure describes for a first release. The exact SHA had a successful main CI run. The release moved the serving checkout from `8866f68` ([#526](https://github.com/jack-h-park/personal-finance-observatory/pull/526)) to `4f60bce`, which also carries #527 and the documentation-only [#521](https://github.com/jack-h-park/personal-finance-observatory/pull/521). The owner authorized the deployment.
+
+| Layer | Verified result | Boundary |
+| --- | --- | --- |
+| Installed source and build | Source `4f60bce73c455bc3ba3bbf5716f5225509a2dbf9`, build `4yfzKVBFI6Rutl4plCGvX` (previous build `J-SfkdxYMsUlJIcz2qNeQ`), receipt `release.GUOAkjsw`. The command reported the verified source and build on owner HTTPS. | Rollback uses `make rollback-web RECEIPT=release.GUOAkjsw`. |
+| Service | `system/com.jackpark.stock-observatory` running with a new process; run count advanced from 16 to 18. | Only the web listener restarted. The spending collector and review LaunchDaemons were not touched. |
+| Release checks | The command's built-in checks passed: build manifest on loopback and owner HTTPS, and HTTP 200 from Health, Holdings, Spending, Data Ops, Taxes and annual tax planning. | Route status only; no page-by-page visual review. |
+| Default language | Without a `jhp_lang` cookie the root page rendered `<html lang="en">`; with `jhp_lang=ko` it rendered `<html lang="ko">`, both on loopback and through owner HTTPS with HTTP 200. | Document language attribute only; translated copy was covered by the PR's tests, not re-read in the browser. |
+
+No refresh, ingest, importer, publisher, database change, environment change or access-policy edit ran in this release.
