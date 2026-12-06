@@ -1,6 +1,6 @@
 # Owner installation observation
 
-Updated December 5, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 sections record the bounded acceptance of the read-only MCP endpoint and source coverage calendar release, the English-default web-only release, and enabling the read-only MCP endpoint on the operating host. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison.
+Updated December 6, 2026 (America/Los_Angeles). This file preserves dated release acceptance separately from later installed-source observations. The December 5 sections record the bounded acceptance of the read-only MCP endpoint and source coverage calendar release, the English-default web-only release, and enabling the read-only MCP endpoint on the operating host. This documentation update performs no deployment, financial adoption or operating change. See the [2025 US federal comparison closeout](#2025-us-federal-comparison-closeout-december-3-2026) for the completed one-time comparison. The [first KRW balance release](#first-krw-balance-release-and-adoption-december-6-2026) records the later web release and scoped balance adoption.
 
 | Layer | Verified state | Interpretation |
 | --- | --- | --- |
@@ -230,3 +230,13 @@ The one item from the [operating-host acceptance list](mcp.md#acceptance-on-the-
 To turn the endpoint off again, remove the line from the host's environment file and restart the service. The route then returns 404 on every method. Rotating the token means replacing that line and the client's header together.
 
 No refresh, ingest, extraction, database change, mapping change, access-policy edit, or any environment change besides the one new line ran in this change. Figures, file names and account labels seen during the check remain private.
+
+## First KRW balance release and adoption: December 6, 2026
+
+[#532](https://github.com/jack-h-park/personal-finance-observatory/pull/532) merged as `71524c8fc46aae5f4bdd1ddc5d43329318ae432f`. Both PR checks and the exact merged commit's main CI passed. The web-only release installed build `D7RWZiJwts1fC8TvQNsfK` and verified its identity over loopback and owner HTTPS. The separately installed spending runner and its configuration were preserved.
+
+The operator adopted two approved observations in the private finance state. NH housing subscription principal entered the cash class, and Saemaul Geumgo membership capital entered its own class. Both contributed once to covered total assets. No historical balances or statement periods were backfilled.
+
+The read-only preview taken against the deployment-day baseline matched the applied total and every asset class. A change in crypto valuation before adoption accounts for the difference from the earlier preview's absolute total. The English desktop and Korean mobile browser checks confirmed total assets, the asset-class figures, the housing balance in deposits, and the distinct membership capital line on Overview. The browser checks sent no write requests.
+
+Both joint-account decisions remained unresolved. Existing asset rows, account mappings, access settings, and disabled web editing were preserved. Amounts, account identifiers, evidence paths, and release receipts remain private. This status update involved documentation only.
