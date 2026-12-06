@@ -1,4 +1,4 @@
-export const FINANCE_ASSET_CLASSES = ['stocks', 'crypto', 'cash', 'pensions', 'gold'] as const
+export const FINANCE_ASSET_CLASSES = ['stocks', 'crypto', 'cash', 'pensions', 'gold', 'memberCapital'] as const
 export type FinanceAssetClass = (typeof FINANCE_ASSET_CLASSES)[number]
 export type AssetObservation = {
   owner: string

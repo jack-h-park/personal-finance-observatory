@@ -37,7 +37,7 @@ export function marketColor(key: string) {
  * spellings of pension share one colour.
  */
 export const ASSET_CLASS_COLOR: Record<
-  'stocks' | 'us_equity' | 'kr_equity' | 'bonds' | 'gold' | 'crypto' | 'pensions' | 'pension' | 'cash' | 'unclassified',
+  'stocks' | 'us_equity' | 'kr_equity' | 'bonds' | 'gold' | 'crypto' | 'pensions' | 'pension' | 'cash' | 'memberCapital' | 'unclassified',
   string
 > = {
   stocks: 'var(--brand-blue)',
@@ -49,6 +49,7 @@ export const ASSET_CLASS_COLOR: Record<
   pensions: 'var(--brand-purple)',
   pension: 'var(--brand-purple)',
   cash: 'var(--accent-success)',
+  memberCapital: 'var(--brand-cyan)',
   unclassified: 'var(--text-tertiary)',
 }
 

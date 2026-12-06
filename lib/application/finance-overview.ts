@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { config } from '@/config'
-import { applyApprovedCurrentAssets } from '@/lib/application/approved-current-assets'
+import { addApprovedFirstBalances, applyApprovedCurrentAssets } from '@/lib/application/approved-current-assets'
 import { summarizeFinanceAssets, type AssetObservation } from '@/lib/domain/assets/overview'
 
 type Raw = Record<string, unknown>
@@ -123,11 +123,11 @@ export function getFinanceOverview(filePath = config.stockDbPath, stateDir =
           : components.reduce((n, row) => n + row.nativeAmount!, 0),
       })
     }
-    const cash = (row: Raw, balance: number, currency: string, assetClass: 'cash' | 'pensions' = 'cash') =>
+    const cash = (row: Raw, balance: number, currency: string, assetClass: 'cash' | 'pensions' | 'memberCapital' = 'cash') =>
       observations.push({
         owner: owner(row),
         accountId: JSON.stringify([String(row.institution), String(row.account)]),
-        assetKey: `cash:${currency}`,
+        assetKey: `${assetClass === 'memberCapital' ? 'memberCapital' : 'cash'}:${currency}`,
         assetClass,
         asOf: row.as_of_date ? String(row.as_of_date) : null,
         valueKrw: convert(balance, currency),
@@ -142,7 +142,7 @@ export function getFinanceOverview(filePath = config.stockDbPath, stateDir =
         market: '',
         ticker: `CASH:${currency}`,
         name: String(row.account),
-        asset_class: 'cash',
+        asset_class: assetClass === 'memberCapital' ? 'memberCapital' : 'cash',
       })
     // Reduce each source independently first. Bank snapshots and the broker's
     // sweep representation then share one account/currency inclusion key.
@@ -157,7 +157,7 @@ export function getFinanceOverview(filePath = config.stockDbPath, stateDir =
     for (const row of latest(rows('cash_balances'), (row) =>
       JSON.stringify([row.institution, row.account, row.currency]),
     ))
-      cash(row, Number(row.balance), String(row.currency))
+      cash(row, Number(row.balance), String(row.currency), row.kind === 'membership-capital' ? 'memberCapital' : 'cash')
     const pools = latest(rows('brokerage_cash'), (row) =>
       JSON.stringify([row.institution, row.account, row.currency, row.pool]),
     )
@@ -178,7 +178,7 @@ export function getFinanceOverview(filePath = config.stockDbPath, stateDir =
     for (const row of latest(rows('fx_account_balances'), (row) => JSON.stringify([row.institution, row.account])))
       cash(row, Number(row.balance_usd), 'USD')
     const approved = applyApprovedCurrentAssets(observations, rate, stateDir)
-    const summary = summarizeFinanceAssets(approved.observations)
+    const summary = summarizeFinanceAssets(addApprovedFirstBalances(approved.observations, stateDir))
     return {
       ...summary,
       approvedConnectorRows: approved.approvedConnectorRows,

@@ -146,3 +146,32 @@ portfolio value and cash-equivalent holdings must stay outside a cash receipt
 when they would overlap an existing cash or position row. This entry point
 leaves the activity, income and tax ledgers intact. Verify the applied row
 count and the resulting current asset summary after publishing a private file.
+
+### First KRW balances for housing savings and membership capital
+
+An owner-approved first balance can be recorded in
+`approved-first-balances.json` under the private finance state directory.
+Use a regular mode-0600 file and publish it atomically. The reader accepts
+schema version 1 with an `observations` array. Each observation has exactly
+these six fields:
+
+| Field | Value |
+| --- | --- |
+| `institution`, `account` | Exact canonical institution and account labels. Reuse the existing private account labels. |
+| `kind` | `housing-subscription` for housing subscription savings principal, or `membership-capital` for cooperative member shares. |
+| `balanceWon` | Nonnegative whole won as a JSON number. Use the confirmed principal or capital balance. |
+| `asOf` | Observed date in Korea, `YYYY-MM-DD`, no later than the current Korean date. |
+| `sourceSha256` | Lowercase SHA-256 of the reviewed balance evidence or dated owner confirmation record. The application checks the field format. The operator verifies the evidence before publishing. |
+
+Use one observation per account and only owner-approved personal balances.
+The reader rejects an invalid batch or duplicate identity. An account already
+observed by the operating sources takes precedence over a first-balance
+observation. Keep the source files and approval records private.
+
+Total Assets and Overview count housing savings principal in cash and
+membership capital in its own class. These observations affect the current
+total, allocation and latest chart point. They do not backfill past snapshots
+or create transactions, statement periods, or account ownership attestations.
+Web writes are not required. Preview against the existing current asset
+summary and compare both the overall change and the two class changes before
+publishing a private file.

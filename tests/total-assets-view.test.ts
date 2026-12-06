@@ -24,8 +24,8 @@ test('resolveClasses keeps stack order and falls back to every class', () => {
 })
 
 test('toggleClass turns one class on or off and never empties the selection', () => {
-  assert.equal(toggleClass([...ASSET_CLASS_KEYS], 'cash'), 'stocks,crypto,pensions,gold')
-  assert.equal(toggleClass(['stocks', 'crypto', 'pensions', 'gold'], 'cash'), null)
+  assert.equal(toggleClass([...ASSET_CLASS_KEYS], 'cash'), 'stocks,crypto,pensions,gold,memberCapital')
+  assert.equal(toggleClass(['stocks', 'crypto', 'pensions', 'gold', 'memberCapital'], 'cash'), null)
   assert.equal(toggleClass(['stocks'], 'cash'), 'stocks,cash')
   assert.equal(toggleClass(['cash'], 'cash'), 'cash')
 })
@@ -62,4 +62,14 @@ test('historyRows is newest first with a change from the previous month, even at
   const all = historyRows(rows, { kind: 'all' })
   assert.equal(all[all.length - 1].change, null)
   assert.deepEqual(historyRows(rows, { kind: 'year', year: '2026' }).map((row) => row.month), ['2026-02', '2026-01'])
+})
+
+test('membership capital is included in the full current stack and can be isolated from cash', () => {
+  const current = point('2026-10-31', { cash: 100, memberCapital: 5, total: 105 })
+  const [full] = viewPoints([current], resolveClasses(undefined), false)
+  const [shares] = viewPoints([current], resolveClasses('memberCapital'), true)
+  assert.equal(full.total, 105)
+  assert.equal(full.memberCapital, 5)
+  assert.equal(shares.cash, null)
+  assert.equal(shares.memberCapital, 100)
 })
