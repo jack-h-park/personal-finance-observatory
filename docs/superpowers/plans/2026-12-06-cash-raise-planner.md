@@ -103,6 +103,7 @@ export type HeldBack = CashRaisePosition & { reason: NotComputedReason | 'lot_mi
 export type CashAccount = { id: string; label: string; currency: string; krw: number; asOf: string | null; excludedByPolicy: boolean }
 export type CashRaiseInput = {
   asOf: string; usdKrwRate: number; fxAsOf: string | null
+  priceAsOf: string | null // oldest holding date among the positions
   positions: SellablePosition[]; heldBack: HeldBack[]; cash: CashAccount[]
   recentBuys: { ticker: string; date: string }[]; ytd: YtdRealized
   staleAccounts: string[]; caveats: ('isa_not_measurable' | 'no_fx_rate')[]
@@ -118,7 +119,7 @@ Rules that are not obvious from the types:
 - Cash: overview rows with `assetClass === 'cash'`, `valueKrw > 0`, wrapper in scope, and neither `isUsCashInstitution(institution)` nor `isUsBrokerage(institution, account)`. This reuses the overview's de-duplication of brokerage cash.
 - `fxAsOf === null`: add `no_fx_rate`, and move every USD position to `heldBack` as `unpriced` (the rebalance input's fallback rate must not be used).
 
-- [ ] **Step 1: Write the failing test.** Build a temporary database with the schema block from `tests/rebalance-input.test.ts` (same columns), point `STOCK_KR_PRICES_PATH` and `STOCK_TAX_POLICY_PATH` at temp copies before importing, and seed under invented names: a Korea stock in `T-1`; a USD lot stored with `market 'KR'` whose holding says `US`; a Robinhood holding and a Chase bank balance; IRP, child and ISA rows; a holding of 10 with lots summing to 8; a Korea ETF; bank cash of `500_000` KRW; the same brokerage cash in `brokerage_cash`. Assert:
+- [ ] **Step 1: Write the failing test.** Build a temporary database with the schema block from `tests/rebalance-input.test.ts` (same columns), point `STOCK_KR_PRICES_PATH` and `STOCK_TAX_POLICY_PATH` at temp copies before importing, and seed under invented names: a Korea stock in `T-1`; a USD lot stored with `market 'KR'` whose holding says `US`; a Robinhood holding and a Chase bank balance; IRP, child and ISA rows; a holding of 10 with lots summing to 8; a Korea ETF; a bank balance of `500_000` KRW; `700_000` KRW of uninvested cash for `T-1` in `brokerage_cash`. Assert:
 
 ```ts
 const base = getCashRaiseInput({ today: '2026-12-06', includeIsa: false, dbPath })
