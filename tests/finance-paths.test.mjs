@@ -109,3 +109,9 @@ test('curated FX files default to private state and sample runs cannot inherit o
     assert.throws(() => resolveFinancePaths({ FINANCE_MODE: 'sample', [key]: './private.json' }, cwd), /sample/i)
   }
 })
+test('the cash raise exclusion list is a state file', () => {
+  const key = 'STOCK_CASH_RAISE_EXCLUSIONS_PATH'
+  assert.equal(financeFile(key, {}, cwd), `${cwd}/private-data/personal-finance-sample/state/cash-raise-exclusions.json`)
+  assert.equal(financeFile(key, { FINANCE_STATE_DIR: '/state' }, cwd), '/state/cash-raise-exclusions.json')
+  assert.equal(financeFile(key, { STOCK_DATA_DIR: '/records' }, cwd), `${cwd}/data/cash-raise-exclusions.json`)
+})
