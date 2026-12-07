@@ -14,6 +14,8 @@ const SCORE_TOLERANCE = 1e-9
 const QUANTITY_EPS = 1e-9
 /** Below this a negative gain is floating-point noise on a break-even lot. */
 const LOSS_EPS = 1e-6
+/** A fifo queue with more open lots than this is not scored at every lot. */
+const MAX_PREFIX_STRIDES = 48
 
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
@@ -26,6 +28,12 @@ type Chunk = { position: SellablePosition; parts: SalePick[]; proceedsKrw: numbe
  * The sales that raise `needKrw` on `saleDate` for the least tax, chosen greedily: at each step the
  * chunk with the lowest added tax per won, then the lowest gain per won. A chunk is only what the
  * account's lot method can sell, and is cut to the quantity still needed.
+ *
+ * A fifo queue of up to MAX_PREFIX_STRIDES open lots offers every prefix. A longer one offers every
+ * n-th prefix (n = open lots / MAX_PREFIX_STRIDES, rounded up), each one where the term or gain/loss
+ * changes, and the one that ends the queue or covers the need. A step may then take several lots where
+ * lot-by-lot steps would have turned to another position partway.
+ * Nothing here assumes a shape of `taxKrw`.
  *
  * In an average-cost account every lot gives its pro-rata share, so the gain is the one at average
  * cost: a lot's `quantity` may be a fraction of a share while the position's total is tradable.
@@ -144,6 +152,10 @@ export function selectForYear(args: {
     return { position, parts, proceedsKrw: parts.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0) }
   }
 
+  /** Term, and whether each measure shows a loss. */
+  const kind = ({ candidate: c }: OpenLot) =>
+    `${c.holdingBucket}|${Number(c.gainKrw) < -LOSS_EPS}|${(usGain(c) ?? 0) < -LOSS_EPS}`
+
   const chunksOf = (position: SellablePosition, stillNeeded: number): Chunk[] => {
     const lots = open.get(position.id)!
     if (!lots.length) return []
@@ -154,32 +166,18 @@ export function selectForYear(args: {
       return lots.filter((l) => !l.blocked).map((l) => chunk(position, [l], stillNeeded))
     }
     const prefixes: Chunk[] = []
-    // Gain per won of the prefixes offered so far: on the Korean measure, the US one, and the score's.
-    const offered: [number, number, number][] = []
+    const stride = Math.ceil(lots.length / MAX_PREFIX_STRIDES)
     let proceeds = 0
-    let won = 0
-    let us = 0
-    let worst = 0
-    let sameTerm = true
     for (const [index, l] of lots.entries()) {
       if (l.blocked) break
       proceeds += Number(l.candidate.proceedsKrw)
-      won += Number(l.candidate.gainKrw)
-      us += usGain(l.candidate) ?? 0
-      worst += worstGainKrw(l.candidate)
-      sameTerm &&= l.candidate.holdingBucket === lots[0].candidate.holdingBucket
-      const ratios: [number, number, number] = [won / proceeds, us / proceeds, worst / proceeds]
-      // Within one term, a longer sale with more gain per won on every measure cannot score better than
-      // the shorter one. Leaving it out keeps a queue of hundreds of lots from costing a tax run each.
-      const beaten =
-        sameTerm &&
-        offered.some(([w, u, g]) => w <= ratios[0] && u <= ratios[1] && g < ratios[2] - SCORE_TOLERANCE)
-      if (!beaten) {
-        offered.push(ratios)
+      const next = lots[index + 1]
+      // A longer prefix would be cut back to this same sale.
+      const covers = proceeds >= stillNeeded - KRW_EPS
+      if (covers || !next || next.blocked || (index + 1) % stride === 0 || kind(next) !== kind(l)) {
         prefixes.push(chunk(position, lots.slice(0, index + 1), stillNeeded))
       }
-      // A longer prefix would be cut back to this same sale.
-      if (proceeds >= stillNeeded - KRW_EPS) break
+      if (covers) break
     }
     return prefixes
   }

@@ -150,3 +150,22 @@ test('a long fifo queue that gets dearer lot by lot is not scored prefix by pref
   assert.deepEqual(ids(out), Array.from({ length: 400 }, (_, i) => i + 1))
   assert.ok(calls < 2000, `${calls} tax runs`)
 })
+
+test('scores every fifo prefix, whatever the shape of the tax', () => {
+  // A loss already booked: gains below it give back an ordinary-income deduction at 33%, gains above cost 15%.
+  const booked = 4200
+  const kinked = (rows: TaxPlanCandidate[]) => {
+    const net = rows.reduce((n, r) => n + Number(r.gainKrw), -booked)
+    return net < 0 ? 0.33 * Math.max(net, -booked) : 0.15 * net
+  }
+  // A's second lot gains more per won than its first, yet selling both scores best.
+  const a = position('A', [lot(1, 'A', 1, 467, 4667), lot(2, 'A', 1000, 0)])
+  const c = position('C', [lot(3, 'C', 2000, 0)])
+  assert.deepEqual(ids(run([a, c], 104_667, { taxKrw: kinked })), [1, 2])
+})
+
+test('a long fifo queue can still stop where its losses turn to gains', () => {
+  const a = position('A', Array.from({ length: 200 }, (_, i) => lot(i + 1, 'A', 1, i < 31 ? 150 : 10)))
+  const b = position('B', [lot(1000, 'B', 100, 90)])
+  assert.deepEqual(ids(run([a, b], 5000)), [...Array.from({ length: 31 }, (_, i) => i + 1), 1000])
+})
