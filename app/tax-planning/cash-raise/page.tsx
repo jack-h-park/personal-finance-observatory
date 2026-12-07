@@ -11,7 +11,7 @@ import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRais
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { CASH_RAISE_PATH, cashRaiseHref, parseCashRaiseParams, toggles, type CashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult } from '@/lib/cash-raise/plan'
-import { blockedToShow, forcedOvershootKrw, saleYears, type SaleRow } from '@/lib/cash-raise/view'
+import { bestMark, blockedToShow, forcedOvershootKrw, saleYears, salesState, type SaleRow } from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
@@ -198,8 +198,8 @@ function Comparison({ copy, params, result, selected, hasRate }: {
   hasRate: boolean
 }) {
   const c = copy.comparison
-  // With no stored rate every tax is 0 and unmeasured, so "lowest" would mean nothing.
-  const markBest = hasRate || !result.plans.some(hasPicks)
+  // With no stored rate, or only uncomputed holdings sold, "lowest" would mean nothing.
+  const best = bestMark(result.plans, hasRate)
   const notMeasured = (plan: CashRaisePlan) => !hasRate && hasPicks(plan)
   type Row = { key: string; label: string; cell: (plan: CashRaisePlan) => ReactNode }
   const rows: Row[] = [
@@ -239,7 +239,7 @@ function Comparison({ copy, params, result, selected, hasRate }: {
         <span className="inline-flex flex-col items-end gap-1">
           <TextLink href={cashRaiseHref(params, { plan: plan.kind })}>{c.plans[plan.kind]}</TextLink>
           <span className="flex flex-wrap justify-end gap-1">
-            {markBest && plan.kind === result.best && <Badge tone="success">{c.best}</Badge>}
+            {best.mark && plan.kind === result.best && <Badge tone="success">{c.best}</Badge>}
             {plan.incomplete && <Badge tone="warning">{c.incomplete}</Badge>}
             {plan.kind === selected.kind && <Badge tone="info">{c.selected}</Badge>}
           </span>
@@ -253,7 +253,7 @@ function Comparison({ copy, params, result, selected, hasRate }: {
       <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={c.title} minWidth="32rem" />
       {result.plans.length === 1 && <Note spacing="above-2">{c.onlyThisYear}</Note>}
       {result.plans.some((plan) => plan.incomplete) && <Note spacing="above-2">{c.incompleteNote}</Note>}
-      {!markBest && <Note spacing="above-2">{c.noRate}</Note>}
+      {best.reason && <Note spacing="above-2">{c.noBest[best.reason]}</Note>}
     </Card>
   )
 }
@@ -270,6 +270,7 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
 }) {
   const s = copy.sales
   const years = saleYears(plan, input)
+  const state = salesState(plan, result.needKrw)
   const overshoot = forcedOvershootKrw(plan, result.needKrw)
   const columns: DataTableColumn<SaleRow>[] = [
     { key: 'holding', label: s.columns.holding, render: (row) => <HoldingCell position={row.position} /> },
@@ -321,8 +322,11 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
       {plan.unmetKrw > 0 && <Callout tone="warning" spacing="mb-3">{s.unmet(fmtKrw(plan.unmetKrw))}</Callout>}
       {overshoot > 0 && <Callout tone="info" spacing="mb-3">{s.forcedOvershoot(fmtKrw(overshoot))}</Callout>}
       {years.some((year) => year.forcedValueUnknown) && <Callout tone="warning" spacing="mb-3">{s.forcedUnknown}</Callout>}
-      {years.length === 0 ? (
+      {state === 'covered' ? (
         <EmptyState ok>{s.empty}</EmptyState>
+      ) : state === 'none_sellable' ? (
+        // The unmet callout above says how much is missing; no all-clear here.
+        <EmptyState>{s.noneSellable}</EmptyState>
       ) : (
         <div className="space-y-5">
           {years.map((year) => (

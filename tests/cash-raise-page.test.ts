@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { blockedToShow, forcedOvershootKrw, saleYears } from '../lib/cash-raise/view'
+import { bestMark, blockedToShow, forcedOvershootKrw, saleYears, salesState } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -135,4 +135,27 @@ test('a blocked row is not shown for a position the plan sells anyway', () => {
   )
   assert.deepEqual(blockedToShow(shown).map((b) => b.positionId), ['B'])
   assert.equal(shown.blocked.length, 2)
+})
+
+test('the sales card says nothing can be sold, not that cash covers the target, when an amount is still needed', () => {
+  const nothing = plan([year(2026, []), year(2027, [])])
+  assert.equal(salesState(nothing, 0), 'covered')
+  assert.equal(salesState(nothing, 0.5), 'covered') // within a won of zero
+  assert.equal(salesState(nothing, 1_000_000), 'none_sellable')
+  assert.equal(salesState(plan([year(2026, [pick('A', 1, 1, 1000, 10)])]), 1_000_000), 'sales')
+  assert.equal(salesState(plan([year(2026, [], [held('ETF', 5000)])]), 1_000_000), 'sales')
+})
+
+test('no plan is marked lowest when its tax is not measured', () => {
+  const sells = plan([year(2026, [pick('A', 1, 1, 1000, 10)])])
+  const forcedOnly = plan([year(2026, [], [held('ETF', 5000)])])
+  const nothing = plan([year(2026, [])])
+  assert.deepEqual(bestMark([sells], true), { mark: true, reason: null })
+  assert.deepEqual(bestMark([sells], false), { mark: false, reason: 'no_rate' })
+  // Forced holdings cover the whole need: every tax is not computed, even with a rate.
+  assert.deepEqual(bestMark([forcedOnly, forcedOnly], true), { mark: false, reason: 'not_computed' })
+  assert.deepEqual(bestMark([forcedOnly], false), { mark: false, reason: 'not_computed' })
+  // Computed sales beside a forced holding are still compared (the plan is labeled incomplete).
+  assert.deepEqual(bestMark([forcedOnly, sells], true), { mark: true, reason: null })
+  assert.deepEqual(bestMark([nothing], false), { mark: true, reason: null })
 })

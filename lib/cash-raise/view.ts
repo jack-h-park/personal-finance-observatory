@@ -1,6 +1,7 @@
 import type { CashRaiseInput, CashRaisePosition } from '@/lib/adapters/cash-raise-input'
 import type { CashRaisePlan } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
+import { KRW_EPS } from '@/lib/rebalance/sell-selection'
 
 /**
  * One position's sales in one year. Picks are per lot, and an average-cost account sells a fractional
@@ -66,4 +67,25 @@ export function blockedToShow(plan: CashRaisePlan): Blocked[] {
 export function forcedOvershootKrw(plan: CashRaisePlan, needKrw: number): number {
   const value = plan.years.flatMap((year) => year.forced).reduce((n, held) => n + (held.valueKrw ?? 0), 0)
   return Math.max(value - needKrw, 0)
+}
+
+/**
+ * What the sales card shows: `covered` when the cash counted meets the target, `sales` when the plan
+ * sells something, and `none_sellable` when an amount is still needed but nothing can be sold.
+ */
+export function salesState(plan: CashRaisePlan, needKrw: number): 'covered' | 'sales' | 'none_sellable' {
+  if (!(needKrw > KRW_EPS)) return 'covered'
+  return plan.years.some((year) => year.picks.length > 0 || year.forced.length > 0) ? 'sales' : 'none_sellable'
+}
+
+/**
+ * Whether the comparison may mark the best plan as the lowest tax, and if not, why. With no stored rate
+ * no plan's tax is measured; when only holdings put first are sold, none is computed.
+ */
+export function bestMark(plans: CashRaisePlan[], hasRate: boolean): { mark: boolean; reason: 'no_rate' | 'not_computed' | null } {
+  const picks = plans.some((plan) => plan.years.some((year) => year.picks.length > 0))
+  const forced = plans.some((plan) => plan.years.some((year) => year.forced.length > 0))
+  if (!hasRate && picks) return { mark: false, reason: 'no_rate' }
+  if (forced && !picks) return { mark: false, reason: 'not_computed' }
+  return { mark: true, reason: null }
 }
