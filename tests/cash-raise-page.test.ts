@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
-import { cashRaiseHref, parseCashRaiseParams } from '../lib/cash-raise/params'
+import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { bestMark, blockedToShow, forcedOvershootKrw, saleYears, salesState } from '../lib/cash-raise/view'
+import { bestMark, blockedToShow, choicesToUndo, forcedOvershootKrw, missingWonCost, saleYears, salesState } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -79,19 +79,19 @@ const sellable = (id: string): SellablePosition => ({
   id, brokerage: 'Invented Broker', account: 'T-1', accountLabel: 'Sample · 1', ticker: id, name: `${id} Co`,
   market: 'KR', currency: 'KRW', quantity: 3, valueKrw: 3000, rule, lots: [],
 })
-const held = (id: string, valueKrw: number | null): HeldBack => ({ ...sellable(id), valueKrw, reason: 'fund_or_unknown' })
+const held = (id: string, valueKrw: number | null, reason: HeldBack['reason'] = 'fund_or_unknown'): HeldBack => ({ ...sellable(id), valueKrw, reason, atGain: false })
 const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan => ({
   year: y, saleDate: `${y}-12-06`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
   taxKrw: 10, netGainKrw: 0, netGainUsd: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
-  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, unmetKrw: 0, incomplete: false, blocked,
+  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, unmetKrw: 0, incomplete: false, blocked,
 })
 const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
   positions: [sellable('A'), sellable('B')], heldBack: [held('ETF', 5000), held('FUND', null)], cash: [], recentBuys: [],
   ytd: { year: 2026, krTaxableGainKrw: 0, usShortUsd: 0, usLongUsd: 0, usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0 },
-  staleAccounts: [], caveats: [], ...extra,
+  staleAccounts: [], caveats: [], cashOmissions: [], ...extra,
 })
 
 test('sums the sales of one position in a year, not per lot', () => {
@@ -158,4 +158,53 @@ test('no plan is marked lowest when its tax is not measured', () => {
   // Computed sales beside a forced holding are still compared (the plan is labeled incomplete).
   assert.deepEqual(bestMark([forcedOnly, sells], true), { mark: true, reason: null })
   assert.deepEqual(bestMark([nothing], false), { mark: true, reason: null })
+})
+
+test('an amount is a plain number with comma or space separators, or it was not understood', () => {
+  const parse = (target: string) => parseCashRaiseParams({ target }, '2026-12-06')
+  for (const [text, krw] of [['1,000,000', 1_000_000], ['1 000 000', 1_000_000], ['2500000', 2_500_000], ['₩200,000', 200_000], ['12.5', 12.5]] as const) {
+    assert.equal(parse(text).targetKrw, krw, text)
+    assert.deepEqual(parse(text).unreadable, [], text)
+  }
+  for (const text of ['1.5e6', '5만', '-5', 'abc', '1,0,0', '0x10', '5-3']) {
+    assert.equal(parse(text).targetKrw, 0, text)
+    assert.deepEqual(parse(text).unreadable, [['target', text]], text)
+  }
+  assert.deepEqual(parse('').unreadable, [])
+  assert.deepEqual(parseCashRaiseParams({ keep: '1e3' }, '2026-12-06').unreadable, [['keep', '1e3']])
+  assert.equal(parseCashRaiseParams({ keep: '1e3' }, '2026-12-06').keepBackKrw, 0)
+})
+
+test('cash off by default is counted through its own parameter, and clearing drops every choice', () => {
+  const p = parseCashRaiseParams({ target: '1000', x: 'a', first: 'b', xc: 'c', ic: ['d', 'e'] }, '2026-12-06')
+  assert.deepEqual([...p.includedCash], ['d', 'e'])
+  const round = new URL(cashRaiseHref(p, toggles.notCountOffCash(p, 'd')), 'http://x')
+  assert.deepEqual(round.searchParams.getAll('ic'), ['e'])
+  assert.deepEqual(new URL(cashRaiseHref(p, toggles.countOffCash(p, 'f')), 'http://x').searchParams.getAll('ic'), ['d', 'e', 'f'])
+  const cleared = new URL(cashRaiseHref(p, toggles.clear()), 'http://x')
+  for (const name of ['x', 'first', 'xc', 'ic']) assert.deepEqual(cleared.searchParams.getAll(name), [], name)
+  assert.equal(cleared.searchParams.get('target'), '1000')
+})
+
+test('names the sold holdings whose won cost at the acquisition-date rate is missing', () => {
+  const warned = (positionId: string, lotId: number) => ({
+    ...pick(positionId, lotId, 1, 100, 10),
+    candidate: { ...candidate(100, 10), warnings: [{ code: 'NO_ACQUISITION_DATE_KRW_COST', message: '' }] } as unknown as TaxPlanCandidate,
+  })
+  const p = plan([year(2026, [warned('A', 1), warned('A', 2), pick('B', 3, 1, 100, 10)]), year(2027, [warned('B', 4)])])
+  assert.deepEqual(missingWonCost(p), ['A', 'B'])
+  assert.deepEqual(missingWonCost(plan([year(2026, [pick('A', 1, 1, 100, 10)])])), [])
+})
+
+test('a choice the sales table does not show gets its undo in the left-out card', () => {
+  const params = parseCashRaiseParams({ target: '1000', x: ['A', 'ETF', 'GONE'], first: ['B', 'FUND', 'MGD', 'WASHED'] }, '2026-12-06')
+  const data = input({
+    positions: [sellable('A'), sellable('B'), sellable('WASHED'), sellable('SOLD')],
+    heldBack: [held('ETF', 5000), held('FUND', null), held('MGD', 100, 'managed')],
+  })
+  const soldFirst = parseCashRaiseParams({ target: '1000', first: ['SOLD'] }, '2026-12-06')
+  const p = plan([year(2026, [pick('SOLD', 1, 1, 100, 10)])], [{ positionId: 'WASHED', reason: 'wash_sale', date: '2026-11-26' }])
+  // ETF and FUND are undone from the not-computed card; WASHED from its blocked row; GONE matches nothing.
+  assert.deepEqual(choicesToUndo(params, data, p).map((c) => [c.position.id, c.choice]), [['A', 'excluded'], ['B', 'sell_first'], ['MGD', 'sell_first']])
+  assert.deepEqual(choicesToUndo(soldFirst, data, p), [])
 })

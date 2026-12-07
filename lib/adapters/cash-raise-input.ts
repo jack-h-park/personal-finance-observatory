@@ -29,8 +29,28 @@ export type CashRaisePosition = {
   rule: AccountRule
 }
 export type SellablePosition = CashRaisePosition & { lots: TaxPlanningLot[] } // oldest first
-export type HeldBack = CashRaisePosition & { reason: NotComputedReason | 'lot_mismatch' | 'unpriced' | 'managed' }
-export type CashAccount = { id: string; label: string; currency: string; krw: number; asOf: string | null; excludedByPolicy: boolean }
+/**
+ * `atGain`: every open lot is priced, the lots cover the holding, and each is at a gain on the won and,
+ * where known, the dollar measure. Only such a holding is sold first despite a recent buy.
+ */
+export type HeldBack = CashRaisePosition & { reason: NotComputedReason | 'lot_mismatch' | 'unpriced' | 'managed'; atGain: boolean }
+/** Cash that is not spendable money and is listed but not counted unless the reader asks. */
+export type CashOffByDefault = 'housing_subscription' | 'household_transit'
+/**
+ * `kind` is the stored cash kind ('cash' for a brokerage pool). `derived` marks a balance computed from
+ * other records rather than read from a statement.
+ */
+export type CashAccount = {
+  id: string
+  label: string
+  currency: string
+  krw: number
+  asOf: string | null
+  excludedByPolicy: boolean
+  kind: string
+  derived: boolean
+  offByDefault: CashOffByDefault | null
+}
 export type CashRaiseInput = {
   asOf: string
   /** 0 when no rate is stored (`no_fx_rate`): there is nothing to convert with. */
@@ -44,6 +64,8 @@ export type CashRaiseInput = {
   ytd: YtdRealized
   staleAccounts: string[]
   caveats: ('isa_not_measurable' | 'no_fx_rate' | 'no_fund_list')[]
+  /** In-scope cash the overview leaves out: a negative balance, or two sources that disagree on one date. */
+  cashOmissions: { label: string; currency: string; reason: 'negative' | 'conflicting' }[]
 }
 
 /** The allocation policy example's staleDataDays, for a host with no allocation policy. */
@@ -102,8 +124,40 @@ function priced(lot: TaxPlanningLot, prices: Map<string, number>): TaxPlanningLo
   return { ...lot, native_market_value: value, native_unrealized_gl: value - lot.native_cost_basis }
 }
 
-function readCashAccounts(dbPath: string, wrappers: string[], rules: Record<string, AccountRule>) {
+type PoolFlags = { derived: boolean; transit: boolean }
+
+/**
+ * Per account and currency, whether a latest brokerage pool balance is derived (its source starts with
+ * `derived:`) and whether it is the household transit pool, which holds the maintainer's own dollars in
+ * a household member's account (scripts/household-transit.mjs). Latest is per pool, as
+ * getFinanceOverview reduces them. The wrapper of each account comes along for the omissions.
+ */
+function readPools(conn: Database.Database) {
+  const flags = new Map<string, PoolFlags>()
+  const wrappers = new Map<string, string>()
+  const exists = conn.prepare("select 1 from sqlite_master where name = 'brokerage_cash' and type in ('table', 'view')").get()
+  if (!exists) return { flags, wrappers }
+  const columns = new Set((conn.prepare('pragma table_info(brokerage_cash)').all() as { name: string }[]).map((c) => c.name))
+  const source = columns.has('source') ? 'source' : 'null as source'
+  const wrapper = columns.has('account_wrapper') ? 'account_wrapper' : "'taxable' as account_wrapper"
+  const rows = conn
+    .prepare(`select institution, account, currency, pool, ${source}, ${wrapper} from brokerage_cash order by as_of_date, id`)
+    .all() as { institution: string; account: string; currency: string; pool: string; source: string | null; account_wrapper: string | null }[]
+  const latest = new Map<string, (typeof rows)[number]>()
+  for (const row of rows) latest.set(JSON.stringify([row.institution, row.account, row.currency, row.pool]), row)
+  for (const row of latest.values()) {
+    const key = JSON.stringify([row.institution, row.account, row.currency])
+    const seen = flags.get(key) ?? { derived: false, transit: false }
+    const text = row.source ?? ''
+    flags.set(key, { derived: seen.derived || text.startsWith('derived:'), transit: seen.transit || text === 'derived:household_transit' })
+    wrappers.set(JSON.stringify([row.institution, row.account]), row.account_wrapper ?? 'taxable')
+  }
+  return { flags, wrappers }
+}
+
+function readCashAccounts(dbPath: string, wrappers: string[], rules: Record<string, AccountRule>, pools: ReturnType<typeof readPools>) {
   const overview = getFinanceOverview(dbPath)
+  const outsideUs = (institution: string, account: string) => !isUsCashInstitution(institution) && !isUsBrokerage(institution, account)
   const cash: CashAccount[] = overview.included
     .filter((row) => {
       const institution = row.institution ?? ''
@@ -111,13 +165,14 @@ function readCashAccounts(dbPath: string, wrappers: string[], rules: Record<stri
         row.assetClass === 'cash' &&
         row.valueKrw! > 0 &&
         wrappers.includes(row.wrapper ?? 'taxable') &&
-        !isUsCashInstitution(institution) &&
-        !isUsBrokerage(institution, row.account ?? '')
+        outsideUs(institution, row.account ?? '')
       )
     })
     .map((row) => {
       const key = accountKey(row.institution ?? null, row.account ?? '')
       const currency = row.currency ?? 'KRW'
+      const pool = pools.flags.get(JSON.stringify([row.institution ?? '', row.account ?? '', currency]))
+      const kind = row.cashKind ?? 'cash'
       return {
         id: shortId(`${key}|${currency}`),
         label: displayAccount(row.institution, row.account),
@@ -125,9 +180,38 @@ function readCashAccounts(dbPath: string, wrappers: string[], rules: Record<stri
         krw: row.valueKrw!,
         asOf: row.asOf,
         excludedByPolicy: rules[key]?.excludedCash ?? false,
-      }
+        kind,
+        derived: Boolean(row.derived) || Boolean(pool?.derived),
+        offByDefault: kind === 'housing-subscription' ? 'housing_subscription' : pool?.transit ? 'household_transit' : null,
+      } satisfies CashAccount
     })
-  return { cash, fxAsOf: overview.fxAsOf }
+
+  const cashOmissions: CashRaiseInput['cashOmissions'] = []
+  for (const omission of overview.omissions) {
+    if (!omission.assetKey.startsWith('cash:')) continue
+    const [institution, account] = JSON.parse(omission.accountId) as [string, string]
+    const currency = omission.assetKey.slice('cash:'.length)
+    if (!outsideUs(institution, account) || !wrappers.includes(pools.wrappers.get(omission.accountId) ?? 'taxable')) continue
+    const conflicting = omission.reason === 'conflicting-same-date-sources'
+    // With no stored rate a dollar balance has no won value; the no_fx_rate caveat already says so.
+    if (!conflicting && currency !== 'KRW' && overview.fxAsOf == null) continue
+    cashOmissions.push({ label: displayAccount(institution, account), currency, reason: conflicting ? 'conflicting' : 'negative' })
+  }
+  cashOmissions.sort((a, b) => a.label.localeCompare(b.label) || a.currency.localeCompare(b.currency))
+  return { cash, cashOmissions, fxAsOf: overview.fxAsOf }
+}
+
+/** Every lot priced, covering the holding, and at a gain on the won and, where known, the dollar measure. */
+function lotsAtGain(lots: TaxPlanningLot[], heldQuantity: number, usdKrwRate: number) {
+  const quantity = lots.reduce((n, lot) => n + lot.open_quantity, 0)
+  if (!lots.length || Math.abs(quantity - heldQuantity) > POSITION_QUANTITY_TOLERANCE) return false
+  return lots.every((lot) => {
+    if (lot.native_market_value == null || !(lot.native_market_value - lot.native_cost_basis > 0)) return false
+    if (lot.currency === 'KRW') {
+      return lot.acquisition_cost_usd == null || (usdKrwRate > 0 && lot.native_market_value / usdKrwRate - lot.acquisition_cost_usd > 0)
+    }
+    return usdKrwRate > 0 && lot.native_market_value * usdKrwRate - Number(lot.acquisition_cost_krw ?? lot.cost_basis_krw) > 0
+  })
 }
 
 /**
@@ -148,21 +232,24 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
   const wrappers = opts.includeIsa && isaMeasurable ? ['taxable', 'isa'] : ['taxable']
 
   const rebalance = getRebalanceInput(opts.today, dbPath, wrappers)
-  const { cash, fxAsOf } = readCashAccounts(dbPath, wrappers, rules)
-  if (fxAsOf == null) caveats.push('no_fx_rate')
-  // Not rebalance.usdKrwRate alone: with no stored rate it holds a fallback.
-  const usdKrwRate = fxAsOf == null ? 0 : rebalance.usdKrwRate
-  if (!fs.existsSync(config.stockCashRaiseExclusionsPath)) caveats.push('no_fund_list')
 
   let prices: Map<string, number>
   let realized: RealizedLotRow[]
+  let pools: ReturnType<typeof readPools>
   const conn = new Database(dbPath, { readonly: true, fileMustExist: true })
   try {
     prices = readUnitPrices(conn)
     realized = readRealizedLots(conn)
+    pools = readPools(conn)
   } finally {
     conn.close()
   }
+
+  const { cash, cashOmissions, fxAsOf } = readCashAccounts(dbPath, wrappers, rules, pools)
+  if (fxAsOf == null) caveats.push('no_fx_rate')
+  // Not rebalance.usdKrwRate alone: with no stored rate it holds a fallback.
+  const usdKrwRate = fxAsOf == null ? 0 : rebalance.usdKrwRate
+  if (!fs.existsSync(config.stockCashRaiseExclusionsPath)) caveats.push('no_fund_list')
 
   const lotsByPosition = new Map<string, TaxPlanningLot[]>()
   for (const lot of rebalance.lots) {
@@ -179,10 +266,12 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
     policy: allocation.policy ?? ({ bounds: { staleDataDays: DEFAULT_STALE_DAYS } } as NonNullable<typeof allocation.policy>),
   }
   let priceAsOf: string | null = null
+  const visited = new Set<string>()
 
   for (const row of mergeByTicker(rebalance.positions)) {
-    if (isUsBrokerage(row.brokerage, row.account)) continue
     const key = positionKey(row)
+    visited.add(key)
+    if (isUsBrokerage(row.brokerage, row.account)) continue
     const lots = (lotsByPosition.get(key) ?? []).sort((a, b) => a.acquired_date.localeCompare(b.acquired_date) || a.id - b.id)
     const lotQuantity = lots.reduce((n, lot) => n + lot.open_quantity, 0)
     if (!(row.quantity > 0) && !lots.length) continue
@@ -216,11 +305,34 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
             ? 'lot_mismatch'
             : null
     if (reason) {
-      heldBack.push({ ...position, reason })
+      heldBack.push({ ...position, reason, atGain: lotsAtGain(lots, row.quantity, usdKrwRate) })
       continue
     }
     positions.push({ ...position, lots })
     if (row.dataAsOf && (!priceAsOf || row.dataAsOf < priceAsOf)) priceAsOf = row.dataAsOf
+  }
+
+  // Open lots with no holding row at all: a mismatch like any other, listed and never sold.
+  for (const [key, lots] of lotsByPosition) {
+    const first = lots[0]
+    const quantity = lots.reduce((n, lot) => n + lot.open_quantity, 0)
+    if (visited.has(key) || isUsBrokerage(first.brokerage, first.account) || !(quantity > POSITION_QUANTITY_TOLERANCE)) continue
+    const market = (lots.some((lot) => lot.market === 'US') ? 'US' : first.market) as CashRaisePosition['market']
+    heldBack.push({
+      id: shortId(key),
+      brokerage: first.brokerage,
+      account: first.account,
+      accountLabel: displayAccount(first.brokerage, first.account),
+      ticker: first.ticker,
+      name: first.name,
+      market,
+      currency: lots.some((lot) => lot.currency === 'USD') ? 'USD' : first.currency,
+      quantity: 0,
+      valueKrw: null,
+      rule: rules[accountKey(first.brokerage, first.account)] ?? defaultAccountRule(market),
+      reason: 'lot_mismatch',
+      atGain: false,
+    })
   }
 
   return {
@@ -237,5 +349,6 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
     ytd: deriveYtdRealized(realized.map(usMarket), Number(opts.today.slice(0, 4)), usdKrwRate, usTaxableWrappers(taxPolicy)),
     staleAccounts: [...stale].sort(),
     caveats,
+    cashOmissions,
   }
 }

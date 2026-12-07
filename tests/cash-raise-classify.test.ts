@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { classifyInstrument, readKrInstrumentTypes, readListedFundTickers } from '../lib/cash-raise/classify'
+import { classifyInstrument, ExclusionListError, readKrInstrumentTypes, readListedFundTickers } from '../lib/cash-raise/classify'
 
 // Invented tickers throughout; the repository is public.
 
@@ -72,5 +72,22 @@ test('a malformed reference file throws with its path', () => {
     }
     const numbers = write('numbers.json', JSON.stringify({ krTickers: [333333] }))
     assert.throws(() => readListedFundTickers(numbers), (error: Error) => error.message.includes(numbers))
+  })
+})
+
+test('an exclusion entry that is not a six-character Korea code is refused with the file path', () => {
+  inTempDir((write) => {
+    const good = write('good.json', JSON.stringify({ krTickers: ['088980', ' 0091C0 '] }))
+    assert.deepEqual([...readListedFundTickers(good)], ['088980', '0091C0'])
+    for (const entry of ['088980.KS', 'A088980', '88980', '0091c0', '']) {
+      const filePath = write('bad.json', JSON.stringify({ krTickers: [entry] }))
+      assert.throws(
+        () => readListedFundTickers(filePath),
+        (error: Error) => error instanceof ExclusionListError && error.message.includes(filePath) && error.message.includes(JSON.stringify(entry)),
+        entry
+      )
+    }
+    const broken = write('broken.json', '{')
+    assert.throws(() => readListedFundTickers(broken), ExclusionListError)
   })
 })

@@ -9,9 +9,20 @@ import { AccountCell, PositionCell } from '@/components/PositionCell'
 import { Badge, Button, Callout, Card, EmptyState, Label, MetricField, MetricHeroCard, Note, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRaisePosition, type HeldBack } from '@/lib/adapters/cash-raise-input'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
+import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { CASH_RAISE_PATH, cashRaiseHref, parseCashRaiseParams, toggles, type CashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult } from '@/lib/cash-raise/plan'
-import { bestMark, blockedToShow, forcedOvershootKrw, saleYears, salesState, type SaleRow } from '@/lib/cash-raise/view'
+import {
+  bestMark,
+  blockedToShow,
+  choicesToUndo,
+  forcedOvershootKrw,
+  missingWonCost,
+  NOT_COMPUTED,
+  saleYears,
+  salesState,
+  type SaleRow,
+} from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
@@ -27,7 +38,6 @@ export async function generateMetadata() {
   return { title: getPageCopy('cashRaise', await getLanguage()).title }
 }
 
-const NOT_COMPUTED = new Set<HeldBack['reason']>(['fund_or_unknown', 'listed_fund_list', 'gold', 'crypto'])
 const QUANTITY_DIGITS = 6
 
 /** The holding over the account it is held in: what to sell and where, in one cell that fits a phone. */
@@ -89,24 +99,47 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
     )
   } else {
     // A database or tax policy that cannot be read throws to the error page, as on /tax-planning.
-    input = getCashRaiseInput({ today, includeIsa: params.includeIsa })
-    const result = buildCashRaisePlans({
-      input,
-      policy: taxPolicy.policy,
-      targetKrw: params.targetKrw,
-      keepBackKrw: params.keepBackKrw,
-      neededBy: params.neededBy,
-      excluded: params.excluded,
-      sellFirst: params.sellFirst,
-      excludedCash: params.excludedCash,
-    })
-    body = <Plans copy={copy} language={language} params={params} input={input} result={result} />
+    // A list of listed funds that cannot be used is shown here, as the allocation policy is above.
+    let exclusionsError: string | null = null
+    try {
+      input = getCashRaiseInput({ today, includeIsa: params.includeIsa })
+    } catch (error) {
+      if (!(error instanceof ExclusionListError)) throw error
+      exclusionsError = error.message
+    }
+    if (exclusionsError != null || !input) {
+      body = (
+        <>
+          <FormError title={copy.exclusionsError.title} messages={[copy.exclusionsError.body]} />
+          <div className="mb-5">
+            <OperatorDetails language={language}>
+              <code className="break-all">{exclusionsError}</code>
+            </OperatorDetails>
+          </div>
+        </>
+      )
+    } else {
+      const result = buildCashRaisePlans({
+        input,
+        policy: taxPolicy.policy,
+        targetKrw: params.targetKrw,
+        keepBackKrw: params.keepBackKrw,
+        neededBy: params.neededBy,
+        excluded: params.excluded,
+        sellFirst: params.sellFirst,
+        excludedCash: params.excludedCash,
+        includedCash: params.includedCash,
+      })
+      body = <Plans copy={copy} language={language} params={params} input={input} result={result} />
+    }
   }
+  const amountErrors = params.unreadable.map(([field, text]) => copy.errors.amount[field](text))
 
   return (
     <>
       <PageHeader parent="/tax-planning" language={language} title={copy.title} subtitle={copy.subtitle} autoRefresh={false} />
       <PlanForm copy={copy} params={params} />
+      {amountErrors.length > 0 && <FormError messages={amountErrors} />}
       {body}
       <Notes copy={copy} language={language} params={params} input={input} taxPolicy={taxPolicy} />
     </>
@@ -118,13 +151,16 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
     ...[...params.excluded].map((id) => ['x', id]),
     ...[...params.sellFirst].map((id) => ['first', id]),
     ...[...params.excludedCash].map((id) => ['xc', id]),
+    ...[...params.includedCash].map((id) => ['ic', id]),
   ]
+  // What was typed and not understood stays in the box beside the message.
+  const typed = new Map(params.unreadable)
   return (
     <form method="get" action={CASH_RAISE_PATH} className="mb-5">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <label className="block" htmlFor="cash-raise-target">
           <Label as="span" className="mb-1 block">{copy.form.target}</Label>
-          <Input id="cash-raise-target" name="target" inputMode="numeric" autoComplete="off" defaultValue={params.targetKrw > 0 ? fmtNumber(params.targetKrw) : ''} className="w-44" />
+          <Input id="cash-raise-target" name="target" inputMode="numeric" autoComplete="off" defaultValue={typed.get('target') ?? (params.targetKrw > 0 ? fmtNumber(params.targetKrw) : '')} className="w-44" />
         </label>
         <label className="block" htmlFor="cash-raise-by">
           <Label as="span" className="mb-1 block">{copy.form.neededBy}</Label>
@@ -132,7 +168,7 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
         </label>
         <label className="block" htmlFor="cash-raise-keep">
           <Label as="span" className="mb-1 block">{copy.form.keepBack}</Label>
-          <Input id="cash-raise-keep" name="keep" inputMode="numeric" autoComplete="off" defaultValue={params.keepBackKrw > 0 ? fmtNumber(params.keepBackKrw) : ''} className="w-44" />
+          <Input id="cash-raise-keep" name="keep" inputMode="numeric" autoComplete="off" defaultValue={typed.get('keep') ?? (params.keepBackKrw > 0 ? fmtNumber(params.keepBackKrw) : '')} className="w-44" />
         </label>
         <label className="flex min-h-10 items-center gap-2 text-caption text-ink-2" htmlFor="cash-raise-isa">
           <Checkbox id="cash-raise-isa" name="isa" value="1" defaultChecked={params.includeIsa} />
@@ -141,7 +177,11 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
         {hidden.map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
         <Button type="submit" variant="solid" size="md">{copy.form.submit}</Button>
       </div>
-      {hidden.length > 0 && <Note spacing="above-2">{copy.form.hiddenChoices(hidden.length)}</Note>}
+      {hidden.length > 0 && (
+        <Note spacing="above-2">
+          {copy.form.hiddenChoices(hidden.length)} <TextLink href={cashRaiseHref(params, toggles.clear())}>{copy.form.clearChoices}</TextLink>
+        </Note>
+      )}
     </form>
   )
 }
@@ -216,7 +256,8 @@ function Comparison({ copy, params, result, selected, hasRate }: {
     },
     {
       key: 'carried',
-      label: c.rows.carried,
+      // Every plan offered is measured at the same year-end (lib/cash-raise/plan.ts).
+      label: c.rows.carried(result.plans[0].lossCarriedInto),
       cell: (plan) =>
         notMeasured(plan) ? (
           c.notComputed
@@ -360,6 +401,16 @@ function CashCard({ copy, language, params, cash, counted, href }: {
   const c = copy.cash
   const columns: DataTableColumn<CashAccount>[] = [
     { key: 'account', label: c.columns.account, render: (row) => row.label },
+    {
+      key: 'kind',
+      label: c.columns.kind,
+      render: (row) => (
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>{c.kinds[row.kind] ?? row.kind}</span>
+          {row.derived && <Badge tone="neutral">{c.derived}</Badge>}
+        </span>
+      ),
+    },
     { key: 'currency', label: c.columns.currency, render: (row) => row.currency },
     { key: 'amount', label: c.columns.amount, align: 'right', nowrap: true, render: (row) => fmtKrw(row.krw) },
     { key: 'asOf', label: c.columns.asOf, nowrap: true, render: (row) => fmtDateShort(row.asOf, language) },
@@ -369,10 +420,20 @@ function CashCard({ copy, language, params, cash, counted, href }: {
       render: (row) =>
         row.excludedByPolicy ? (
           <span className="text-ink-3">{c.excludedByPolicy}</span>
+        ) : row.offByDefault && !params.includedCash.has(row.id) ? (
+          <span className="flex flex-wrap items-center gap-x-3">
+            <span className="text-ink-3">{c.offByDefault[row.offByDefault]}</span>
+            <TextLink href={href(toggles.countOffCash(params, row.id))}>{c.countIt}</TextLink>
+          </span>
         ) : params.excludedCash.has(row.id) ? (
           <span className="flex flex-wrap items-center gap-x-3">
             <Badge tone="neutral">{c.excludedByYou}</Badge>
             <TextLink href={href(toggles.includeCash(params, row.id))}>{c.include}</TextLink>
+          </span>
+        ) : row.offByDefault ? (
+          <span className="flex flex-wrap items-center gap-x-3">
+            <Badge tone="info">{c.countedByYou}</Badge>
+            <TextLink href={href(toggles.notCountOffCash(params, row.id))}>{c.stopCounting}</TextLink>
           </span>
         ) : (
           <span className="flex flex-wrap items-center gap-x-3">
@@ -386,6 +447,7 @@ function CashCard({ copy, language, params, cash, counted, href }: {
     <Card title={c.title} className="mb-5">
       <DataTable columns={columns} rows={cash} getRowKey={(row) => row.id} caption={c.title} emptyMessage={c.empty} size="caption" />
       {cash.length > 0 && <Note spacing="above-2">{c.total(fmtKrw(counted))}</Note>}
+      {cash.some((row) => row.derived) && <Note spacing="above-2">{c.derivedInfo}</Note>}
     </Card>
   )
 }
@@ -463,23 +525,37 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
       key: `blocked:${row.positionId}:${row.reason}`,
       position,
       reason: row.reason === 'wash_sale' ? l.washSale(date) : l.nearLongTerm(date),
-      // Sell first overrides the long-term hold, never the wash-sale block.
-      action: row.reason === 'near_long_term' ? <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{copy.sales.sellFirst}</TextLink> : null,
+      // Sell first overrides the long-term hold, never the wash-sale block; a holding put first that is
+      // still blocked gets its undo here.
+      action: params.sellFirst.has(row.positionId) ? (
+        <TextLink href={href(toggles.notFirst(params, row.positionId))}>{copy.sales.notFirst}</TextLink>
+      ) : row.reason === 'near_long_term' ? (
+        <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{copy.sales.sellFirst}</TextLink>
+      ) : null,
       issue: true,
     })
   }
-  for (const id of params.excluded) {
-    const position = positions.get(id)
-    // An excluded not-computed holding is undone from its own card.
-    if (!position || input.heldBack.some((row) => row.id === id && NOT_COMPUTED.has(row.reason))) continue
-    rows.push({ key: `excluded:${id}`, position, reason: l.excludedByYou, action: <TextLink href={href(toggles.include(params, id))}>{l.include}</TextLink>, issue: false })
+  for (const { position, choice } of choicesToUndo(params, input, plan)) {
+    rows.push(
+      choice === 'excluded'
+        ? { key: `excluded:${position.id}`, position, reason: l.excludedByYou, action: <TextLink href={href(toggles.include(params, position.id))}>{l.include}</TextLink>, issue: false }
+        : { key: `first:${position.id}`, position, reason: l.putFirstByYou, action: <TextLink href={href(toggles.notFirst(params, position.id))}>{copy.sales.notFirst}</TextLink>, issue: false }
+    )
   }
 
   const excludedCash = input.cash.filter((row) => row.excludedByPolicy).map((row) => row.label)
+  const omitted = (reason: CashRaiseInput['cashOmissions'][number]['reason']) =>
+    input.cashOmissions.filter((row) => row.reason === reason).map((row) => `${row.label} (${row.currency})`)
+  const wonCost = missingWonCost(plan).flatMap((id) => {
+    const position = positions.get(id)
+    return position ? [`${position.name} · ${position.accountLabel}`] : []
+  })
   const notes: string[] = [
     ...input.caveats.map((caveat) => l.caveats[caveat]),
     ...(input.staleAccounts.length ? [l.stale(input.staleAccounts.join(', '))] : []),
     ...(excludedCash.length ? [l.excludedCash(excludedCash.join(', '))] : []),
+    ...(['negative', 'conflicting'] as const).flatMap((reason) => (omitted(reason).length ? [l.cashOmitted[reason](omitted(reason).join(', '))] : [])),
+    ...(wonCost.length ? [l.missingWonCost(wonCost.join(', '))] : []),
   ]
   const issues = rows.filter((row) => row.issue).length + notes.length
 

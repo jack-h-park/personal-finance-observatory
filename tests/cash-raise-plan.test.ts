@@ -39,24 +39,24 @@ const position = (ticker: string, lots: TaxPlanningLot[], id = ticker): Sellable
     rule: { lotMethod: 'fifo', fractional: false, managedBy: null, excludedCash: false },
   }
 }
-const cashAccount = (id: string, krw: number, excludedByPolicy = false): CashAccount => ({
-  id, label: id, currency: 'KRW', krw, asOf: '2026-12-05', excludedByPolicy,
+const cashAccount = (id: string, krw: number, excludedByPolicy = false, extra: Partial<CashAccount> = {}): CashAccount => ({
+  id, label: id, currency: 'KRW', krw, asOf: '2026-12-05', excludedByPolicy, kind: 'cash', derived: false, offByDefault: null, ...extra,
 })
 const heldBack = (ticker: string, reason: HeldBack['reason'], valueKrw: number): HeldBack => ({
   id: ticker, brokerage: 'Invented Broker', account: 'T-1', accountLabel: 'Sample', ticker, name: ticker,
-  market: 'KR', currency: 'KRW', quantity: 10, valueKrw, reason,
+  market: 'KR', currency: 'KRW', quantity: 10, valueKrw, reason, atGain: false,
   rule: { lotMethod: 'fifo', fractional: false, managedBy: null, excludedCash: false },
 })
 const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
   positions: [], heldBack: [], cash: [], recentBuys: [],
   ytd: { year: 2026, krTaxableGainKrw: 0, usShortUsd: 0, usLongUsd: 0, usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0 },
-  staleAccounts: [], caveats: [], ...extra,
+  staleAccounts: [], caveats: [], cashOmissions: [], ...extra,
 })
 const build = (cashRaiseInput: CashRaiseInput, extra: Partial<Parameters<typeof buildCashRaisePlans>[0]> = {}): CashRaiseResult =>
   buildCashRaisePlans({
     input: cashRaiseInput, policy: examplePolicy(), targetKrw: 0, keepBackKrw: 0, neededBy: '2027-03-01',
-    excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), ...extra,
+    excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set(), ...extra,
   })
 const plan = (result: CashRaiseResult, kind: CashRaisePlan['kind']) => result.plans.find((p) => p.kind === kind)!
 const picks = (p: CashRaisePlan) => p.years.flatMap((y) => y.picks)
@@ -129,7 +129,9 @@ test('a loss realized this year carries into next year by character, and next ye
   const out = build(input({ positions: [loss, gain] }), { targetKrw: 100_000 * RATE })
 
   const thisYear = plan(out, 'this_year')
-  assert.deepEqual(thisYear.lossCarried, { shortUsd: 27_000, longUsd: 0 })
+  // 27,000 is left at the end of this year (y1.carry below); next year's deduction uses 3,000 more.
+  assert.deepEqual(thisYear.lossCarried, { shortUsd: 24_000, longUsd: 0 })
+  assert.equal(thisYear.lossCarriedInto, 2028)
   assert.ok(thisYear.unmetKrw > 0)
 
   const split = plan(out, 'split')
@@ -229,4 +231,64 @@ test('builds the plans for 30 positions of 40 lots each, half of their value nee
   const elapsed = performance.now() - started
   assert.ok(elapsed < 6000, `took ${Math.round(elapsed)} ms`)
   assert.ok(out.plans.every((p) => p.unmetKrw === 0))
+})
+
+test('housing-subscription savings and the household transit pool count only when asked', () => {
+  const cash = [
+    cashAccount('bank', 1_000_000),
+    cashAccount('housing', 2_000_000, false, { kind: 'housing-subscription', offByDefault: 'housing_subscription' }),
+    cashAccount('transit', 4_000_000, false, { currency: 'USD', derived: true, offByDefault: 'household_transit' }),
+  ]
+  assert.equal(build(input({ cash }), { targetKrw: 10_000_000 }).countedCashKrw, 1_000_000)
+  assert.equal(build(input({ cash }), { targetKrw: 10_000_000, includedCash: new Set(['housing']) }).countedCashKrw, 3_000_000)
+  const both = build(input({ cash }), { targetKrw: 10_000_000, includedCash: new Set(['housing', 'transit']), excludedCash: new Set(['bank']) })
+  assert.equal(both.countedCashKrw, 6_000_000)
+})
+
+test('every plan measures the loss carried at the same year-end', () => {
+  // A loss already realized this year, and a sale at no gain.
+  const flat = position('FLAT', [usdLot('FLAT', 100, 1000, 1000)])
+  const ytd = { ...input().ytd, usShortUsd: -10_000, lotCount: 1 }
+  const out = build(input({ positions: [flat], ytd }), { targetKrw: 10_000 * RATE })
+  for (const p of out.plans) {
+    assert.deepEqual(p.lossCarried, { shortUsd: 4000, longUsd: 0 }, p.kind)
+    assert.equal(p.lossCarriedInto, 2028, p.kind)
+  }
+  const only = build(input({ positions: [flat], ytd }), { targetKrw: 10_000 * RATE, neededBy: '2026-12-30' })
+  assert.deepEqual(only.plans[0].lossCarried, { shortUsd: 7000, longUsd: 0 })
+  assert.equal(only.plans[0].lossCarriedInto, 2027)
+})
+
+test('on a tie in tax the split gives way to the single year, whatever its net gain', () => {
+  // NOW turns long-term on 2027-01-21: sellable now, held near the January sale.
+  // LATER turns long-term on 2026-12-21: held now, sellable in January. Both are losses, so no plan
+  // pays tax, and the split realizes both losses.
+  const now = position('NOW', [usdLot('NOW', 10, 200, 100, '2026-01-20')])
+  const later = position('LATER', [usdLot('LATER', 10, 200, 100, '2025-12-20')])
+  const flat = position('FLAT', [usdLot('FLAT', 100, 100, 100)])
+  const out = build(input({ positions: [now, later, flat] }), { targetKrw: 2000 * RATE })
+  const [thisYear, nextYear, split] = (['this_year', 'next_year', 'split'] as const).map((k) => plan(out, k))
+  assert.ok(Math.abs(thisYear.taxKrw - nextYear.taxKrw) <= 1)
+  assert.ok(Math.abs(split.taxKrw - thisYear.taxKrw) <= 1)
+  assert.notEqual(out.best, 'split')
+  assert.equal(split.years.length, 1)
+})
+
+test('a holding put first is washed by a recent buy unless it is known to be at a gain', () => {
+  const stock = position('111111', [krwLot('111111', 1000, 5000, 10_000)])
+  const etf = heldBack('222222', 'fund_or_unknown', 1_000_000)
+  const recentBuys = [{ ticker: '222222', date: '2026-11-26' }]
+  const out = build(input({ positions: [stock], heldBack: [etf], recentBuys }), { targetKrw: 3_000_000, sellFirst: new Set(['222222']) })
+  const thisYear = plan(out, 'this_year')
+  assert.deepEqual(thisYear.years[0].forced, [])
+  assert.deepEqual(thisYear.blocked, [{ positionId: '222222', reason: 'wash_sale', date: '2026-11-26' }])
+  assert.equal(thisYear.years[0].proceedsKrw, 3_000_000)
+  // January 15 is more than 30 days after the buy.
+  assert.deepEqual(plan(out, 'next_year').years[0].forced.map((h) => h.id), ['222222'])
+
+  const atGain = build(input({ positions: [stock], heldBack: [{ ...etf, atGain: true }], recentBuys }), {
+    targetKrw: 3_000_000, sellFirst: new Set(['222222']),
+  })
+  assert.deepEqual(plan(atGain, 'this_year').years[0].forced.map((h) => h.id), ['222222'])
+  assert.deepEqual(plan(atGain, 'this_year').blocked, [])
 })

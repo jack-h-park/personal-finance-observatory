@@ -216,3 +216,75 @@ test('the allocation policy keeps a managed account and excluded cash out', asyn
     rmSync(file('allocation-policy.json'), { force: true })
   }
 })
+
+test('cash carries its kind and derived status, and locked or household money is off by default', async () => {
+  const input = await load({
+    dbPath: variant('cash-kinds.db', `
+      insert into cash_balances (institution,account,owner,kind,currency,as_of_date,balance,source) values
+        ('Invented Bank','H-1','self','housing-subscription','KRW','2026-12-03',3000000,'x');
+      insert into brokerage_cash (institution,account,pool,currency,as_of_date,balance,source,account_wrapper,asset_class) values
+        ('Household','Household transit','transit','USD','2026-12-02',50,'derived:household_transit','taxable','security'),
+        ('Invented Broker','D-1','krw','KRW','2026-12-02',90000,'derived:invented_account_opening','taxable','security');
+    `),
+  })
+  const byLabel = new Map(input.cash.map((c) => [c.label, c]))
+  assert.deepEqual(
+    ['Invented Bank · B-1', 'Invented Bank · H-1', 'Household · Household transit', 'Invented Broker · D-1', 'Invented Broker · T-1'].map((label) => {
+      const c = byLabel.get(label)!
+      return [label, c.kind, c.derived, c.offByDefault]
+    }),
+    [
+      ['Invented Bank · B-1', 'cma', false, null],
+      ['Invented Bank · H-1', 'housing-subscription', false, 'housing_subscription'],
+      ['Household · Household transit', 'cash', true, 'household_transit'],
+      ['Invented Broker · D-1', 'cash', true, null],
+      ['Invented Broker · T-1', 'cash', false, null],
+    ]
+  )
+})
+
+test('a malformed exclusion entry is an ExclusionListError naming the file', async () => {
+  const { ExclusionListError } = await import('../lib/cash-raise/classify')
+  const original = readFileSync(file('exclusions.json'), 'utf8')
+  try {
+    writeFileSync(file('exclusions.json'), JSON.stringify({ krTickers: ['088980.KS'] }))
+    await assert.rejects(load(), (error: Error) => error instanceof ExclusionListError && error.message.includes(file('exclusions.json')))
+  } finally {
+    writeFileSync(file('exclusions.json'), original)
+  }
+})
+
+test('a not-computed holding is at a gain only when every lot is priced, covers the holding and gains', async () => {
+  const base = await load()
+  assert.equal(base.heldBack.find((p) => p.ticker === '222222')!.atGain, true)
+  assert.equal(base.heldBack.find((p) => p.ticker === '444444')!.atGain, false)
+  const losing = await load({ dbPath: variant('etf-loss.db', "update tax_lots_all set native_cost_basis = 5000, cost_basis_krw = 5000 where ticker = '222222'") })
+  assert.equal(losing.heldBack.find((p) => p.ticker === '222222')!.atGain, false)
+})
+
+test('open lots with no holding row are listed as a mismatch, never sold', async () => {
+  const input = await load({ dbPath: variant('orphan-lots.db', "delete from holdings_all where ticker = '111111'") })
+  assert.ok(!input.positions.some((p) => p.ticker === '111111'))
+  const orphan = input.heldBack.find((p) => p.ticker === '111111')!
+  assert.equal(orphan.reason, 'lot_mismatch')
+  assert.equal(orphan.quantity, 0)
+  assert.equal(orphan.valueKrw, null)
+})
+
+test('cash the overview leaves out for a negative or conflicting balance is listed, in scope only', async () => {
+  const input = await load({
+    dbPath: variant('cash-omitted.db', `
+      insert into cash_balances (institution,account,owner,kind,currency,as_of_date,balance,source) values
+        ('Invented Bank','N-1','self','checking','KRW','2026-12-03',-5000,'x'),
+        ('chase','CH-2','self','checking','USD','2026-12-03',-10,'x'),
+        ('Invented Broker','T-1','self','cash','KRW','2026-12-02',1,'x');
+      insert into brokerage_cash (institution,account,pool,currency,as_of_date,balance,source,account_wrapper,asset_class) values
+        ('Invented Broker','I-2','krw','KRW','2026-12-02',-7000,'x','irp','security');
+    `),
+  })
+  assert.deepEqual(input.cashOmissions, [
+    { label: 'Invented Bank · N-1', currency: 'KRW', reason: 'negative' },
+    { label: 'Invented Broker · T-1', currency: 'KRW', reason: 'conflicting' },
+  ])
+  assert.deepEqual((await load()).cashOmissions, [])
+})

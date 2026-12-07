@@ -14,8 +14,12 @@ export type CashRaiseParams = {
   excluded: Set<string>
   sellFirst: Set<string>
   excludedCash: Set<string>
+  /** Cash accounts off by default (housing-subscription savings, household transit) to count. */
+  includedCash: Set<string>
   plan: PlanKind | null
   error: 'needed_by_past' | 'needed_by_invalid' | null
+  /** Amounts entered that are not a plain number, as typed: each is read as no entry. */
+  unreadable: ['target' | 'keep', string][]
 }
 
 type Raw = Record<string, string | string[] | undefined>
@@ -24,11 +28,17 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 const all = (value: string | string[] | undefined) =>
   (Array.isArray(value) ? value : value == null ? [] : [value]).filter((item) => item !== '')
 
-/** As `amount()` in lib/tax-planning-params.ts: digits only, and anything not positive is 0. */
-function amount(value: string | undefined) {
-  if (!value) return 0
-  const parsed = Number(value.replace(/[^\d.-]/g, ''))
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+/**
+ * A plain number, with commas or spaces between groups of three digits and an optional leading won
+ * sign; `null` for anything else ("1.5e6", "5만", "-5"), which the page reports instead of guessing.
+ * An empty entry is 0.
+ */
+function amount(value: string | undefined): number | null {
+  const text = value?.trim().replace(/^₩\s*/, '') ?? ''
+  if (!text) return 0
+  if (!/^(\d{1,3}([, ]\d{3})+|\d+)(\.\d+)?$/.test(text)) return null
+  const parsed = Number(text.replace(/[, ]/g, ''))
+  return Number.isFinite(parsed) ? parsed : null
 }
 
 /** A real calendar date in YYYY-MM-DD, read in UTC so it never moves by a day. */
@@ -60,16 +70,25 @@ export function parseCashRaiseParams(raw: Raw, today: string): CashRaiseParams {
   }
   const excluded = new Set(all(raw.x))
   const plan = first(raw.plan)
+  const unreadable: CashRaiseParams['unreadable'] = []
+  const read = (name: 'target' | 'keep') => {
+    const text = first(raw[name])
+    const value = amount(text)
+    if (value == null) unreadable.push([name, text!.trim()])
+    return value ?? 0
+  }
   return {
-    targetKrw: amount(first(raw.target)),
+    targetKrw: read('target'),
     neededBy,
-    keepBackKrw: amount(first(raw.keep)),
+    keepBackKrw: read('keep'),
     includeIsa: first(raw.isa) === '1',
     excluded,
     sellFirst: new Set(all(raw.first).filter((id) => !excluded.has(id))),
     excludedCash: new Set(all(raw.xc)),
+    includedCash: new Set(all(raw.ic)),
     plan: PLAN_KINDS.find((kind) => kind === plan) ?? null,
     error,
+    unreadable,
   }
 }
 
@@ -84,6 +103,7 @@ export function cashRaiseHref(params: CashRaiseParams, patch: Partial<CashRaiseP
   for (const id of next.excluded) query.append('x', id)
   for (const id of next.sellFirst) if (!next.excluded.has(id)) query.append('first', id)
   for (const id of next.excludedCash) query.append('xc', id)
+  for (const id of next.includedCash) query.append('ic', id)
   if (next.plan) query.set('plan', next.plan)
   return `${CASH_RAISE_PATH}?${query.toString()}`
 }
@@ -99,4 +119,7 @@ export const toggles = {
   notFirst: (p: CashRaiseParams, id: string): Partial<CashRaiseParams> => ({ sellFirst: withoutId(p.sellFirst, id) }),
   excludeCash: (p: CashRaiseParams, id: string): Partial<CashRaiseParams> => ({ excludedCash: withId(p.excludedCash, id) }),
   includeCash: (p: CashRaiseParams, id: string): Partial<CashRaiseParams> => ({ excludedCash: withoutId(p.excludedCash, id) }),
+  countOffCash: (p: CashRaiseParams, id: string): Partial<CashRaiseParams> => ({ includedCash: withId(p.includedCash, id) }),
+  notCountOffCash: (p: CashRaiseParams, id: string): Partial<CashRaiseParams> => ({ includedCash: withoutId(p.includedCash, id) }),
+  clear: (): Partial<CashRaiseParams> => ({ excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set() }),
 }

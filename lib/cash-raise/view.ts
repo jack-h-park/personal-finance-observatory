@@ -1,7 +1,10 @@
-import type { CashRaiseInput, CashRaisePosition } from '@/lib/adapters/cash-raise-input'
+import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
 import type { CashRaisePlan } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
+
+/** Held-back reasons that are about the kind of instrument: such a holding has its own card. */
+export const NOT_COMPUTED = new Set<HeldBack['reason']>(['fund_or_unknown', 'listed_fund_list', 'gold', 'crypto'])
 
 /**
  * One position's sales in one year. Picks are per lot, and an average-cost account sells a fractional
@@ -88,4 +91,43 @@ export function bestMark(plans: CashRaisePlan[], hasRate: boolean): { mark: bool
   if (!hasRate && picks) return { mark: false, reason: 'no_rate' }
   if (forced && !picks) return { mark: false, reason: 'not_computed' }
   return { mark: true, reason: null }
+}
+
+/**
+ * The positions the plan sells (in any year) whose won cost at the acquisition-date rate is missing,
+ * so Korea's gain on them is measured with the cost at today's rate. In the order first sold.
+ */
+export function missingWonCost(plan: CashRaisePlan): string[] {
+  const ids = plan.years.flatMap((year) =>
+    year.picks.filter((pick) => pick.candidate.warnings?.some((w) => w.code === 'NO_ACQUISITION_DATE_KRW_COST')).map((pick) => pick.positionId)
+  )
+  return [...new Set(ids)]
+}
+
+export type ChoiceToUndo = { position: CashRaisePosition; choice: 'excluded' | 'sell_first' }
+
+/**
+ * Exclude and Sell first choices whose undo no other part of the page shows: not a holding the plan
+ * sells (its row in the sales table has the undo), not a not-computed holding (its own card has it),
+ * and not one with a blocked row shown (that row carries it). An id that matches no holding is left
+ * to the clear-choices link.
+ */
+export function choicesToUndo(
+  params: { excluded: Set<string>; sellFirst: Set<string> },
+  input: CashRaiseInput,
+  plan: CashRaisePlan
+): ChoiceToUndo[] {
+  const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
+  const ownCard = new Set(input.heldBack.filter((h) => NOT_COMPUTED.has(h.reason)).map((h) => h.id))
+  const sold = new Set(plan.years.flatMap((year) => [...year.picks.map((pick) => pick.positionId), ...year.forced.map((h) => h.id)]))
+  const blocked = new Set(blockedToShow(plan).map((row) => row.positionId))
+  const rows: ChoiceToUndo[] = []
+  for (const [ids, choice] of [[params.excluded, 'excluded'], [params.sellFirst, 'sell_first']] as const) {
+    for (const id of ids) {
+      const position = positions.get(id)
+      if (!position || ownCard.has(id) || sold.has(id) || blocked.has(id)) continue
+      rows.push({ position, choice })
+    }
+  }
+  return rows
 }

@@ -56,12 +56,35 @@ export function readKrInstrumentTypes(filePath = config.stockKrPricesPath): Map<
   )
 }
 
+/** The exclusion list could not be used. The page shows this instead of a plan; the message names the file. */
+export class ExclusionListError extends Error {
+  override name = 'ExclusionListError'
+}
+
+/**
+ * A Korea exchange code: six characters, digits or the newer alphanumeric codes, as
+ * scripts/fetch-historical-prices.mjs recognizes them. Anything else (a Yahoo suffix, a leading `A`)
+ * would never match a stored ticker, so it is refused rather than silently ignored.
+ */
+const KR_CODE = /^[0-9A-Z]{6}$/
+
 /** Korea tickers to treat as not computed even though Yahoo calls them `EQUITY`. */
 export function readListedFundTickers(filePath = config.stockCashRaiseExclusionsPath): Set<string> {
+  let list: unknown[]
+  try {
+    list = readList(filePath, 'krTickers')
+  } catch (error) {
+    const message = (error as Error).message
+    throw new ExclusionListError(message.includes(filePath) ? message : `${filePath}: ${message}`)
+  }
   return new Set(
-    readList(filePath, 'krTickers').map((ticker) => {
-      if (typeof ticker !== 'string') throw new Error(`${filePath}: "krTickers" must hold strings`)
-      return ticker.trim()
+    list.map((ticker) => {
+      if (typeof ticker !== 'string') throw new ExclusionListError(`${filePath}: "krTickers" must hold strings`)
+      const code = ticker.trim()
+      if (!KR_CODE.test(code)) {
+        throw new ExclusionListError(`${filePath}: "krTickers" entry ${JSON.stringify(ticker)} is not a six-character Korea code such as "000000"`)
+      }
+      return code
     }),
   )
 }

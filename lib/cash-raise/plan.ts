@@ -26,8 +26,10 @@ export type YearPlan = {
   carry: Carry
 }
 /**
- * `lossCarried` is the loss left unused after the plan's last year: for `this_year` the loss carried
- * into next year. `incomplete` means a tax in `taxKrw` could not be measured: a forced holding the
+ * `lossCarried` is the US loss left unused at the end of the year before `lossCarriedInto`. When more
+ * than one plan is offered, every plan is measured at the end of next year (the `this_year` plan with
+ * nothing sold next year), so the figures compare; with only `this_year` offered, at the end of this
+ * year. `blocked` includes holdings put first that a recent buy washes. `incomplete` means a tax in `taxKrw` could not be measured: a forced holding the
  * planner has no rules for, or no stored exchange rate.
  */
 export type CashRaisePlan = {
@@ -36,6 +38,7 @@ export type CashRaisePlan = {
   taxKrw: number
   netGainKrw: number
   lossCarried: Carry
+  lossCarriedInto: number
   unmetKrw: number
   incomplete: boolean
   blocked: Blocked[]
@@ -44,12 +47,16 @@ export type CashRaiseResult = { countedCashKrw: number; needKrw: number; plans: 
 
 /** Held-back reasons that are not about the kind of instrument: such a holding is never sold. */
 const NOT_FORCEABLE = new Set<HeldBack['reason']>(['managed', 'unpriced', 'lot_mismatch'])
+const WASH_WINDOW_DAYS = 30
 /** Next year's sales are assumed on this day of January, or the needed-by date if earlier. */
 const NEXT_YEAR_SALE_DAY = '01-15'
 const SPLIT_STEP_PCT = 5
 /** Plans within one won on a measure tie on it. */
 const RANK_TOLERANCE_KRW = 1
 const NO_CARRY: Carry = { shortUsd: 0, longUsd: 0 }
+
+const addDays = (date: string, days: number) =>
+  new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /**
  * The net capital loss left after the year, by character. The ordinary-income deduction is taken
@@ -80,6 +87,8 @@ const emptyYtd = (year: number): YtdRealized => ({
 
 type Year = { year: number; saleDate: string; policy: TaxPolicy; scenario: FilingScenario; baseUsd: number }
 type YearRun = { plan: YearPlan; unmetKrw: number; blocked: Blocked[] }
+/** The holdings put first that may be sold on a day, and those a recent buy washes. */
+type Forced = { allowed: HeldBack[]; blocked: Blocked[] }
 
 export function buildCashRaisePlans(args: {
   input: CashRaiseInput
@@ -90,21 +99,47 @@ export function buildCashRaisePlans(args: {
   excluded: Set<string>
   sellFirst: Set<string>
   excludedCash: Set<string>
+  /** Cash accounts off by default (housing-subscription savings, household transit) that are counted. */
+  includedCash: Set<string>
 }): CashRaiseResult {
   const { input, excluded, sellFirst } = args
   const rate = input.usdKrwRate
   const hasRate = rate > 0
 
   const countedCashKrw = input.cash
-    .filter((account) => !account.excludedByPolicy && !args.excludedCash.has(account.id))
+    .filter(
+      (account) =>
+        !account.excludedByPolicy &&
+        !args.excludedCash.has(account.id) &&
+        (account.offByDefault == null || args.includedCash.has(account.id))
+    )
     .reduce((n, account) => n + account.krw, 0)
   const needKrw = Math.max(args.targetKrw - Math.max(countedCashKrw - args.keepBackKrw, 0), 0)
 
   // A forced holding counts at its value, and its tax is not computed.
-  const forced = needKrw > KRW_EPS
+  const forceable = needKrw > KRW_EPS
     ? input.heldBack.filter((h) => sellFirst.has(h.id) && !excluded.has(h.id) && !NOT_FORCEABLE.has(h.reason))
     : []
-  const sellNeedKrw = Math.max(needKrw - forced.reduce((n, h) => n + (h.valueKrw ?? 0), 0), 0)
+  /**
+   * Its gain is not computed, so a buy of the same ticker in the 30 days before the sale may wash a loss
+   * on it: it is held back then, as a computed lot is, unless every lot is known to be at a gain.
+   */
+  const forcedOn = (saleDate: string): Forced => {
+    const from = addDays(saleDate, -WASH_WINDOW_DAYS)
+    const allowed: HeldBack[] = []
+    const blocked: Blocked[] = []
+    for (const held of forceable) {
+      const bought = input.recentBuys
+        .filter((buy) => buy.ticker === held.ticker && buy.date >= from && buy.date <= saleDate)
+        .map((buy) => buy.date)
+        .sort()
+        .at(-1)
+      if (bought && !held.atGain) blocked.push({ positionId: held.id, reason: 'wash_sale', date: bought })
+      else allowed.push(held)
+    }
+    return { allowed, blocked }
+  }
+  const valueOf = (held: HeldBack[]) => held.reduce((n, h) => n + (h.valueKrw ?? 0), 0)
 
   const firstYear = Number(input.asOf.slice(0, 4))
   const makeYear = (year: number, saleDate: string, policy: TaxPolicy): Year => {
@@ -158,7 +193,7 @@ export function buildCashRaisePlans(args: {
 
   const allLots = new Map(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot.open_quantity] as [number, number])))
 
-  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: HeldBack[]): YearRun => {
+  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
       year.baseUsd
@@ -182,7 +217,7 @@ export function buildCashRaisePlans(args: {
         year: year.year,
         saleDate: year.saleDate,
         picks,
-        forced: forcedHere,
+        forced: forcedHere.allowed,
         proceedsKrw: selection.proceedsKrw,
         taxKrw: picks.length ? addedUsd(candidates) * rate : 0,
         netGainKrw: candidates.reduce((n, c) => n + Number(c.gainKrw), 0),
@@ -190,7 +225,7 @@ export function buildCashRaisePlans(args: {
         carry: carryOut(year, picks),
       },
       unmetKrw: selection.unmetKrw,
-      blocked: selection.blocked,
+      blocked: [...selection.blocked, ...forcedHere.blocked],
     }
   }
 
@@ -209,11 +244,14 @@ export function buildCashRaisePlans(args: {
       taxKrw: years.reduce((n, y) => n + y.taxKrw, 0),
       netGainKrw: years.reduce((n, y) => n + y.netGainKrw, 0),
       lossCarried: last.plan.carry,
+      lossCarriedInto: last.plan.year + 1,
       unmetKrw: last.unmetKrw,
-      incomplete: forced.length > 0 || (!hasRate && years.some((y) => y.picks.length > 0)),
+      incomplete: years.some((y) => y.forced.length > 0) || (!hasRate && years.some((y) => y.picks.length > 0)),
       blocked,
     }
   }
+
+  const sellNeed = (forcedHere: HeldBack[]) => Math.max(needKrw - valueOf(forcedHere), 0)
 
   const afterSales = (picks: SalePick[]) => {
     const left = new Map(allLots)
@@ -221,35 +259,53 @@ export function buildCashRaisePlans(args: {
     return left
   }
 
-  const thisYear = combine('this_year', [runYear(yearOne, sellNeedKrw, allLots, forced)])
+  const noneForced: Forced = { allowed: [], blocked: [] }
+  const forcedOne = forcedOn(yearOne.saleDate)
+  const thisYear = combine('this_year', [runYear(yearOne, Math.max(sellNeed(forcedOne.allowed), 0), allLots, forcedOne)])
   if (args.neededBy.slice(0, 4) <= input.asOf.slice(0, 4)) {
     return { countedCashKrw, needKrw, plans: [thisYear], best: 'this_year' }
   }
+  // Measured at the end of next year, as the other plans are: with nothing sold then, next year's
+  // deduction still uses up part of the loss.
+  thisYear.lossCarried = carryOut(yearTwo(thisYear.years[0].carry), [])
+  thisYear.lossCarriedInto = firstYear + 2
 
   // Nothing sold this year: what was realized to date still leaves its loss for next year.
-  const nextYear = combine('next_year', [runYear(yearTwo(carryOut(yearOne, [])), sellNeedKrw, allLots, forced)])
+  const forcedNext = forcedOn(nextSaleDate)
+  const nextYear = combine('next_year', [
+    runYear(yearTwo(carryOut(yearOne, [])), sellNeed(forcedNext.allowed), allLots, forcedNext),
+  ])
 
-  const compare = (a: CashRaisePlan, b: CashRaisePlan) => {
-    const diff = (x: number, y: number) => (Math.abs(x - y) <= RANK_TOLERANCE_KRW ? 0 : x - y)
-    return diff(a.unmetKrw, b.unmetKrw) || diff(a.taxKrw, b.taxKrw) || diff(a.netGainKrw, b.netGainKrw)
-  }
+  const diff = (x: number, y: number) => (Math.abs(x - y) <= RANK_TOLERANCE_KRW ? 0 : x - y)
+  const byNeedAndTax = (a: CashRaisePlan, b: CashRaisePlan) => diff(a.unmetKrw, b.unmetKrw) || diff(a.taxKrw, b.taxKrw)
+  const compare = (a: CashRaisePlan, b: CashRaisePlan) => byNeedAndTax(a, b) || diff(a.netGainKrw, b.netGainKrw)
   const lowest = (plans: CashRaisePlan[]) => plans.reduce((a, b) => (compare(b, a) < 0 ? b : a))
+  const single = lowest([thisYear, nextYear])
 
-  // The single years come first, so the split is one of them whenever it ties.
-  const splits: CashRaisePlan[] = [{ ...thisYear, kind: 'split' }, { ...nextYear, kind: 'split' }]
-  if (sellNeedKrw > KRW_EPS) {
+  // A holding put first goes in this year where it may be sold then, else next year.
+  const splitTwo: Forced = {
+    allowed: forcedNext.allowed.filter((h) => !forcedOne.allowed.includes(h)),
+    blocked: forcedNext.blocked.filter((b) => forcedOne.blocked.some((x) => x.positionId === b.positionId)),
+  }
+  const splitOne: Forced = { allowed: forcedOne.allowed, blocked: [] }
+  const splitNeed = sellNeed([...splitOne.allowed, ...splitTwo.allowed])
+  const splits: CashRaisePlan[] = []
+  if (splitNeed > KRW_EPS) {
     for (let pct = SPLIT_STEP_PCT; pct < 100; pct += SPLIT_STEP_PCT) {
-      const first = runYear(yearOne, (sellNeedKrw * pct) / 100, allLots, forced)
+      const first = runYear(yearOne, (splitNeed * pct) / 100, allLots, splitOne)
       const second = runYear(
         yearTwo(first.plan.carry),
-        Math.max(sellNeedKrw - first.plan.proceedsKrw, 0),
+        Math.max(splitNeed - first.plan.proceedsKrw, 0),
         afterSales(first.plan.picks),
-        []
+        splitTwo.allowed.length || splitTwo.blocked.length ? splitTwo : noneForced
       )
       splits.push(combine('split', [first, second]))
     }
   }
-  const split = lowest(splits)
+  // The split must do strictly better on the amount raised or the tax; on a tie the single year stands.
+  const bestSplit = splits.length ? lowest(splits) : null
+  const splitWins = bestSplit != null && byNeedAndTax(bestSplit, single) < 0
+  const split = splitWins ? bestSplit : { ...single, kind: 'split' as const }
   const plans = [thisYear, nextYear, split]
-  return { countedCashKrw, needKrw, plans, best: lowest(plans).kind }
+  return { countedCashKrw, needKrw, plans, best: splitWins ? 'split' : single.kind }
 }
