@@ -182,3 +182,74 @@ test('a whole-share account never sells a fraction, even when its lots hold frac
   assert.equal(cut.picks.reduce((n, p) => n + p.quantity, 0), 2)
   assert.equal(run([withRule(crumbs, { fractional: true })], 1000).picks.reduce((n, p) => n + p.quantity, 0), 0.7)
 })
+
+const sold = (s: YearSelection) => s.picks.reduce((n, p) => n + p.quantity, 0)
+const lots = (ticker: string, quantities: number[], firstId = 1) =>
+  quantities.map((q, i) => lot(firstId + i, ticker, q, 50))
+
+test('a whole-share fifo queue reaches past a fractional front lot to cover the need', () => {
+  for (const [quantities, need, shares] of [[[0.5, 10], 40, 1], [[0.5, 10, 10], 40, 1], [[1.5, 5], 140, 2]] as const) {
+    const out = run([position('FRAC', lots('FRAC', [...quantities]))], need)
+    assert.equal(sold(out), shares, `${quantities} for ${need}`)
+    assert.equal(out.unmetKrw, 0, `${quantities} for ${need}`)
+  }
+})
+
+test('a whole-share average-cost account covers the need with whole shares of fractional lots', () => {
+  for (const [quantities, need, shares] of [[[0.5, 10], 40, 1], [[1.5, 5], 140, 2], [[0.5, 0.5, 3], 400, 4]] as const) {
+    const out = run([withRule(position('AVG', lots('AVG', [...quantities])), { lotMethod: 'average' })], need)
+    assert.equal(sold(out), shares, `${quantities} for ${need}`)
+    assert.equal(out.unmetKrw, 0, `${quantities} for ${need}`)
+  }
+})
+
+test('a whole-share specific-lot account combines fractional lots into whole shares, and never sells a fraction', () => {
+  const p = withRule(position('SPEC', lots('SPEC', [0.5, 0.5, 3])), { lotMethod: 'specific' })
+  const all = run([p], 400)
+  assert.equal(sold(all), 4)
+  assert.equal(all.unmetKrw, 0)
+  assert.equal(sold(run([p], 50)), 1)
+  const half = run([withRule(position('SPEC', lots('SPEC', [0.5])), { lotMethod: 'specific' })], 40)
+  assert.deepEqual(ids(half), [])
+  assert.equal(half.unmetKrw, 40)
+})
+
+test('random fractional lots: whole shares per position, sale order kept, no shortfall the whole shares could cover', () => {
+  let seed = 3
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const methods = ['fifo', 'specific', 'average'] as const
+  for (let round = 0; round < 400; round++) {
+    let nextId = 1
+    const positions = Array.from({ length: 1 + Math.floor(random() * 3) }, (_, p) => {
+      const ticker = `R${p}`
+      const price = 50 + Math.floor(random() * 100)
+      const quantities = Array.from({ length: 1 + Math.floor(random() * 5) }, () => Math.round((0.1 + random() * 3) * 10) / 10)
+      const lotList = quantities.map((q) => lot(nextId++, ticker, q, 20 + Math.floor(random() * 200), price, '2023-03-01'))
+      return withRule(position(ticker, lotList), { lotMethod: methods[Math.floor(random() * 3)], fractional: random() < 0.2 })
+    })
+    const wholeValue = positions.reduce((n, p) => {
+      const total = p.lots.reduce((m, l) => m + l.open_quantity, 0)
+      const unit = Number(p.lots[0].native_market_value) / p.lots[0].open_quantity
+      return n + (p.rule.fractional ? total : Math.floor(total + 1e-9)) * unit
+    }, 0)
+    const need = Math.round(random() * wholeValue * 1.2) + 1
+    const out = run(positions, need)
+    const label = `round ${round}: ${JSON.stringify(positions.map((p) => [p.rule.lotMethod, p.rule.fractional, p.lots.map((l) => l.open_quantity)]))} need ${need}`
+    for (const p of positions) {
+      const byLot = p.lots.map((l) => out.picks.filter((x) => x.lotId === l.id).reduce((n, x) => n + x.quantity, 0))
+      const total = byLot.reduce((n, q) => n + q, 0)
+      if (!p.rule.fractional) assert.ok(Math.abs(total - Math.round(total)) < 1e-6, `${label}: ${p.id} sells ${total}`)
+      p.lots.forEach((l, i) => assert.ok(byLot[i] <= l.open_quantity + 1e-9, `${label}: lot ${l.id} oversold`))
+      if (p.rule.lotMethod === 'fifo') {
+        byLot.forEach((q, i) => {
+          if (q > 1e-9) p.lots.slice(0, i).forEach((l, k) => assert.ok(Math.abs(byLot[k] - l.open_quantity) < 1e-6, `${label}: fifo order`))
+        })
+      }
+      if (p.rule.lotMethod === 'average' && total > 0) {
+        const share = total / p.lots.reduce((n, l) => n + l.open_quantity, 0)
+        p.lots.forEach((l, i) => assert.ok(Math.abs(byLot[i] - l.open_quantity * share) < 1e-6, `${label}: average pro rata`))
+      }
+    }
+    if (wholeValue >= need) assert.equal(out.unmetKrw, 0, label)
+  }
+})

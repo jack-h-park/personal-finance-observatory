@@ -37,7 +37,8 @@ type Chunk = { position: SellablePosition; parts: SalePick[]; proceedsKrw: numbe
  * chunk with the lowest added tax per won, then the lowest gain per won. A chunk is only what the
  * account's lot method can sell, and is cut to the quantity still needed.
  *
- * The work is bounded, whatever the number of positions and lots. Each position may offer
+ * For fifo and average accounts the work is bounded, whatever the number of positions and lots
+ * (a specific-lot account offers every unblocked lot, so its work grows with its lots). Each position may offer
  * `budget` fifo prefixes (MAX_OPTIONS shared among the positions with lots left, within
  * MIN_PREFIXES..MAX_PREFIXES). A queue no longer than that offers every prefix. A longer one offers
  * every n-th prefix (n = open lots / budget, rounded up), each one where the term or gain/loss changes,
@@ -52,6 +53,11 @@ type Chunk = { position: SellablePosition; parts: SalePick[]; proceedsKrw: numbe
  *
  * In an average-cost account every lot gives its pro-rata share, so the gain is the one at average
  * cost: a lot's `quantity` may be a fraction of a share while the position's total is tradable.
+ *
+ * In an account without fractional shares every chunk is a whole number of shares, while lots may
+ * hold fractions. A fifo queue is then walked until the whole shares of the prefix raise the need, not
+ * merely its value; a specific-lot account also offers each fractional lot topped up with the next
+ * unblocked lots to a whole share, so half-share lots can be sold together.
  */
 export function selectForYear(args: {
   positions: SellablePosition[]
@@ -173,6 +179,41 @@ export function selectForYear(args: {
     return { position, parts, proceedsKrw: parts.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0) }
   }
 
+  /** The value of the last `fraction` of a share in `lots[0..end]`, counted back from `end`. */
+  const tailValue = (lots: OpenLot[], end: number, fraction: number) => {
+    let left = fraction
+    let worth = 0
+    for (let i = end; i >= 0 && left > QUANTITY_EPS; i--) {
+      const take = Math.min(lots[i].quantity, left)
+      worth += (Number(lots[i].candidate.proceedsKrw) * take) / lots[i].quantity
+      left -= take
+    }
+    return worth
+  }
+
+  /** `from` with only `quantity` of it, valued for that quantity. */
+  const trimmed = (from: OpenLot, quantity: number): OpenLot =>
+    Math.abs(quantity - from.quantity) <= QUANTITY_EPS ? from : { ...from, quantity, candidate: value(from.lot, quantity) }
+
+  /**
+   * In a whole-share specific-lot account, each fractional lot followed by as much of the next unblocked
+   * lots (in queue order, wrapping round) as makes the next whole share.
+   */
+  const toppedUp = (lots: OpenLot[]): OpenLot[][] =>
+    lots.flatMap((l, i) => {
+      const target = Math.ceil(l.quantity - QUANTITY_EPS)
+      if (Math.abs(l.quantity - Math.round(l.quantity)) <= QUANTITY_EPS) return []
+      const group = [l]
+      let quantity = l.quantity
+      for (let k = 1; k < lots.length && quantity < target - QUANTITY_EPS; k++) {
+        const next = lots[(i + k) % lots.length]
+        const take = Math.min(next.quantity, target - quantity)
+        group.push(trimmed(next, take))
+        quantity += take
+      }
+      return quantity >= target - QUANTITY_EPS ? [group] : []
+    })
+
   /** Term, and whether each measure shows a loss. */
   const kind = ({ candidate: c }: OpenLot) =>
     `${c.holdingBucket}|${Number(c.gainKrw) < -LOSS_EPS}|${(usGain(c) ?? 0) < -LOSS_EPS}`
@@ -190,15 +231,23 @@ export function selectForYear(args: {
     if (!lots.length) return []
     const options = (() => {
       if (position.rule.lotMethod === 'average') return lots.some((l) => l.blocked) ? [] : [chunk(position, lots, stillNeeded)]
-      if (position.rule.lotMethod === 'specific') return lots.filter((l) => !l.blocked).map((l) => chunk(position, [l], stillNeeded))
-      // The prefixes that can be sold, up to the one that covers the need: a longer one would be cut back to it.
+      if (position.rule.lotMethod === 'specific') {
+        const free = lots.filter((l) => !l.blocked)
+        return [...free.map((l) => [l]), ...(position.rule.fractional ? [] : toppedUp(free))].map((group) => chunk(position, group, stillNeeded))
+      }
+      // The prefixes that can be sold, up to the one whose tradable part covers the need: a longer one
+      // would be cut back to it. Without fractions only the prefix's whole shares are tradable.
       const reach: number[] = []
       let proceeds = 0
-      for (const l of lots) {
+      let quantity = 0
+      for (const [i, l] of lots.entries()) {
         if (l.blocked) break
         proceeds += Number(l.candidate.proceedsKrw)
+        quantity += l.quantity
         reach.push(proceeds)
-        if (proceeds >= stillNeeded - KRW_EPS) break
+        const fraction = quantity - Math.floor(quantity + QUANTITY_EPS)
+        const tradable = position.rule.fractional || fraction <= QUANTITY_EPS ? proceeds : proceeds - tailValue(lots, i, fraction)
+        if (tradable >= stillNeeded - KRW_EPS) break
       }
       if (!reach.length) return []
       const last = reach.length - 1
