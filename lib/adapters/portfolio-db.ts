@@ -5190,7 +5190,7 @@ export function getDataOpsReview(): DataOpsReview {
   }
 }
 
-const POSITION_QUANTITY_TOLERANCE = 0.0001
+export const POSITION_QUANTITY_TOLERANCE = 0.0001
 
 function reconciliationStatus(row: any): ReconciliationReview['positionBreaks'][number]['status'] {
   if (!row.holding_present) return 'lot_only'

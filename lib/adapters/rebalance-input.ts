@@ -163,7 +163,7 @@ function readAccountDataAsOf(conn: Database.Database, wrappers: string[]): Recor
   return Object.fromEntries(Object.keys(latest).sort().map((key) => [key, latest[key]]))
 }
 
-function readRealizedLots(conn: Database.Database): RealizedLotRow[] {
+export function readRealizedLots(conn: Database.Database): RealizedLotRow[] {
   const table = allAssetsTable(conn, 'realized_lots')
   const columns = columnsOf(conn, table)
   const superseded = columns.has('superseded_by') ? 'superseded_by' : 'null as superseded_by'
