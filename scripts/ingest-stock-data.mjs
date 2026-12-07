@@ -2,6 +2,7 @@ import { approvedBankBalanceRows } from './approved-bank-balances.mjs'
 import { approvedMiraeBalances, approvedMiraeFile } from './approved-mirae-balances.mjs'
 import { verifiedSourceConfirmations, fidelitySnapshotFacts } from './source-confirmations.mjs'
 import { financeFile, resolveFinancePaths } from './finance-paths.mjs'
+import { nameTossPayouts } from './toss-payouts.mjs'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -670,7 +671,7 @@ function applyDividendMappings(row, mappings) {
     ...row,
     income_category: defaultIncomeCategory(row),
     mapping_status: row.ticker ? 'ticker_mapped' : 'tickerless',
-    mapping_note: 'auto classified',
+    mapping_note: row.ticker_source === 'toss_api' ? 'security named by the Toss Open API' : 'auto classified',
   }
   for (const rule of mappings.incomeRules ?? []) {
     if (!mappingMatches(out, rule.match)) continue
@@ -2463,6 +2464,13 @@ const dividendRows = datasets.dividends.rows.map((r) => ({
   source: text(r.Source),
   page: number(r.Page),
 }))
+
+// Toss stopped printing the security on its dividend rows; the Open API still
+// knows it. Both copies of a row are named, so a position's history and its
+// dividend total agree.
+const tossNamedDividends = nameTossPayouts(dividendRows, tossSnapshot, tossAccountLabel, normalizeTicker)
+nameTossPayouts(transactionRows, tossSnapshot, tossAccountLabel, normalizeTicker)
+if (tossNamedDividends) console.error(`[toss] named ${tossNamedDividends} dividend row(s) from the Open API`)
 
 retag(dividendRows)
 
@@ -7290,6 +7298,23 @@ check(
   'dividend_rows_match_transactions',
   txDividendCount === dividendRows.length,
   `${txDividendCount} transaction dividends vs ${dividendRows.length} dividend rows`
+)
+// The amount of such a row is right, so nothing else fails, but no position is
+// ever credited with it. The parser's unresolved-symbol finding needs a name to
+// report, so a row with neither name nor code is only visible here.
+const unnamedDividends = dividendRows.filter((r) => r.income_category === 'dividend' && !r.ticker && !r.name)
+const unnamedDates = unnamedDividends.map((r) => r.date).sort()
+const unnamedByAccount = new Map()
+for (const r of unnamedDividends) unnamedByAccount.set(r.account, (unnamedByAccount.get(r.account) ?? 0) + 1)
+check(
+  'dividends_name_their_security',
+  unnamedDividends.length === 0,
+  unnamedDividends.length
+    ? `${unnamedDividends.length} dividend row(s) name no security and are credited to no position, ` +
+      `${unnamedDates[0]} to ${unnamedDates.at(-1)}: ` +
+      [...unnamedByAccount].map(([account, count]) => `${account} ${count}`).join(', ')
+    : 'every dividend row names its security',
+  'warning'
 )
 const undatedIncome = dividendRows.filter((r) => !r.usd_krw_rate_dated).map((r) => r.date).sort()
 check(

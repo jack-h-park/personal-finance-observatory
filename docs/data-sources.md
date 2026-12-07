@@ -678,6 +678,19 @@ planner measures a won lot's US gain as its proceeds at the planning rate less
 that, so a Korea-listed stock bought when the won was weaker carries the
 exchange-rate move into its US gain, as the IRS measures it.
 
+**Dividends that name no security.** Newer Toss transaction statements print an
+empty security cell on 배당금입금, 분배금 and 배당단주대금입금 rows; older ones name
+it. The amounts are correct, but no position is
+credited with the payment.
+
+`fetch:toss` reads the symbol from `GET /api/v1/transactions` (spec 1.2.32) and
+keeps it in the snapshot as `payouts`. The API files a dividend as `DIVIDEND`
+but an ETF distribution or fractional-share cash as a `DEPOSIT` with a symbol.
+The ingest matches a blank row on settlement date, gross amount and tax, and
+fills it only when one security answers for it (`scripts/toss-payouts.mjs`); the
+row's `mapping_note` records the source. Rows that stay blank are marked on Cash
+inflow and counted by the `dividends_name_their_security` check (a warning).
+
 **Korea's year-to-date gain is an assumption, checked like the US one.** Korea
 taxes a year's foreign-stock gains as one pool with one basic deduction, so the
 planner adds `KR.ytdRealizedTaxableGainKrw` from the tax policy to the planned

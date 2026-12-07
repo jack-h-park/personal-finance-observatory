@@ -27,7 +27,7 @@ import {
   type CashInflowRow,
 } from '@/lib/adapters/portfolio-db'
 import { fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
-import { cashInflowSummaryKeys, fractionPct, ruleSnippet, type CashInflowSummaryKey } from '@/lib/cash-inflow-format'
+import { cashInflowSummaryKeys, fractionPct, isSecurityNotNamed, ruleSnippet, type CashInflowSummaryKey } from '@/lib/cash-inflow-format'
 import { signClass, signTone } from '@/lib/tone'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
@@ -273,7 +273,7 @@ export default async function CashInflowPage({
           columns={[
             { key: 'date', label: copy.columns.date, nowrap: true },
             ...(detailCategory ? [] : [{ key: 'category', label: copy.columns.category, render: (r: CashInflowRow) => copy.categories[r.category] }]),
-            { key: 'label', label: copy.columns.label },
+            { key: 'label', label: copy.columns.label, render: (r: CashInflowRow) => (isSecurityNotNamed(r) ? <span className="text-ink-3">{copy.securityNotNamed}</span> : r.label) },
             { key: 'account', label: copy.columns.account, priority: 'tertiary' as const, render: (r: CashInflowRow) => maskAccountLabel(r.account) },
             { key: 'native', label: copy.columns.native, align: 'right' as const, priority: 'secondary' as const, render: (r: CashInflowRow) => `${fmtNumber(r.native, r.currency === 'KRW' ? 0 : 2)} ${r.currency}` },
             { key: 'amount', label: copy.columns.amount, align: 'right' as const, render: (r: CashInflowRow) => money(r.amount, data.currency) },
