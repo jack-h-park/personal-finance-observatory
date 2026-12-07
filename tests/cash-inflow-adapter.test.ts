@@ -80,7 +80,8 @@ test('trailing 12 months covers the current month and the 11 before it', async (
   const all = r.periods.filter((p) => p.period >= '2024-07').reduce((s, p) => s + p.total, 0)
   assert.equal(r.totals.rangeTotal, all)
   assert.equal(getCashInflow('month', 'KRW', NOW, 'All', { range: 'ytd' }).totals.rangeTotal, all)
-  assert.equal(r.totals.monthlyAverage, all / 12)
+  const inProgress = r.periods.find((p) => p.period === r.currentMonth)?.total ?? 0
+  assert.equal(r.totals.monthlyAverage, (all - inProgress) / 11)
   const salary = r.periods.filter((p) => p.period >= '2024-07').reduce((s, p) => s + p.salary, 0)
   assert.equal(r.totals.salary / r.totals.counted, salary / all)
   // From January 2026 on, March 2025 is out of the window and the 2024 row too.

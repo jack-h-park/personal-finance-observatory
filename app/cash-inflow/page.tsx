@@ -144,28 +144,34 @@ export default async function CashInflowPage({
       </>
     )
 
-  // The lead card's parts: each one's amount, share of the headline total and change.
+  // A monthly average, or the empty mark when the range holds no completed month.
+  const averageText = (value: number | null) => (value == null ? copy.notAvailable : money(value, data.currency))
+
+  // The lead card's parts: each one's monthly average first, then its total, share of the headline and change.
   const summaryKeys = cashInflowSummaryKeys(filter)
   const summaryColumns = summaryKeys.length >= 4 ? 5 : summaryKeys.length === 3 ? 4 : 3
   const showFinancialNote = filter === 'investment' || summaryKeys.includes('financial')
   const summaryField = (key: CashInflowSummaryKey) => {
     const group = key === 'earned' || key === 'financial'
-    const { amount, change } = group ? data.totals.groups[key] : data.totals.byCategory[key]
+    const { amount, change, monthlyAverage } = group ? data.totals.groups[key] : data.totals.byCategory[key]
     const label = key === 'earned' ? copy.filter.options.earned : key === 'financial' ? copy.filter.options.investment : copy.categories[key]
     const share = data.totals.rangeTotal > 0 ? copy.shareOfTotal(fmtPct((amount / data.totals.rangeTotal) * 100, { digits: 1 })) : null
     return (
       <MetricField
         key={key}
         label={label}
-        value={money(amount, data.currency)}
+        value={monthlyAverage == null ? copy.notAvailable : copy.perMonth(money(monthlyAverage, data.currency))}
         hint={
-          share == null && change == null ? null : (
-            <>
-              {share}
-              {share != null && change != null ? ' · ' : null}
-              {change == null ? null : <span className={signClass(change)}>{fmtPct(fractionPct(change), { digits: 1, signed: true })}</span>}
-            </>
-          )
+          <>
+            {copy.rangeSum(money(amount, data.currency))}
+            {share == null ? null : ` · ${share}`}
+            {change == null ? null : (
+              <>
+                {' · '}
+                <span className={signClass(change)}>{fmtPct(fractionPct(change), { digits: 1, signed: true })}</span>
+              </>
+            )}
+          </>
         }
       />
     )
@@ -203,8 +209,8 @@ export default async function CashInflowPage({
           },
           {
             period: <span className="whitespace-nowrap text-ink-3">{copy.monthlyAverage}</span>,
-            ...Object.fromEntries(categories.map((c) => [c, <span key={c} className="text-ink-3">{money(data.totals.byCategory[c].amount / data.totals.rangeMonths, data.currency)}</span>])),
-            ...(showTotal ? { total: <span className="text-ink-2">{money(data.totals.monthlyAverage, data.currency)}</span> } : {}),
+            ...Object.fromEntries(categories.map((c) => [c, <span key={c} className="text-ink-3">{averageText(data.totals.byCategory[c].monthlyAverage)}</span>])),
+            ...(showTotal ? { total: <span className="text-ink-2">{averageText(data.totals.monthlyAverage)}</span> } : {}),
           },
         ]
 
@@ -318,7 +324,7 @@ export default async function CashInflowPage({
             </KpiBand>
           ) : (
             <KpiBand columns={summaryColumns}>
-              <MetricField label={copy.monthlyAverage} value={money(data.totals.monthlyAverage, data.currency)} />
+              <MetricField label={copy.monthlyAverage} value={averageText(data.totals.monthlyAverage)} hint={copy.averageBasis(data.totals.averageMonths)} />
               {summaryKeys.map(summaryField)}
             </KpiBand>
           )}

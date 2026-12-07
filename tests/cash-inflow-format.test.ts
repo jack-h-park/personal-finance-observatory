@@ -16,6 +16,6 @@ test('a missing share stays null', () => {
 })
 
 test('the yearly partial-period note describes the completed-month comparison', () => {
-  assert.match(cashInflow.en.partialNote('2026'), /The change above compares completed months/)
-  assert.match(cashInflow.ko.partialNote('2026'), /위 증감은 완료된 달끼리 비교합니다/)
+  assert.match(cashInflow.en.partialNote('2026'), /The change and monthly averages above use completed months/)
+  assert.match(cashInflow.ko.partialNote('2026'), /위 증감과 월평균은 완료된 달만 셉니다/)
 })

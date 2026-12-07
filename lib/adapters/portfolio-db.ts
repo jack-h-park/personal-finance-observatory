@@ -3493,12 +3493,16 @@ export type CashInflowPeriod = {
   /** Set on the current year's row: the month ('YYYY-MM' of last year) the comparison runs to. */
   previousThrough: string | null
 }
+export type CashInflowFigure = { amount: number; change: number | null; monthlyAverage: number | null }
 export type CashInflowTotals = {
   /** The selected range, for the selected categories. */
   rangeTotal: number
   /** Calendar months in the range (All time: from the first credit to this month). */
   rangeMonths: number
-  monthlyAverage: number
+  /** The completed months the averages divide by: the month in progress is left out. */
+  averageMonths: number
+  /** Null when the range holds no completed month. */
+  monthlyAverage: number | null
   /** The range's counted categories, whatever the filter. */
   salary: number
   investment: number
@@ -3521,9 +3525,9 @@ export type CashInflowTotals = {
    * range like `rangeTotal`; `change` uses the same whole-month windows as
    * `change` above, and is null when there is no window before or it held nothing.
    */
-  byCategory: Record<CashInflowCategory, { amount: number; change: number | null }>
+  byCategory: Record<CashInflowCategory, CashInflowFigure>
   /** Earned income (salary, bonus, expense) and financial income (dividends, interest), whatever the filter. */
-  groups: Record<'earned' | 'financial', { amount: number; change: number | null }>
+  groups: Record<'earned' | 'financial', CashInflowFigure>
 }
 export type CashInflow = {
   currency: DisplayCurrency
@@ -3713,6 +3717,10 @@ export function getCashInflow(
     const currentMonth = monthKey(nowYear, nowMonth)
     const back = (key: string) => monthKey(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)
     const trims = window.end === currentMonth
+    // Averages count completed months only: a few days of a new month would pull them down.
+    const averageEnd = trims ? back(window.end) : window.end
+    const averageMonths = trims ? window.months - 1 : window.months
+    const average = (pick: (p: CashInflowPeriod) => number) => (averageMonths > 0 ? sumMonths(window.start, averageEnd, pick) / averageMonths : null)
     const compared = window.previous
       ? {
           start: window.start,
@@ -3742,7 +3750,7 @@ export function getCashInflow(
       const amount = sumMonths(window.start, window.end, pick)
       const before = comparable && compared ? sumMonths(compared.previousStart, compared.previousEnd, pick) : 0
       const now = comparable && compared ? sumMonths(compared.start, compared.end, pick) : 0
-      return { amount, change: before > 0 ? (now - before) / before : null }
+      return { amount, change: before > 0 ? (now - before) / before : null, monthlyAverage: average(pick) }
     }
     const byCategory = Object.fromEntries(
       CASH_INFLOW_CATEGORIES.map((category) => [category, summed((p) => p[category])])
@@ -3794,7 +3802,8 @@ export function getCashInflow(
       totals: {
         rangeTotal,
         rangeMonths: window.months,
-        monthlyAverage: rangeTotal / window.months,
+        averageMonths,
+        monthlyAverage: average((p) => p.total),
         salary,
         investment,
         counted: countedRange,
