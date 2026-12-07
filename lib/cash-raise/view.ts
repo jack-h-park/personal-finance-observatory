@@ -1,0 +1,69 @@
+import type { CashRaiseInput, CashRaisePosition } from '@/lib/adapters/cash-raise-input'
+import type { CashRaisePlan } from '@/lib/cash-raise/plan'
+import type { Blocked } from '@/lib/cash-raise/select'
+
+/**
+ * One position's sales in one year. Picks are per lot, and an average-cost account sells a fractional
+ * share of every lot, so the page shows their sum. A forced holding is sold whole: its tax is not
+ * computed (`gainKrw` null) and its value may be unknown (`proceedsKrw` null).
+ */
+export type SaleRow = {
+  positionId: string
+  position: CashRaisePosition
+  quantity: number
+  proceedsKrw: number | null
+  gainKrw: number | null
+  forced: boolean
+}
+export type SaleYear = {
+  year: number
+  saleDate: string
+  rows: SaleRow[]
+  /** What the computed sales and the forced holdings of known value raise. */
+  proceedsKrw: number
+  taxKrw: number
+  forcedValueUnknown: boolean
+}
+
+/** The plan's sales by year, summed per position. Years with nothing to sell are left out. Reads only. */
+export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[] {
+  const positions = new Map<string, CashRaisePosition>()
+  for (const p of [...input.positions, ...input.heldBack]) positions.set(p.id, p)
+  return plan.years.flatMap((year) => {
+    const rows = new Map<string, SaleRow>()
+    for (const pick of year.picks) {
+      const position = positions.get(pick.positionId)
+      if (!position) continue
+      const row = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false }
+      row.quantity += pick.quantity
+      row.proceedsKrw = (row.proceedsKrw ?? 0) + Number(pick.candidate.proceedsKrw ?? 0)
+      row.gainKrw = (row.gainKrw ?? 0) + Number(pick.candidate.gainKrw ?? 0)
+      rows.set(pick.positionId, row)
+    }
+    for (const held of year.forced) {
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true })
+    }
+    if (!rows.size) return []
+    const list = [...rows.values()]
+    return [{
+      year: year.year,
+      saleDate: year.saleDate,
+      rows: list,
+      proceedsKrw: list.reduce((n, row) => n + (row.proceedsKrw ?? 0), 0),
+      taxKrw: year.taxKrw,
+      forcedValueUnknown: list.some((row) => row.forced && row.proceedsKrw == null),
+    }]
+  })
+}
+
+/** The plan's blocked rows, less those for a position the plan sells anyway (in any year). */
+export function blockedToShow(plan: CashRaisePlan): Blocked[] {
+  const sold = new Set(plan.years.flatMap((year) => year.picks.map((pick) => pick.positionId)))
+  return plan.blocked.filter((row) => !sold.has(row.positionId))
+}
+
+/** How far the forced holdings of known value overshoot the amount to raise; 0 when they do not. */
+export function forcedOvershootKrw(plan: CashRaisePlan, needKrw: number): number {
+  const value = plan.years.flatMap((year) => year.forced).reduce((n, held) => n + (held.valueKrw ?? 0), 0)
+  return Math.max(value - needKrw, 0)
+}
