@@ -62,7 +62,7 @@ const section = (html: string, id: string) => {
   return html.slice(start, end)
 }
 
-test('renders class bars and a row per shown security with both segments', () => {
+test('renders class bars and a row per shown security with its market effect', () => {
   const html = render()
   const copy = getPageCopy('netWorth', 'en').breakdown
   const classes = section(html, 'breakdown-classes')
@@ -71,8 +71,9 @@ test('renders class bars and a row per shown security with both segments', () =>
   assert.ok(classes.indexOf('Stocks') < classes.indexOf('Cash') && classes.indexOf('Cash') < classes.indexOf('Crypto'))
   const stocks = section(html, 'breakdown-stocks')
   assert.equal(stocks.match(/data-row="security"/g)?.length, 9, 'eight shown plus other')
-  assert.ok(stocks.includes(copy.moneyIn) && stocks.includes(copy.marketEffect), 'legend names both segments')
-  assert.ok(stocks.includes('data-segment="moneyIn"') && stocks.includes('data-segment="marketEffect"'))
+  assert.ok(stocks.includes(copy.effectNote), 'says what the bars measure')
+  assert.ok(stocks.includes('data-segment="marketEffect"'))
+  assert.ok(!stocks.includes('data-segment="moneyIn"'), 'money put in is not drawn as a bar')
   assert.ok(stocks.includes('href="/positions/KR/T0"'), 'rows link to the position page')
   assert.ok(stocks.includes(copy.other(2)), 'the remainder is grouped')
   assert.ok(!stocks.includes('>Other<'), 'the lib placeholder name is not rendered')
@@ -105,4 +106,33 @@ test('a row links to the position page under its link market', () => {
   const html = render({ linkMarkets: { 'KR:T0': 'US' } })
   assert.ok(html.includes('href="/positions/US/T0"'))
   assert.ok(html.includes('href="/positions/KR/T1"'))
+})
+
+/** The row's right-hand amount and its classes. */
+const amount = (html: string) => html.match(/data-amount="true" class="([^"]*)">([^<]*)</)!.slice(1)
+
+test('a loss that grew in value reads as a loss', () => {
+  const copy = getPageCopy('netWorth', 'en').breakdown
+  // Bought 300, lost 100: value up 200.
+  const html = render({ crypto: topDrivers([driver('BTC', 300, -100, 'CRYPTO')], 8), stocks: null })
+  const crypto = section(html, 'breakdown-crypto')
+  const [className, text] = amount(crypto)
+  assert.equal(text, '-₩100')
+  assert.ok(className.includes('text-danger') && !className.includes('text-success'))
+  for (const part of [`${copy.moneyIn} +₩300`, `${copy.valueChange} +₩200`]) assert.ok(crypto.includes(`<span class="whitespace-nowrap">${part}</span>`), 'the rest is secondary text')
+  assert.match(crypto, /data-segment="marketEffect" class="[^"]*bg-danger/, 'the bar takes the loss colour')
+})
+
+test('each security section totals its market effect, the grouped rest included', () => {
+  const copy = getPageCopy('netWorth', 'en').breakdown
+  const stocks = topDrivers([driver('A', 0, 500), driver('B', 0, -80), driver('C', 0, -20)], 1)
+  const html = section(render({ stocks }), 'breakdown-stocks')
+  assert.ok(html.includes(`${copy.marketEffect} <span class="text-success">+₩400</span>`))
+})
+
+test('class changes are not coloured as gains or losses', () => {
+  const copy = getPageCopy('netWorth', 'en').breakdown
+  const classes = section(render(), 'breakdown-classes')
+  assert.ok(!/text-(success|danger)/.test(classes))
+  assert.ok(classes.includes(copy.classNote))
 })

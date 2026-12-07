@@ -1,6 +1,6 @@
 import type { PositionSnapshotRow, RealizedGainRow } from '@/lib/adapters/portfolio-db'
 import type { TotalAssetsPoint } from '@/lib/net-worth'
-import { costBasisGap, rangeBreakdown, topDrivers, type Unpriced } from '@/lib/range-breakdown'
+import { costBasisGap, rangeBreakdown, topDrivers, type SecurityDriver, type Unpriced } from '@/lib/range-breakdown'
 import {
   investmentResultBetween,
   totalAssetsChangeBetween,
@@ -37,6 +37,9 @@ export function positionLinkMarket(market: string, ticker: string, held: { marke
   if (markets.has(market)) return market
   return markets.size === 1 ? [...markets][0] : market
 }
+
+/** Largest gain or loss first: ranking by value change would rank by money put in. */
+const byEffect = (drivers: SecurityDriver[]) => [...drivers].sort((x, y) => Math.abs(y.marketEffect) - Math.abs(x.marketEffect))
 
 /**
  * Everything the /net-worth breakdown panel shows for a selected period, from
@@ -91,8 +94,8 @@ export function rangeBreakdownView(input: {
     investment: { unrealized: marketEffect - realizedTotal, realized: realizedTotal, total: marketEffect },
     gap: endsToday ? costBasisGap(marketEffect, kpiInvestment?.total ?? null) : null,
     byClass,
-    stocks: topDrivers(stocks.securities, topN),
-    crypto: topDrivers(crypto.securities, topN),
+    stocks: topDrivers(byEffect(stocks.securities), topN),
+    crypto: topDrivers(byEffect(crypto.securities), topN),
     unpriced: [...stocks.unpriced, ...crypto.unpriced],
     linkMarkets,
   }

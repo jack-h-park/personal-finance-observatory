@@ -5,21 +5,19 @@ import { TotalAssetsChangeField, type TotalAssetsChangeLabels } from '@/componen
 import { Note } from '@/components/ui'
 import { fmtDate, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
-import { RANGE_SEGMENT_COLOR } from '@/lib/palette'
 import { positionHref } from '@/lib/position-url'
 import type { SecurityDriver, Unpriced, topDrivers } from '@/lib/range-breakdown'
-import { signClass } from '@/lib/tone'
+import { deltaTone, toneBgClass, toneTextClass } from '@/lib/tone'
 import type { ClassDriver, ClassKey, InvestmentResult, TotalAssetsChange } from '@/lib/total-assets-change'
 import type { netWorth } from '@/lib/ui-copy/pages/netWorth'
 
 type BreakdownCopy = (typeof netWorth)['en']['breakdown']
 type Drivers = ReturnType<typeof topDrivers>
-type Segment = 'moneyIn' | 'marketEffect'
 
 /**
  * What changed over a selected period: the change in total assets, each class's
- * share of it, and, per security, how much of its change was money put in and
- * how much was the market. Plain divs, no chart library, so the page renders it
+ * share of it, and, per security, what the market did to it. Money put in is
+ * not a gain, so only the market effect is drawn and coloured. Plain divs, no chart library, so the page renders it
  * on the server. `stocks` and `crypto` are null when the database holds no
  * per-security records for the period: the class view still renders.
  */
@@ -80,9 +78,10 @@ export function RangeBreakdownPanel({
       {byClass.length ? (
         <section id="breakdown-classes" className="flex flex-col gap-2">
           <SectionTitle>{text.byClass}</SectionTitle>
+          <Note>{text.classNote}</Note>
           <ul className="flex flex-col gap-2">
             {byClass.map((driver) => (
-              <BarRow key={driver.key} kind="class" label={copy.classes[driver.key]} value={signed(driver.change)} sign={driver.change}>
+              <BarRow key={driver.key} kind="class" label={copy.classes[driver.key]} value={signed(driver.change)}>
                 <DivergingBar parts={[{ key: driver.key, value: driver.change, color: classColors[driver.key] }]} scale={maxAbs(byClass.map((d) => d.change))} />
               </BarRow>
             ))}
@@ -118,14 +117,6 @@ function maxAbs(values: number[]) {
   return values.reduce((max, value) => Math.max(max, Math.abs(value)), 0)
 }
 
-/** The larger of a row's positive and negative extents, so both sides share one scale. */
-function extent(driver: SecurityDriver) {
-  const parts = [driver.moneyIn, driver.marketEffect]
-  const up = parts.filter((v) => v > 0).reduce((s, v) => s + v, 0)
-  const down = parts.filter((v) => v < 0).reduce((s, v) => s - v, 0)
-  return Math.max(up, down)
-}
-
 function DriverSection({
   id,
   title,
@@ -141,25 +132,21 @@ function DriverSection({
   signed: (krw: number) => string
   linkMarkets: Record<string, string>
 }) {
-  const rows = drivers.other ? [...drivers.shown, drivers.other] : drivers.shown
-  const scale = rows.reduce((max, row) => Math.max(max, extent(row)), 0)
-  const segments: Segment[] = ['moneyIn', 'marketEffect']
+  const rows: SecurityDriver[] = drivers.other ? [...drivers.shown, drivers.other] : drivers.shown
+  const scale = maxAbs(rows.map((row) => row.marketEffect))
+  const total = rows.reduce((sum, row) => sum + row.marketEffect, 0)
   return (
     <section id={id} className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SectionTitle>{title}</SectionTitle>
-        <span className="flex flex-wrap items-center gap-3 text-label text-ink-3">
-          {segments.map((segment) => (
-            <span key={segment} className="inline-flex items-center gap-1">
-              <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: RANGE_SEGMENT_COLOR[segment] }} />
-              {text[segment]}
-            </span>
-          ))}
+        <span className="text-caption tabular-nums text-ink-2">
+          {text.marketEffect} <span className={toneTextClass(deltaTone(total))}>{signed(total)}</span>
         </span>
       </div>
+      <Note>{text.effectNote}</Note>
       <ul className="flex flex-col gap-3">
         {rows.map((row) => {
-          const isOther = drivers.other !== null && row === drivers.other
+          const isOther = row === drivers.other
           const label = isOther ? text.other(drivers.other!.count) : row.name
           return (
             <BarRow
@@ -168,14 +155,11 @@ function DriverSection({
               label={label}
               sublabel={isOther || row.name === row.ticker ? null : row.ticker}
               href={isOther ? null : positionHref(linkMarkets[`${row.market}:${row.ticker}`] ?? row.market, row.ticker)}
-              value={signed(row.valueChange)}
-              sign={row.valueChange}
-              detail={`${text.moneyIn} ${signed(row.moneyIn)} · ${text.marketEffect} ${signed(row.marketEffect)}`}
+              value={signed(row.marketEffect)}
+              valueClass={row.marketEffect ? toneTextClass(deltaTone(row.marketEffect)) : 'text-ink-3'}
+              detail={[`${text.moneyIn} ${signed(row.moneyIn)}`, `${text.valueChange} ${signed(row.valueChange)}`]}
             >
-              <DivergingBar
-                parts={segments.map((segment) => ({ key: segment, value: row[segment], color: RANGE_SEGMENT_COLOR[segment] }))}
-                scale={scale}
-              />
+              <DivergingBar parts={[{ key: 'marketEffect', value: row.marketEffect, className: toneBgClass(deltaTone(row.marketEffect)) }]} scale={scale} />
             </BarRow>
           )
         })}
@@ -185,7 +169,7 @@ function DriverSection({
 }
 
 /**
- * One labelled row: the label (a link when it has a destination), the net
+ * One labelled row: the label (a link when it has a destination), the
  * amount, and the bar. On a phone the bar takes its own line under the label.
  */
 function BarRow({
@@ -194,7 +178,7 @@ function BarRow({
   sublabel,
   href,
   value,
-  sign,
+  valueClass = 'text-ink',
   detail,
   children,
 }: {
@@ -203,8 +187,10 @@ function BarRow({
   sublabel?: string | null
   href?: string | null
   value: string
-  sign: number
-  detail?: string
+  /** Defaults to body ink: a change in value is not a gain or a loss. */
+  valueClass?: string
+  /** Secondary figures; each stays on one line, so a sign never parts from its amount. */
+  detail?: string[]
   children: ReactNode
 }) {
   const name = (
@@ -223,41 +209,41 @@ function BarRow({
         ) : (
           <span className="flex min-w-0 items-baseline">{name}</span>
         )}
-        {detail ? <span className="text-label tabular-nums text-ink-3">{detail}</span> : null}
+        {detail ? (
+          <span className="flex flex-wrap gap-x-2 text-label tabular-nums text-ink-3">
+            {detail.map((part) => (
+              <span key={part} className="whitespace-nowrap">
+                {part}
+              </span>
+            ))}
+          </span>
+        ) : null}
       </span>
-      <span className={`order-2 shrink-0 text-right text-caption tabular-nums sm:order-3 sm:w-28 ${sign ? signClass(sign) : 'text-ink-3'}`}>{value}</span>
+      <span data-amount className={`order-2 shrink-0 text-right text-caption tabular-nums sm:order-3 sm:w-28 ${valueClass}`}>{value}</span>
       <div className="order-3 basis-full sm:order-2 sm:flex-1 sm:basis-auto">{children}</div>
     </li>
   )
 }
 
 /**
- * A horizontal bar centred on zero. Parts of the same sign sit end to end, in
- * the order given, moving away from the axis; `scale` is the extent that fills
- * one half of the track. The axis uses the tertiary ink, not a border tone, so
- * it stays visible next to a bar that only goes one way.
+ * A horizontal bar centred on zero. `scale` is the extent that fills one half
+ * of the track. The axis uses the tertiary ink, not a border tone, so it stays
+ * visible next to a bar that only goes one way.
  */
-function DivergingBar({ parts, scale }: { parts: { key: string; value: number; color: string }[]; scale: number }) {
+function DivergingBar({ parts, scale }: { parts: { key: string; value: number; color?: string; className?: string }[]; scale: number }) {
   const half = (value: number) => (scale > 0 ? (Math.abs(value) / scale) * 50 : 0)
-  let up = 0
-  let down = 0
   return (
     <div aria-hidden className="relative h-3 rounded-pill bg-surface">
-      {parts.map((part) => {
-        if (!part.value) return null
-        const width = half(part.value)
-        const offset = part.value > 0 ? up : down
-        if (part.value > 0) up += width
-        else down += width
-        return (
+      {parts.map((part) =>
+        part.value ? (
           <span
             key={part.key}
             data-segment={part.key}
-            className="absolute inset-y-0"
-            style={{ background: part.color, width: `${width}%`, ...(part.value > 0 ? { left: `${50 + offset}%` } : { right: `${50 + offset}%` }) }}
+            className={`absolute inset-y-0 ${part.className ?? ''}`}
+            style={{ background: part.color, width: `${half(part.value)}%`, ...(part.value > 0 ? { left: '50%' } : { right: '50%' }) }}
           />
-        )
-      })}
+        ) : null,
+      )}
       {/* The zero axis, drawn over the segments and past the track so a one-sided bar never reads as a progress bar. */}
       <span data-axis className="absolute -inset-y-0.5 left-1/2 z-10 w-0.5 -translate-x-1/2 rounded-pill bg-ink-3" />
     </div>

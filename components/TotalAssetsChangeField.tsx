@@ -16,7 +16,8 @@ export type TotalAssetsChangeLabels = {
 
 /**
  * One change in total assets: the signed amount, its percentage and base date,
- * and the two classes that moved most. The Overview hero and /net-worth render
+ * and the two classes that moved most (uncoloured: money moving between
+ * classes is not a gain or a loss). The Overview hero and /net-worth render
  * the same field, so the two pages cannot disagree on how a change reads.
  * Unavailable is not zero: with no snapshot that old the field says so.
  */
@@ -58,8 +59,7 @@ export function TotalAssetsChangeField({
                 {change.byClass.slice(0, 2).map((driver, index) => (
                   <span key={driver.key}>
                     {index ? ' · ' : null}
-                    {labels.assetClasses[driver.key]}{' '}
-                    <span className={signClass(driver.change)}>{short(driver.change)}</span>
+                    {labels.assetClasses[driver.key]} {short(driver.change)}
                   </span>
                 ))}
               </span>
