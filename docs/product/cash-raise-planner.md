@@ -9,9 +9,16 @@ which tax year, for the lowest estimated tax. Design:
 
 Every input is a query parameter, so a plan is a link: `target`, `by`, `keep`,
 `isa=1`, `x` (an excluded holding, repeated), `first` (a holding to sell first,
-repeated), `xc` (an excluded cash account, repeated) and `plan`
-(`this_year`, `next_year` or `split`). Nothing is saved and nothing is sent to a
-broker. The page states that it is an estimate, not tax advice.
+repeated), `xc` (an excluded cash account, repeated), `ic` (a cash account that is
+off by default and counted, repeated) and `plan` (`this_year`, `next_year` or
+`split`). Nothing is saved and nothing is sent to a broker. The page states that
+it is an estimate, not tax advice.
+
+An amount is a plain number, with commas or spaces between groups of three digits
+and an optional leading won sign. Anything else (`1.5e6`, `5만`, a negative
+number) is read as no entry, and the page says the amount was not understood and
+keeps what was typed in the box. While any holding or cash choice is set, the
+form offers **Clear these choices**.
 
 ## What the page shows
 
@@ -20,15 +27,27 @@ broker. The page states that it is an estimate, not tax advice.
 2. Three plans side by side: everything this tax year, everything next tax year
    (valued for a sale in January), and a split across both. Each shows the
    estimated tax, the realized gain or loss in won, the US capital loss carried
-   forward and any amount the sellable holdings cannot raise. The lowest-tax plan
-   is marked; a plan whose figures leave a tax out is labeled incomplete. When the
-   needed-by date is in the current year only the first plan is offered.
+   forward and any amount the sellable holdings cannot raise. The carried loss is
+   measured at the same year-end for every plan: the end of next year, with
+   nothing sold next year in the this-year plan, so next year's ordinary-income
+   deduction is taken in all of them alike. The row names the year the loss
+   carries into. The lowest-tax plan is marked; the split counts as lower only
+   when it raises more or costs less tax than the better single year, and on a
+   tie the single year is marked. A plan whose figures leave a tax out is labeled
+   incomplete. When the needed-by date is in the current year only the first plan
+   is offered, and its carried loss is the one at the end of this year.
 3. The recommended sales of the selected plan, by year: holding, account,
    quantity (summed per account and holding), estimated proceeds and gain or
    loss, each with **Exclude** and **Sell first** links.
-4. The cash counted, per account with its data date, each with an **Exclude** link.
+4. The cash, per account with its kind, a **Derived** badge when the balance is
+   computed from other records rather than read from a statement, its data date
+   and an **Exclude** link. Housing-subscription savings and the household
+   transit pool (the maintainer's own dollars held in a household member's
+   account) are listed but not counted until **Count it** is chosen.
 5. Holdings that are not computed, each with a **Sell first** link.
-6. What is left out and why, and the caveats below.
+6. What is left out and why, and the caveats below. An excluded holding, and a
+   holding put first that the selected plan does not sell, are listed here with
+   their undo link.
 7. The notes that always apply: transaction taxes and fees are not modeled, the
    ordinary-income deduction of a net US loss is not counted, this year's trades
    must be placed before year end (Korea dates an overseas-stock sale by
@@ -43,7 +62,11 @@ broker. The page states that it is an estimate, not tax advice.
 - **Wrappers:** taxable accounts, plus ISA when **Include ISA** is ticked and the
   tax settings treat ISA as taxable in the US. IRP and pension savings never.
 - **Cash:** the balances net worth counts, KRW and USD (USD at the latest stored
-  rate). Cash the allocation policy marks `excludedCash` is not counted.
+  rate). Cash the allocation policy marks `excludedCash` is not counted, and
+  housing-subscription savings and the household transit pool are off by default
+  (above). A balance net worth leaves out because it is negative, or because two
+  sources give different balances for the same day, is not counted and is named
+  under caveats when the account is in scope.
 - **Account rules:** the allocation policy's lot method (`fifo`, `average`,
   `specific`) and fractional-share rule apply; a `managedBy` account is never sold
   from. A policy file that cannot be read stops the page with an error instead of
@@ -62,13 +85,31 @@ securities. It shows no tax figure for, and never picks by itself:
 
 Marking one **Sell first** counts its value toward the target and sells it whole.
 Its tax stays not computed, and every total that includes it says so. A holding
-whose value is unknown counts as nothing.
+whose value is unknown counts as nothing. Because its gain is not computed, it is
+held back in a year where the same ticker was bought in the 30 days before the
+sale date, and listed with the other wash-sale blocks, unless every open lot is
+priced, the lots cover the holding and each is at a gain. The split plan sells it
+in whichever year it may be sold, this year first.
 
 Also left out, with the reason shown: a holding whose open lots do not add up to
-the quantity held, a holding with no price (or a dollar holding with no stored
-exchange rate), and a loss sale blocked by a buy in the 30 days before it. A lot
-that turns long-term within 30 days is held, unless the holding is marked
-**Sell first**.
+the quantity held (including open lots with no holding row at all), a holding
+with no price (or a dollar holding with no stored exchange rate), and a loss sale
+blocked by a buy in the 30 days before it. A lot that turns long-term within 30
+days is held, unless the holding is marked **Sell first**. In an account without
+fractional shares every sale is a whole number of shares, even when the lots hold
+fractions; a remainder below one share is not sold.
+
+When a sold dollar lot has no won cost at its purchase date's exchange rate, the
+caveats name the holding: Korea's gain on it is measured with the cost at today's
+rate.
+
+## Size
+
+The search scores a bounded number of options per step, whatever the number of
+holdings and lots, so a portfolio of tens of holdings with tens of lots each is
+planned in a few seconds. On very large portfolios a step may take several lots of
+one holding where a lot-by-lot search would have turned to another holding
+partway; every sale is still one the account's lot method allows.
 
 With no stored USD/KRW rate, USD cash and the US share of gains in won are
 missing, dollar holdings are left out, and no plan's tax is computed.
@@ -80,5 +121,8 @@ listed in `data/cash-raise-exclusions.json` (gitignored; the path can be set wit
 `STOCK_CASH_RAISE_EXCLUSIONS_PATH`, and a host with a finance state directory keeps
 it there) are treated as not computed. The format is
 [`data/cash-raise-exclusions.example.json`](../../data/cash-raise-exclusions.example.json):
-six-digit Korea tickers under `krTickers`. While the file is missing the page says
-that such a fund may be computed as a stock.
+six-character Korea codes under `krTickers` (digits, or the newer alphanumeric
+codes). An entry in any other form, such as `088980.KS` or `A088980`, would never
+match a holding, so the file is refused: the page shows the error and the file
+path instead of a plan, as it does for an allocation policy it cannot read. While
+the file is missing the page says that such a fund may be computed as a stock.
