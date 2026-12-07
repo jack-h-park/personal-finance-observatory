@@ -33,6 +33,7 @@ export const FINANCE_FILES = Object.freeze({
   STOCK_REBALANCE_POLICY_PATH: ['state', 'rebalance-policy.json'],
   STOCK_ALLOCATION_POLICY_PATH: ['state', 'allocation-policy.json'],
   STOCK_INSTRUMENT_CLASSES_PATH: ['state', 'instrument-classes.json'],
+  STOCK_CASH_RAISE_EXCLUSIONS_PATH: ['state', 'cash-raise-exclusions.json'],
   STOCK_REBALANCE_PROPOSALS_DIR: ['state', 'rebalance-proposals'],
   STOCK_REBALANCE_TRIGGER_STATE_PATH: ['state', 'rebalance-trigger-state.json'],
   STOCK_REBALANCE_NOTIFY_STATE_PATH: ['state', 'rebalance-notify-state.json'],

@@ -1686,6 +1686,44 @@ export function estimateSaleSet({
   }
 }
 
+/**
+ * A shorter sale set that estimateSaleSet taxes the same, for a caller that prices many sets
+ * extending one fixed set. summarizeTaxCandidates reads a row's tax only through sums of its gain
+ * and proceeds fields, grouped by holding term, market (which decides krTaxable) and which of those
+ * fields are present, so rows that agree on all of these are merged into one row carrying their
+ * sums. Rows without a valuation are dropped, as the aggregate drops them. The candidate median
+ * rate would change, which is why this is for estimateSaleSet, which pins the rate. If
+ * summarizeTaxCandidates ever reads anything else per row, this has to change with it
+ * (tests/tax-planning-compact.test.ts compares the two).
+ */
+export function compactSaleSet(candidates: TaxPlanCandidate[]): TaxPlanCandidate[] {
+  const groups = new Map<string, TaxPlanCandidate>()
+  const sum = (a: number | null | undefined, b: number | null | undefined) => (a == null || b == null ? null : Number(a) + Number(b))
+  for (const row of candidates) {
+    if (row.proceedsKrw == null || row.gainKrw == null) continue
+    const key = [
+      row.holdingBucket,
+      row.market,
+      row.currency,
+      row.gainNative != null,
+      row.acquisition_cost_usd != null,
+      row.proceedsNative != null,
+    ].join('|')
+    const seen = groups.get(key)
+    if (!seen) {
+      groups.set(key, { ...row, warnings: [] })
+      continue
+    }
+    seen.proceedsKrw = sum(seen.proceedsKrw, row.proceedsKrw)
+    seen.gainKrw = sum(seen.gainKrw, row.gainKrw)
+    seen.proceedsNative = sum(seen.proceedsNative, row.proceedsNative)
+    seen.gainNative = sum(seen.gainNative, row.gainNative)
+    seen.acquisition_cost_usd = sum(seen.acquisition_cost_usd, row.acquisition_cost_usd)
+    seen.open_quantity = Number(seen.open_quantity) + Number(row.open_quantity)
+  }
+  return [...groups.values()]
+}
+
 export type HarvestFrontierStep = {
   ticker: string
   /** The ticker's loss lots summed, in dollars. Negative. */

@@ -37,6 +37,7 @@ import { pension } from '@/lib/ui-copy/pages/pension'
 import { assetEvents } from '@/lib/ui-copy/pages/assetEvents'
 import { fbar } from '@/lib/ui-copy/pages/fbar'
 import { washSale } from '@/lib/ui-copy/pages/washSale'
+import { cashRaise } from '@/lib/ui-copy/pages/cashRaise'
 
 export const PAGE_COPY = {
   netWorthSettings,
@@ -78,4 +79,5 @@ export const PAGE_COPY = {
   assetEvents,
   washSale,
   fbar,
+  cashRaise,
 }

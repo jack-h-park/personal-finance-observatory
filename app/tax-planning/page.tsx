@@ -128,6 +128,7 @@ export default async function TaxPlanningPage({
             <TextLink href="/tax-planning/reserve/korea">{krOverseasStockTax[language].title}</TextLink>
             <TextLink href="/tax-planning/reserve/cross-border">{crossBorderSaleTax[language].title}</TextLink>
             <TextLink href="/tax-planning/annual">{getPageCopy('hypotheticalTax', language).title}</TextLink>
+            <TextLink href="/tax-planning/cash-raise">{getPageCopy('cashRaise', language).title}</TextLink>
             <TextLink href="/tax-settings">{copy.page.editAssumptions}</TextLink>
           </>
         }

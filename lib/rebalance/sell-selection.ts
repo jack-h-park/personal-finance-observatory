@@ -232,7 +232,7 @@ const SCALED_FIELDS = [
   'acquisition_cost_usd',
 ] as const
 
-function scaleLot(lot: TaxPlanningLot, quantity: number): TaxPlanningLot {
+export function scaleLot(lot: TaxPlanningLot, quantity: number): TaxPlanningLot {
   if (quantity === lot.open_quantity) return lot
   const f = lot.open_quantity > 0 ? quantity / lot.open_quantity : 0
   const out: TaxPlanningLot = { ...lot }

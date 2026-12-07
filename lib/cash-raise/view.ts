@@ -1,0 +1,133 @@
+import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
+import type { CashRaisePlan } from '@/lib/cash-raise/plan'
+import type { Blocked } from '@/lib/cash-raise/select'
+import { KRW_EPS } from '@/lib/rebalance/sell-selection'
+
+/** Held-back reasons that are about the kind of instrument: such a holding has its own card. */
+export const NOT_COMPUTED = new Set<HeldBack['reason']>(['fund_or_unknown', 'listed_fund_list', 'gold', 'crypto'])
+
+/**
+ * One position's sales in one year. Picks are per lot, and an average-cost account sells a fractional
+ * share of every lot, so the page shows their sum. A forced holding is sold whole: its tax is not
+ * computed (`gainKrw` null) and its value may be unknown (`proceedsKrw` null).
+ */
+export type SaleRow = {
+  positionId: string
+  position: CashRaisePosition
+  quantity: number
+  proceedsKrw: number | null
+  gainKrw: number | null
+  forced: boolean
+}
+export type SaleYear = {
+  year: number
+  saleDate: string
+  rows: SaleRow[]
+  /** What the computed sales and the forced holdings of known value raise. */
+  proceedsKrw: number
+  taxKrw: number
+  forcedValueUnknown: boolean
+}
+
+/** The plan's sales by year, summed per position. Years with nothing to sell are left out. Reads only. */
+export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[] {
+  const positions = new Map<string, CashRaisePosition>()
+  for (const p of [...input.positions, ...input.heldBack]) positions.set(p.id, p)
+  return plan.years.flatMap((year) => {
+    const rows = new Map<string, SaleRow>()
+    for (const pick of year.picks) {
+      const position = positions.get(pick.positionId)
+      if (!position) continue
+      const row = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false }
+      row.quantity += pick.quantity
+      row.proceedsKrw = (row.proceedsKrw ?? 0) + Number(pick.candidate.proceedsKrw ?? 0)
+      row.gainKrw = (row.gainKrw ?? 0) + Number(pick.candidate.gainKrw ?? 0)
+      rows.set(pick.positionId, row)
+    }
+    for (const held of year.forced) {
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true })
+    }
+    if (!rows.size) return []
+    const list = [...rows.values()]
+    return [{
+      year: year.year,
+      saleDate: year.saleDate,
+      rows: list,
+      proceedsKrw: list.reduce((n, row) => n + (row.proceedsKrw ?? 0), 0),
+      taxKrw: year.taxKrw,
+      forcedValueUnknown: list.some((row) => row.forced && row.proceedsKrw == null),
+    }]
+  })
+}
+
+/** The plan's blocked rows, less those for a position the plan sells anyway (in any year). */
+export function blockedToShow(plan: CashRaisePlan): Blocked[] {
+  const sold = new Set(plan.years.flatMap((year) => year.picks.map((pick) => pick.positionId)))
+  return plan.blocked.filter((row) => !sold.has(row.positionId))
+}
+
+/** How far the forced holdings of known value overshoot the amount to raise; 0 when they do not. */
+export function forcedOvershootKrw(plan: CashRaisePlan, needKrw: number): number {
+  const value = plan.years.flatMap((year) => year.forced).reduce((n, held) => n + (held.valueKrw ?? 0), 0)
+  return Math.max(value - needKrw, 0)
+}
+
+/**
+ * What the sales card shows: `covered` when the cash counted meets the target, `sales` when the plan
+ * sells something, and `none_sellable` when an amount is still needed but nothing can be sold.
+ */
+export function salesState(plan: CashRaisePlan, needKrw: number): 'covered' | 'sales' | 'none_sellable' {
+  if (!(needKrw > KRW_EPS)) return 'covered'
+  return plan.years.some((year) => year.picks.length > 0 || year.forced.length > 0) ? 'sales' : 'none_sellable'
+}
+
+/**
+ * Whether the comparison may mark the best plan as the lowest tax, and if not, why. With no stored rate
+ * no plan's tax is measured; when only holdings put first are sold, none is computed.
+ */
+export function bestMark(plans: CashRaisePlan[], hasRate: boolean): { mark: boolean; reason: 'no_rate' | 'not_computed' | null } {
+  const picks = plans.some((plan) => plan.years.some((year) => year.picks.length > 0))
+  const forced = plans.some((plan) => plan.years.some((year) => year.forced.length > 0))
+  if (!hasRate && picks) return { mark: false, reason: 'no_rate' }
+  if (forced && !picks) return { mark: false, reason: 'not_computed' }
+  return { mark: true, reason: null }
+}
+
+/**
+ * The positions the plan sells (in any year) whose won cost at the acquisition-date rate is missing,
+ * so Korea's gain on them is measured with the cost at today's rate. In the order first sold.
+ */
+export function missingWonCost(plan: CashRaisePlan): string[] {
+  const ids = plan.years.flatMap((year) =>
+    year.picks.filter((pick) => pick.candidate.warnings?.some((w) => w.code === 'NO_ACQUISITION_DATE_KRW_COST')).map((pick) => pick.positionId)
+  )
+  return [...new Set(ids)]
+}
+
+export type ChoiceToUndo = { position: CashRaisePosition; choice: 'excluded' | 'sell_first' }
+
+/**
+ * Exclude and Sell first choices whose undo no other part of the page shows: not a holding the plan
+ * sells (its row in the sales table has the undo), not a not-computed holding (its own card has it),
+ * and not one with a blocked row shown (that row carries it). An id that matches no holding is left
+ * to the clear-choices link.
+ */
+export function choicesToUndo(
+  params: { excluded: Set<string>; sellFirst: Set<string> },
+  input: CashRaiseInput,
+  plan: CashRaisePlan
+): ChoiceToUndo[] {
+  const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
+  const ownCard = new Set(input.heldBack.filter((h) => NOT_COMPUTED.has(h.reason)).map((h) => h.id))
+  const sold = new Set(plan.years.flatMap((year) => [...year.picks.map((pick) => pick.positionId), ...year.forced.map((h) => h.id)]))
+  const blocked = new Set(blockedToShow(plan).map((row) => row.positionId))
+  const rows: ChoiceToUndo[] = []
+  for (const [ids, choice] of [[params.excluded, 'excluded'], [params.sellFirst, 'sell_first']] as const) {
+    for (const id of ids) {
+      const position = positions.get(id)
+      if (!position || ownCard.has(id) || sold.has(id) || blocked.has(id)) continue
+      rows.push({ position, choice })
+    }
+  }
+  return rows
+}

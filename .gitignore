@@ -55,6 +55,7 @@ data/tax-policy.json
 # One generation of what push-sources.sh replaced, kept on the receiving side.
 data/.push-backup/
 data/tax-plans.json
+data/cash-raise-exclusions.json
 data/rebalance-policy.json
 data/allocation-policy.json
 data/net-worth-settings.json
