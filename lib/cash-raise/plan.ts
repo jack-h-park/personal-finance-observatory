@@ -2,7 +2,7 @@ import type { CashRaiseInput, HeldBack } from '@/lib/adapters/cash-raise-input'
 import { selectForYear, type Blocked, type SalePick } from '@/lib/cash-raise/select'
 import { withDerivedYtd, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
-import { estimateSaleSet, usGainUsd } from '@/lib/tax-planning'
+import { compactSaleSet, estimateSaleSet, usGainUsd } from '@/lib/tax-planning'
 import { annualProfileForYear, assumptionNumber, scenarioFromTaxYearProfile, type FilingScenario, type TaxPolicy } from '@/lib/tax-policy'
 import { netUsCapitalGains, type CapitalGainNetting } from '@/lib/us-tax-engine'
 
@@ -173,6 +173,7 @@ export function buildCashRaisePlans(args: {
       excluded,
       // Only compared with itself: in dollars when there is no rate to convert with.
       taxKrw: (rows) => addedUsd(rows) * (hasRate ? rate : 1),
+      compact: compactSaleSet,
     })
     const { picks } = selection
     const candidates = picks.map((p) => p.candidate)

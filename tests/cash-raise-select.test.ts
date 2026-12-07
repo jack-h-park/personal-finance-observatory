@@ -169,3 +169,16 @@ test('a long fifo queue can still stop where its losses turn to gains', () => {
   const b = position('B', [lot(1000, 'B', 100, 90)])
   assert.deepEqual(ids(run([a, b], 5000)), [...Array.from({ length: 31 }, (_, i) => i + 1), 1000])
 })
+
+test('a whole-share account never sells a fraction, even when its lots hold fractions', () => {
+  const crumbs = position('CRUMB', [lot(1, 'CRUMB', 0.4, 50), lot(2, 'CRUMB', 0.3, 50)])
+  const none = run([crumbs], 1000)
+  assert.deepEqual(ids(none), [])
+  assert.equal(none.unmetKrw, 1000)
+  const more = position('CRUMB', [lot(1, 'CRUMB', 0.4, 50), lot(2, 'CRUMB', 0.3, 50), lot(3, 'CRUMB', 5, 50)])
+  const all = run([more], 10_000)
+  assert.equal(all.picks.reduce((n, p) => n + p.quantity, 0), 5)
+  const cut = run([more], 150)
+  assert.equal(cut.picks.reduce((n, p) => n + p.quantity, 0), 2)
+  assert.equal(run([withRule(crumbs, { fractional: true })], 1000).picks.reduce((n, p) => n + p.quantity, 0), 0.7)
+})

@@ -14,8 +14,16 @@ const SCORE_TOLERANCE = 1e-9
 const QUANTITY_EPS = 1e-9
 /** Below this a negative gain is floating-point noise on a break-even lot. */
 const LOSS_EPS = 1e-6
-/** A fifo queue with more open lots than this is not scored at every lot. */
-const MAX_PREFIX_STRIDES = 48
+/** About this many options are scored in one step, shared among the positions with lots left... */
+const MAX_OPTIONS = 192
+/** ...within these bounds on the fifo prefixes of one position. */
+const MAX_PREFIXES = 48
+const MIN_PREFIXES = 4
+/**
+ * With more open lots than MAX_OPTIONS, a fifo prefix that raises less than this share of the need is
+ * not offered by itself (unless it is all the queue can sell), which bounds the number of steps.
+ */
+const MAX_STEPS = 192
 
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
@@ -29,11 +37,18 @@ type Chunk = { position: SellablePosition; parts: SalePick[]; proceedsKrw: numbe
  * chunk with the lowest added tax per won, then the lowest gain per won. A chunk is only what the
  * account's lot method can sell, and is cut to the quantity still needed.
  *
- * A fifo queue of up to MAX_PREFIX_STRIDES open lots offers every prefix. A longer one offers every
- * n-th prefix (n = open lots / MAX_PREFIX_STRIDES, rounded up), each one where the term or gain/loss
- * changes, and the one that ends the queue or covers the need. A step may then take several lots where
- * lot-by-lot steps would have turned to another position partway.
- * Nothing here assumes a shape of `taxKrw`.
+ * The work is bounded, whatever the number of positions and lots. Each position may offer
+ * `budget` fifo prefixes (MAX_OPTIONS shared among the positions with lots left, within
+ * MIN_PREFIXES..MAX_PREFIXES). A queue no longer than that offers every prefix. A longer one offers
+ * every n-th prefix (n = open lots / budget, rounded up), each one where the term or gain/loss changes,
+ * and the one that ends what can be sold or covers the need; if that is still more than `budget`, an
+ * evenly spaced `budget` of them, always keeping the last. With more open lots in all than
+ * MAX_OPTIONS, a prefix raising less than need / MAX_STEPS is not offered unless it is the last.
+ * A step may then take several lots where lot-by-lot steps would have turned to another position
+ * partway: a coarser greedy, never an unreachable or oversold sale.
+ * Nothing here assumes a shape of `taxKrw`. `compact`, when given, must return rows that `taxKrw`
+ * prices the same as the rows given (compactSaleSet for estimateSaleSet); it keeps the cost of a
+ * score from growing with what is already sold.
  *
  * In an average-cost account every lot gives its pro-rata share, so the gain is the one at average
  * cost: a lot's `quantity` may be a fraction of a share while the position's total is tradable.
@@ -48,8 +63,10 @@ export function selectForYear(args: {
   sellFirst: Set<string>
   excluded: Set<string>
   taxKrw: (candidates: TaxPlanCandidate[]) => number
+  compact?: (candidates: TaxPlanCandidate[]) => TaxPlanCandidate[]
 }): YearSelection {
   const { needKrw, saleDate, usdKrwRate, sellFirst, taxKrw } = args
+  const compact = args.compact ?? ((rows: TaxPlanCandidate[]) => rows)
   const picks: SalePick[] = []
   const blocked: Blocked[] = []
   let raised = 0
@@ -119,15 +136,18 @@ export function selectForYear(args: {
     candidate: quantity === from.quantity ? from.candidate : value(from.lot, quantity),
   })
 
-  /** `lots` sold in full, or cut to the smallest tradable quantity that raises `stillNeeded`. */
-  const chunk = (position: SellablePosition, lots: OpenLot[], stillNeeded: number): Chunk => {
+  /**
+   * `lots` sold in full, or cut to the smallest tradable quantity that raises `stillNeeded`. In an
+   * account without fractions the quantity is a whole number of shares, so a remainder below one
+   * share is left, and a chunk of less than one share is no option at all.
+   */
+  const chunk = (position: SellablePosition, lots: OpenLot[], stillNeeded: number): Chunk | null => {
     const total = lots.reduce((n, l) => n + l.quantity, 0)
     const proceeds = lots.reduce((n, l) => n + Number(l.candidate.proceedsKrw), 0)
-    let parts: SalePick[]
-    if (proceeds <= stillNeeded + KRW_EPS) {
-      parts = lots.map((l) => part(position.id, l, l.quantity))
-    } else {
-      const average = position.rule.lotMethod === 'average'
+    const average = position.rule.lotMethod === 'average'
+    const scale = position.rule.fractional ? 10 ** FRACTION_DECIMALS : 1
+    let quantity = total
+    if (proceeds > stillNeeded + KRW_EPS) {
       let exact = 0
       if (average) exact = (total * stillNeeded) / proceeds
       else {
@@ -139,15 +159,16 @@ export function selectForYear(args: {
           if (rest <= 0) break
         }
       }
-      const scale = position.rule.fractional ? 10 ** FRACTION_DECIMALS : 1
-      const quantity = Math.min(Math.ceil(exact * scale - 1e-6) / scale, total)
-      let left = quantity
-      parts = []
-      for (const l of lots) {
-        const q = average ? (l.quantity * quantity) / total : Math.min(l.quantity, left)
-        left -= q
-        if (q > QUANTITY_EPS) parts.push(part(position.id, l, q))
-      }
+      quantity = Math.min(Math.ceil(exact * scale - 1e-6) / scale, total)
+    }
+    if (!position.rule.fractional) quantity = Math.min(quantity, Math.floor(total + QUANTITY_EPS))
+    if (!(quantity > QUANTITY_EPS)) return null
+    let left = quantity
+    const parts: SalePick[] = []
+    for (const l of lots) {
+      const q = average ? (l.quantity * quantity) / total : Math.min(l.quantity, left)
+      left -= q
+      if (q > QUANTITY_EPS) parts.push(part(position.id, l, Math.abs(q - l.quantity) <= QUANTITY_EPS ? l.quantity : q))
     }
     return { position, parts, proceedsKrw: parts.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0) }
   }
@@ -156,47 +177,62 @@ export function selectForYear(args: {
   const kind = ({ candidate: c }: OpenLot) =>
     `${c.holdingBucket}|${Number(c.gainKrw) < -LOSS_EPS}|${(usGain(c) ?? 0) < -LOSS_EPS}`
 
-  const chunksOf = (position: SellablePosition, stillNeeded: number): Chunk[] => {
+  /** `count` evenly spaced items of `list`, the first and the last among them. */
+  const spread = (list: number[], count: number) =>
+    count >= list.length
+      ? list
+      : count <= 1
+        ? list.slice(-1)
+        : [...new Set(Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]))]
+
+  const chunksOf = (position: SellablePosition, stillNeeded: number, budget: number, minChunk: number): Chunk[] => {
     const lots = open.get(position.id)!
     if (!lots.length) return []
-    if (position.rule.lotMethod === 'average') {
-      return lots.some((l) => l.blocked) ? [] : [chunk(position, lots, stillNeeded)]
-    }
-    if (position.rule.lotMethod === 'specific') {
-      return lots.filter((l) => !l.blocked).map((l) => chunk(position, [l], stillNeeded))
-    }
-    const prefixes: Chunk[] = []
-    const stride = Math.ceil(lots.length / MAX_PREFIX_STRIDES)
-    let proceeds = 0
-    for (const [index, l] of lots.entries()) {
-      if (l.blocked) break
-      proceeds += Number(l.candidate.proceedsKrw)
-      const next = lots[index + 1]
-      // A longer prefix would be cut back to this same sale.
-      const covers = proceeds >= stillNeeded - KRW_EPS
-      if (covers || !next || next.blocked || (index + 1) % stride === 0 || kind(next) !== kind(l)) {
-        prefixes.push(chunk(position, lots.slice(0, index + 1), stillNeeded))
+    const options = (() => {
+      if (position.rule.lotMethod === 'average') return lots.some((l) => l.blocked) ? [] : [chunk(position, lots, stillNeeded)]
+      if (position.rule.lotMethod === 'specific') return lots.filter((l) => !l.blocked).map((l) => chunk(position, [l], stillNeeded))
+      // The prefixes that can be sold, up to the one that covers the need: a longer one would be cut back to it.
+      const reach: number[] = []
+      let proceeds = 0
+      for (const l of lots) {
+        if (l.blocked) break
+        proceeds += Number(l.candidate.proceedsKrw)
+        reach.push(proceeds)
+        if (proceeds >= stillNeeded - KRW_EPS) break
       }
-      if (covers) break
-    }
-    return prefixes
+      if (!reach.length) return []
+      const last = reach.length - 1
+      const stride = Math.ceil(lots.length / budget)
+      let ends = reach.flatMap((sum, i) =>
+        i === last || (sum >= minChunk && (lots.length <= budget || (i + 1) % stride === 0 || kind(lots[i + 1]) !== kind(lots[i])))
+          ? [i]
+          : []
+      )
+      if (ends.length > budget) ends = spread(ends, budget)
+      return ends.map((i) => chunk(position, lots.slice(0, i + 1), stillNeeded))
+    })()
+    return options.filter((c): c is Chunk => c != null)
   }
 
   const compare = (a: number, b: number) => (Math.abs(a - b) <= SCORE_TOLERANCE ? 0 : a - b)
 
+  let sold: TaxPlanCandidate[] = [] // the picks so far, compacted
+  let taxSoFar = taxKrw(sold)
   while (needKrw - raised > KRW_EPS) {
-    let options = positions.flatMap((p) => chunksOf(p, needKrw - raised)).filter((c) => c.proceedsKrw > 0)
+    const live = positions.filter((p) => open.get(p.id)!.length)
+    const budget = Math.max(MIN_PREFIXES, Math.min(MAX_PREFIXES, Math.floor(MAX_OPTIONS / Math.max(live.length, 1))))
+    const openLots = live.reduce((n, p) => n + open.get(p.id)!.length, 0)
+    const minChunk = openLots > MAX_OPTIONS ? needKrw / MAX_STEPS : 0
+    let options = live.flatMap((p) => chunksOf(p, needKrw - raised, budget, minChunk)).filter((c) => c.proceedsKrw > 0)
     const first = options.filter((c) => sellFirst.has(c.position.id))
     if (first.length) options = first
     if (!options.length) break
 
-    const sold = picks.map((p) => p.candidate)
-    const taxSoFar = taxKrw(sold)
     const scored = options.map((c) => {
       const candidates = c.parts.map((p) => p.candidate)
       return {
         chunk: c,
-        tax: (taxKrw(sold.concat(candidates)) - taxSoFar) / c.proceedsKrw,
+        tax: (taxKrw(sold.concat(compact(candidates))) - taxSoFar) / c.proceedsKrw,
         gain: candidates.reduce((n, x) => n + worstGainKrw(x), 0) / c.proceedsKrw,
       }
     })
@@ -213,6 +249,8 @@ export function selectForYear(args: {
 
     picks.push(...best.parts)
     raised += best.proceedsKrw
+    sold = compact(sold.concat(best.parts.map((p) => p.candidate)))
+    taxSoFar = taxKrw(sold)
     const taken = new Map(best.parts.map((p) => [p.lotId, p.quantity]))
     open.set(
       best.position.id,
