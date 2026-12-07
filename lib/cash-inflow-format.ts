@@ -1,3 +1,16 @@
+import type { CashInflowFilter } from '@/lib/adapters/portfolio-db'
+
+export type CashInflowSummaryKey = 'earned' | 'financial' | 'salary' | 'bonus' | 'expense' | 'dividend' | 'interest' | 'other'
+
+/** The parts the lead card shows under a filter; a single category has none. */
+export function cashInflowSummaryKeys(filter: CashInflowFilter): CashInflowSummaryKey[] {
+  if (filter === 'All') return ['earned', 'financial', 'other']
+  if (filter === 'nonEarned') return ['financial', 'dividend', 'interest', 'other']
+  if (filter === 'investment') return ['dividend', 'interest']
+  if (filter === 'earned') return ['salary', 'bonus', 'expense']
+  return []
+}
+
 /** A share or a change held as a fraction (0.25); `fmtPct` takes a percent number (25). Null stays null. */
 export function fractionPct(share: number | null | undefined): number | null {
   return share == null ? null : share * 100

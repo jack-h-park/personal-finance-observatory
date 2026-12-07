@@ -12,7 +12,6 @@ import {
   CASH_INFLOW_RANGES,
   CASH_INFLOW_SOURCES,
   cashInflowCategories,
-  EARNED_CATEGORIES,
   getCashInflow,
   getCashInflowRows,
   getCashInflowUnclassified,
@@ -25,7 +24,7 @@ import {
   type CashInflowRow,
 } from '@/lib/adapters/portfolio-db'
 import { fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
-import { fractionPct, ruleSnippet } from '@/lib/cash-inflow-format'
+import { cashInflowSummaryKeys, fractionPct, ruleSnippet, type CashInflowSummaryKey } from '@/lib/cash-inflow-format'
 import { signClass, signTone } from '@/lib/tone'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
@@ -145,8 +144,32 @@ export default async function CashInflowPage({
       </>
     )
 
-  // Salary, bonus and expense over the range: the composition card's earned-income line.
-  const earnedAmount = EARNED_CATEGORIES.reduce((sum, c) => sum + data.totals.byCategory[c].amount, 0)
+  // The lead card's parts: each one's amount, share of the headline total and change.
+  const summaryKeys = cashInflowSummaryKeys(filter)
+  const summaryColumns = summaryKeys.length >= 4 ? 5 : summaryKeys.length === 3 ? 4 : 3
+  const showFinancialNote = filter === 'investment' || summaryKeys.includes('financial')
+  const summaryField = (key: CashInflowSummaryKey) => {
+    const group = key === 'earned' || key === 'financial'
+    const { amount, change } = group ? data.totals.groups[key] : data.totals.byCategory[key]
+    const label = key === 'earned' ? copy.filter.options.earned : key === 'financial' ? copy.filter.options.investment : copy.categories[key]
+    const share = data.totals.rangeTotal > 0 ? copy.shareOfTotal(fmtPct((amount / data.totals.rangeTotal) * 100, { digits: 1 })) : null
+    return (
+      <MetricField
+        key={key}
+        label={label}
+        value={money(amount, data.currency)}
+        hint={
+          share == null && change == null ? null : (
+            <>
+              {share}
+              {share != null && change != null ? ' · ' : null}
+              {change == null ? null : <span className={signClass(change)}>{fmtPct(fractionPct(change), { digits: 1, signed: true })}</span>}
+            </>
+          )
+        }
+      />
+    )
+  }
 
   // A category's amount, then its change when there is a window to compare with.
   const compositionDetail = (c: CashInflowCategory) => {
@@ -294,10 +317,13 @@ export default async function CashInflowPage({
               <MetricField label={copy.triage.groups} value={fmtNumber(unclassifiedGroups.length)} />
             </KpiBand>
           ) : (
-            <KpiBand>
+            <KpiBand columns={summaryColumns}>
               <MetricField label={copy.monthlyAverage} value={money(data.totals.monthlyAverage, data.currency)} />
+              {summaryKeys.map(summaryField)}
             </KpiBand>
           )}
+          {/* A data caveat: the figure would otherwise read as the taxable one. */}
+          {showFinancialNote ? <Note>{copy.financialNote}</Note> : null}
           <div className="border-t border-line-subtle pt-4">
             <FilterBar
               basePath={BASE}
@@ -357,7 +383,7 @@ export default async function CashInflowPage({
                 {filter === 'All' ? (
                   <ul className="mt-3 flex flex-col gap-1.5 border-t border-line-subtle pt-3 text-caption">
                     {[
-                      { key: 'earned', label: copy.earnedSubtotal, amount: earnedAmount },
+                      { key: 'earned', label: copy.earnedSubtotal, amount: data.totals.groups.earned.amount },
                       { key: 'investment', label: copy.investmentSubtotal, amount: data.totals.investment },
                     ].map((line) => (
                       <li key={line.key} className="flex items-baseline justify-between gap-3">
