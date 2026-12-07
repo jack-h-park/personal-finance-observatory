@@ -26,3 +26,21 @@
 ## Non-goals
 
 Tax-basis figures, new filter values, changes to the chart, the composition card layout or the period table.
+
+## Follow-up: averages over completed months
+
+The first version showed each part's total but not its monthly average, and the monthly average divided the range total by every calendar month, including the one in progress.
+
+- Each part of the lead card leads with its monthly average; the total, share and change follow.
+- Every `/cash-inflow` average (lead card and period-table footer) divides completed months only, and the lead card says how many. A range with no completed month shows no average.
+- Range totals still include the month in progress.
+- The Overview's inflow tile reads the same figure, so its label names the 11 completed months.
+- `/spending` and the Overview's income-and-spending card are unchanged.
+
+## Follow-up: account country
+
+Korean and US financial income should be readable apart. A country is where the receiving account is, so a US stock's dividend paid into a Korean brokerage counts as Korea. Currency cannot stand in for it, and the country where the income arose is not attempted: it would need an issuer country per security.
+
+- A new "Account country" filter (All, Korea, United States) narrows the whole page.
+- With All chosen, the lead card shows the monthly financial income of each country.
+- Brokerage dividends use the stored `market`; bank credits map from the institution. An institution with no mapping counts under All only, and a test requires one for every statement family the extractor reads.

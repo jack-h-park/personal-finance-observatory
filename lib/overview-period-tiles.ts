@@ -9,7 +9,7 @@ import { sumRealized, type RealizedLotView } from '@/lib/realized-lots'
 export type PeriodTiles = {
   /** Counted inflow (salary, dividends, interest, other) this month, display currency. */
   inflowMonth: number | null
-  /** The monthly average over the last 12 months, for scale; null with no inflow records. */
+  /** The monthly average over the completed months of the last 12, for scale; null with no inflow records. */
   inflowMonthlyAverage: number | null
   /** The latest month with counted inflow, when it is before this month: a zero this month may only mean the records stop there. */
   inflowLastMonth: string | null
@@ -24,7 +24,7 @@ export type PeriodTiles = {
 export function periodTiles(input: {
   currentMonth: string
   currentYear: string
-  inflow: { periods: { period: string; total: number }[]; monthlyAverage: number; hasRecords: boolean }
+  inflow: { periods: { period: string; total: number }[]; monthlyAverage: number | null; hasRecords: boolean }
   income: { rowCount: number; ytd: number; trailing12m: number }
   realized: RealizedLotView[]
 }): PeriodTiles {

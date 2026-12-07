@@ -7,6 +7,7 @@ import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
 import { Card, EmptyState, Label, MetricField, Note, Panel } from '@/components/ui'
 import {
+  CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
   CASH_INFLOW_FILTERS,
   CASH_INFLOW_RANGES,
@@ -16,6 +17,8 @@ import {
   getCashInflowRows,
   getCashInflowUnclassified,
   type CashInflowCategory,
+  type CashInflowCountry,
+  type CashInflowFigure,
   type CashInflowCurrency,
   type CashInflowFilter,
   type CashInflowRange,
@@ -63,7 +66,8 @@ export default async function CashInflowPage({
   const source = pick<CashInflowSource>(first(params.source), CASH_INFLOW_SOURCES, 'All')
   const currency = pick<CashInflowCurrency>(first(params.currency), CASH_INFLOW_CURRENCIES, 'All')
   const range = pick<CashInflowRange>(first(params.range), CASH_INFLOW_RANGES, '12m')
-  const scope = { source, currency, range }
+  const country = pick<CashInflowCountry>(first(params.country), CASH_INFLOW_COUNTRIES, 'All')
+  const scope = { source, currency, range, country }
   const detailParam = first(params.detail)
   // A month under the yearly view (or a year under the monthly one) matches no row.
   const detail = detailParam && DETAIL_PATTERN.test(detailParam) && detailParam.length === (view === 'month' ? 7 : 4) ? detailParam : null
@@ -101,6 +105,7 @@ export default async function CashInflowPage({
     ...(filter !== 'All' ? { category: filter } : {}),
     ...(source !== 'All' ? { source } : {}),
     ...(currency !== 'All' ? { currency } : {}),
+    ...(country !== 'All' ? { country } : {}),
     ...(range !== '12m' ? { range } : {}),
   }
   const href = (next: { view?: string; category?: CashInflowFilter; detail?: string | null; detailCategory?: CashInflowCategory | null; anchor?: boolean }) => {
@@ -144,31 +149,45 @@ export default async function CashInflowPage({
       </>
     )
 
-  // The lead card's parts: each one's amount, share of the headline total and change.
+  // A monthly average, or the empty mark when the range holds no completed month.
+  const averageText = (value: number | null) => (value == null ? copy.notAvailable : money(value, data.currency))
+
+  // The lead card's parts: each one's monthly average first, then its total, share of the headline and change.
   const summaryKeys = cashInflowSummaryKeys(filter)
-  const summaryColumns = summaryKeys.length >= 4 ? 5 : summaryKeys.length === 3 ? 4 : 3
+  // With one country chosen the split says nothing. Under the financial filter the headline is the total, so each country gets a field.
+  const countryFields = filter === 'investment' && country === 'All' ? (['KR', 'US'] as const) : []
+  const fieldCount = summaryKeys.length + countryFields.length
+  const summaryColumns = fieldCount >= 4 ? 5 : fieldCount === 3 ? 4 : 3
   const showFinancialNote = filter === 'investment' || summaryKeys.includes('financial')
-  const summaryField = (key: CashInflowSummaryKey) => {
-    const group = key === 'earned' || key === 'financial'
-    const { amount, change } = group ? data.totals.groups[key] : data.totals.byCategory[key]
-    const label = key === 'earned' ? copy.filter.options.earned : key === 'financial' ? copy.filter.options.investment : copy.categories[key]
+  const figureField = (key: string, label: string, { amount, change, monthlyAverage }: CashInflowFigure, extra?: ReactNode) => {
     const share = data.totals.rangeTotal > 0 ? copy.shareOfTotal(fmtPct((amount / data.totals.rangeTotal) * 100, { digits: 1 })) : null
     return (
       <MetricField
         key={key}
         label={label}
-        value={money(amount, data.currency)}
+        value={monthlyAverage == null ? copy.notAvailable : copy.perMonth(money(monthlyAverage, data.currency))}
         hint={
-          share == null && change == null ? null : (
-            <>
-              {share}
-              {share != null && change != null ? ' · ' : null}
-              {change == null ? null : <span className={signClass(change)}>{fmtPct(fractionPct(change), { digits: 1, signed: true })}</span>}
-            </>
-          )
+          <>
+            {copy.rangeSum(money(amount, data.currency))}
+            {share == null ? null : ` · ${share}`}
+            {change == null ? null : (
+              <>
+                {' · '}
+                <span className={signClass(change)}>{fmtPct(fractionPct(change), { digits: 1, signed: true })}</span>
+              </>
+            )}
+            {extra}
+          </>
         }
       />
     )
+  }
+  const summaryField = (key: CashInflowSummaryKey) => {
+    const figure = key === 'earned' || key === 'financial' ? data.totals.groups[key] : data.totals.byCategory[key]
+    const label = key === 'earned' ? copy.filter.options.earned : key === 'financial' ? copy.filter.options.investment : copy.categories[key]
+    const { KR, US } = data.totals.financialByCountry
+    const split = key === 'financial' && country === 'All' ? <span className="block">{copy.byCountry(averageText(KR.monthlyAverage), averageText(US.monthlyAverage))}</span> : null
+    return figureField(key, label, figure, split)
   }
 
   // A category's amount, then its change when there is a window to compare with.
@@ -203,8 +222,8 @@ export default async function CashInflowPage({
           },
           {
             period: <span className="whitespace-nowrap text-ink-3">{copy.monthlyAverage}</span>,
-            ...Object.fromEntries(categories.map((c) => [c, <span key={c} className="text-ink-3">{money(data.totals.byCategory[c].amount / data.totals.rangeMonths, data.currency)}</span>])),
-            ...(showTotal ? { total: <span className="text-ink-2">{money(data.totals.monthlyAverage, data.currency)}</span> } : {}),
+            ...Object.fromEntries(categories.map((c) => [c, <span key={c} className="text-ink-3">{averageText(data.totals.byCategory[c].monthlyAverage)}</span>])),
+            ...(showTotal ? { total: <span className="text-ink-2">{averageText(data.totals.monthlyAverage)}</span> } : {}),
           },
         ]
 
@@ -318,8 +337,9 @@ export default async function CashInflowPage({
             </KpiBand>
           ) : (
             <KpiBand columns={summaryColumns}>
-              <MetricField label={copy.monthlyAverage} value={money(data.totals.monthlyAverage, data.currency)} />
+              <MetricField label={copy.monthlyAverage} value={averageText(data.totals.monthlyAverage)} hint={copy.averageBasis(data.totals.averageMonths)} />
               {summaryKeys.map(summaryField)}
+              {countryFields.map((c) => figureField(c, copy.scope.country.options[c], data.totals.financialByCountry[c]))}
             </KpiBand>
           )}
           {/* A data caveat: the figure would otherwise read as the taxable one. */}
@@ -332,6 +352,7 @@ export default async function CashInflowPage({
                 { key: 'range', label: copy.scope.range.label, options: CASH_INFLOW_RANGES.map((value) => ({ value, label: copy.scope.range.options[value] })), selected: range, defaultValue: '12m' },
                 { key: 'view', label: copy.viewLabel, options: [{ value: 'month', label: copy.monthly }, { value: 'year', label: copy.yearly }], selected: view, defaultValue: 'month', countsAsFilter: false },
                 { key: 'category', label: copy.filter.label, options: CASH_INFLOW_FILTERS.map((value) => ({ value, label: copy.filter.options[value] })), selected: filter },
+                { key: 'country', label: copy.scope.country.label, options: CASH_INFLOW_COUNTRIES.map((value) => ({ value, label: copy.scope.country.options[value] })), selected: country },
                 { key: 'source', label: copy.scope.source.label, options: CASH_INFLOW_SOURCES.map((value) => ({ value, label: copy.scope.source.options[value] })), selected: source },
                 { key: 'currency', label: copy.scope.currency.label, options: CASH_INFLOW_CURRENCIES.map((value) => ({ value, label: copy.scope.currency.options[value] })), selected: currency },
               ]}

@@ -38,12 +38,15 @@ process.env.STOCK_TIME_ZONE = 'Asia/Seoul'
 const NOW = new Date('2025-06-15T03:00:00Z')
 const LAST_12 = 2_000_000 + 100_000 + 3_000_000 + 8_460 + 20_000 + 500
 
-test('the range sets the window, the average divides by calendar months, and the change compares the window before', async () => {
+test('the range sets the window, the average divides by completed months, and the change compares the window before', async () => {
   const { getCashInflow } = await import('../lib/adapters/portfolio-db')
   const r12 = getCashInflow('month', 'KRW', NOW, 'All', { range: '12m' }).totals
   assert.equal(r12.rangeTotal, LAST_12)
   assert.equal(r12.rangeMonths, 12)
-  assert.equal(r12.monthlyAverage, LAST_12 / 12)
+  // June is in progress, so its 28,960 of dividends and interest and anything else in it stay out of the average.
+  const june = getCashInflow('month', 'KRW', NOW, 'All', { range: '12m' }).periods.find((p) => p.period === '2025-06')?.total ?? 0
+  assert.deepEqual([r12.averageMonths, r12.monthlyAverage], [11, (LAST_12 - june) / 11])
+  assert.equal(r12.byCategory.salary.monthlyAverage! * 11 + (getCashInflow('month', 'KRW', NOW).periods.find((p) => p.period === '2025-06')?.salary ?? 0), 5_100_000)
   // June is the month in progress: the change compares July-May with the year
   // before's July-May, which holds nothing, so it reads as n/a.
   assert.deepEqual([r12.previousTotal, r12.change, r12.changeThrough, r12.changeDriver], [null, null, null, null])
@@ -58,6 +61,11 @@ test('the range sets the window, the average divides by calendar months, and the
   const last = getCashInflow('month', 'KRW', NOW, 'All', { range: 'lastYear' })
   assert.deepEqual([last.totals.rangeTotal, last.totals.rangeMonths, last.totals.change], [1_000_000, 12, null])
   assert.deepEqual(last.periods.map((p) => p.period), ['2024-06'])
+  // A finished window averages over all of its months.
+  assert.deepEqual([last.totals.averageMonths, last.totals.monthlyAverage], [12, 1_000_000 / 12])
+  // January has no completed month of the year yet: no average rather than a division by zero.
+  const january = getCashInflow('month', 'KRW', new Date('2026-01-15T03:00:00Z'), 'All', { range: 'ytd' }).totals
+  assert.deepEqual([january.averageMonths, january.monthlyAverage, january.groups.financial.monthlyAverage], [0, null, null])
 
   const all = getCashInflow('month', 'KRW', NOW, 'All', { range: 'all' }).totals
   assert.deepEqual([all.rangeTotal, all.rangeMonths, all.change], [LAST_12 + 1_000_000, 13, null])
@@ -86,9 +94,9 @@ test('the change leaves out the month in progress and names the category that mo
 test('byCategory carries every category over the range, with its own change on the same whole-month windows', async () => {
   const { getCashInflow } = await import('../lib/adapters/portfolio-db')
   const july = getCashInflow('month', 'KRW', new Date('2025-07-15T03:00:00Z'), 'All', { range: '12m' }).totals
-  assert.deepEqual(july.byCategory.salary, { amount: 5_100_000, change: (5_100_000 - 1_000_000) / 1_000_000 })
+  assert.deepEqual(july.byCategory.salary, { amount: 5_100_000, change: (5_100_000 - 1_000_000) / 1_000_000, monthlyAverage: 5_100_000 / 11 })
   // Nothing in the window before: an amount, but no change.
-  assert.deepEqual(july.byCategory.dividend, { amount: 28_460, change: null })
+  assert.deepEqual(july.byCategory.dividend, { amount: 28_460, change: null, monthlyAverage: 28_460 / 11 })
   // Unclassified is reported, though no total counts it.
   assert.equal(july.byCategory.unclassified.amount, 777)
   // The counted categories add up to the range total under All.

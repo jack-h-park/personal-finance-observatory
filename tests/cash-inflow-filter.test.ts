@@ -92,11 +92,11 @@ test('earned and financial income are totalled as groups, with their change', as
   const { getCashInflow } = await import('../lib/adapters/portfolio-db')
   const { groups } = getCashInflow('month', 'KRW', NOW, 'nonEarned').totals
   // Group figures come from every category, whatever the filter; nothing earlier to compare with.
-  assert.deepEqual(groups.earned, { amount: 6_000_000, change: null })
-  assert.deepEqual(groups.financial, { amount: 11_000, change: null })
+  assert.deepEqual(groups.earned, { amount: 6_000_000, change: null, monthlyAverage: 3_000_000 / 11 })
+  assert.deepEqual(groups.financial, { amount: 11_000, change: null, monthlyAverage: 11_000 / 11 })
   // A year on, the same money sits in the previous window.
   const later = getCashInflow('month', 'KRW', new Date('2026-04-30T12:00:00Z')).totals.groups
-  assert.deepEqual(later.financial, { amount: 0, change: -1 })
+  assert.deepEqual(later.financial, { amount: 0, change: -1, monthlyAverage: 0 })
 })
 
 test('each filter names the parts its summary shows, and financial income sits by the non-earned filter', async () => {
