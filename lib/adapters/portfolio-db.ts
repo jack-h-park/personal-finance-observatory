@@ -3522,6 +3522,8 @@ export type CashInflowTotals = {
    * `change` above, and is null when there is no window before or it held nothing.
    */
   byCategory: Record<CashInflowCategory, { amount: number; change: number | null }>
+  /** Earned income (salary, bonus, expense) and financial income (dividends, interest), whatever the filter. */
+  groups: Record<'earned' | 'financial', { amount: number; change: number | null }>
 }
 export type CashInflow = {
   currency: DisplayCurrency
@@ -3566,7 +3568,7 @@ export type CashInflowFilter =
   | 'All' | 'nonEarned' | 'earned' | 'salary' | 'bonus' | 'expense'
   | 'investment' | 'dividend' | 'interest' | 'other' | 'reimbursement' | 'unclassified'
 export const CASH_INFLOW_FILTERS: CashInflowFilter[] = [
-  'All', 'nonEarned', 'earned', 'salary', 'bonus', 'expense', 'investment', 'dividend', 'interest', 'other', 'reimbursement', 'unclassified',
+  'All', 'nonEarned', 'investment', 'earned', 'salary', 'bonus', 'expense', 'dividend', 'interest', 'other', 'reimbursement', 'unclassified',
 ]
 /** The counted categories that make up earned income, in chart order. */
 export const EARNED_CATEGORIES: CashInflowCategory[] = ['salary', 'bonus', 'expense']
@@ -3736,14 +3738,19 @@ export function getCashInflow(
             .reduce((best, next) => (Math.abs(next.delta) > Math.abs(best.delta) ? next : best))
         : null
 
+    const summed = (pick: (p: CashInflowPeriod) => number) => {
+      const amount = sumMonths(window.start, window.end, pick)
+      const before = comparable && compared ? sumMonths(compared.previousStart, compared.previousEnd, pick) : 0
+      const now = comparable && compared ? sumMonths(compared.start, compared.end, pick) : 0
+      return { amount, change: before > 0 ? (now - before) / before : null }
+    }
     const byCategory = Object.fromEntries(
-      CASH_INFLOW_CATEGORIES.map((category) => {
-        const amount = sumMonths(window.start, window.end, (p) => p[category])
-        const before = comparable && compared ? sumMonths(compared.previousStart, compared.previousEnd, (p) => p[category]) : 0
-        const now = comparable && compared ? sumMonths(compared.start, compared.end, (p) => p[category]) : 0
-        return [category, { amount, change: before > 0 ? (now - before) / before : null }]
-      })
+      CASH_INFLOW_CATEGORIES.map((category) => [category, summed((p) => p[category])])
     ) as CashInflowTotals['byCategory']
+    const groups = {
+      earned: summed((p) => EARNED_CATEGORIES.reduce((sum, category) => sum + p[category], 0)),
+      financial: summed((p) => p.dividend + p.interest),
+    }
 
     let periods: CashInflowPeriod[]
     if (granularity === 'month') {
@@ -3797,6 +3804,7 @@ export function getCashInflow(
         changeThrough: change != null && compared ? compared.end : null,
         changeDriver: changeDriver && changeDriver.delta !== 0 ? changeDriver : null,
         byCategory,
+        groups,
       },
       unclassifiedCount,
       undatedCount,

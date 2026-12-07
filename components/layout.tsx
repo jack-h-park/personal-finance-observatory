@@ -90,6 +90,7 @@ export function Split({
 const KPI_BAND_COLUMNS = {
   3: 'sm:grid-cols-3',
   4: 'sm:grid-cols-2 xl:grid-cols-4',
+  5: 'sm:grid-cols-3 xl:grid-cols-5',
   /** Six parts on a wide card: three across, two rows. */
   6: 'sm:grid-cols-3',
   /** Six parts in a card that shares its row with another card: two by three until the screen is wide, then three by two. */

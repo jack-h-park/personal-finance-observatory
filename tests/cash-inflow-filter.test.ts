@@ -87,3 +87,25 @@ test('purchase reimbursements have their own filter and do not count as income',
   const [row] = getCashInflowRows('2025-03', 'KRW', ['reimbursement'])
   assert.deepEqual([row.label, row.reason], ['PURCHASE REFUND', 'Purchase reimbursement'])
 })
+
+test('earned and financial income are totalled as groups, with their change', async () => {
+  const { getCashInflow } = await import('../lib/adapters/portfolio-db')
+  const { groups } = getCashInflow('month', 'KRW', NOW, 'nonEarned').totals
+  // Group figures come from every category, whatever the filter; nothing earlier to compare with.
+  assert.deepEqual(groups.earned, { amount: 6_000_000, change: null })
+  assert.deepEqual(groups.financial, { amount: 11_000, change: null })
+  // A year on, the same money sits in the previous window.
+  const later = getCashInflow('month', 'KRW', new Date('2026-04-30T12:00:00Z')).totals.groups
+  assert.deepEqual(later.financial, { amount: 0, change: -1 })
+})
+
+test('each filter names the parts its summary shows, and financial income sits by the non-earned filter', async () => {
+  const { CASH_INFLOW_FILTERS } = await import('../lib/adapters/portfolio-db')
+  const { cashInflowSummaryKeys } = await import('../lib/cash-inflow-format')
+  assert.deepEqual(cashInflowSummaryKeys('All'), ['earned', 'financial', 'other'])
+  assert.deepEqual(cashInflowSummaryKeys('nonEarned'), ['financial', 'dividend', 'interest', 'other'])
+  assert.deepEqual(cashInflowSummaryKeys('investment'), ['dividend', 'interest'])
+  assert.deepEqual(cashInflowSummaryKeys('earned'), ['salary', 'bonus', 'expense'])
+  assert.deepEqual(cashInflowSummaryKeys('dividend'), [])
+  assert.deepEqual(CASH_INFLOW_FILTERS.slice(0, 4), ['All', 'nonEarned', 'investment', 'earned'])
+})
