@@ -43,4 +43,4 @@ Korean and US financial income should be readable apart. A country is where the 
 
 - A new "Account country" filter (All, Korea, United States) narrows the whole page.
 - With All chosen, the lead card shows the monthly financial income of each country.
-- Brokerage dividends use the stored `market`; bank credits map from the institution. An institution with no mapping counts under All only, and a test requires one for every statement family the extractor reads.
+- Brokerage dividends use the stored `market`, and crypto rows, whose market is `CRYPTO`, use their venue; bank credits map from the institution. An institution with no mapping counts under All only, and a test requires one for every statement family the extractor reads.

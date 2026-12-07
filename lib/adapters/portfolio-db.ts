@@ -3634,8 +3634,11 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
        from bank_inflows where category != 'transfer'`
     : `select null as date, null as source, null as category, null as label, null as account, null as currency, 0 as native, 0 as amount, 1 as dated,
          null as reason, null as reason_kind, null as ticker, null as gross, null as withheld, null as country where 0`
-  // A dividend row's market is the side its record came from. A database without the column has no country.
-  const hasMarket = (conn.prepare('pragma table_info(dividends)').all() as { name: string }[]).some((c) => c.name === 'market')
+  // A dividend row's market is the side its record came from; a crypto row's is `CRYPTO`, so its venue
+  // decides. A database without these columns has no country.
+  const dividendColumns = new Set((conn.prepare('pragma table_info(dividends)').all() as { name: string }[]).map((c) => c.name))
+  const venue = dividendColumns.has('brokerage') ? "case brokerage when 'Bithumb' then 'KR' when 'Robinhood' then 'US' end" : 'null'
+  const dividendCountry = dividendColumns.has('market') ? `case when market in ('KR', 'US') then market else ${venue} end` : 'null'
   const netNative = `(${NET_DIVIDEND_SQL})`
   return `${bank}
     union all
@@ -3646,7 +3649,7 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
       -- A Toss foreign dividend is booked net, its 제세금 apart: gross adds it back.
       ${TOSS_NET_SQL} then native_amount + coalesce(native_tax_withheld, 0) else native_amount end,
       ${TOSS_NET_SQL} then coalesce(native_tax_withheld, 0) else native_amount - ${netNative} end,
-      ${hasMarket ? 'market' : 'null'}
+      ${dividendCountry}
     from dividends where upper(coalesce(type, '')) not in (${excluded})`
 }
 
