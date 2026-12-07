@@ -102,3 +102,17 @@ test('the view carries a link market per security row', () => {
   assert.equal(view.linkMarkets['KR:AAA'], 'US')
   assert.equal(view.linkMarkets['CRYPTO:BTC'], 'CRYPTO')
 })
+
+test('securities are ordered by the size of their market effect, not of their value change', () => {
+  const at = (date: string, ticker: string, costKrw: number, marketValueKrw: number) => ({ date, market: 'KR' as const, ticker, name: ticker, quantity: 1, costKrw, marketValueKrw })
+  const view = rangeBreakdownView({
+    from: '2026-01-31',
+    to: '2026-02-28',
+    totalPoints: [],
+    investmentPoints: [],
+    snapshots: [at('2026-01-31', 'BASE', 10, 10), at('2026-02-28', 'BOUGHT', 9000, 9010), at('2026-02-28', 'LOST', 1000, 400)],
+    realized: [],
+    topN: 1,
+  })
+  assert.equal(view.stocks?.shown[0].ticker, 'LOST')
+})

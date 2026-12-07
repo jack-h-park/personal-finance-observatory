@@ -171,9 +171,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
   const classMonthChange = Object.fromEntries(
     (monthChange?.byClass ?? []).map((driver) => [
       driver.key,
-      <span key={driver.key} className={signClass(driver.change)}>
-        {fmtSigned(driver.change, (v) => compactAmount(v, { kind: 'money', currency: 'KRW' }, language))}
-      </span>,
+      fmtSigned(driver.change, (v) => compactAmount(v, { kind: 'money', currency: 'KRW' }, language)),
     ]),
   )
   // The change over the selected range, from its first plotted point.
