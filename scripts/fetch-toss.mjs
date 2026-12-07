@@ -76,6 +76,29 @@ for (const account of list) {
     }
   } while (cursor)
 
+  // Dividend history, for the statement rows that name no security. A dividend
+  // arrives as DIVIDEND, an ETF distribution as a DEPOSIT with a symbol; a cash
+  // deposit has none and is not kept. Optional: null on failure, so positions
+  // are still written and the unnamed rows show up in the ingest's check.
+  let payouts = []
+  try {
+    let next = null
+    for (let page = 0; ; page += 1) {
+      if (page >= 500) throw new Error(`still paging after ${page} pages`)
+      const query = new URLSearchParams({ transactionTypes: 'DIVIDEND,DEPOSIT', limit: '100' })
+      if (next) query.set('cursor', next)
+      const result = (await tossClient.get(`/api/v1/transactions?${query}`, headers)).result
+      payouts.push(...(result.transactions ?? []).filter((t) => t.symbol))
+      if (!result.hasNext) break
+      next = result.nextCursor
+      // The TRANSACTION group allows 5 requests a second.
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  } catch (error) {
+    console.error(`WARNING: dividend history unavailable: ${error.message}`)
+    payouts = null
+  }
+
   // Symbol → name/ISIN for everything this account has ever touched. The
   // statements name a security three ways — `카카오(A035720)`, an ISIN
   // `마이크로소프트(US5949181045)`, and sometimes no code at all
@@ -88,6 +111,7 @@ for (const account of list) {
   const symbols = [...new Set([
     ...(holdings?.items ?? []).map((i) => i.symbol),
     ...orders.map((o) => o.symbol),
+    ...(payouts ?? []).map((p) => p.symbol),
   ].filter(Boolean))]
   const securities = []
   for (let i = 0; i < symbols.length; i += 50) {
@@ -106,9 +130,9 @@ for (const account of list) {
     `(${fills.filled} filled` +
     `${fills.partial ? `, ${fills.partial} on an order that did not end FILLED` : ''}` +
     `${fills.first ? `, ${fills.first} → ${fills.last}` : ''}) ` +
-    `over ${pages} page(s), ${securities.length} security record(s)`
+    `over ${pages} page(s), ${payouts?.length ?? 0} payout(s), ${securities.length} security record(s)`
   )
-  snapshot.accounts.push({ accountNo: account.accountNo, accountSeq: seq, accountType: account.accountType, holdings, orders, securities })
+  snapshot.accounts.push({ accountNo: account.accountNo, accountSeq: seq, accountType: account.accountType, holdings, orders, securities, payouts })
 }
 
 fs.mkdirSync(path.dirname(OUT_PATH), { recursive: true })

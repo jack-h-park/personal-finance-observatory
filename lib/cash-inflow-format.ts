@@ -34,3 +34,11 @@ export function ruleSnippet(group: { institution: string; account: string; descr
   const slug = text.replace(/\s+/g, '-').slice(0, 32).replace(/-+$/, '')
   return JSON.stringify({ id: `other-${group.institution}-${slug}-${hash.toString(36).slice(0, 5)}`, match, category: 'other', note: '' })
 }
+
+/**
+ * A dividend whose source prints no security: neither a name nor a code. Newer
+ * Toss statements leave that cell empty. Interest is left
+ * out because deposit interest has no security to name.
+ */
+export const isSecurityNotNamed = (row: { source: string; category: string; label: string; ticker: string | null }) =>
+  row.source === 'dividend' && row.category === 'dividend' && !row.label && !row.ticker
