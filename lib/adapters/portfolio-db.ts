@@ -3477,6 +3477,9 @@ export function getIncomeReview(display: DisplayCurrency): IncomeReview {
  */
 export type CashInflowCategory = 'salary' | 'bonus' | 'expense' | 'dividend' | 'interest' | 'other' | 'reimbursement' | 'unclassified'
 export type CashInflowPeriod = {
+  /** Dividends and interest by the country of the account. */
+  financialKR: number
+  financialUS: number
   period: string
   salary: number
   bonus: number
@@ -3528,6 +3531,7 @@ export type CashInflowTotals = {
   byCategory: Record<CashInflowCategory, CashInflowFigure>
   /** Earned income (salary, bonus, expense) and financial income (dividends, interest), whatever the filter. */
   groups: Record<'earned' | 'financial', CashInflowFigure>
+  financialByCountry: Record<'KR' | 'US', CashInflowFigure>
 }
 export type CashInflow = {
   currency: DisplayCurrency
@@ -3584,7 +3588,20 @@ export type CashInflowCurrency = 'All' | 'KRW' | 'USD'
 export const CASH_INFLOW_CURRENCIES: CashInflowCurrency[] = ['All', 'KRW', 'USD']
 export type CashInflowRange = '12m' | '24m' | 'ytd' | 'lastYear' | 'all'
 export const CASH_INFLOW_RANGES: CashInflowRange[] = ['12m', '24m', 'ytd', 'lastYear', 'all']
-export type CashInflowScope = { source?: CashInflowSource; currency?: CashInflowCurrency; range?: CashInflowRange }
+/** Where the receiving account is, not where the income arose or which currency it is in. */
+export type CashInflowCountry = 'All' | 'KR' | 'US'
+export const CASH_INFLOW_COUNTRIES: CashInflowCountry[] = ['All', 'KR', 'US']
+/** Every institution `extract-bank-statements.py` writes; one missing here counts under All only. */
+export const BANK_INSTITUTION_COUNTRY: Record<string, 'KR' | 'US'> = {
+  hana: 'KR', kb: 'KR', mg: 'KR', mirae: 'KR', tossbank: 'KR',
+  amex: 'US', boa: 'US', chase: 'US', fidelity: 'US', 'robinhood-bank': 'US',
+}
+export type CashInflowScope = { source?: CashInflowSource; currency?: CashInflowCurrency; range?: CashInflowRange; country?: CashInflowCountry }
+
+function bankCountrySql() {
+  const cases = Object.entries(BANK_INSTITUTION_COUNTRY).map(([name, country]) => `when '${name}' then '${country}'`).join(' ')
+  return `case institution ${cases} end`
+}
 
 /** The categories a filter sums. `All` is every counted category; unclassified is only ever its own filter. */
 export function cashInflowCategories(filter: CashInflowFilter): CashInflowCategory[] {
@@ -3613,10 +3630,12 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
     ? `select date, 'bank' as source, category, coalesce(description, '') as label, account, currency, amount as native,
          ${datedAmountSql(display, 'amount')} as amount, usd_krw_rate_dated as dated, ${reason} as reason,
          case when rule is not null then 'rule' when category in ('dividend', 'interest') then 'default' else 'none' end as reason_kind,
-         null as ticker, null as gross, null as withheld
+         null as ticker, null as gross, null as withheld, ${bankCountrySql()} as country
        from bank_inflows where category != 'transfer'`
     : `select null as date, null as source, null as category, null as label, null as account, null as currency, 0 as native, 0 as amount, 1 as dated,
-         null as reason, null as reason_kind, null as ticker, null as gross, null as withheld where 0`
+         null as reason, null as reason_kind, null as ticker, null as gross, null as withheld, null as country where 0`
+  // A dividend row's market is the side its record came from. A database without the column has no country.
+  const hasMarket = (conn.prepare('pragma table_info(dividends)').all() as { name: string }[]).some((c) => c.name === 'market')
   const netNative = `(${NET_DIVIDEND_SQL})`
   return `${bank}
     union all
@@ -3626,7 +3645,8 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
       ticker,
       -- A Toss foreign dividend is booked net, its 제세금 apart: gross adds it back.
       ${TOSS_NET_SQL} then native_amount + coalesce(native_tax_withheld, 0) else native_amount end,
-      ${TOSS_NET_SQL} then coalesce(native_tax_withheld, 0) else native_amount - ${netNative} end
+      ${TOSS_NET_SQL} then coalesce(native_tax_withheld, 0) else native_amount - ${netNative} end,
+      ${hasMarket ? 'market' : 'null'}
     from dividends where upper(coalesce(type, '')) not in (${excluded})`
 }
 
@@ -3637,9 +3657,10 @@ const TOSS_NET_SQL = `case when source_system = 'korea_statement' and type = '�
 function cashInflowWhere(scope: CashInflowScope) {
   const source = scope.source ?? 'All'
   const currency = scope.currency ?? 'All'
+  const country = scope.country ?? 'All'
   return {
-    sql: `date is not null and (? = 'All' or source = ?) and (? = 'All' or currency = ?)`,
-    params: [source, source === 'broker' ? 'dividend' : source, currency, currency],
+    sql: `date is not null and (? = 'All' or source = ?) and (? = 'All' or currency = ?) and (? = 'All' or country = ?)`,
+    params: [source, source === 'broker' ? 'dividend' : source, currency, currency, country, country],
   }
 }
 
@@ -3653,9 +3674,12 @@ function cashInflowPeriods(
   scope: CashInflowScope
 ): CashInflowPeriod[] {
   const sums = CASH_INFLOW_CATEGORIES.map((c) => `coalesce(sum(case when category = '${c}' then amount end), 0) as ${c}`).join(', ')
+  const financial = (['KR', 'US'] as const)
+    .map((c) => `coalesce(sum(case when category in ('dividend', 'interest') and country = '${c}' then amount end), 0) as financial${c}`)
+    .join(', ')
   const where = cashInflowWhere(scope)
   const rows = conn
-    .prepare(`select substr(date, 1, ${len}) as period, ${sums} from (${cashInflowUnion(conn, display)}) where ${where.sql} group by period order by period`)
+    .prepare(`select substr(date, 1, ${len}) as period, ${sums}, ${financial} from (${cashInflowUnion(conn, display)}) where ${where.sql} group by period order by period`)
     .all(...where.params) as Omit<CashInflowPeriod, 'total' | 'previousTotal' | 'previousThrough'>[]
   return rows.map((r) => ({ ...r, total: categories.reduce((sum, c) => sum + r[c], 0), previousTotal: null, previousThrough: null }))
 }
@@ -3759,6 +3783,7 @@ export function getCashInflow(
       earned: summed((p) => EARNED_CATEGORIES.reduce((sum, category) => sum + p[category], 0)),
       financial: summed((p) => p.dividend + p.interest),
     }
+    const financialByCountry = { KR: summed((p) => p.financialKR), US: summed((p) => p.financialUS) }
 
     let periods: CashInflowPeriod[]
     if (granularity === 'month') {
@@ -3814,6 +3839,7 @@ export function getCashInflow(
         changeDriver: changeDriver && changeDriver.delta !== 0 ? changeDriver : null,
         byCategory,
         groups,
+        financialByCountry,
       },
       unclassifiedCount,
       undatedCount,
@@ -3880,15 +3906,16 @@ export function getCashInflowUnclassified(display: DisplayCurrency, scope: CashI
     // All time starts at the earliest month there could be.
     const window = cashInflowWindow(scope.range ?? '12m', year, month, '0000-01')
     const currency = scope.currency ?? 'All'
+    const country = scope.country ?? 'All'
     const rows = conn
       .prepare(
         `select institution, account, coalesce(description, '') as description, date, amount as native, currency,
            ${datedAmountSql(display, 'amount')} as amount
          from bank_inflows
-         where category = 'unclassified' and substr(date, 1, 7) between ? and ? and (? = 'All' or currency = ?)
+         where category = 'unclassified' and substr(date, 1, 7) between ? and ? and (? = 'All' or currency = ?) and (? = 'All' or ${bankCountrySql()} = ?)
          order by date`
       )
-      .all(window.start, window.end, currency, currency) as (CashInflowUnclassifiedGroup['rows'][number] & { institution: string; account: string; description: string })[]
+      .all(window.start, window.end, currency, currency, country, country) as (CashInflowUnclassifiedGroup['rows'][number] & { institution: string; account: string; description: string })[]
     const groups = new Map<string, CashInflowUnclassifiedGroup>()
     for (const r of rows) {
       // Trimmed, as the suggested rule matches it, so a stray space does not split one sender in two.

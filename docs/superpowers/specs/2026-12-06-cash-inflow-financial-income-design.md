@@ -36,3 +36,11 @@ The first version showed each part's total but not its monthly average, and the 
 - Range totals still include the month in progress.
 - The Overview's inflow tile reads the same figure, so its label names the 11 completed months.
 - `/spending` and the Overview's income-and-spending card are unchanged.
+
+## Follow-up: account country
+
+Korean and US financial income should be readable apart. A country is where the receiving account is, so a US stock's dividend paid into a Korean brokerage counts as Korea. Currency cannot stand in for it, and the country where the income arose is not attempted: it would need an issuer country per security.
+
+- A new "Account country" filter (All, Korea, United States) narrows the whole page.
+- With All chosen, the lead card shows the monthly financial income of each country.
+- Brokerage dividends use the stored `market`; bank credits map from the institution. An institution with no mapping counts under All only, and a test requires one for every statement family the extractor reads.
