@@ -325,6 +325,34 @@ rules are skipped and reported by `bank_outflow_rules_valid`; unclassified
 debits are reported by `bank_outflows_classified` as counts and per-currency
 sums, never descriptions.
 
+Matching against `counterpartyMatch` is a case-sensitive substring test on the
+trimmed entries (non-string and blank entries are dropped), the same test
+`householdTransitSeries` uses, so `HONG GILSOON` does not match `Hong Gilsoon`.
+The same rule files a `bank_inflows` row as `household` (before
+`bankInflowRules`), and `/cash-inflow` leaves those rows out, as it does
+transfers.
+
+The ingest also writes `household_flows` (`currency`, `date`, `direction`
+`out`/`in`, `amount` in the row's own currency, `source`), the money sent to and
+received from the spouse, from three sources:
+
+- `bank`: every `bank_outflows` row (`out`) and `bank_inflows` row (`in`) filed as
+  `household`, whether by the counterparty match above or by a `bankOutflowRules`
+  or `bankInflowRules` entry with category `household`.
+- `hana`: the Hana USD ledger's transfers whose note names the spouse (the same
+  needles), `OUT` as `out` and `IN` as `in`.
+- `declared`: each `householdTransit.moves` entry, as a USD `out`. A move is
+  skipped when a USD `household` bank outflow of the same amount lies within three
+  days of its date, because the bank row already holds that send; each outflow
+  absorbs at most one move, the nearest first.
+
+`/cash-flow` reads all of it as a household pool, one per currency
+(`lib/domain/household-pool.ts`): money received pays back the oldest open send
+first (FIFO). A send not paid back within 60 days is an expense in the month it
+was sent; a younger one is shown as money that may still come back and is not
+counted; money received beyond what the pool holds counts as income on
+`/cash-flow` only. `/cash-inflow` and `/spending` do not read the pool.
+
 #### Money that arrived from outside, and the asset events list
 
 The same grouping also yields `externalInflows`: money that arrived from a
