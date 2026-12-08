@@ -1,6 +1,7 @@
+import { maskAccountLabel } from '@/lib/account-label'
 import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
 import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
-import type { CashRaisePlan } from '@/lib/cash-raise/plan'
+import type { CashRaisePlan, PlanKind } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
 
@@ -163,4 +164,50 @@ export function choicesToUndo(
     }
   }
   return rows
+}
+
+/** What a plan's tax figure means to the reader: the sales add tax, reduce it, or change nothing. */
+export function taxEffect(taxKrw: number): { kind: 'more' | 'less' | 'none'; krw: number } {
+  if (Math.abs(taxKrw) <= KRW_EPS) return { kind: 'none', krw: 0 }
+  return { kind: taxKrw > 0 ? 'more' : 'less', krw: Math.abs(taxKrw) }
+}
+
+/** How the amount needed is put together under a plan. `cashKrw` is the cash used, not all that is counted. */
+export function raiseParts(plan: CashRaisePlan, input: CashRaiseInput, amounts: { targetKrw: number; needKrw: number }) {
+  return {
+    cashKrw: Math.max(amounts.targetKrw - amounts.needKrw, 0),
+    years: saleYears(plan, input).map((year) => ({ year: year.year, krw: year.proceedsKrw })),
+    unmetKrw: plan.unmetKrw,
+  }
+}
+
+/** Broker and account for display: masked, and said once when both are the same word. */
+export function accountName(brokerage: string | null, account: string): string {
+  return [...new Set([brokerage, account].map(maskAccountLabel).filter(Boolean))].join(' · ')
+}
+
+export type AccountSales = { key: string; name: string; rows: SaleRow[]; proceedsKrw: number }
+
+/** One year's sales by the account they are placed in, in the order first sold. */
+export function byAccount(rows: SaleRow[]): AccountSales[] {
+  const groups = new Map<string, AccountSales>()
+  for (const row of rows) {
+    const { brokerage, account } = row.position
+    // The stored values, not the masked name: two accounts are one only when their full values match.
+    const key = `${brokerage ?? ''}::${account}`
+    const group = groups.get(key) ?? { key, name: accountName(brokerage, account), rows: [], proceedsKrw: 0 }
+    group.rows.push(row)
+    group.proceedsKrw += row.proceedsKrw ?? 0
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+}
+
+/**
+ * What makes the best plan best. Plans are ranked by what is left unraised and then by tax
+ * (lib/cash-raise/plan.ts), so it may carry more tax than a plan that raises less.
+ */
+export function whyBest(plans: CashRaisePlan[], best: PlanKind): 'tax' | 'raises_most' {
+  const tax = plans.find((plan) => plan.kind === best)!.taxKrw
+  return plans.some((plan) => plan.taxKrw < tax - KRW_EPS) ? 'raises_most' : 'tax'
 }

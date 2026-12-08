@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { bestMark, blockedToShow, choicesToUndo, forcedOvershootKrw, missingWonCost, saleYears, salesState } from '../lib/cash-raise/view'
+import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, missingWonCost, raiseParts, whyBest, saleYears, salesState, taxEffect } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -195,6 +195,52 @@ test('cash off by default is counted through its own parameter, and clearing dro
   const cleared = new URL(cashRaiseHref(p, toggles.clear()), 'http://x')
   for (const name of ['x', 'first', 'xc', 'ic']) assert.deepEqual(cleared.searchParams.getAll(name), [], name)
   assert.equal(cleared.searchParams.get('target'), '1000')
+})
+
+test('a tax figure says whether the sales add tax, reduce it or neither', () => {
+  assert.deepEqual(taxEffect(1500.4), { kind: 'more', krw: 1500.4 })
+  assert.deepEqual(taxEffect(-1500), { kind: 'less', krw: 1500 })
+  // Within a won of zero, either side.
+  assert.deepEqual(taxEffect(0.4), { kind: 'none', krw: 0 })
+  assert.deepEqual(taxEffect(-0.4), { kind: 'none', krw: 0 })
+})
+
+test('the best plan is called lowest in tax only when no other plan has less', () => {
+  // Plans are ranked by what is left unraised before tax, so the best one can carry more tax.
+  const of = (kind: CashRaisePlan['kind'], taxKrw: number) => ({ ...plan([]), kind, taxKrw })
+  assert.equal(whyBest([of('this_year', 100), of('split', 90)], 'split'), 'tax')
+  assert.equal(whyBest([of('this_year', 90.4), of('split', 90)], 'this_year'), 'tax')
+  assert.equal(whyBest([of('this_year', 63), of('next_year', 73)], 'next_year'), 'raises_most')
+})
+
+test('splits the amount needed into cash used, each year of sales and what is not raised', () => {
+  const shown = { ...plan([year(2026, [pick('A', 1, 1, 1000, 10)]), year(2027, [pick('B', 2, 1, 500, 5)])]), unmetKrw: 300 }
+  assert.deepEqual(raiseParts(shown, input(), { targetKrw: 10_000, needKrw: 1_800 }), {
+    cashKrw: 8_200,
+    years: [{ year: 2026, krw: 1000 }, { year: 2027, krw: 500 }],
+    unmetKrw: 300,
+  })
+  // Cash beyond the target is not used.
+  assert.deepEqual(raiseParts(plan([year(2026, [])]), input(), { targetKrw: 10_000, needKrw: 0 }), { cashKrw: 10_000, years: [], unmetKrw: 0 })
+})
+
+test('groups a year of sales by account, in the order first sold, with each account total', () => {
+  const other = { ...sellable('C'), account: 'T-2' }
+  const [only] = saleYears(
+    plan([year(2026, [pick('A', 1, 1, 1000, 10), pick('C', 3, 1, 700, 7), pick('B', 2, 1, 500, 5)])]),
+    input({ positions: [sellable('A'), sellable('B'), other] })
+  )
+  const groups = byAccount(only.rows)
+  assert.deepEqual(groups.map((g) => [g.name, g.proceedsKrw, g.rows.map((r) => r.positionId)]), [
+    ['Invented Broker · T-1', 1500, ['A', 'B']],
+    ['Invented Broker · T-2', 700, ['C']],
+  ])
+})
+
+test('an account name says a repeated broker once and masks an account number', () => {
+  assert.equal(accountName('Invented Broker', 'Invented Broker'), 'Invented Broker')
+  assert.equal(accountName(null, 'Main'), 'Main')
+  assert.equal(accountName('Invented Broker', 'AB-12345678'), 'Invented Broker · …5678')
 })
 
 test('names the sold holdings whose won cost at the acquisition-date rate is missing', () => {
