@@ -500,7 +500,7 @@ function NotComputedCard({ copy, params, heldBack, href }: {
   )
 }
 
-type LeftOutRow = { key: string; position: CashRaisePosition; reason: string; action: ReactNode; issue: boolean }
+type LeftOutRow = { key: string; position: CashRaisePosition; reason: ReactNode; action: ReactNode; issue: boolean }
 
 function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
   copy: Copy
@@ -517,19 +517,28 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
     if (NOT_COMPUTED.has(row.reason)) continue
     rows.push({ key: `held:${row.id}`, position: row, reason: l.reasons[row.reason as keyof typeof l.reasons] ?? row.reason, action: null, issue: true })
   }
-  for (const row of blockedToShow(plan)) {
+  const blocked = blockedToShow(plan, input)
+  for (const row of blocked) {
     const position = positions.get(row.positionId)
     if (!position) continue
-    const date = fmtDateShort(row.date, language)
     rows.push({
-      key: `blocked:${row.positionId}:${row.reason}`,
+      key: `blocked:${row.positionId}`,
       position,
-      reason: row.reason === 'wash_sale' ? l.washSale(date) : l.nearLongTerm(date),
+      reason: (
+        <>
+          <span className="block font-medium">{l.heldQuantity(fmtNumber(row.quantity, QUANTITY_DIGITS, 0))}</span>
+          {row.reasons.map(({ reason, date }) => (
+            <span key={reason} className="block">
+              {(reason === 'wash_sale' ? l.washSale : l.nearLongTerm)(fmtDateShort(date, language))}
+            </span>
+          ))}
+        </>
+      ),
       // Sell first overrides the long-term hold, never the wash-sale block; a holding put first that is
       // still blocked gets its undo here.
       action: params.sellFirst.has(row.positionId) ? (
         <TextLink href={href(toggles.notFirst(params, row.positionId))}>{copy.sales.notFirst}</TextLink>
-      ) : row.reason === 'near_long_term' ? (
+      ) : row.reasons.some((item) => item.reason === 'near_long_term') ? (
         <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{copy.sales.sellFirst}</TextLink>
       ) : null,
       issue: true,
@@ -571,6 +580,7 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
       ) : (
         <>
           {rows.length > 0 && <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={l.title} size="caption" />}
+          {blocked.length > 0 && <Note spacing="above-2">{l.heldQuantityInfo}</Note>}
           {notes.length > 0 && (
             <ul className="mt-3 list-disc space-y-1.5 pl-5 text-caption text-ink-2">
               {notes.map((note) => <li key={note}>{note}</li>)}

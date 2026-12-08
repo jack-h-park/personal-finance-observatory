@@ -3,8 +3,12 @@ import { KRW_EPS, scaleLot } from '@/lib/rebalance/sell-selection'
 import { longTermEligibleOn, repriceForSaleDate, usGainUsd, type TaxPlanCandidate, type TaxPlanningLot } from '@/lib/tax-planning'
 
 export type SalePick = { positionId: string; lotId: number; quantity: number; candidate: TaxPlanCandidate }
-/** `date`: the latest buy that washes the loss, or the first day a held lot sells as long-term. */
-export type Blocked = { positionId: string; reason: 'wash_sale' | 'near_long_term'; date: string }
+/**
+ * `date`: the latest buy that washes the loss, or the first day a held lot sells as long-term.
+ * `quantity`: what the account's lot method cannot sell because of the position's blocked lots, the same
+ * on each of its rows: those lots, plus the ones behind them (fifo) or the whole position (average).
+ */
+export type Blocked = { positionId: string; reason: 'wash_sale' | 'near_long_term'; date: string; quantity: number }
 export type YearSelection = { picks: SalePick[]; proceedsKrw: number; unmetKrw: number; blocked: Blocked[] }
 
 const HOLD_WINDOW_DAYS = 30
@@ -104,7 +108,7 @@ export function selectForYear(args: {
 
   const block = (positionId: string, reason: Blocked['reason'], date: string) => {
     const seen = blocked.find((b) => b.positionId === positionId && b.reason === reason)
-    if (!seen) blocked.push({ positionId, reason, date })
+    if (!seen) blocked.push({ positionId, reason, date, quantity: 0 })
     else if (date < seen.date) seen.date = date
   }
 
@@ -133,6 +137,13 @@ export function selectForYear(args: {
       lots.push({ lot, quantity, candidate, blocked: isBlocked })
     }
     open.set(position.id, lots)
+
+    const first = lots.findIndex((l) => l.blocked)
+    if (first < 0) continue
+    const { lotMethod } = position.rule
+    const kept = lotMethod === 'average' ? lots : lotMethod === 'specific' ? lots.filter((l) => l.blocked) : lots.slice(first)
+    const quantity = kept.reduce((n, l) => n + l.quantity, 0)
+    for (const b of blocked) if (b.positionId === position.id) b.quantity = quantity
   }
 
   const part = (positionId: string, from: OpenLot, quantity: number): SalePick => ({

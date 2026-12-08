@@ -45,7 +45,7 @@ test('judges a fifo gain lot together with the loss lot behind it', () => {
 test('does not realize a washed loss', () => {
   const out = run([gain(), loss()], 1000, washed)
   assert.deepEqual(ids(out), [1])
-  assert.deepEqual(out.blocked, [{ positionId: 'LOSS', reason: 'wash_sale', date: '2026-11-26' }])
+  assert.deepEqual(out.blocked, [{ positionId: 'LOSS', reason: 'wash_sale', date: '2026-11-26', quantity: 10 }])
 })
 
 test('the wash window covers day 30 and not day 31', () => {
@@ -70,7 +70,7 @@ test('holds a lot about to turn long-term unless sold first', () => {
   const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')])
   const held = run([soon()], 1000)
   assert.deepEqual(ids(held), [])
-  assert.deepEqual(held.blocked, [{ positionId: 'SOON', reason: 'near_long_term', date: '2026-12-21' }])
+  assert.deepEqual(held.blocked, [{ positionId: 'SOON', reason: 'near_long_term', date: '2026-12-21', quantity: 10 }])
   assert.deepEqual(ids(run([soon()], 1000, { sellFirst: new Set(['SOON']) })), [1])
 })
 
@@ -252,4 +252,13 @@ test('random fractional lots: whole shares per position, sale order kept, no sho
     }
     if (wholeValue >= need) assert.equal(out.unmetKrw, 0, label)
   }
+})
+
+test('a blocked row counts what the lot method keeps back, not only the blocked lot', () => {
+  // Lot 2 turns long-term within 30 days of the sale date.
+  const queue = () => position('SOON', [lot(1, 'SOON', 4, 50), lot(2, 'SOON', 3, 50, 100, '2025-12-20'), lot(3, 'SOON', 2, 50)])
+  const kept = (rule: Partial<SellablePosition['rule']>) => run([withRule(queue(), rule)], 100_000).blocked.map((b) => b.quantity)
+  assert.deepEqual(kept({}), [5]) // fifo: the lot behind it cannot be reached
+  assert.deepEqual(kept({ lotMethod: 'specific' }), [3])
+  assert.deepEqual(kept({ lotMethod: 'average' }), [9])
 })

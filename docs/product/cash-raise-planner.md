@@ -45,7 +45,10 @@ form offers **Clear these choices**.
    transit pool (the maintainer's own dollars held in a household member's
    account) are listed but not counted until **Count it** is chosen.
 5. Holdings that are not computed, each with a **Sell first** link.
-6. What is left out and why, and the caveats below. An excluded holding, and a
+6. What is left out and why, and the caveats below. A holding that a wash-sale
+   block or the long-term hold keeps wholly or partly unsold has one row with the
+   quantity held back and every reason. The quantity includes what the account's
+   lot method cannot reach behind a blocked lot. An excluded holding, and a
    holding put first that the selected plan does not sell, are listed here with
    their undo link.
 7. The notes that always apply: transaction taxes and fees are not modeled, the

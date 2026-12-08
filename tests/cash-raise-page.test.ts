@@ -128,13 +128,24 @@ test('a forced holding is sold whole, and an unknown value stays unknown', () =>
   assert.equal(forcedOvershootKrw(shown, 9000), 0)
 })
 
-test('a blocked row is not shown for a position the plan sells anyway', () => {
+test('a held-back row stays while the plan leaves some of the holding unsold, one row per holding', () => {
+  // Each sample holding is 3 shares.
+  const data = input({ positions: [sellable('A'), sellable('B'), sellable('C')] })
   const shown = plan(
-    [year(2026, [pick('A', 1, 1, 1000, 10)]), year(2027, [])],
-    [{ positionId: 'A', reason: 'near_long_term', date: '2027-01-02' }, { positionId: 'B', reason: 'wash_sale', date: '2026-11-30' }]
+    [year(2026, [pick('A', 1, 1, 1000, 10), pick('C', 3, 1, 1000, 10)]), year(2027, [pick('C', 3, 2, 2000, 20)])],
+    [
+      { positionId: 'A', reason: 'near_long_term', date: '2027-01-02', quantity: 3 },
+      { positionId: 'B', reason: 'wash_sale', date: '2026-11-30', quantity: 1 },
+      { positionId: 'B', reason: 'near_long_term', date: '2027-01-16', quantity: 1 },
+      { positionId: 'C', reason: 'wash_sale', date: '2026-11-30', quantity: 2 },
+    ]
   )
-  assert.deepEqual(blockedToShow(shown).map((b) => b.positionId), ['B'])
-  assert.equal(shown.blocked.length, 2)
+  // A is partly sold, so no more than the 2 left can be held back. C is sold in full by next year.
+  assert.deepEqual(blockedToShow(shown, data), [
+    { positionId: 'A', quantity: 2, reasons: [{ reason: 'near_long_term', date: '2027-01-02' }] },
+    { positionId: 'B', quantity: 1, reasons: [{ reason: 'wash_sale', date: '2026-11-30' }, { reason: 'near_long_term', date: '2027-01-16' }] },
+  ])
+  assert.equal(shown.blocked.length, 4)
 })
 
 test('the sales card says nothing can be sold, not that cash covers the target, when an amount is still needed', () => {
@@ -203,7 +214,7 @@ test('a choice the sales table does not show gets its undo in the left-out card'
     heldBack: [held('ETF', 5000), held('FUND', null), held('MGD', 100, 'managed')],
   })
   const soldFirst = parseCashRaiseParams({ target: '1000', first: ['SOLD'] }, '2026-12-06')
-  const p = plan([year(2026, [pick('SOLD', 1, 1, 100, 10)])], [{ positionId: 'WASHED', reason: 'wash_sale', date: '2026-11-26' }])
+  const p = plan([year(2026, [pick('SOLD', 1, 1, 100, 10)])], [{ positionId: 'WASHED', reason: 'wash_sale', date: '2026-11-26', quantity: 3 }])
   // ETF and FUND are undone from the not-computed card; WASHED from its blocked row; GONE matches nothing.
   assert.deepEqual(choicesToUndo(params, data, p).map((c) => [c.position.id, c.choice]), [['A', 'excluded'], ['B', 'sell_first'], ['MGD', 'sell_first']])
   assert.deepEqual(choicesToUndo(soldFirst, data, p), [])

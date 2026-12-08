@@ -1,4 +1,5 @@
 import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
+import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
 import type { CashRaisePlan } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
@@ -60,10 +61,28 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
   })
 }
 
-/** The plan's blocked rows, less those for a position the plan sells anyway (in any year). */
-export function blockedToShow(plan: CashRaisePlan): Blocked[] {
-  const sold = new Set(plan.years.flatMap((year) => year.picks.map((pick) => pick.positionId)))
-  return plan.blocked.filter((row) => !sold.has(row.positionId))
+export type BlockedRow = { positionId: string; quantity: number; reasons: Pick<Blocked, 'reason' | 'date'>[] }
+
+/**
+ * One row per position that a block keeps partly or wholly unsold, with every reason. The quantity is
+ * what is held back, never more than the plan leaves unsold across its years.
+ */
+export function blockedToShow(plan: CashRaisePlan, input: CashRaiseInput): BlockedRow[] {
+  const held = new Map([...input.positions, ...input.heldBack].map((p) => [p.id, p.quantity]))
+  const sold = new Map<string, number>()
+  const add = (id: string, quantity: number) => sold.set(id, (sold.get(id) ?? 0) + quantity)
+  for (const year of plan.years) {
+    for (const pick of year.picks) add(pick.positionId, pick.quantity)
+    for (const forced of year.forced) add(forced.id, forced.quantity)
+  }
+  const rows = new Map<string, BlockedRow>()
+  for (const { positionId, reason, date, quantity } of plan.blocked) {
+    const unsold = (held.get(positionId) ?? quantity) - (sold.get(positionId) ?? 0)
+    const row = rows.get(positionId) ?? { positionId, quantity: Math.min(quantity, unsold), reasons: [] }
+    row.reasons.push({ reason, date })
+    rows.set(positionId, row)
+  }
+  return [...rows.values()].filter((row) => row.quantity > POSITION_QUANTITY_TOLERANCE)
 }
 
 /** How far the forced holdings of known value overshoot the amount to raise; 0 when they do not. */
@@ -120,7 +139,7 @@ export function choicesToUndo(
   const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
   const ownCard = new Set(input.heldBack.filter((h) => NOT_COMPUTED.has(h.reason)).map((h) => h.id))
   const sold = new Set(plan.years.flatMap((year) => [...year.picks.map((pick) => pick.positionId), ...year.forced.map((h) => h.id)]))
-  const blocked = new Set(blockedToShow(plan).map((row) => row.positionId))
+  const blocked = new Set(blockedToShow(plan, input).map((row) => row.positionId))
   const rows: ChoiceToUndo[] = []
   for (const [ids, choice] of [[params.excluded, 'excluded'], [params.sellFirst, 'sell_first']] as const) {
     for (const id of ids) {
