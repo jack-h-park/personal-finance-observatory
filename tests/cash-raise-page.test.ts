@@ -72,7 +72,7 @@ const RATE = 1400
 const candidate = (proceedsKrw: number, gainKrw: number): TaxPlanCandidate =>
   ({ proceedsKrw, gainKrw, holdingBucket: 'long' }) as unknown as TaxPlanCandidate
 const pick = (positionId: string, lotId: number, quantity: number, proceedsKrw: number, gainKrw: number): SalePick => ({
-  positionId, lotId, quantity, candidate: candidate(proceedsKrw, gainKrw),
+  positionId, lotId, quantity, candidate: candidate(proceedsKrw, gainKrw), earliest: '2026-12-06',
 })
 const rule = { lotMethod: 'average' as const, fractional: false, managedBy: null, excludedCash: false }
 const sellable = (id: string): SellablePosition => ({
@@ -81,7 +81,7 @@ const sellable = (id: string): SellablePosition => ({
 })
 const held = (id: string, valueKrw: number | null, reason: HeldBack['reason'] = 'fund_or_unknown'): HeldBack => ({ ...sellable(id), valueKrw, reason, atGain: false })
 const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan => ({
-  year: y, saleDate: `${y}-12-06`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
+  year: y, windowStart: `${y}-12-06`, saleDate: `${y}-12-30`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
   taxKrw: 10, netGainKrw: 0, netGainUsd: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
@@ -218,4 +218,13 @@ test('a choice the sales table does not show gets its undo in the left-out card'
   // ETF and FUND are undone from the not-computed card; WASHED from its blocked row; GONE matches nothing.
   assert.deepEqual(choicesToUndo(params, data, p).map((c) => [c.position.id, c.choice]), [['A', 'excluded'], ['B', 'sell_first'], ['MGD', 'sell_first']])
   assert.deepEqual(choicesToUndo(soldFirst, data, p), [])
+})
+
+test('a sale row waits until its latest pick may be sold, and says when it goes short-term', () => {
+  const late = { ...pick('A', 2, 1, 100, 10), earliest: '2026-12-21', longTermOn: '2027-01-11' }
+  const [only] = saleYears(plan([year(2026, [pick('A', 1, 1, 100, 10), late, pick('B', 3, 1, 100, 10)])]), input())
+  const rows = new Map(only.rows.map((row) => [row.positionId, row]))
+  assert.deepEqual([rows.get('A')!.earliest, rows.get('A')!.waits, rows.get('A')!.longTermOn], ['2026-12-21', true, '2027-01-11'])
+  assert.deepEqual([rows.get('B')!.waits, rows.get('B')!.longTermOn], [false, undefined])
+  assert.equal(only.windowStart, '2026-12-06')
 })

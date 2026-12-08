@@ -262,3 +262,26 @@ test('a blocked row counts what the lot method keeps back, not only the blocked 
   assert.deepEqual(kept({ lotMethod: 'specific' }), [3])
   assert.deepEqual(kept({ lotMethod: 'average' }), [9])
 })
+
+test('a pick says the first day of the window it can be sold with the same tax', () => {
+  const window = { windowStart: '2026-12-07', saleDate: '2027-01-29', recentBuys: [{ ticker: 'LOSS', date: '2026-11-26' }] }
+  const turning = position('TURN', [lot(5, 'TURN', 10, 50, 100, '2026-01-10')]) // long-term from 2027-01-11
+  const out = run([gain(), loss(), turning], 100_000, window)
+  const earliest = new Map(out.picks.map((p) => [p.lotId, p.earliest]))
+  assert.equal(earliest.get(1), '2026-12-07')
+  assert.equal(earliest.get(2), '2026-12-27') // 31 days after the buy
+  assert.equal(earliest.get(5), '2027-01-11')
+  assert.ok(out.picks.every((p) => p.longTermOn == null))
+})
+
+test('released, a lot about to turn long-term is sold only when nothing else covers the need', () => {
+  const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')]) // long-term from 2026-12-21
+  const other = () => position('OTHR', [lot(2, 'OTHR', 10, 10)]) // a larger gain
+  const release = { releaseNearLongTerm: true }
+  assert.deepEqual(ids(run([soon(), other()], 1000, release)), [2])
+  const both = run([soon(), other()], 1500, release)
+  assert.deepEqual(ids(both), [2, 1])
+  assert.equal(both.picks[1].longTermOn, '2026-12-21')
+  assert.equal(both.picks[0].longTermOn, undefined)
+  assert.deepEqual(ids(run([soon(), other()], 1500)), [2]) // not released: held as before
+})

@@ -19,9 +19,15 @@ export type SaleRow = {
   proceedsKrw: number | null
   gainKrw: number | null
   forced: boolean
+  /** The first day of the window on which the whole row can be sold; `waits` when that is not its start. */
+  earliest: string
+  waits: boolean
+  /** Set when some of it is sold short-term shortly before turning long-term on this date. */
+  longTermOn?: string
 }
 export type SaleYear = {
   year: number
+  windowStart: string
   saleDate: string
   rows: SaleRow[]
   /** What the computed sales and the forced holdings of known value raise. */
@@ -29,6 +35,8 @@ export type SaleYear = {
   taxKrw: number
   forcedValueUnknown: boolean
 }
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /** The plan's sales by year, summed per position. Years with nothing to sell are left out. Reads only. */
 export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[] {
@@ -39,19 +47,25 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
     for (const pick of year.picks) {
       const position = positions.get(pick.positionId)
       if (!position) continue
-      const row = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false }
+      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false }
+      if (pick.earliest > row.earliest) row.earliest = pick.earliest
+      if (pick.longTermOn && !(row.longTermOn && row.longTermOn > pick.longTermOn)) row.longTermOn = pick.longTermOn
       row.quantity += pick.quantity
       row.proceedsKrw = (row.proceedsKrw ?? 0) + Number(pick.candidate.proceedsKrw ?? 0)
       row.gainKrw = (row.gainKrw ?? 0) + Number(pick.candidate.gainKrw ?? 0)
       rows.set(pick.positionId, row)
     }
     for (const held of year.forced) {
-      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true })
+      // Not known to be at a gain, so it waits out the 30 days after the latest buy.
+      const bought = held.atGain ? undefined : input.recentBuys.filter((buy) => buy.ticker === held.ticker).map((buy) => buy.date).sort().at(-1)
+      const earliest = [year.windowStart, bought ? addDays(bought, 31) : year.windowStart].sort()[1]
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false })
     }
     if (!rows.size) return []
-    const list = [...rows.values()]
+    const list = [...rows.values()].map((row) => ({ ...row, waits: row.earliest > year.windowStart }))
     return [{
       year: year.year,
+      windowStart: year.windowStart,
       saleDate: year.saleDate,
       rows: list,
       proceedsKrw: list.reduce((n, row) => n + (row.proceedsKrw ?? 0), 0),
