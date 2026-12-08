@@ -2,7 +2,7 @@
 
 Open **Tax Planning → Cash raise planner** (`/tax-planning/cash-raise`). Enter the
 amount needed in won, the date it is needed by (six months from today if left
-empty) and, optionally, an amount of cash to keep back. The page counts cash held
+empty) and, optionally, an amount of cash not to use. The page counts cash held
 in Korea first, then recommends which holdings to sell, from which account and in
 which tax year, for the lowest estimated tax. Design:
 [the spec](../superpowers/specs/2026-12-06-cash-raise-planner-design.md).
@@ -22,36 +22,42 @@ form offers **Clear these choices**.
 
 ## What the page shows
 
-1. The amount to raise by selling: the target less the cash counted after the
-   amount kept back, never below zero.
-2. Three plans side by side: everything this tax year, everything next tax year
-   (valued for a sale in January), and a split across both. Each shows the
-   estimated tax, the realized gain or loss in won, the US capital loss carried
-   forward and any amount the sellable holdings cannot raise. The carried loss is
-   measured at the same year-end for every plan: the end of next year, with
+1. **The verdict.** The plan shown, what its sales do to the estimated tax (adds,
+   reduces or neither), and the amount needed put together from the cash used,
+   each year's sales and what is not raised. When the cash counted covers the
+   amount, it says so and no plans or sales are shown. The line that this is an
+   estimate, not tax advice, sits under it.
+2. **The plans,** one card each: everything this tax year, everything next tax
+   year (valued for a sale in January), and a split across both. A card shows the
+   plan's tax and any amount short, and choosing it shows its sales. The best
+   plan is the one that leaves the least unraised and then costs the least tax;
+   it is marked **Lowest tax** when no plan has less tax and **Raises the most**
+   otherwise. The split counts as better only when it raises more or costs less
+   tax than the better single year, and on a tie the single year is marked. A
+   plan whose figures leave a tax out is labeled incomplete. When the needed-by
+   date is in the current year only the first plan is offered.
+3. **Plan comparison** (folded): tax, realized gain or loss in won, the US capital
+   loss carried forward and the amount not raised, side by side. The carried loss
+   is measured at the same year-end for every plan: the end of next year, with
    nothing sold next year in the this-year plan, so next year's ordinary-income
-   deduction is taken in all of them alike. The row names the year the loss
-   carries into. The lowest-tax plan is marked; the split counts as lower only
-   when it raises more or costs less tax than the better single year, and on a
-   tie the single year is marked. A plan whose figures leave a tax out is labeled
-   incomplete. When the needed-by date is in the current year only the first plan
-   is offered, and its carried loss is the one at the end of this year.
-3. The recommended sales of the selected plan, by year: holding, account,
-   quantity (summed per account and holding), estimated proceeds and gain or
-   loss, each with **Exclude** and **Sell first** links.
-4. The cash, per account with its kind, a **Derived** badge when the balance is
-   computed from other records rather than read from a statement, its data date
-   and an **Exclude** link. Housing-subscription savings and the household
-   transit pool (the maintainer's own dollars held in a household member's
-   account) are listed but not counted until **Count it** is chosen.
-5. Holdings that are not computed, each with a **Sell first** link.
-6. What is left out and why, and the caveats below. A holding that a wash-sale
-   block or the long-term hold keeps wholly or partly unsold has one row with the
-   quantity held back and every reason. The quantity includes what the account's
-   lot method cannot reach behind a blocked lot. An excluded holding, and a
-   holding put first that the selected plan does not sell, are listed here with
-   their undo link.
-7. The notes that always apply: transaction taxes and fees are not modeled, the
+   deduction is taken in all of them alike. With only the first plan offered it is
+   the one at the end of this year.
+4. **Recommended sales** of the plan shown, by year and then by account, one line
+   per holding: quantity, estimated proceeds, gain or loss, and **Exclude** and
+   **Sell first** links.
+5. **Cash counted** (folded): each account with its kind, a **Derived** badge when
+   the balance is computed from other records rather than read from a statement,
+   its data date and an **Exclude** link. Housing-subscription savings and the
+   household transit pool (the maintainer's own dollars held in a household
+   member's account) are listed but not counted until **Count it** is chosen.
+6. **Not sold, and caveats** (folded, with counts on the heading): what is left
+   out and why, the holdings that are not computed, each with a **Sell first**
+   link, and the caveats below. A holding that a wash-sale block or the long-term
+   hold keeps wholly or partly unsold has one row with the quantity held back and
+   every reason. The quantity includes what the account's lot method cannot reach
+   behind a blocked lot. An excluded holding, and a holding put first that the
+   selected plan does not sell, are listed here with their undo link.
+7. **Before you act** (folded): transaction taxes and fees are not modeled, the
    ordinary-income deduction of a net US loss is not counted, this year's trades
    must be placed before year end (Korea dates an overseas-stock sale by
    settlement), do not buy back a stock sold at a loss for 30 days, and, with ISA
