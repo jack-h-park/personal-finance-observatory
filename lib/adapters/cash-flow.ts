@@ -6,7 +6,7 @@ import { readSpendingFxRates } from '@/lib/adapters/spending-fx'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import type { DisplayCurrency } from '@/lib/adapters/income-fx'
 import {
-  cashFlow, cashFlowWindow,
+  cashFlow, cashFlowWindow, OVERLAP_DAYS,
   type BankOutflow, type CashFlowPeriod, type CashFlowResult, type IncomeMonth, type StatementReach,
 } from '@/lib/domain/cash-flow'
 import { householdPool, type HouseholdFlow } from '@/lib/domain/household-pool'
@@ -33,6 +33,12 @@ function convert(currency: string, display: DisplayCurrency, rate: number | null
 const lastDay = (month: string) => {
   const [year, m] = month.split('-').map(Number)
   return new Date(Date.UTC(year, m, 0)).toISOString().slice(0, 10)
+}
+
+/** 'YYYY-MM-DD' moved by `days`. */
+const shiftDay = (date: string, days: number) => {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10)
 }
 
 function hasTable(conn: Database.Database, name: string) {
@@ -63,15 +69,18 @@ export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, no
   const conn = new Database(config.stockDbPath, { readonly: true, fileMustExist: true })
   try {
     if (hasTable(conn, 'bank_outflows')) {
+      // OVERLAP_DAYS either side as well: a ledger purchase inside the window can be the same money as a
+      // bank debit just outside it, and the domain pairs them. It counts only the window's own outflows.
       const rows = conn.prepare(
         `select institution, account, currency, date, amount, coalesce(description, '') as description, category, usd_krw_rate as rate
-         from bank_outflows where substr(date, 1, 7) between ? and ? order by date`
-      ).all(window.start, window.end) as { institution: string; account: string; currency: 'KRW' | 'USD'; date: string; amount: number; description: string; category: string; rate: number | null }[]
+         from bank_outflows where date between ? and ? order by date`
+      ).all(shiftDay(`${window.start}-01`, -OVERLAP_DAYS), shiftDay(lastDay(window.end), OVERLAP_DAYS)) as { institution: string; account: string; currency: 'KRW' | 'USD'; date: string; amount: number; description: string; category: string; rate: number | null }[]
       for (const r of rows) {
         const unit = convert(r.currency, display, r.rate)
         const converted = unit === null ? null : r.amount * unit
         outflows.push({ date: r.date, currency: r.currency, amount: r.amount, category: r.category, converted })
-        if (r.category !== 'unclassified') continue
+        const month = r.date.slice(0, 7)
+        if (r.category !== 'unclassified' || month < window.start || month > window.end) continue
         const description = r.description.trim()
         const account = displayAccount(r.institution, r.account)
         const key = JSON.stringify([account, description, r.currency])

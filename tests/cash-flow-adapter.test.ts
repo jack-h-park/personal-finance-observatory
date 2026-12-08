@@ -33,6 +33,10 @@ row('bank_outflows', '2025-06-06', 'KRW', 45_000, 'unclassified', 'INVENTED SHOP
 row('bank_outflows', '2025-05-10', 'USD', 100, 'rent', 'invented', 1400)
 row('bank_outflows', '2025-05-11', 'KRW', 280_000, 'rent', 'invented', 1400)
 row('bank_outflows', '2025-05-12', 'USD', 50, 'tax', 'invented', null)
+// A premium debited on the last day of May that the ledger posts on 2 June: the same money.
+row('bank_outflows', '2025-05-31', 'KRW', 77_000, 'insurance')
+// Close enough to May to be read for overlap, but not May's.
+row('bank_outflows', '2025-04-29', 'KRW', 12_000, 'unclassified', 'APRIL SHOP')
 const hf = db.prepare('insert into household_flows values (?,?,?,?,?)')
 hf.run('USD', '2025-03-18', 'out', 500, 'bank')
 hf.run('USD', '2025-06-02', 'out', 100, 'bank')
@@ -109,4 +113,29 @@ test('spendingState follows the spending read, and its publication date bounds c
   assert.equal(ok.spendingState, 'available')
   assert.equal(ok.completeThrough, '2025-05-20')
   assert.notEqual(ok.totals.expenses, null)
+})
+
+test('an outflow just before the window still pairs with a ledger purchase inside it', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const purchase = { id: 'p1', accountId: 'a', postedDate: '2025-06-02', activityDate: '2025-06-02', currency: 'KRW', amountMinor: -77_000, kind: 'purchase', description: 'x' }
+  const spending = {
+    status: 'available', accounts: { en: new Map(), ko: new Map() }, publicationDate: '2025-06-10',
+    snapshot: { rows: [purchase], coverage: [], holds: [], reviewIncomplete: false },
+  } as never
+  const deps = { rates: fx({}), spending }
+  const month = getCashFlow('thisMonth', 'KRW', NOW, deps)
+  const year = getCashFlow('12m', 'KRW', NOW, deps)
+  const june = year.months.find((m) => m.month === '2025-06')!
+  assert.equal(month.months[0].expenses, june.expenses)
+  assert.equal(month.months[0].expenseParts.consumption, 0)
+  assert.equal(month.droppedOverlaps, 1)
+  // The pairing outflow outside the window is not counted in it, nor listed.
+  assert.equal(month.totals.expenseParts.insurance, 0)
+})
+
+test('unclassified groups list only rows inside the window', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const result = getCashFlow('lastMonth', 'KRW', NOW, { spending: disabled, rates: fx({}) })
+  assert.deepEqual(result.unclassifiedGroups, [])
+  assert.deepEqual(result.unclassified, { count: 0, amount: 0 })
 })
