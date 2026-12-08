@@ -43,6 +43,7 @@ export const cashFlow = defineCopy({
       loan: 'Loan repayments', household: 'Sent to family, not returned',
     },
     consumptionHint: 'Card and bank purchases and bank-paid living costs, less reimbursements.',
+    reimbursementLine: 'Purchase reimbursements taken off',
     householdExcessHint: (amount: string) => `Includes ${amount} received from family beyond what was sent.`,
     unclassifiedTitle: 'Unclassified bank outflows',
     unclassifiedNote: (limit: number) =>
@@ -92,6 +93,7 @@ export const cashFlow = defineCopy({
       loan: '대출 상환', household: '가족에게 보낸 돈(돌아오지 않음)',
     },
     consumptionHint: '카드와 은행 결제, 은행에서 낸 생활비에서 정산받은 금액을 뺀 값입니다.',
+    reimbursementLine: '소비에서 뺀 구매대행 정산',
     householdExcessHint: (amount: string) => `가족에게 보낸 것보다 더 받은 돈 ${amount} 포함`,
     unclassifiedTitle: '미분류 은행 출금',
     unclassifiedNote: (limit: number) =>

@@ -123,6 +123,20 @@ test('reimbursement reduces consumption', () => {
   assert.equal(result.totals.income, 0)
 })
 
+test('the reimbursement offset is its own figure, per month and in total; consumption stays net of it', () => {
+  const window = { start: '2026-02', end: '2026-03', months: ['2026-02', '2026-03'] }
+  const result = run({
+    window,
+    display: 'USD',
+    income: [income('2026-02', { reimbursement: 0.1 }), income('2026-03', { reimbursement: 0.2 })],
+    spending: spending([ledger('2026-03-10', -100, 'purchase', 'USD')]),
+  })
+  assert.deepEqual(result.months.map((m) => m.reimbursement), [0.1, 0.2])
+  assert.equal(result.totals.reimbursement, 0.3)
+  assert.equal(result.totals.expenseParts.consumption, 0.7)
+  assert.equal(result.totals.expenses, 0.7)
+})
+
 test('an overlapping ledger purchase is dropped once', () => {
   const insurance = outflow('2026-03-03', 120, 'insurance', 'USD', 120)
   const usd = (postedDate: string) => ledger(postedDate, -12000, 'purchase', 'USD', postedDate)

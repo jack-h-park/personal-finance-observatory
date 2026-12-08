@@ -32,12 +32,12 @@ function first(value: string | string[] | undefined) {
 /** The default period stays out of the URL, the way FilterBar's chips write it. */
 const periodHref = (period: CashFlowPeriod) => (period === '12m' ? BASE : `${BASE}?period=${period}`)
 
-/** One labelled amount in a parts card, with an optional line under the label. */
-function PartLine({ label, value, hint, strong = false }: { label: ReactNode; value: ReactNode; hint?: ReactNode; strong?: boolean }) {
+/** One labelled amount in a parts card, with an optional line under the label; `sub` indents it under the line above. */
+function PartLine({ label, value, hint, strong = false, sub = false }: { label: ReactNode; value: ReactNode; hint?: ReactNode; strong?: boolean; sub?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-3 py-2${strong ? ' border-t border-line-subtle' : ''}`}>
+    <div className={`flex items-baseline justify-between gap-3 ${sub ? 'pb-2 pl-4 text-caption' : 'py-2'}${strong ? ' border-t border-line-subtle' : ''}`}>
       <dt className="min-w-0">
-        <span className={strong ? 'font-medium text-ink' : 'text-ink-2'}>{label}</span>
+        <span className={strong ? 'font-medium text-ink' : sub ? 'text-ink-3' : 'text-ink-2'}>{label}</span>
         {hint ? <span className="mt-0.5 block text-caption text-ink-3">{hint}</span> : null}
       </dt>
       <dd className={`shrink-0 tabular-nums ${strong ? 'font-medium text-ink' : 'text-ink'}`}>{value}</dd>
@@ -242,6 +242,10 @@ export default async function CashFlowPage({
               value={amountOrDash(totals.expenseParts.consumption)}
               hint={spendingReason ?? copy.consumptionHint}
             />
+            {/* The offset already taken out of consumption, on its own line so it can be seen. */}
+            {totals.reimbursement !== 0 ? (
+              <PartLine sub label={copy.reimbursementLine} value={fmtSigned(-totals.reimbursement, money)} />
+            ) : null}
             <PartLine label={copy.expenseParts.rent} value={money(totals.expenseParts.rent ?? 0)} />
             <PartLine label={copy.expenseParts.insurance} value={money(totals.expenseParts.insurance ?? 0)} />
             <PartLine label={copy.expenseParts.loan} value={money(totals.expenseParts.loan ?? 0)} />

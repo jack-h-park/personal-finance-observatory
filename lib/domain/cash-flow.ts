@@ -57,6 +57,8 @@ export type CashFlowMonth = {
   expenses: number | null
   /** Consumption is net of reimbursement and includes bank-paid `living` and `card_bill`. */
   expenseParts: Record<ExpenseKey, number | null>
+  /** Purchase reimbursements received, positive; already taken out of consumption, shown as its own line. */
+  reimbursement: number
   leftOver: number | null
   /** The month ends on or before `completeThrough`, and not before the spending ledger's first date. */
   complete: boolean
@@ -65,7 +67,14 @@ export type CashFlowMonth = {
 export type CashFlowResult = {
   /** The window's months, ascending. */
   months: CashFlowMonth[]
-  totals: { income: number; expenses: number | null; leftOver: number | null; incomeParts: CashFlowMonth['incomeParts']; expenseParts: CashFlowMonth['expenseParts'] }
+  totals: {
+    income: number
+    expenses: number | null
+    leftOver: number | null
+    incomeParts: CashFlowMonth['incomeParts']
+    expenseParts: CashFlowMonth['expenseParts']
+    reimbursement: number
+  }
   completeThrough: string | null
   quietAccounts: StatementReach[]
   /** Display currency, in the window; rows without a rate add to `count` but not `amount`. */
@@ -144,8 +153,8 @@ function coverage(statements: StatementReach[], asOf: string | null) {
   return { completeThrough, quietAccounts }
 }
 
-type Parts = { earned: number; financial: number; other: number; householdExcess: number } & Record<ExpenseKey, number>
-const emptyParts = (): Parts => ({ earned: 0, financial: 0, other: 0, householdExcess: 0, tax: 0, consumption: 0, rent: 0, insurance: 0, loan: 0, household: 0 })
+type Parts = { earned: number; financial: number; other: number; householdExcess: number; reimbursement: number } & Record<ExpenseKey, number>
+const emptyParts = (): Parts => ({ earned: 0, financial: 0, other: 0, householdExcess: 0, reimbursement: 0, tax: 0, consumption: 0, rent: 0, insurance: 0, loan: 0, household: 0 })
 
 export function cashFlow(input: {
   window: { start: string; end: string; months: string[] }
@@ -186,6 +195,7 @@ export function cashFlow(input: {
     parts.financial += entry.financial
     parts.other += entry.other
     parts.consumption -= entry.reimbursement
+    parts.reimbursement += entry.reimbursement
   }
 
   for (const outflow of input.outflows) {
@@ -238,6 +248,7 @@ export function cashFlow(input: {
       incomeParts: { earned: fromMinor(parts.earned), financial: fromMinor(parts.financial), other: fromMinor(parts.other), householdExcess: fromMinor(parts.householdExcess) },
       expenses: hasConsumption ? fromMinor(expensesMinor) : null,
       expenseParts,
+      reimbursement: fromMinor(parts.reimbursement),
       leftOver: hasConsumption ? fromMinor(incomeMinor - expensesMinor) : null,
       complete,
     }
@@ -257,7 +268,10 @@ export function cashFlow(input: {
 
   return {
     months: result,
-    totals: { income: totals.income, expenses: totals.expenses, leftOver: totals.leftOver, incomeParts: totals.incomeParts, expenseParts: totals.expenseParts },
+    totals: {
+      income: totals.income, expenses: totals.expenses, leftOver: totals.leftOver,
+      incomeParts: totals.incomeParts, expenseParts: totals.expenseParts, reimbursement: totals.reimbursement,
+    },
     completeThrough,
     quietAccounts,
     unclassified: { count: unclassifiedCount, amount: fromMinor(toMinor(unclassifiedAmount)) },
