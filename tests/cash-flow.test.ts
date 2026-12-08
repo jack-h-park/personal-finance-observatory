@@ -234,6 +234,15 @@ test('spending asOf can be the earliest reach; nothing known means no date', () 
   assert.equal(none.months[0].complete, false)
 })
 
+test('months that end before the ledger starts are incomplete', () => {
+  const window = { start: '2026-01', end: '2026-04', months: ['2026-01', '2026-02', '2026-03', '2026-04'] }
+  const result = run({ window, spending: { rows: [], rates: noRates, asOf: '2026-11-30', firstDate: '2026-02-15' } })
+  const complete = Object.fromEntries(result.months.map((m) => [m.month, m.complete]))
+  assert.deepEqual(complete, { '2026-01': false, '2026-02': true, '2026-03': true, '2026-04': true })
+  const noFirst = run({ window, spending: spending([], '2026-11-30') })
+  assert.ok(noFirst.months.every((m) => m.complete))
+})
+
 test('spending unavailable', () => {
   const result = run({
     spending: null,

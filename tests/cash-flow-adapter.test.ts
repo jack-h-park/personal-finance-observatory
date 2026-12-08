@@ -139,3 +139,20 @@ test('unclassified groups list only rows inside the window', async () => {
   assert.deepEqual(result.unclassifiedGroups, [])
   assert.deepEqual(result.unclassified, { count: 0, amount: 0 })
 })
+
+test('the earliest ledger coverage date reaches the domain', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const spending = {
+    status: 'available', accounts: { en: new Map(), ko: new Map() }, publicationDate: '2025-06-10',
+    snapshot: {
+      rows: [], holds: [], reviewIncomplete: false,
+      coverage: [
+        { accountId: 'a', currency: 'KRW', first: '2025-05-20', last: '2025-06-09', count: 3 },
+        { accountId: 'b', currency: 'USD', first: '2025-05-10', last: '2025-06-09', count: 2 },
+      ],
+    },
+  } as never
+  const result = getCashFlow('3m', 'KRW', NOW, { rates: fx({}), spending })
+  const complete = Object.fromEntries(result.months.map((m) => [m.month, m.complete]))
+  assert.deepEqual(complete, { '2025-04': false, '2025-05': true, '2025-06': false })
+})

@@ -58,7 +58,7 @@ export type CashFlowMonth = {
   /** Consumption is net of reimbursement and includes bank-paid `living` and `card_bill`. */
   expenseParts: Record<ExpenseKey, number | null>
   leftOver: number | null
-  /** The month ends on or before `completeThrough`. */
+  /** The month ends on or before `completeThrough`, and not before the spending ledger's first date. */
   complete: boolean
 }
 
@@ -154,8 +154,11 @@ export function cashFlow(input: {
   income: IncomeMonth[]
   /** Every category; the function picks. */
   outflows: BankOutflow[]
-  /** Null when the spending snapshot is unavailable. */
-  spending: { rows: SpendingViewRow[]; rates: ReadonlyMap<string, SpendingFxRate>; asOf: string | null } | null
+  /**
+   * Null when the spending snapshot is unavailable. `firstDate` is the earliest date the ledger reaches
+   * ('YYYY-MM-DD'); a month that ends before it has no consumption to show and is incomplete.
+   */
+  spending: { rows: SpendingViewRow[]; rates: ReadonlyMap<string, SpendingFxRate>; asOf: string | null; firstDate?: string | null } | null
   /** Native amounts, converted with `householdRate`. */
   household: HouseholdMonth[]
   /** Display units per one native unit for that month; not called when the currency is the display's. */
@@ -246,7 +249,9 @@ export function cashFlow(input: {
       minor[key] = toMinor(raw.get(month)![key])
       total[key] += minor[key]
     }
-    return build(month, minor, completeThrough !== null && monthEnd(month) <= completeThrough)
+    const end = monthEnd(month)
+    const beforeLedger = Boolean(input.spending?.firstDate) && end < input.spending!.firstDate!
+    return build(month, minor, completeThrough !== null && end <= completeThrough && !beforeLedger)
   })
   const totals = build('', total, false)
 

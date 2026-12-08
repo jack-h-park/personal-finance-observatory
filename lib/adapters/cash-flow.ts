@@ -121,7 +121,13 @@ export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, no
 
   const pilot = deps.spending ?? loadSpendingPilot()
   const spending = pilot.status === 'available'
-    ? { rows: pilot.snapshot.rows, rates, asOf: pilot.publicationDate ?? null }
+    ? {
+        rows: pilot.snapshot.rows,
+        rates,
+        asOf: pilot.publicationDate ?? null,
+        // The earliest date any ledger account reaches; months that end before it are incomplete.
+        firstDate: pilot.snapshot.coverage.reduce<string | null>((min, c) => (c.first && (min === null || c.first < min) ? c.first : min), null),
+      }
     : null
 
   const result = cashFlow({
