@@ -19,8 +19,9 @@
 
 const cents = (value) => Math.round(value * 100) / 100
 
-/** Needles as the transit series and the bank classifiers both read them: trimmed, blanks dropped. */
-export const householdNeedles = (match) => (Array.isArray(match) ? match : []).map((m) => String(m).trim()).filter(Boolean)
+/** Needles as the transit series and the bank classifiers both read them: strings only, trimmed, blanks dropped. */
+export const householdNeedles = (match) =>
+  (Array.isArray(match) ? match : []).filter((m) => typeof m === 'string').map((m) => m.trim()).filter(Boolean)
 
 /** True when any text contains a needle (case-sensitive substring), so both users agree on what names the holder. */
 export const namesHousehold = (needles, ...texts) => needles.some((n) => texts.some((t) => String(t ?? '').includes(n)))
