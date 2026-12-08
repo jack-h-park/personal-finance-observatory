@@ -29,15 +29,21 @@ const MAPPINGS = {
   ],
 }
 
-function ingestBank(bank: unknown, mappings: unknown, needles: string[] = ['홍길순']) {
+function ingestBank(bank: unknown, mappings: unknown, needles: string[] = ['홍길순'], extra: { fxEvents?: unknown[]; moves?: unknown[] } = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'bank-outflows-'))
   writeSheetPayloads(dir)
   writeFileSync(path.join(dir, 'bank-balances.json'), JSON.stringify(bank))
   writeFileSync(path.join(dir, 'manual-mappings.json'), JSON.stringify(mappings))
-  writeFileSync(path.join(dir, 'accounts.local.json'), JSON.stringify({ householdTransit: { counterpartyMatch: needles, moves: [] } }))
+  writeFileSync(path.join(dir, 'accounts.local.json'), JSON.stringify({ householdTransit: { counterpartyMatch: needles, moves: extra.moves ?? [] } }))
+  const env: Record<string, string> = {}
+  if (extra.fxEvents) {
+    writeFileSync(path.join(dir, 'fx-ledger.json'), JSON.stringify({ events: extra.fxEvents, sources: [], findings: [], balances: [] }))
+    env.STOCK_FX_LEDGER_PATH = path.join(dir, 'fx-ledger.json')
+  }
   return new Database(runIngest(dir, {
     allowFailure: true,
     env: {
+      ...env,
       STOCK_BANK_BALANCES_PATH: path.join(dir, 'bank-balances.json'),
       STOCK_MANUAL_MAPPINGS_PATH: path.join(dir, 'manual-mappings.json'),
       STOCK_ACCOUNT_MAP_PATH: path.join(dir, 'accounts.local.json'),
@@ -105,4 +111,36 @@ test('missing outflows key reads as none', () => {
   const db = ingestBank(older, MAPPINGS)
   assert.equal((db.prepare('select count(*) n from bank_outflows').get() as any).n, 0)
   assert.equal(checkOf(db, 'bank_outflows_classified').status, 'pass')
+})
+
+function hanaEvent(date: string, direction: 'IN' | 'OUT', usd: number, note: string) {
+  return {
+    institution: 'Hana Bank', account: 'USD Account', date, time: '10:00', event_type: 'TRANSFER', direction, usd_amount: usd,
+    krw_amount: null, applied_rate: null, rate_status: 'none', counterparty: '', match_status: 'unmatched', confidence: 'high', method: 'test', note, source: 'invented.pdf',
+  }
+}
+
+test('household flows gather hana, declared and bank rows', () => {
+  const db = ingestBank(
+    {
+      ...BANK,
+      outflows: [flow('mg', 'Checking', 'KRW', '2025-03-02', 200000, 'send', '홍길순'), flow('mg', 'Checking', 'KRW', '2025-03-05', 500000, 'other payee')],
+      inflows: [flow('mg', 'Checking', 'KRW', '2025-03-08', 150000, 'received', '홍길순')],
+    },
+    MAPPINGS,
+    ['홍길순'],
+    { fxEvents: [hanaEvent('2025-03-03', 'OUT', 700, 'to 홍길순'), hanaEvent('2025-03-04', 'OUT', 50, 'unrelated')], moves: [{ date: '2025-03-06', usdAmount: 300 }] },
+  )
+  const rows = db.prepare('select currency, date, direction, amount, source from household_flows order by date').all()
+  assert.deepEqual(rows, [
+    { currency: 'KRW', date: '2025-03-02', direction: 'out', amount: 200000, source: 'bank' },
+    { currency: 'USD', date: '2025-03-03', direction: 'out', amount: 700, source: 'hana' },
+    { currency: 'USD', date: '2025-03-06', direction: 'out', amount: 300, source: 'declared' },
+    { currency: 'KRW', date: '2025-03-08', direction: 'in', amount: 150000, source: 'bank' },
+  ])
+})
+
+test('a hana event coming in from the spouse is an in flow', () => {
+  const db = ingestBank({ ...BANK, outflows: [] }, MAPPINGS, ['홍길순'], { fxEvents: [hanaEvent('2025-03-09', 'IN', 120, 'from 홍길순')] })
+  assert.deepEqual(db.prepare('select direction, source, amount from household_flows').all(), [{ direction: 'in', source: 'hana', amount: 120 }])
 })

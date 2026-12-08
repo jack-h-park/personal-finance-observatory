@@ -3616,7 +3616,7 @@ export function cashInflowCategories(filter: CashInflowFilter): CashInflowCatego
 // pre-conversion FX difference (선환전차액입금), which returns the user's own money.
 const NON_CASH_DIVIDEND_TYPES = ['SHARE_REWARD', 'STAKING_REWARD', '선환전차액입금']
 
-// Bank credits (transfers between own accounts are never read) unioned with
+// Bank credits (transfers between own accounts and money from the spouse are never read) unioned with
 // dividend-table rows, one shape: date, source, category, label, account,
 // currency, native, amount (display currency, own-date rate), dated (0/1),
 // reason, reason_kind, ticker, gross, withheld.
@@ -3631,7 +3631,7 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
          ${datedAmountSql(display, 'amount')} as amount, usd_krw_rate_dated as dated, ${reason} as reason,
          case when rule is not null then 'rule' when category in ('dividend', 'interest') then 'default' else 'none' end as reason_kind,
          null as ticker, null as gross, null as withheld, ${bankCountrySql()} as country
-       from bank_inflows where category != 'transfer'`
+       from bank_inflows where category not in ('transfer', 'household')`
     : `select null as date, null as source, null as category, null as label, null as account, null as currency, 0 as native, 0 as amount, 1 as dated,
          null as reason, null as reason_kind, null as ticker, null as gross, null as withheld, null as country where 0`
   // A dividend row's market is the side its record came from; a crypto row's is `CRYPTO`, so its venue
