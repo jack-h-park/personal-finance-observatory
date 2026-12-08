@@ -245,8 +245,8 @@ export function TaxPlanTimeline({
                           aria-label={copy.plannedSalesAria(fmtMonth(month.yearMonth, language, { year: true }), money(month.proceedsKrw, 'KRW'))}
                           className={`group relative flex h-[8.5rem] w-[5.1rem] shrink-0 flex-col items-center rounded-md border px-1.5 py-2 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info ${
                             selected
-                              ? 'border-info bg-info/5 shadow-card'
-                              : 'border-transparent hover:border-line hover:bg-surface'
+                              ? 'border-line-selected bg-selected'
+                              : 'border-transparent hover:border-line-control hover:bg-hover'
                           }`}
                         >
                           <span className="text-label font-medium text-ink">

@@ -1,5 +1,9 @@
 // Canonical source: workspace-governance/docs/ux/kit/react/console.tsx
+// Styled by docs/ux/kit/jhp-ui.css (D22): no Tailwind classes, so any React
+// app that loads the kit stylesheets renders these the same way.
 import type { ReactNode } from 'react'
+
+const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
 export function PageHeader({
   title,
@@ -15,19 +19,13 @@ export function PageHeader({
   className?: string
 }) {
   return (
-    <header className={`mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3 ${className ?? ''}`}>
-      <div className="min-w-0">
+    <header className={cx('jhp-page-header', className)}>
+      <div className="jhp-page-header__main">
         {trail}
-        <h1 className="text-role-page-narrow m-0 break-words font-semibold tracking-tight text-ink sm:text-role-page">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="mb-0 mt-1 max-w-[var(--measure)] text-role-ui text-ink-2">
-            {subtitle}
-          </p>
-        )}
+        <h1 className="jhp-page-header__title">{title}</h1>
+        {subtitle && <p className="jhp-page-header__subtitle">{subtitle}</p>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1">{actions}</div>}
+      {actions && <div className="jhp-page-header__actions">{actions}</div>}
     </header>
   )
 }
@@ -43,33 +41,24 @@ export function EmptyState({
   ok?: boolean
 }) {
   return (
-    <div role="status" className="py-6 text-center text-role-ui text-ink-2">
+    <div role="status" className="jhp-empty" data-ok={ok ? '' : undefined}>
       <div>
         {children}
         {ok && (
           <>
             {' '}
-            <svg aria-hidden="true" data-icon="check" viewBox="0 0 16 16" className="inline-block h-[1em] w-[1em] align-[-0.125em] text-success" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+            <svg aria-hidden="true" data-icon="check" viewBox="0 0 16 16" className="jhp-empty__icon" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
               <path d="M3 8.5 6.5 12 13 4.5" />
             </svg>
           </>
         )}
       </div>
-      {hint && (
-        <div className="mt-1 text-role-meta text-ink-3">
-          {hint}
-        </div>
-      )}
+      {hint && <div className="jhp-empty__hint">{hint}</div>}
     </div>
   )
 }
 
-export const filterControlClassName = 'min-h-8'
-
-const filterLayouts = {
-  stack: 'flex flex-col gap-2.5',
-  inline: 'flex flex-wrap items-center gap-x-4 gap-y-2',
-}
+export const filterControlClassName = 'jhp-filter-control'
 
 export function FilterBar({
   children,
@@ -79,11 +68,16 @@ export function FilterBar({
 }: {
   children: ReactNode
   label?: string
-  layout?: keyof typeof filterLayouts
+  layout?: 'stack' | 'inline'
   className?: string
 }) {
   return (
-    <div role={label ? 'group' : undefined} aria-label={label} className={`${filterLayouts[layout]} ${className ?? ''}`}>
+    <div
+      role={label ? 'group' : undefined}
+      aria-label={label}
+      className={cx('jhp-filter-bar', className)}
+      data-layout={layout}
+    >
       {children}
     </div>
   )

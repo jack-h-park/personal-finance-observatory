@@ -9,10 +9,10 @@ import { getUiCopy } from '@/lib/ui-copy'
 
 /** The round "i". */
 const ICON_BUTTON_CLASS =
-  "relative ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-label font-semibold leading-none text-ink-2 transition-colors after:absolute after:-inset-[10px] after:content-[''] hover:border-info hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2"
+  "relative ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-control text-label font-semibold leading-none text-ink-2 transition-colors after:absolute after:-inset-[10px] after:content-[''] hover:border-info hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2"
 /** A chip that carries its own summary text. */
 const TRIGGER_BUTTON_CLASS =
-  'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-subtle bg-surface px-2.5 py-1 text-left text-caption text-ink-2 transition-colors hover:border-info hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2'
+  'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-control bg-surface px-2.5 py-1 text-left text-caption text-ink-2 transition-colors hover:border-info hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2'
 
 export function HelpPopover({
   children,
@@ -95,7 +95,7 @@ export function HelpPopover({
           // document's scroll width entirely, so the page stops overflowing.
           // `whitespace-normal`: a help "i" inside a nowrap table header would
           // otherwise inherit nowrap and run its text out of the panel as one line.
-          'z-50 whitespace-normal rounded-md border border-line bg-card p-3 text-left text-caption font-normal normal-case leading-relaxed tracking-normal text-ink-2 shadow-elevated transition-opacity duration-100',
+          'z-50 whitespace-normal rounded-md border border-line bg-raised p-3 text-left text-caption font-normal normal-case leading-relaxed tracking-normal text-ink-2 shadow-popover transition-opacity duration-100',
           'max-md:fixed max-md:inset-x-4 max-md:bottom-4 max-md:w-auto',
           'md:absolute md:top-full md:mt-1.5 md:w-72',
           open ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0 group-hover:opacity-100',

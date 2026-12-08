@@ -53,11 +53,13 @@ function values(css: string, name: string): string[] {
 }
 
 const kit = readFileSync('styles/jhp-app-theme.css', 'utf8')
-const app = readFileSync('styles/globals.css', 'utf8')
 
+// Since theme kit v3 (guidelines D25) the kit owns --border-control; the app no
+// longer carries its own copy. This keeps the 3:1 promise checked against the
+// surfaces this app draws chips on.
 test('--border-control passes 3:1 against the card, surface and page in both themes', () => {
-  // Order in both files: light, dark (system), dark (forced).
-  const control = values(app, '--border-control')
+  // Order in the kit: light, dark (system), dark (forced).
+  const control = values(kit, '--border-control')
   assert.equal(control.length, 3)
   assert.equal(control[1], control[2], 'the two dark blocks must agree')
   const themes = [
@@ -65,10 +67,17 @@ test('--border-control passes 3:1 against the card, surface and page in both the
     { name: 'dark', control: control[1], index: 1 },
   ]
   for (const theme of themes) {
-    for (const surface of ['--bg-card', '--bg-surface', '--bg-page']) {
+    for (const surface of ['--bg-card', '--bg-surface', '--bg-page', '--bg-control']) {
       const bg = values(kit, surface)[theme.index]
       const ratio = contrast(theme.control, bg)
       assert.ok(ratio >= 3, `${theme.name} ${surface} ${bg}: ${ratio.toFixed(2)}:1`)
     }
+  }
+})
+
+test('the app does not redefine a D25 boundary or surface token', () => {
+  const app = readFileSync('styles/globals.css', 'utf8') + readFileSync('styles/jp-theme.css', 'utf8')
+  for (const name of ['--border-control', '--border-strong', '--border-selected', '--border-default', '--border-subtle', '--bg-raised', '--bg-control', '--bg-selected', '--bg-hover']) {
+    assert.doesNotMatch(app, new RegExp(`${name}\\s*:`), `${name} is the kit's`)
   }
 })

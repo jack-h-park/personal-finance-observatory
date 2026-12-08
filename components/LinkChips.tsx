@@ -6,12 +6,14 @@ export type ChipVariant = 'info' | 'ink'
 /**
  * Static class tables, so Tailwind sees every literal. An unselected chip with a
  * border takes `line-control` (3:1 against the card) and `text-ink-2`, so it never
- * matches a group label, which is ink-3 at micro size (see ChipGroup).
+ * matches a group label, which is ink-3 at micro size (see ChipGroup). The chosen
+ * chip takes the kit's selection pair, `bg-selected` with a `line-selected` edge
+ * (guidelines D25), so it differs from its neighbours in fill, edge and text.
  */
 const CHIP_CLASSES: Record<ChipVariant, { base: string; active: string; inactive: string }> = {
   info: {
     base: 'rounded-sm border px-2 py-1 text-label font-medium',
-    active: 'border-info bg-info/10 text-info',
+    active: 'border-line-selected bg-selected text-info',
     inactive: 'border-line-control text-ink-2 hover:border-info hover:text-info',
   },
   // There was a 'subtle' variant: borderless, ink-3 text, regular weight. That is
@@ -20,8 +22,8 @@ const CHIP_CLASSES: Record<ChipVariant, { base: string; active: string; inactive
   // FilterBar's chips.
   ink: {
     base: 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40',
-    active: 'border-ink bg-ink text-card',
-    inactive: 'border-line-control bg-card text-ink-2 hover:border-ink-3 hover:bg-surface hover:text-ink',
+    active: 'border-line-selected bg-selected text-ink',
+    inactive: 'border-line-control bg-card text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink',
   },
 }
 
@@ -169,7 +171,7 @@ export function LinkSegmentedControl<K extends string>({
     <div
       role={label ? 'group' : undefined}
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap rounded-md border border-line-control bg-surface p-0.5 sm:flex-nowrap"
+      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line-control bg-surface p-0.5 sm:flex-nowrap"
     >
       {items.map((item) => {
         const active = item.key === current
@@ -180,8 +182,8 @@ export function LinkSegmentedControl<K extends string>({
             scroll={false}
             title={item.title}
             aria-current={active ? 'true' : undefined}
-            className={`inline-flex min-h-8 shrink-0 items-center rounded-[4px] px-2 text-caption font-medium sm:px-2.5 leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40 ${
-              active ? 'bg-card text-ink shadow-card' : 'text-ink-2 hover:bg-card hover:text-ink'
+            className={`inline-flex min-h-8 shrink-0 items-center rounded-[4px] border px-2 text-caption font-medium sm:px-2.5 leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40 ${
+              active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
             }`}
           >
             {item.label}

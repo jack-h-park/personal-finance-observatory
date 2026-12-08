@@ -27,14 +27,14 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
             <input type="hidden" name="key" value={key} />
             <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {copy.row} {hold.row}</div>
             <label htmlFor={key + '-outcome'}>{copy.outcome}</label>
-            <select className="w-full rounded-md border border-line bg-surface p-2" id={key + '-outcome'} name="outcome"
+            <select className="w-full rounded-md border border-line-control bg-control p-2" id={key + '-outcome'} name="outcome"
               defaultValue={saved?.outcome ?? 'needs_evidence'}>
               {reviewOutcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
             </select>
             <label htmlFor={key}>{copy.note}</label>
-            <textarea className="w-full rounded-md border border-line bg-surface p-2" id={key} name="note"
+            <textarea className="w-full rounded-md border border-line-control bg-control p-2" id={key} name="note"
               defaultValue={saved?.note} maxLength={500} required rows={2} />
-            <button className="min-h-11 justify-self-start rounded-md border border-line px-3" type="submit">{copy.save}</button>
+            <button className="min-h-11 justify-self-start rounded-md border border-line-control px-3 hover:border-line-strong" type="submit">{copy.save}</button>
           </form>
         )
       })}
