@@ -1,4 +1,5 @@
 import type { PositionSnapshotRow, RealizedGainRow } from '@/lib/adapters/portfolio-db'
+import { attribute } from '@/lib/market-attribution'
 import type { TotalAssetsPoint } from '@/lib/net-worth'
 import { costBasisGap, rangeBreakdown, topDrivers, type SecurityDriver, type Unpriced } from '@/lib/range-breakdown'
 import {
@@ -21,25 +22,12 @@ export type RangeBreakdownView = {
   stocks: ReturnType<typeof topDrivers> | null
   crypto: ReturnType<typeof topDrivers> | null
   unpriced: Unpriced[]
-  /** Per `market:ticker` row key, the market its position page is under (see positionLinkMarket). */
-  linkMarkets: Record<string, string>
-}
-
-/**
- * The market whose position page a breakdown row links to. Rows are keyed by
- * the LOT market, while the position page matches holdings by the holding's
- * market: a Toss US security keyed KR:<ticker> is held as US:<ticker>. When the
- * row's own market holds nothing now but exactly one other market holds the
- * ticker, the link goes there; otherwise it stays on the row's market.
- */
-export function positionLinkMarket(market: string, ticker: string, held: { market: string; ticker: string }[]): string {
-  const markets = new Set(held.filter((row) => row.ticker === ticker).map((row) => row.market))
-  if (markets.has(market)) return market
-  return markets.size === 1 ? [...markets][0] : market
 }
 
 /** Largest gain or loss first: ranking by value change would rank by money put in. */
 const byEffect = (drivers: SecurityDriver[]) => [...drivers].sort((x, y) => Math.abs(y.marketEffect) - Math.abs(x.marketEffect))
+
+const inStockMarkets = <T extends { market: string }>(items: readonly T[]) => items.filter((item) => STOCK_MARKETS.includes(item.market))
 
 /**
  * Everything the /net-worth breakdown panel shows for a selected period, from
@@ -59,7 +47,7 @@ export function rangeBreakdownView(input: {
   snapshots: PositionSnapshotRow[] | null
   /** Realized gains sold after `from` and on or before `to`. */
   realized: RealizedGainRow[]
-  /** Current holdings' market and ticker, to point each row's link at a position page that exists. */
+  /** Current holdings' market and ticker: decides which market a security's rows belong to. */
   held?: { market: string; ticker: string }[]
   topN?: number
 }): RangeBreakdownView {
@@ -75,20 +63,19 @@ export function rangeBreakdownView(input: {
     return !point || (!point.stocks && !point.crypto)
   }
   if (!covered(from) || !covered(to)) {
-    return { change, investment: kpiInvestment, gap: null, byClass, stocks: null, crypto: null, unpriced: [], linkMarkets: {} }
+    return { change, investment: kpiInvestment, gap: null, byClass, stocks: null, crypto: null, unpriced: [] }
   }
 
   const rows = snapshots ?? []
-  const stocks = rangeBreakdown({ from, to, rows, realized, markets: STOCK_MARKETS })
+  // A security with lots under both stock markets is one row (see rowMarket).
+  // Crypto stays out, so a coin never joins a stock that shares its ticker.
+  const stocks = attribute({ from, to, rows: inStockMarkets(rows), realized: inStockMarkets(realized), held: inStockMarkets(held) }).breakdown
   const crypto = rangeBreakdown({ from, to, rows, realized, markets: CRYPTO_MARKETS })
   const marketEffect = stocks.marketEffectTotal + crypto.marketEffectTotal
   const realizedTotal = [...stocks.securities, ...crypto.securities].reduce((sum, d) => sum + d.realized, 0)
   // Only a period ending today can differ by cost basis: today's KPI uses the
   // broker's average cost, past snapshots and this breakdown use lot cost.
   const endsToday = totalPoints[totalPoints.length - 1]?.date === to
-  const linkMarkets = Object.fromEntries(
-    [...stocks.securities, ...crypto.securities].map((d) => [`${d.market}:${d.ticker}`, positionLinkMarket(d.market, d.ticker, held)]),
-  )
   return {
     change,
     investment: { unrealized: marketEffect - realizedTotal, realized: realizedTotal, total: marketEffect },
@@ -97,6 +84,5 @@ export function rangeBreakdownView(input: {
     stocks: topDrivers(byEffect(stocks.securities), topN),
     crypto: topDrivers(byEffect(crypto.securities), topN),
     unpriced: [...stocks.unpriced, ...crypto.unpriced],
-    linkMarkets,
   }
 }

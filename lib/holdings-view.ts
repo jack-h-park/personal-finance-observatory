@@ -44,9 +44,8 @@ const key = (market: string, ticker: string) => `${market}:${ticker}`
  * Snapshot rows are keyed by the lot's market, which is not always the
  * holding's: a Toss US stock is `KR:<ticker>` in the snapshots and US in
  * holdings. A snapshot key whose market holds nothing now, while exactly one
- * other market holds the ticker, is counted under that market — the rule
- * positionLinkMarket uses for the same mismatch. Without it the Toss part of
- * a US stock drops out of its line.
+ * other market holds the ticker, is counted under that market. Without it the
+ * Toss part of a US stock drops out of its line.
  *
  * A date where any contributing row is unpriced is null, not a partial sum.
  * A security with no row on a date (not held then) is 0.

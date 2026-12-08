@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { PositionSnapshotRow } from '../lib/adapters/portfolio-db'
 import type { TotalAssetsPoint } from '../lib/net-worth'
-import { positionLinkMarket, rangeBreakdownView } from '../lib/range-breakdown-view'
+import { rangeBreakdownView } from '../lib/range-breakdown-view'
 
 const point = (date: string, stocks: number | null, crypto: number | null = null): TotalAssetsPoint => ({
   date,
@@ -90,19 +90,6 @@ test('a start before any holding is covered: everything is money put in', () => 
   assert.equal(view.stocks?.shown[0].moneyIn, 500)
 })
 
-test('a row links to the market its security is held under now', () => {
-  assert.equal(positionLinkMarket('KR', 'X', [{ market: 'US', ticker: 'X' }]), 'US')
-  assert.equal(positionLinkMarket('KR', 'X', [{ market: 'KR', ticker: 'X' }, { market: 'US', ticker: 'X' }]), 'KR')
-  assert.equal(positionLinkMarket('KR', 'X', [{ market: 'US', ticker: 'X' }, { market: 'CRYPTO', ticker: 'X' }]), 'KR')
-  assert.equal(positionLinkMarket('KR', 'X', [{ market: 'US', ticker: 'Y' }]), 'KR')
-})
-
-test('the view carries a link market per security row', () => {
-  const view = rangeBreakdownView({ from: '2026-01-31', to: '2026-03-31', totalPoints, investmentPoints, snapshots, realized, held: [{ market: 'US', ticker: 'AAA' }] })
-  assert.equal(view.linkMarkets['KR:AAA'], 'US')
-  assert.equal(view.linkMarkets['CRYPTO:BTC'], 'CRYPTO')
-})
-
 test('securities are ordered by the size of their market effect, not of their value change', () => {
   const at = (date: string, ticker: string, costKrw: number, marketValueKrw: number) => ({ date, market: 'KR' as const, ticker, name: ticker, quantity: 1, costKrw, marketValueKrw })
   const view = rangeBreakdownView({
@@ -115,4 +102,33 @@ test('securities are ordered by the size of their market effect, not of their va
     topN: 1,
   })
   assert.equal(view.stocks?.shown[0].ticker, 'LOST')
+})
+
+const twoMarkets = [
+  row('2026-01-31', 'KR', 'XYZ', 100, 90),
+  row('2026-01-31', 'US', 'XYZ', 200, 260),
+  row('2026-03-31', 'KR', 'XYZ', 100, 130),
+  row('2026-03-31', 'US', 'XYZ', 300, 380),
+]
+
+const viewOf = (rows: PositionSnapshotRow[], held: { market: string; ticker: string }[]) =>
+  rangeBreakdownView({ from: '2026-01-31', to: '2026-03-31', totalPoints, investmentPoints, snapshots: rows, realized: [], held })
+
+test('a security recorded under both stock markets is one row', () => {
+  const view = viewOf(twoMarkets, [{ market: 'US', ticker: 'XYZ' }])
+  assert.deepEqual(
+    view.stocks?.shown.map((d) => [d.market, d.ticker, d.valueChange, d.moneyIn, d.marketEffect]),
+    [['US', 'XYZ', 160, 100, 60]],
+  )
+})
+
+test('a US listing no longer held is still one row', () => {
+  assert.deepEqual(viewOf(twoMarkets, []).stocks?.shown.map((d) => `${d.market}:${d.ticker}`), ['US:XYZ'])
+})
+
+test('a coin is not folded into a held stock that shares its ticker', () => {
+  const rows = [row('2026-01-31', 'CRYPTO', 'DUP', 40, 50), row('2026-03-31', 'US', 'DUP', 20, 25)]
+  const view = viewOf(rows, [{ market: 'US', ticker: 'DUP' }])
+  assert.deepEqual(view.crypto?.shown.map((d) => [d.market, d.valueChange]), [['CRYPTO', -50]])
+  assert.deepEqual(view.stocks?.shown.map((d) => [d.market, d.valueChange]), [['US', 25]])
 })
