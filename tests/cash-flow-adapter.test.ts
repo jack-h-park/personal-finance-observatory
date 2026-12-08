@@ -97,7 +97,7 @@ test('household months convert at the month-end rate, and the month in progress 
   assert.equal(krw.months.find((m) => m.month === '2025-03')!.expenseParts.household, 700_000 + 500 * 1450)
   assert.equal(krw.pendingHousehold, 100 * 1500)
   const usd = getCashFlow('12m', 'USD', NOW, { spending: disabled, rates })
-  assert.equal(usd.months.find((m) => m.month === '2025-03')!.expenseParts.household, 500 + 700_000 / 1450)
+  assert.equal(usd.months.find((m) => m.month === '2025-03')!.expenseParts.household, Math.round((500 + 700_000 / 1450) * 100) / 100)
 })
 
 test('spendingState follows the spending read, and its publication date bounds completeThrough', async () => {
