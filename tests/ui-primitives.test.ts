@@ -253,10 +253,10 @@ const CHIP_INFO = 'rounded-sm border px-2 py-1 text-label font-medium'
 const CHIP_INK = 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40'
 
 const chipCases: [string, 'info' | 'ink' | undefined, boolean, string][] = [
-  ['info (default) active', undefined, true, `${CHIP_INFO} border-info bg-info/10 text-info`],
+  ['info (default) active', undefined, true, `${CHIP_INFO} border-line-selected bg-selected text-info`],
   ['info inactive', 'info', false, `${CHIP_INFO} border-line-control text-ink-2 hover:border-info hover:text-info`],
-  ['ink active', 'ink', true, `${CHIP_INK} border-ink bg-ink text-card`],
-  ['ink inactive', 'ink', false, `${CHIP_INK} border-line-control bg-card text-ink-2 hover:border-ink-3 hover:bg-surface hover:text-ink`],
+  ['ink active', 'ink', true, `${CHIP_INK} border-line-selected bg-selected text-ink`],
+  ['ink inactive', 'ink', false, `${CHIP_INK} border-line-control bg-card text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink`],
 ]
 for (const [name, variant, active, expected] of chipCases) {
   test(`LinkChip ${name}`, () => {
@@ -306,9 +306,9 @@ test('LinkChips ariaCurrent="page" variant="ink" marks the active chip with page
   const tags = html.match(/<a [^>]*>/g) ?? []
   assert.equal(tags.length, 2)
   assert.equal(attr(tags[0], 'aria-current'), undefined)
-  assert.equal(attr(tags[0], 'class'), `${CHIP_INK} border-line-control bg-card text-ink-2 hover:border-ink-3 hover:bg-surface hover:text-ink`)
+  assert.equal(attr(tags[0], 'class'), `${CHIP_INK} border-line-control bg-card text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink`)
   assert.equal(attr(tags[1], 'aria-current'), 'page')
-  assert.equal(attr(tags[1], 'class'), `${CHIP_INK} border-ink bg-ink text-card`)
+  assert.equal(attr(tags[1], 'class'), `${CHIP_INK} border-line-selected bg-selected text-ink`)
 })
 
 test('LinkChips as="nav" wraps in a labelled nav', () => {
@@ -839,7 +839,9 @@ test('PageHeader renders status, then actions, then the clock', () => {
 
 test('PageHeader slot wraps between children and never inside one', () => {
   const html = renderHeader({ status: { severity: 'ok', label: 'S' }, actions: h('span', null, 'A') })
-  assert.match(html, /class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1"/)
+  // The kit's PageHeader renders the slot as .jhp-page-header__actions, which jhp-ui.css wraps.
+  assert.match(html, /class="jhp-page-header__actions"/)
+  assert.match(readFileSync('styles/jhp-ui.css', 'utf8'), /\.jhp-page-header__actions \{[^}]*flex-wrap: wrap;/)
   // Two wrappers (actions, clock); the badge carries whitespace-nowrap itself.
   assert.equal((html.match(/class="flex items-center whitespace-nowrap"/g) ?? []).length, 2, html)
 })
@@ -1055,8 +1057,10 @@ test('the warning token clears AA inside its own pill', () => {
 
 test('EmptyState hint is full-strength tertiary', () => {
   const html = renderToStaticMarkup(h(EmptyState, { hint: 'h', children: 'x' }))
-  assert.match(html, /class="[^"]*\btext-ink-3\b[^"]*">h</)
-  assert.doesNotMatch(html, /text-ink-3\/80/)
+  assert.match(html, /class="jhp-empty__hint">h</)
+  const rule = readFileSync('styles/jhp-ui.css', 'utf8').match(/\.jhp-empty__hint \{([^}]*)\}/)?.[1] ?? ''
+  assert.match(rule, /color: var\(--text-tertiary\);/)
+  assert.doesNotMatch(rule, /opacity/)
 })
 
 test('AccountCell shows broker over the masked account on one line each', () => {

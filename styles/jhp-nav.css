@@ -1,5 +1,9 @@
-/* nav-kit-version: 4
-   Source: workspace-governance/docs/ux/kit. Load after jhp-app-theme.css.
+/* nav-kit-version: 6
+   Source: workspace-governance/docs/ux/kit. Load after jhp-app-theme.css,
+   which must be theme kit v3 or later: nav kit 6 draws its controls, popover
+   and Apps panel with the D25 surface and boundary tokens.
+   Copy it unchanged: the bar's controls reset themselves, so an app's bare
+   button, input or label rules cannot restyle them (guidelines D23).
 
    Shell (guidelines D13), set on <html>:
      data-jhp-shell="page"       default: bar and content share one container;
@@ -34,6 +38,17 @@
 }
 
 .jhp-nav *, .jhp-nav *::before, .jhp-nav *::after { box-sizing: border-box; }
+
+/* Isolation (guidelines D23): host stylesheets that style bare form elements
+   must not reach the bar. Every property of these controls returns to its
+   user-agent default here, so each kit rule below declares the box it relies on. */
+.jhp-nav :where(button, input, select, textarea, label) {
+  all: revert;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
 
 .jhp-nav__inner {
   position: relative;
@@ -105,9 +120,10 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
   flex: none;
   inline-size: 44px;
   block-size: 44px;
+  margin: 0;
   margin-inline-start: auto;
   padding: 0;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   color: inherit;
@@ -133,26 +149,10 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
   padding: var(--space-3);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  background: var(--bg-card);
+  background: var(--bg-raised);
   box-shadow: var(--shadow-popover);
 }
 .jhp-nav__popover[hidden] { display: none; }
-/* Dark mode: lift the popover and the Apps panel off the page. There --bg-card
-   equals the page surface and the default border is nearly invisible. */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .jhp-nav__popover,
-  :root:not([data-theme="light"]) .jhp-nav__panel {
-    background: color-mix(in srgb, var(--bg-card) 92%, var(--text-primary));
-    border-color: color-mix(in srgb, var(--border-default) 50%, var(--text-tertiary));
-  }
-}
-:root[data-theme="dark"] .jhp-nav__popover,
-:root[data-theme="dark"] .jhp-nav__panel,
-:root.dark .jhp-nav__popover,
-:root.dark .jhp-nav__panel {
-  background: color-mix(in srgb, var(--bg-card) 92%, var(--text-primary));
-  border-color: color-mix(in srgb, var(--border-default) 50%, var(--text-tertiary));
-}
 .jhp-nav__popover .jhp-nav__settings {
   flex-direction: column;
   align-items: stretch;
@@ -166,9 +166,10 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
 .jhp-nav__toggle {
   gap: var(--space-2);
   flex: none;
+  margin: 0;
   margin-inline-start: auto;
   padding: 0 var(--space-3);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   cursor: pointer;
@@ -201,7 +202,7 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
   overscroll-behavior: contain;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  background: var(--bg-card);
+  background: var(--bg-raised);
   box-shadow: var(--shadow-popover);
 }
 
@@ -237,7 +238,8 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
   overflow-wrap: anywhere;
 }
 
-.jhp-nav__link[href]:hover, .jhp-nav__link[aria-current="page"] { background: var(--bg-surface); }
+.jhp-nav__link[href]:hover { background: var(--bg-hover); }
+.jhp-nav__link[aria-current="page"] { background: var(--bg-selected); }
 .jhp-nav__link[aria-current="page"] { font-weight: 500; }
 .jhp-nav .jhp-locked { opacity: 1; color: var(--text-secondary); }
 
@@ -319,16 +321,9 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
 .jhp-nav__choices {
   display: inline-flex;
   padding: 2px;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-md);
-  background: var(--bg-surface);
-}
-/* Apps often style bare label and input elements; the row must not inherit them. */
-.jhp-nav__settings label,
-.jhp-nav__settings input {
-  font: inherit;
-  letter-spacing: normal;
-  text-transform: none;
+  background: var(--bg-control);
 }
 .jhp-nav__choice { position: relative; display: inline-flex; margin: 0; padding: 0; }
 .jhp-nav__choice input {
@@ -359,6 +354,25 @@ a.jhp-nav__current:hover { text-decoration: underline; text-underline-offset: 3p
   font-weight: 500;
 }
 .jhp-nav__choice input:focus-visible + span { box-shadow: var(--focus-ring); }
+
+/* Focus. The reset also discards the theme's focus rule on these controls, so
+   the bar restates it. The radio itself is transparent; its label shows the ring. */
+.jhp-nav__display:focus-visible,
+.jhp-nav__toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+.jhp-nav__choice input:focus-visible { outline: none; }
+
+/* Forced colors drop box-shadow, so the rings above need a system outline. */
+@media (forced-colors: active) {
+  .jhp-nav__display:focus-visible,
+  .jhp-nav__toggle:focus-visible,
+  .jhp-nav__choice input:focus-visible + span {
+    outline: 2px solid CanvasText;
+    outline-offset: 2px;
+  }
+}
 
 @media (max-width: 600px) {
   .jhp-nav__groups { grid-template-columns: 1fr; }

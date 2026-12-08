@@ -163,7 +163,7 @@ function DatePicker({ dates, selected, copy }: { dates: string[]; selected: stri
   // dates are newest-first, so "newer" is the lower index.
   const newer = i > 0 ? dates[i - 1] : null
   const older = i >= 0 && i < dates.length - 1 ? dates[i + 1] : null
-  const link = 'rounded-sm border border-line bg-card px-2 py-1 text-caption text-ink-2 transition-colors hover:border-ink-3 hover:text-ink'
+  const link = 'rounded-sm border border-line-control bg-card px-2 py-1 text-caption text-ink-2 transition-colors hover:border-line-strong hover:text-ink'
   const disabled = 'rounded-sm border border-line-subtle bg-surface px-2 py-1 text-caption text-ink-3/60'
 
   return (

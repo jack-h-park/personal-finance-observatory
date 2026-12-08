@@ -17,7 +17,7 @@ import { Label } from '@/components/ui'
  * stays out of the way of the mouse.
  */
 const CONTROL_BASE =
-  'rounded-md border border-line bg-card text-ink transition-colors placeholder:text-ink-3 ' +
+  'rounded-md border border-line-control bg-control text-ink transition-colors placeholder:text-ink-3 hover:border-line-strong ' +
   'focus:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/30 ' +
   'disabled:cursor-not-allowed disabled:opacity-60'
 
@@ -109,7 +109,7 @@ export function Field({
       <Label as="span" className="mb-1 block">
         {label}
       </Label>
-      <span className="flex items-center overflow-hidden rounded-md border border-line bg-card focus-within:border-info focus-within:ring-2 focus-within:ring-info/30">
+      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info focus-within:ring-2 focus-within:ring-info/30">
         <input
           name={name}
           type={type}

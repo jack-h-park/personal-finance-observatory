@@ -131,7 +131,7 @@ export default async function RealizedLotsPage({
   )
   const exportQuery = `year=${encodeURIComponent(exportYear)}${exportAudit ? '&audit=1' : ''}`
   const downloadLinkClass =
-    'inline-flex min-h-8 items-center rounded-sm border border-line bg-card px-2.5 text-label font-medium text-ink-2 hover:border-ink-3 hover:bg-surface hover:text-ink'
+    'inline-flex min-h-8 items-center rounded-sm border border-line-control bg-card px-2.5 text-label font-medium text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink'
 
   const yearOptions = [
     ...years.map((value) => ({ value, label: value })),
@@ -205,7 +205,7 @@ export default async function RealizedLotsPage({
               })}
               <label className="flex items-center gap-1.5">
                 {copy.taxExport.year}
-                <select name="exportYear" defaultValue={exportYear} className="min-h-8 rounded-sm border border-line bg-card px-2 text-label text-ink">
+                <select name="exportYear" defaultValue={exportYear} className="min-h-8 rounded-sm border border-line-control bg-control px-2 text-label text-ink hover:border-line-strong">
                   {yearOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
