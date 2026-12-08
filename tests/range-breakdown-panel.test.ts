@@ -102,9 +102,8 @@ test('renders the noData note when snapshots are missing', () => {
   assert.ok(html.includes('id="breakdown-classes"'))
 })
 
-test('a row links to the position page under its link market', () => {
-  const html = render({ linkMarkets: { 'KR:T0': 'US' } })
-  assert.ok(html.includes('href="/positions/US/T0"'))
+test('a row links to the position page under its market', () => {
+  const html = render({})
   assert.ok(html.includes('href="/positions/KR/T1"'))
 })
 

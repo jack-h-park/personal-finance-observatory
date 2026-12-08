@@ -32,7 +32,7 @@ export type ShareExclusion = { date: string; count: number; costPct: number | nu
  * The market a snapshot row belongs to. Snapshot rows are keyed by the lot's
  * market, so a Toss US stock is `KR:<ticker>` there and US in holdings. A row
  * whose market holds nothing now, while exactly one other market holds the
- * ticker, goes to that market (the positionLinkMarket rule). A security no
+ * ticker, goes to that market. A security no
  * longer held cannot use that rule; a KR row whose ticker has no digit is a US
  * listing (Korean codes always carry digits), so it goes to US.
  */

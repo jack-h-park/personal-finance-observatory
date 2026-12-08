@@ -31,7 +31,6 @@ export function RangeBreakdownPanel({
   stocks,
   crypto,
   unpriced,
-  linkMarkets = {},
   copy,
   money,
   language,
@@ -47,8 +46,6 @@ export function RangeBreakdownPanel({
   stocks: Drivers | null
   crypto: Drivers | null
   unpriced: Unpriced[]
-  /** Per `market:ticker` row key, the market of its position page; the row's own market when absent. */
-  linkMarkets?: Record<string, string>
   copy: { breakdown: BreakdownCopy; classes: Record<ClassKey, string>; field: TotalAssetsChangeLabels }
   /** Formats a KRW amount in the display currency. */
   money: (krw: number) => string
@@ -90,10 +87,10 @@ export function RangeBreakdownPanel({
       ) : null}
 
       {stocks && (stocks.shown.length || stocks.other) ? (
-        <DriverSection id="breakdown-stocks" title={text.stocks} drivers={stocks} text={text} signed={signed} linkMarkets={linkMarkets} />
+        <DriverSection id="breakdown-stocks" title={text.stocks} drivers={stocks} text={text} signed={signed} />
       ) : null}
       {crypto && (crypto.shown.length || crypto.other) ? (
-        <DriverSection id="breakdown-crypto" title={text.crypto} drivers={crypto} text={text} signed={signed} linkMarkets={linkMarkets} />
+        <DriverSection id="breakdown-crypto" title={text.crypto} drivers={crypto} text={text} signed={signed} />
       ) : null}
 
       {noData ? <Note relaxed>{text.noData}</Note> : null}
@@ -123,14 +120,12 @@ function DriverSection({
   drivers,
   text,
   signed,
-  linkMarkets,
 }: {
   id: string
   title: string
   drivers: Drivers
   text: BreakdownCopy
   signed: (krw: number) => string
-  linkMarkets: Record<string, string>
 }) {
   const rows: SecurityDriver[] = drivers.other ? [...drivers.shown, drivers.other] : drivers.shown
   const scale = maxAbs(rows.map((row) => row.marketEffect))
@@ -154,7 +149,7 @@ function DriverSection({
               kind="security"
               label={label}
               sublabel={isOther || row.name === row.ticker ? null : row.ticker}
-              href={isOther ? null : positionHref(linkMarkets[`${row.market}:${row.ticker}`] ?? row.market, row.ticker)}
+              href={isOther ? null : positionHref(row.market, row.ticker)}
               value={signed(row.marketEffect)}
               valueClass={row.marketEffect ? toneTextClass(deltaTone(row.marketEffect)) : 'text-ink-3'}
               detail={[`${text.moneyIn} ${signed(row.moneyIn)}`, `${text.valueChange} ${signed(row.valueChange)}`]}
