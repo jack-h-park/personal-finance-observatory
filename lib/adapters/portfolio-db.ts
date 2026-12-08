@@ -23,6 +23,7 @@ import { ASSET_CLASSES, depositsSeries, totalAssetsSeries, type CashBalanceRow, 
 import type { PensionContributionYear } from '@/lib/pension'
 import { summarizeAllocation, type AssetAllocation } from '@/lib/asset-allocation'
 import { getInstrumentClasses } from '@/lib/rebalance/instrument-classes'
+import { displayNames } from '@/lib/rebalance/display-names'
 import { displayAccount, maskAccountLabel } from '@/lib/account-label'
 import { groupAccountRanges, type AccountDataRange, type AssetType, type RangeKind, type RangeRow } from '@/lib/account-ranges'
 import { foreignAccountMaxima, isUsBrokerage, isUsCashInstitution, maxBalance, treasuryRateFor, type BalancePoint, type ForeignAccountInput, type ForeignAccountMaxima } from '@/lib/fbar'
@@ -3478,8 +3479,10 @@ export function getIncomeReview(display: DisplayCurrency): IncomeReview {
 export type CashInflowCategory = 'salary' | 'bonus' | 'expense' | 'dividend' | 'interest' | 'other' | 'reimbursement' | 'unclassified'
 export type CashInflowPeriod = {
   /** Dividends and interest by the country of the account. */
-  financialKR: number
-  financialUS: number
+  dividendKR: number
+  dividendUS: number
+  interestKR: number
+  interestUS: number
   period: string
   salary: number
   bonus: number
@@ -3565,6 +3568,8 @@ export type CashInflowRow = {
   ticker: string | null
   gross: number | null
   withheld: number | null
+  /** Where the receiving account is; null for an institution or venue with no mapping. */
+  country: 'KR' | 'US' | null
 }
 
 /**
@@ -3677,12 +3682,12 @@ function cashInflowPeriods(
   scope: CashInflowScope
 ): CashInflowPeriod[] {
   const sums = CASH_INFLOW_CATEGORIES.map((c) => `coalesce(sum(case when category = '${c}' then amount end), 0) as ${c}`).join(', ')
-  const financial = (['KR', 'US'] as const)
-    .map((c) => `coalesce(sum(case when category in ('dividend', 'interest') and country = '${c}' then amount end), 0) as financial${c}`)
+  const byCountry = (['dividend', 'interest'] as const)
+    .flatMap((category) => (['KR', 'US'] as const).map((c) => `coalesce(sum(case when category = '${category}' and country = '${c}' then amount end), 0) as ${category}${c}`))
     .join(', ')
   const where = cashInflowWhere(scope)
   const rows = conn
-    .prepare(`select substr(date, 1, ${len}) as period, ${sums}, ${financial} from (${cashInflowUnion(conn, display)}) where ${where.sql} group by period order by period`)
+    .prepare(`select substr(date, 1, ${len}) as period, ${sums}, ${byCountry} from (${cashInflowUnion(conn, display)}) where ${where.sql} group by period order by period`)
     .all(...where.params) as Omit<CashInflowPeriod, 'total' | 'previousTotal' | 'previousThrough'>[]
   return rows.map((r) => ({ ...r, total: categories.reduce((sum, c) => sum + r[c], 0), previousTotal: null, previousThrough: null }))
 }
@@ -3786,7 +3791,7 @@ export function getCashInflow(
       earned: summed((p) => EARNED_CATEGORIES.reduce((sum, category) => sum + p[category], 0)),
       financial: summed((p) => p.dividend + p.interest),
     }
-    const financialByCountry = { KR: summed((p) => p.financialKR), US: summed((p) => p.financialUS) }
+    const financialByCountry = { KR: summed((p) => p.dividendKR + p.interestKR), US: summed((p) => p.dividendUS + p.interestUS) }
 
     let periods: CashInflowPeriod[]
     if (granularity === 'month') {
@@ -3869,7 +3874,7 @@ export function getCashInflowRows(period: string, display: DisplayCurrency, cate
     const rows = conn
       .prepare(
         `select date, source, category, label, coalesce(account, '') as account, coalesce(currency, '') as currency, native, amount,
-           reason, reason_kind as reasonKind, ticker, gross, withheld
+           reason, reason_kind as reasonKind, ticker, gross, withheld, country
          from (${cashInflowUnion(conn, display)})
          where ${where.sql} and substr(date, 1, length(?)) = ? and category in (${placeholders})
          order by date, source, label`
@@ -3877,6 +3882,33 @@ export function getCashInflowRows(period: string, display: DisplayCurrency, cate
       .all(...where.params, period, period, ...wanted) as CashInflowRow[]
     // A description default carries no text of its own; the kind says it.
     return rows.map((r) => ({ ...r, reason: r.reasonKind === 'default' ? null : r.reason }))
+  } finally {
+    conn.close()
+  }
+}
+
+/**
+ * One name per security code, from what is or was held: the name of the largest
+ * position. Codes are looked up without a market, since a Korean brokerage books
+ * a US stock under its own side and the two code shapes do not collide.
+ */
+export function getSecurityNames(): Map<string, string> {
+  const conn = db()
+  try {
+    const tables = ['holdings_all', 'tax_lots_all', 'realized_lots_all'].filter((table) =>
+      conn.prepare("select 1 from sqlite_master where type in ('table', 'view') and name = ?").get(table))
+    const names = new Map<string, string>()
+    // Earlier tables win: what is held names a security better than a closed lot.
+    for (const table of tables) {
+      const value = table === 'holdings_all' ? 'native_market_value' : '0'
+      const rows = conn.prepare(`select ticker, name, ${value} as value from ${table}`).all() as { ticker: string; name: string; value: number | null }[]
+      const found = displayNames(rows.map((r) => ({ market: '', ticker: r.ticker, name: r.name, valueKrw: r.value })))
+      for (const [key, name] of found) {
+        const ticker = key.slice(key.indexOf(':') + 1)
+        if (!names.has(ticker)) names.set(ticker, name)
+      }
+    }
+    return names
   } finally {
     conn.close()
   }
