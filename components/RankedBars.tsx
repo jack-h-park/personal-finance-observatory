@@ -33,8 +33,9 @@ function ItemLabel({ item }: { item: RankedBarItem }) {
  * Server-rendered HTML; the figures carry the meaning and the bars are hidden
  * from screen readers.
  */
-export function RankedBarList({ items }: { items: readonly RankedBarItem[] }) {
-  const max = Math.max(0, ...items.map((item) => Math.abs(item.value)))
+export function RankedBarList({ items, max: scale }: { items: readonly RankedBarItem[]; max?: number }) {
+  // A list split in two passes the whole list's largest value, so both halves share a scale.
+  const max = scale ?? Math.max(0, ...items.map((item) => Math.abs(item.value)))
   return (
     <ol className="space-y-2">
       {items.map((item) => (
