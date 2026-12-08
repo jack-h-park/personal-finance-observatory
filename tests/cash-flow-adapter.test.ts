@@ -29,6 +29,13 @@ const row = (table: string, date: string, currency: string, amount: number, cate
 row('bank_inflows', '2025-06-03', 'KRW', 3_000_000, 'salary')
 row('bank_outflows', '2025-06-05', 'KRW', 900_000, 'rent')
 row('bank_outflows', '2025-06-06', 'KRW', 45_000, 'unclassified', 'INVENTED SHOP')
+// May 2025 (lastMonth) holds the conversion rows; each carries its own rate except the last.
+row('bank_outflows', '2025-05-10', 'USD', 100, 'rent', 'invented', 1400)
+row('bank_outflows', '2025-05-11', 'KRW', 280_000, 'rent', 'invented', 1400)
+row('bank_outflows', '2025-05-12', 'USD', 50, 'tax', 'invented', null)
+const hf = db.prepare('insert into household_flows values (?,?,?,?,?)')
+hf.run('USD', '2025-03-18', 'out', 500, 'bank')
+hf.run('USD', '2025-06-02', 'out', 100, 'bank')
 db.prepare('insert into household_flows values (?,?,?,?,?)').run('KRW', '2025-03-17', 'out', 700_000, 'bank')
 db.prepare('insert into bank_statement_coverage values (?,?,?,?,?,?)').run('Invented Bank', '000-1', 'pdf', '2025-05-01', '2025-06-10', 'x')
 db.prepare('insert into cash_balances values (?,?,?,?,?,?,?)').run('Invented Bank', '000-1', 'KRW', '2025-06-12', 1, 'pdf', 0)
@@ -38,17 +45,24 @@ db.close()
 
 process.env.STOCK_DB_PATH = dbPath
 const NOW = new Date('2025-06-15T12:00:00Z')
+const fx = (entries: Record<string, number>) =>
+  new Map(Object.entries(entries).map(([date, rate]) => [date, { date, rate, source: 'invented' }]))
+const disabled = { status: 'disabled' } as const
+const available = (publicationDate?: string) => ({
+  status: 'available', accounts: { en: new Map(), ko: new Map() }, publicationDate,
+  snapshot: { rows: [], coverage: [], holds: [], reviewIncomplete: false },
+}) as never
 
 test('reads all sources into one result', async () => {
   const { getCashFlow } = await import('../lib/adapters/cash-flow')
-  const result = getCashFlow('thisMonth', 'KRW', NOW)
+  const result = getCashFlow('thisMonth', 'KRW', NOW, { spending: disabled })
   assert.deepEqual(result.window, { start: '2025-06', end: '2025-06', months: ['2025-06'] })
   assert.equal(result.totals.income, 3_000_000)
   assert.equal(result.totals.expenseParts.rent, 900_000)
   assert.equal(result.totals.expenses, null)
   assert.equal(result.spendingState, 'notPublished')
   assert.equal(result.unclassifiedGroups.length, 1)
-  assert.deepEqual(result.unclassifiedGroups[0], { account: result.unclassifiedGroups[0].account, description: 'INVENTED SHOP', currency: 'KRW', count: 1, amount: 45_000 })
+  assert.deepEqual(result.unclassifiedGroups[0], { account: 'Invented Bank · 000-1', description: 'INVENTED SHOP', currency: 'KRW', count: 1, amount: 45_000 })
   assert.equal(result.unclassified.count, 1)
   // The derived balance row is not a statement; the other two give the account's own reach.
   assert.equal(result.completeThrough, '2025-06-01')
@@ -56,7 +70,43 @@ test('reads all sources into one result', async () => {
 
 test('household flows reach the pool', async () => {
   const { getCashFlow } = await import('../lib/adapters/cash-flow')
-  const result = getCashFlow('12m', 'KRW', NOW)
+  const result = getCashFlow('12m', 'KRW', NOW, { spending: disabled, rates: fx({}) })
   const march = result.months.find((m) => m.month === '2025-03')!
   assert.equal(march.expenseParts.household, 700_000)
+})
+
+test('a USD outflow under KRW display is amount times its own rate, and one with no rate is counted and left out', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const result = getCashFlow('lastMonth', 'KRW', NOW, { spending: disabled, rates: fx({}) })
+  assert.equal(result.totals.expenseParts.rent, 100 * 1400 + 280_000)
+  assert.equal(result.totals.expenseParts.tax, 0)
+  assert.equal(result.missingFx, 1)
+})
+
+test('a KRW outflow under USD display is amount divided by its own rate', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const result = getCashFlow('lastMonth', 'USD', NOW, { spending: disabled, rates: fx({}) })
+  assert.equal(result.totals.expenseParts.rent, 100 + 280_000 / 1400)
+  assert.equal(result.totals.expenseParts.tax, 50)
+})
+
+test('household months convert at the month-end rate, and the month in progress at today', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const rates = fx({ '2025-03-31': 1450, '2025-06-15': 1500, '2025-06-30': 9999 })
+  const krw = getCashFlow('12m', 'KRW', NOW, { spending: disabled, rates })
+  assert.equal(krw.months.find((m) => m.month === '2025-03')!.expenseParts.household, 700_000 + 500 * 1450)
+  assert.equal(krw.pendingHousehold, 100 * 1500)
+  const usd = getCashFlow('12m', 'USD', NOW, { spending: disabled, rates })
+  assert.equal(usd.months.find((m) => m.month === '2025-03')!.expenseParts.household, 500 + 700_000 / 1450)
+})
+
+test('spendingState follows the spending read, and its publication date bounds completeThrough', async () => {
+  const { getCashFlow } = await import('../lib/adapters/cash-flow')
+  const base = { rates: fx({}) }
+  assert.equal(getCashFlow('thisMonth', 'KRW', NOW, { ...base, spending: disabled }).spendingState, 'notPublished')
+  assert.equal(getCashFlow('thisMonth', 'KRW', NOW, { ...base, spending: { status: 'unavailable' } }).spendingState, 'unreadable')
+  const ok = getCashFlow('thisMonth', 'KRW', NOW, { ...base, spending: available('2025-05-20') })
+  assert.equal(ok.spendingState, 'available')
+  assert.equal(ok.completeThrough, '2025-05-20')
+  assert.notEqual(ok.totals.expenses, null)
 })

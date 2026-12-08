@@ -10,7 +10,7 @@ import {
   type BankOutflow, type CashFlowPeriod, type CashFlowResult, type IncomeMonth, type StatementReach,
 } from '@/lib/domain/cash-flow'
 import { householdPool, type HouseholdFlow } from '@/lib/domain/household-pool'
-import { spendingRateOn } from '@/lib/domain/spending-view'
+import { spendingRateOn, type SpendingFxRate } from '@/lib/domain/spending-view'
 
 export type CashFlowRead = CashFlowResult & {
   period: CashFlowPeriod
@@ -38,7 +38,10 @@ function hasTable(conn: Database.Database, name: string) {
   return Boolean(conn.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name))
 }
 
-export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, now: Date = new Date()): CashFlowRead {
+/** Test seam: the FX table and the spending snapshot default to the real reads. */
+export type CashFlowDeps = { rates?: ReadonlyMap<string, SpendingFxRate>; spending?: ReturnType<typeof loadSpendingPilot> }
+
+export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, now: Date = new Date(), deps: CashFlowDeps = {}): CashFlowRead {
   const today = portfolioToday(now)
   const window = cashFlowWindow(period, today)
 
@@ -100,13 +103,13 @@ export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, no
 
   // The FX table the spending view reads (historical_fx_rates), with its seven-day fall-back, at the
   // month's last day (today for the month in progress). A USD unit is `rate` won; a won is `1 / rate` dollars.
-  const rates = readSpendingFxRates()
+  const rates = deps.rates ?? readSpendingFxRates()
   const householdRate = (currency: 'KRW' | 'USD', month: string) => {
     const date = lastDay(month) > today ? today : lastDay(month)
     return convert(currency, display, spendingRateOn(rates, date)?.rate ?? null)
   }
 
-  const pilot = loadSpendingPilot()
+  const pilot = deps.spending ?? loadSpendingPilot()
   const spending = pilot.status === 'available'
     ? { rows: pilot.snapshot.rows, rates, asOf: pilot.publicationDate ?? null }
     : null
