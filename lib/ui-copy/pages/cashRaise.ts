@@ -127,6 +127,8 @@ export const cashRaise = defineCopy({
     leftOut: {
       title: 'Left out and caveats',
       columns: { holding: 'Holding and account', reason: 'Reason', actions: 'Change' },
+      heldQuantity: (quantity: string) => `Held back: ${quantity}`,
+      heldQuantityInfo: 'Held back counts every share the account’s selling order keeps out of reach, not only the lot named in the reason. A date shown is the earliest one.',
       reasons: {
         lot_mismatch: 'Its open lots do not add up to the quantity held',
         unpriced: 'No price, or no exchange rate for a dollar holding',
@@ -291,6 +293,8 @@ export const cashRaise = defineCopy({
     leftOut: {
       title: '제외 항목과 유의 사항',
       columns: { holding: '종목·계좌', reason: '사유', actions: '변경' },
+      heldQuantity: (quantity: string) => `보류 수량 ${quantity}`,
+      heldQuantityInfo: '보류 수량에는 사유가 된 세금 단위뿐 아니라, 계좌의 매도 순서 때문에 함께 팔 수 없는 수량이 모두 들어갑니다. 날짜는 가장 이른 날입니다.',
       reasons: {
         lot_mismatch: '세금 단위의 수량 합계가 보유 수량과 맞지 않음',
         unpriced: '가격이 없거나, 달러 종목에 쓸 환율이 없음',

@@ -134,7 +134,7 @@ export function buildCashRaisePlans(args: {
         .map((buy) => buy.date)
         .sort()
         .at(-1)
-      if (bought && !held.atGain) blocked.push({ positionId: held.id, reason: 'wash_sale', date: bought })
+      if (bought && !held.atGain) blocked.push({ positionId: held.id, reason: 'wash_sale', date: bought, quantity: held.quantity })
       else allowed.push(held)
     }
     return { allowed, blocked }
@@ -230,12 +230,12 @@ export function buildCashRaisePlans(args: {
   }
 
   const combine = (kind: PlanKind, runs: YearRun[]): CashRaisePlan => {
-    const blocked: Blocked[] = []
-    for (const b of runs.flatMap((r) => r.blocked)) {
-      const seen = blocked.find((x) => x.positionId === b.positionId && x.reason === b.reason)
-      if (!seen) blocked.push({ ...b })
-      else if (b.date < seen.date) seen.date = b.date
+    // A later year's rows replace an earlier year's for the same position: they say what is still held.
+    const latest = new Map<string, Blocked[]>()
+    for (const run of runs) {
+      for (const id of new Set(run.blocked.map((b) => b.positionId))) latest.set(id, run.blocked.filter((b) => b.positionId === id))
     }
+    const blocked = [...latest.values()].flat()
     const years = runs.map((r) => r.plan)
     const last = runs[runs.length - 1]
     return {

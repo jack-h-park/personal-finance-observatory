@@ -5,6 +5,7 @@ import test from 'node:test'
 import type { CashAccount, CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
 import { buildCashRaisePlans, carryoverByCharacter, type CashRaisePlan, type CashRaiseResult } from '../lib/cash-raise/plan'
 import { estimateSaleSet, type TaxPlanningLot } from '../lib/tax-planning'
+import { blockedToShow } from '../lib/cash-raise/view'
 import type { TaxPolicy } from '../lib/tax-policy'
 import { netUsCapitalGains } from '../lib/us-tax-engine'
 
@@ -282,7 +283,7 @@ test('a holding put first is washed by a recent buy unless it is known to be at 
   const out = build(input({ positions: [stock], heldBack: [etf], recentBuys }), { targetKrw: 3_000_000, sellFirst: new Set(['222222']) })
   const thisYear = plan(out, 'this_year')
   assert.deepEqual(thisYear.years[0].forced, [])
-  assert.deepEqual(thisYear.blocked, [{ positionId: '222222', reason: 'wash_sale', date: '2026-11-26' }])
+  assert.deepEqual(thisYear.blocked, [{ positionId: '222222', reason: 'wash_sale', date: '2026-11-26', quantity: 10 }])
   assert.equal(thisYear.years[0].proceedsKrw, 3_000_000)
   // January 15 is more than 30 days after the buy.
   assert.deepEqual(plan(out, 'next_year').years[0].forced.map((h) => h.id), ['222222'])
@@ -292,4 +293,30 @@ test('a holding put first is washed by a recent buy unless it is known to be at 
   })
   assert.deepEqual(plan(atGain, 'this_year').years[0].forced.map((h) => h.id), ['222222'])
   assert.deepEqual(plan(atGain, 'this_year').blocked, [])
+})
+
+test('a plan says how much of a partly sold holding it holds back', () => {
+  // The newer lot turns long-term on 2027-01-21: within 30 days of next year's sale date.
+  const stock = position('333333', [krwLot('333333', 6, 5000, 10_000), krwLot('333333', 4, 5000, 10_000, '2026-01-20')])
+  const data = input({ positions: [stock] })
+  assert.deepEqual(blockedToShow(plan(build(data, { targetKrw: 1_000_000 }), 'next_year'), data), [
+    { positionId: '333333', quantity: 4, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
+  ])
+})
+
+test('a split plan reports what the second year still holds back, not what the first did', () => {
+  // The middle lot is held this year and sold next year; the newest is still held then.
+  const stock = position('444444', [
+    krwLot('444444', 6, 5000, 10_000),
+    krwLot('444444', 3, 5000, 10_000, '2025-12-20'),
+    krwLot('444444', 1, 5000, 10_000, '2026-01-20'),
+  ])
+  // Sellable only this year, so the split beats both single years and is built from two years.
+  const thisYearOnly = position('555555', [krwLot('555555', 5, 5000, 10_000, '2026-01-20')])
+  const data = input({ positions: [stock, thisYearOnly] })
+  const out = build(data, { targetKrw: 1_000_000 })
+  assert.equal(out.best, 'split')
+  assert.deepEqual(blockedToShow(plan(out, 'split'), data), [
+    { positionId: '444444', quantity: 1, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
+  ])
 })
