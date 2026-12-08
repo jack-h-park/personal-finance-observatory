@@ -96,12 +96,14 @@ const nativeMinor = (currency: 'KRW' | 'USD', amount: number) => Math.round(curr
 
 /**
  * Pair ledger purchases with counted bank outflows of the same currency and amount whose dates are
- * at most OVERLAP_DAYS apart, nearest first, each side at most once. Returns the dropped ledger rows.
+ * at most OVERLAP_DAYS apart, nearest first, each side at most once. Outflows without a rate are not
+ * counted, so they drop nothing. Returns the dropped ledger rows.
  */
 function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]): Set<SpendingViewRow> {
   const byKey = new Map<string, { index: number; day: number }[]>()
   outflows.forEach((outflow, index) => {
-    if (!COUNTED.has(outflow.category)) return
+    // An outflow without a rate is left out of the sums, so its ledger twin must stay in.
+    if (!COUNTED.has(outflow.category) || outflow.converted === null) return
     const key = `${outflow.currency}|${nativeMinor(outflow.currency, outflow.amount)}`
     const list = byKey.get(key) ?? []
     list.push({ index, day: dayNumber(outflow.date) })

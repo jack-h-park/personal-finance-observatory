@@ -163,6 +163,17 @@ test('a non-counted outflow never drops a ledger purchase', () => {
   assert.equal(result.totals.expenseParts.consumption, 500)
 })
 
+test('an outflow without a rate never drops its ledger purchase, which counts at its own rate', () => {
+  const result = run({
+    outflows: [outflow('2026-03-10', 500, 'rent', 'KRW', null)],
+    spending: spending([ledger('2026-03-10', -500)]),
+  })
+  assert.equal(result.droppedOverlaps, 0)
+  assert.equal(result.totals.expenseParts.consumption, 500)
+  assert.equal(result.totals.expenseParts.rent, 0)
+  assert.equal(result.missingFx, 1)
+})
+
 test('household parts', () => {
   const household: HouseholdMonth[] = [{ month: '2026-03', currency: 'KRW', unreturned: 700, excessIncome: 50, pending: 30 }]
   const result = run({ household })
