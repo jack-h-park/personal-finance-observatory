@@ -19,9 +19,15 @@
 
 const cents = (value) => Math.round(value * 100) / 100
 
+/** Needles as the transit series and the bank classifiers both read them: trimmed, blanks dropped. */
+export const householdNeedles = (match) => (Array.isArray(match) ? match : []).map((m) => String(m).trim()).filter(Boolean)
+
+/** True when any text contains a needle (case-sensitive substring), so both users agree on what names the holder. */
+export const namesHousehold = (needles, ...texts) => needles.some((n) => texts.some((t) => String(t ?? '').includes(n)))
+
 /** @param {{ events?: any[], moves?: any[], match?: string[] }} input */
 export function householdTransitSeries({ events = [], moves = [], match = [] }) {
-  const needles = match.map((m) => String(m).trim()).filter(Boolean)
+  const needles = householdNeedles(match)
   if (!needles.length && !moves.length) return []
   const deltas = []
   for (const move of moves) {
@@ -31,7 +37,7 @@ export function householdTransitSeries({ events = [], moves = [], match = [] }) 
   for (const event of events) {
     const note = String(event.note ?? '')
     const amount = Number(event.usd_amount)
-    if (!event.date || !Number.isFinite(amount) || amount <= 0 || !needles.some((n) => note.includes(n))) continue
+    if (!event.date || !Number.isFinite(amount) || amount <= 0 || !namesHousehold(needles, note)) continue
     if (event.direction !== 'IN' && event.direction !== 'OUT') continue
     // Money Hana sent to the holder is money sent in; money the holder sent to Hana is money back.
     deltas.push({ date: event.date, time: String(event.time ?? ''), order: 1, delta: event.direction === 'OUT' ? amount : -amount })

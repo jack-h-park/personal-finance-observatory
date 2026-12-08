@@ -29,12 +29,12 @@ const MAPPINGS = {
   ],
 }
 
-function ingestBank(bank: unknown, mappings: unknown) {
+function ingestBank(bank: unknown, mappings: unknown, needles: string[] = ['홍길순']) {
   const dir = mkdtempSync(path.join(tmpdir(), 'bank-outflows-'))
   writeSheetPayloads(dir)
   writeFileSync(path.join(dir, 'bank-balances.json'), JSON.stringify(bank))
   writeFileSync(path.join(dir, 'manual-mappings.json'), JSON.stringify(mappings))
-  writeFileSync(path.join(dir, 'accounts.local.json'), JSON.stringify({ householdTransit: { counterpartyMatch: ['홍길순'], moves: [] } }))
+  writeFileSync(path.join(dir, 'accounts.local.json'), JSON.stringify({ householdTransit: { counterpartyMatch: needles, moves: [] } }))
   return new Database(runIngest(dir, {
     allowFailure: true,
     env: {
@@ -63,6 +63,15 @@ test('household wins over a rule', () => {
   const row = db.prepare('select category, rule from bank_outflows').get() as any
   assert.equal(row.category, 'household')
   assert.equal(row.rule, null)
+})
+
+test('a needle differing only in letter case does not file a row as household', () => {
+  const db = ingestBank(
+    { ...BANK, outflows: [flow('mg', 'Checking', 'KRW', '2025-03-03', 300000, 'send to Hong Gilsoon')] },
+    MAPPINGS,
+    ['HONG GILSOON'],
+  )
+  assert.equal((db.prepare('select category from bank_outflows').get() as any).category, 'unclassified')
 })
 
 test('a spouse credit is household on bank_inflows', () => {

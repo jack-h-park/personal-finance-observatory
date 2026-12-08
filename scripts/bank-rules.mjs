@@ -1,5 +1,6 @@
 // Rule validation and matching shared by the bank inflow and outflow classifiers.
 // The rule shape (text keys, bounds) lives in bank-inflow-rules.mjs; the two lists share it.
+import { householdNeedles, namesHousehold } from './household-transit.mjs'
 import { BANK_INFLOW_BOUND_KEYS, BANK_INFLOW_MATCH_KEYS } from './bank-inflow-rules.mjs'
 
 const text = (value) => (value == null ? '' : String(value).trim())
@@ -66,10 +67,11 @@ export function bankRuleMatches(row, match = {}) {
   )
 }
 
-/** True when the description or counterparty contains any non-blank needle (a household member's name). */
+/**
+ * True when the description or counterparty contains a household needle. The needles are read
+ * and matched exactly as householdTransitSeries does (household-transit.mjs), so a row is
+ * household here if and only if the transit series would name the same holder.
+ */
 export function matchesHousehold(row, needles) {
-  return (Array.isArray(needles) ? needles : []).some((n) => {
-    const needle = text(n).toLowerCase()
-    return needle !== '' && (text(row.description).toLowerCase().includes(needle) || text(row.counterparty).toLowerCase().includes(needle))
-  })
+  return namesHousehold(householdNeedles(needles), row.description, row.counterparty)
 }
