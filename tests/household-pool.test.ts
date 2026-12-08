@@ -58,7 +58,21 @@ test('on the same day a send is queued before the receipt', () => {
   assert.deepEqual(householdPool([inn('2026-01-10', 1000), out('2026-01-10', 1000)], today), [])
 })
 
-test('a receipt only partly covering a send leaves the rest open and the surplus is income', () => {
+test('a receipt larger than the send repays it and the surplus is income', () => {
   const result = householdPool([out('2026-01-10', 300), inn('2026-01-12', 500)], today)
   assert.deepEqual(result, [{ month: '2026-01', currency: 'KRW', unreturned: 0, pending: 0, excessIncome: 200 }])
+})
+
+test('fractional receipts that sum to the send leave nothing behind', () => {
+  assert.deepEqual(householdPool([out('2026-01-10', 0.3, 'USD'), inn('2026-01-11', 0.1, 'USD'), inn('2026-01-12', 0.2, 'USD')], today), [])
+})
+
+test('one fractional receipt that covers two sends leaves nothing behind', () => {
+  assert.deepEqual(householdPool([out('2026-01-10', 0.1, 'USD'), out('2026-01-11', 0.2, 'USD'), inn('2026-01-12', 0.3, 'USD')], today), [])
+})
+
+test('a partly repaid fractional send is left open to the cent', () => {
+  assert.deepEqual(householdPool([out('2026-01-10', 10.05, 'USD'), inn('2026-01-12', 3.02, 'USD')], today), [
+    { month: '2026-01', currency: 'USD', unreturned: 7.03, pending: 0, excessIncome: 0 },
+  ])
 })

@@ -19,6 +19,9 @@ export type HouseholdMonth = {
   excessIncome: number
 }
 
+/** Pool arithmetic runs in integer hundredths so every comparison is exact. */
+const toMinor = (amount: number) => Math.round(amount * 100)
+
 function dayNumber(date: string) {
   const [year, month, day] = date.split('-').map(Number)
   return Math.round(Date.UTC(year, month - 1, day) / 86_400_000)
@@ -45,10 +48,10 @@ export function householdPool(flows: HouseholdFlow[], today: string, holdDays = 
     const open: { date: string; left: number }[] = []
     for (const event of events) {
       if (event.direction === 'out') {
-        open.push({ date: event.date, left: event.amount })
+        open.push({ date: event.date, left: toMinor(event.amount) })
         continue
       }
-      let remaining = event.amount
+      let remaining = toMinor(event.amount)
       while (remaining > 0 && open.length > 0) {
         const head = open[0]
         const used = Math.min(head.left, remaining)
@@ -67,5 +70,6 @@ export function householdPool(flows: HouseholdFlow[], today: string, holdDays = 
 
   return [...months.values()]
     .filter((m) => m.unreturned !== 0 || m.pending !== 0 || m.excessIncome !== 0)
+    .map((m) => ({ ...m, unreturned: m.unreturned / 100, pending: m.pending / 100, excessIncome: m.excessIncome / 100 }))
     .sort((a, b) => a.month.localeCompare(b.month) || a.currency.localeCompare(b.currency))
 }
