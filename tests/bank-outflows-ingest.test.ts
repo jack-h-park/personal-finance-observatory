@@ -144,3 +144,43 @@ test('a hana event coming in from the spouse is an in flow', () => {
   const db = ingestBank({ ...BANK, outflows: [] }, MAPPINGS, ['홍길순'], { fxEvents: [hanaEvent('2025-03-09', 'IN', 120, 'from 홍길순')] })
   assert.deepEqual(db.prepare('select direction, source, amount from household_flows').all(), [{ direction: 'in', source: 'hana', amount: 120 }])
 })
+
+test('a declared move that a USD household bank outflow already shows enters the pool once', () => {
+  const db = ingestBank(
+    {
+      ...BANK,
+      outflows: [
+        flow('hana', 'USD', 'USD', '2025-03-05', 300, 'send', '홍길순'),
+        flow('hana', 'USD', 'USD', '2025-03-20', 300, 'send', '홍길순'),
+      ],
+    },
+    MAPPINGS,
+    ['홍길순'],
+    // The first move sits a day after the first outflow; the second has no outflow left within three days.
+    { moves: [{ date: '2025-03-06', usdAmount: 300 }, { date: '2025-03-07', usdAmount: 300 }] },
+  )
+  const rows = db.prepare('select date, amount, source from household_flows order by date, source').all()
+  assert.deepEqual(rows, [
+    { date: '2025-03-05', amount: 300, source: 'bank' },
+    { date: '2025-03-07', amount: 300, source: 'declared' },
+    { date: '2025-03-20', amount: 300, source: 'bank' },
+  ])
+})
+
+test('a declared move with no matching USD household outflow is kept', () => {
+  const db = ingestBank(
+    {
+      ...BANK,
+      outflows: [
+        flow('hana', 'USD', 'USD', '2025-03-01', 300, 'send', '홍길순'),   // four days away
+        flow('hana', 'USD', 'USD', '2025-03-05', 301, 'send', '홍길순'),   // another amount
+        flow('mg', 'Checking', 'KRW', '2025-03-05', 300, 'send', '홍길순'), // another currency
+      ],
+    },
+    MAPPINGS,
+    ['홍길순'],
+    { moves: [{ date: '2025-03-05', usdAmount: 300 }] },
+  )
+  const declared = db.prepare("select date, amount from household_flows where source = 'declared'").all()
+  assert.deepEqual(declared, [{ date: '2025-03-05', amount: 300 }])
+})

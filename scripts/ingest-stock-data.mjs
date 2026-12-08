@@ -5541,9 +5541,27 @@ for (const [rows, direction] of [[bankOutflowRows, 'out'], [bankInflowRows, 'in'
     if (!namesHousehold(needles, String(e.note ?? ''))) continue
     householdFlowRows.push({ currency: 'USD', date: e.date, direction: e.direction === 'OUT' ? 'out' : 'in', amount, source: 'hana' })
   }
+  // A declared move the bank ledger already shows as a USD household outflow (same amount, within
+  // DECLARED_MOVE_MATCH_DAYS) is the same send: keep the bank row and skip the move. Each outflow
+  // absorbs at most one move, the nearest first.
+  const DECLARED_MOVE_MATCH_DAYS = 3
+  const dayOf = (date) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+  const usdSends = bankOutflowRows
+    .filter((r) => r.category === 'household' && r.currency === 'USD')
+    .map((r) => ({ day: dayOf(r.date), cents: Math.round(Number(r.amount) * 100), used: false }))
   for (const m of accountMap.householdTransit?.moves ?? []) {
     const amount = Number(m.usdAmount)
-    if (m.date && Number.isFinite(amount) && amount > 0) householdFlowRows.push({ currency: 'USD', date: m.date, direction: 'out', amount, source: 'declared' })
+    if (!m.date || !Number.isFinite(amount) || amount <= 0) continue
+    const day = dayOf(m.date)
+    const cents = Math.round(amount * 100)
+    let match = null
+    for (const send of usdSends) {
+      const distance = Math.abs(send.day - day)
+      if (send.used || send.cents !== cents || !(distance <= DECLARED_MOVE_MATCH_DAYS)) continue
+      if (!match || distance < Math.abs(match.day - day)) match = send
+    }
+    if (match) { match.used = true; continue }
+    householdFlowRows.push({ currency: 'USD', date: m.date, direction: 'out', amount, source: 'declared' })
   }
 }
 insertMany(db, 'household_flows', householdFlowRows, ['currency', 'date', 'direction', 'amount', 'source'])
