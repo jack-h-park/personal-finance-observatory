@@ -20,7 +20,8 @@ export type CashFlowRead = CashFlowResult & {
   unclassifiedGroups: { account: string; description: string; currency: string; count: number; amount: number }[]
 }
 
-const UNCLASSIFIED_GROUP_LIMIT = 20
+/** How many unclassified groups the page lists, largest first. */
+export const UNCLASSIFIED_GROUP_LIMIT = 20
 
 /** Display units per one native unit; null without a rate. */
 function convert(currency: string, display: DisplayCurrency, rate: number | null) {

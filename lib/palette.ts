@@ -105,6 +105,12 @@ export const CASH_INFLOW_CATEGORY_COLOR: Record<
   unclassified: TONE_VAR.warning,
 }
 
+/** /cash-flow's monthly bars: money in and money out. */
+export const CASH_FLOW_COLOR: Record<'income' | 'expenses', string> = {
+  income: 'var(--brand-blue)',
+  expenses: 'var(--brand-pink)',
+}
+
 /**
  * The categorical series colours (styles/globals.css --series-1..8), in the
  * order they are assigned. Eight, never cycled: anything past them folds into

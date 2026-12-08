@@ -19,6 +19,7 @@ import { holdings } from '@/lib/ui-copy/pages/holdings'
 import { income } from '@/lib/ui-copy/pages/income'
 import { cashInflow } from '@/lib/ui-copy/pages/cashInflow'
 import { spending } from '@/lib/ui-copy/pages/spending'
+import { cashFlow } from '@/lib/ui-copy/pages/cashFlow'
 import { fx } from '@/lib/ui-copy/pages/fx'
 import { reconciliation } from '@/lib/ui-copy/pages/reconciliation'
 import { overview } from '@/lib/ui-copy/pages/overview'
@@ -62,6 +63,7 @@ export const PAGE_COPY = {
   income,
   cashInflow,
   spending,
+  cashFlow,
   fx,
   reconciliation,
   overview,

@@ -24,6 +24,7 @@ const ROUTES = [
   '/cash-inflow', '/rebalance/settings', '/taxes', '/taxes/history', '/taxes/records/us-2025',
   // A 404 where no spending ledger or snapshot is configured; audited as that page then.
   '/spending',
+  '/cash-flow',
 ]
 const LANGUAGES = ['en', 'ko']
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
