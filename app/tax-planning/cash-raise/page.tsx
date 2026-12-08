@@ -364,6 +364,15 @@ function PlanChoice({ copy, params, result, selected, hasRate }: {
   )
 }
 
+function SaleWhen({ copy, language, row }: { copy: Copy['sales']; language: Language; row: SaleRow }) {
+  return (
+    <>
+      <span className="block">{row.waits ? copy.onOrAfter(fmtDateShort(row.earliest, language)) : copy.anyDay}</span>
+      {row.longTermOn && <span className="block text-warning">{copy.shortTerm(fmtDateShort(row.longTermOn, language))}</span>}
+    </>
+  )
+}
+
 function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
   copy: Copy
   language: Language
@@ -390,6 +399,11 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
       ),
     },
     { key: 'quantity', label: s.columns.quantity, align: 'right', nowrap: true, render: (row) => fmtNumber(row.quantity, QUANTITY_DIGITS, 0) },
+    {
+      key: 'when',
+      label: s.columns.when,
+      render: (row) => <SaleWhen copy={s} language={language} row={row} />,
+    },
     {
       key: 'proceeds',
       label: s.columns.proceeds,
@@ -449,7 +463,12 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
               <SectionHeading
                 level={3}
                 size="sub"
-                subtitle={s.yearNote(fmtDateShort(year.saleDate, language), fmtKrw(year.proceedsKrw), yearTax(year.taxKrw, year.rows))}
+                subtitle={s.yearNote(
+                  fmtDateShort(year.windowStart, language),
+                  fmtDateShort(year.saleDate, language),
+                  fmtKrw(year.proceedsKrw),
+                  yearTax(year.taxKrw, year.rows)
+                )}
               >
                 {s.yearHeading(year.year)}
               </SectionHeading>
@@ -691,6 +710,7 @@ function Notes({ copy, language, params, input, taxPolicy }: {
     n.fees,
     n.deduction,
     n.yearEnd,
+    n.waiting,
     n.washSale,
     ...(params.includeIsa ? [n.isa] : []),
   ]

@@ -28,14 +28,14 @@ form offers **Clear these choices**.
    amount, it says so and no plans or sales are shown. The line that this is an
    estimate, not tax advice, sits under it.
 2. **The plans,** one card each: everything this tax year, everything next tax
-   year (valued for a sale in January), and a split across both. A card shows the
+   year, and a split across both (see **When a sale is placed** below). A card shows the
    plan's tax and any amount short, and choosing it shows its sales. The best
    plan is the one that leaves the least unraised and then costs the least tax;
    it is marked **Lowest tax** when no plan has less tax and **Raises the most**
    otherwise. The split counts as better only when it raises more or costs less
    tax than the better single year, and on a tie the single year is marked. A
-   plan whose figures leave a tax out is labeled incomplete. When the needed-by
-   date is in the current year only the first plan is offered.
+   plan whose figures leave a tax out is labeled incomplete. When a sale next
+   year could not settle by the needed-by date only the first plan is offered.
 3. **Plan comparison** (folded): tax, realized gain or loss in won, the US capital
    loss carried forward and the amount not raised, side by side. The carried loss
    is measured at the same year-end for every plan: the end of next year, with
@@ -43,7 +43,7 @@ form offers **Clear these choices**.
    deduction is taken in all of them alike. With only the first plan offered it is
    the one at the end of this year.
 4. **Recommended sales** of the plan shown, by year and then by account, one line
-   per holding: quantity, estimated proceeds, gain or loss, and **Exclude** and
+   per holding: quantity, when it can be sold, estimated proceeds, gain or loss, and **Exclude** and
    **Sell first** links.
 5. **Cash counted** (folded): each account with its kind, a **Derived** badge when
    the balance is computed from other records rather than read from a statement,
@@ -62,6 +62,22 @@ form offers **Clear these choices**.
    must be placed before year end (Korea dates an overseas-stock sale by
    settlement), do not buy back a stock sold at a loss for 30 days, and, with ISA
    included, ISA withdrawal limits are not checked.
+
+## When a sale is placed
+
+Each year has a selling period, and its sales are valued for the last day of it:
+
+- This year: from today to the last weekday up to December 30, or earlier for the
+  needed-by date.
+- Next year: from the first weekday after January 1 to the last weekday up to
+  December 30, or earlier for the needed-by date.
+- A sale is placed at least three weekdays before the needed-by date, two to
+  settle and one spare. Market holidays are not counted.
+
+A lot that turns long-term inside the period is therefore sold as long-term, and
+a loss is allowed once the 30 days after the latest buy have passed. Each sale row
+says **Any day** or the first day it can be sold with the tax shown. Prices and
+the exchange rate are today's: what they do while a sale waits is not modeled.
 
 ## Scope
 
@@ -104,7 +120,10 @@ Also left out, with the reason shown: a holding whose open lots do not add up to
 the quantity held (including open lots with no holding row at all), a holding
 with no price (or a dollar holding with no stored exchange rate), and a loss sale
 blocked by a buy in the 30 days before it. A lot that turns long-term within 30
-days is held, unless the holding is marked **Sell first**. In an account without
+days after the last sale date is held while other holdings cover the need; when
+they do not, it is sold short-term and the row says from which date it would have
+been long-term. The first year of a split never does this, because the second
+year follows. **Sell first** lifts the hold. In an account without
 fractional shares every sale is a whole number of shares, even when the lots hold
 fractions; a remainder below one share is not sold.
 

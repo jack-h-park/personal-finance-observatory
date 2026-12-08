@@ -16,6 +16,8 @@ export type Carry = { shortUsd: number; longUsd: number }
  */
 export type YearPlan = {
   year: number
+  /** Sales are placed from `windowStart` to `saleDate`, and valued for `saleDate`. */
+  windowStart: string
   saleDate: string
   picks: SalePick[]
   forced: HeldBack[]
@@ -48,8 +50,8 @@ export type CashRaiseResult = { countedCashKrw: number; needKrw: number; plans: 
 /** Held-back reasons that are not about the kind of instrument: such a holding is never sold. */
 const NOT_FORCEABLE = new Set<HeldBack['reason']>(['managed', 'unpriced', 'lot_mismatch'])
 const WASH_WINDOW_DAYS = 30
-/** Next year's sales are assumed on this day of January, or the needed-by date if earlier. */
-const NEXT_YEAR_SALE_DAY = '01-15'
+/** Weekdays a sale is placed before the needed-by date: two to settle and one spare. Holidays are not known. */
+const SETTLE_WEEKDAYS = 3
 const SPLIT_STEP_PCT = 5
 /** Plans within one won on a measure tie on it. */
 const RANK_TOLERANCE_KRW = 1
@@ -57,6 +59,13 @@ const NO_CARRY: Carry = { shortUsd: 0, longUsd: 0 }
 
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
+const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay())
+/** `date` itself if a weekday, else the next one in the direction of `step`. */
+const weekdayFrom = (date: string, step: 1 | -1): string => (isWeekend(date) ? weekdayFrom(addDays(date, step), step) : date)
+const weekdaysBefore = (date: string, count: number): string =>
+  count === 0 ? date.slice(0, 10) : weekdaysBefore(weekdayFrom(addDays(date, -1), -1), count - 1)
+/** The last day a year's trades are counted on: Korea's market is closed on December 31. */
+const lastTradingDay = (year: number) => weekdayFrom(`${year}-12-30`, -1)
 
 /**
  * The net capital loss left after the year, by character. The ordinary-income deduction is taken
@@ -85,7 +94,7 @@ const emptyYtd = (year: number): YtdRealized => ({
   lotCount: 0,
 })
 
-type Year = { year: number; saleDate: string; policy: TaxPolicy; scenario: FilingScenario; baseUsd: number }
+type Year = { year: number; windowStart: string; saleDate: string; policy: TaxPolicy; scenario: FilingScenario; baseUsd: number }
 type YearRun = { plan: YearPlan; unmetKrw: number; blocked: Blocked[] }
 /** The holdings put first that may be sold on a day, and those a recent buy washes. */
 type Forced = { allowed: HeldBack[]; blocked: Blocked[] }
@@ -142,10 +151,10 @@ export function buildCashRaisePlans(args: {
   const valueOf = (held: HeldBack[]) => held.reduce((n, h) => n + (h.valueKrw ?? 0), 0)
 
   const firstYear = Number(input.asOf.slice(0, 4))
-  const makeYear = (year: number, saleDate: string, policy: TaxPolicy): Year => {
+  const makeYear = (year: number, windowStart: string, saleDate: string, policy: TaxPolicy): Year => {
     const scenario = scenarioFromTaxYearProfile(annualProfileForYear(policy, year))
     const baseUsd = estimateSaleSet({ candidates: [], policy, scenario, year, usdKrwRate: rate }).totalUsd
-    return { year, saleDate, policy, scenario, baseUsd }
+    return { year, windowStart, saleDate, policy, scenario, baseUsd }
   }
 
   // This year: realized gains to date, and the policy's carryovers only if they are this year's.
@@ -153,13 +162,18 @@ export function buildCashRaisePlans(args: {
   if (assumptionNumber(args.policy, 'US', 'taxInputYear', Number.NaN) !== firstYear) {
     setUs(policyOne, { shortTermCapitalLossCarryoverUsd: 0, longTermCapitalLossCarryoverUsd: 0, foreignTaxCreditCarryoverUsd: 0 })
   }
-  const yearOne = makeYear(firstYear, input.asOf, policyOne)
+  const lastSettling = weekdaysBefore(args.neededBy, SETTLE_WEEKDAYS)
+  // A needed-by date too close for settlement still sells today.
+  const yearOneEnd = [input.asOf, [lastSettling, lastTradingDay(firstYear)].sort()[0]].sort()[1]
+  const yearOne = makeYear(firstYear, input.asOf, yearOneEnd, policyOne)
 
   // Next year: nothing realized yet, and this year's unused loss carried in by character.
-  const nextSaleDate = [`${firstYear + 1}-${NEXT_YEAR_SALE_DAY}`, args.neededBy.slice(0, 10)].sort()[0]
+  const nextStart = weekdayFrom(`${firstYear + 1}-01-02`, 1)
+  const nextSaleDate = [lastSettling, lastTradingDay(firstYear + 1)].sort()[0]
   const yearTwo = (carry: Carry) =>
     makeYear(
       firstYear + 1,
+      nextStart,
       nextSaleDate,
       setUs(withDerivedYtd(args.policy, emptyYtd(firstYear + 1)), {
         shortTermCapitalLossCarryoverUsd: carry.shortUsd,
@@ -193,7 +207,7 @@ export function buildCashRaisePlans(args: {
 
   const allLots = new Map(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot.open_quantity] as [number, number])))
 
-  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced): YearRun => {
+  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, release = true): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
       year.baseUsd
@@ -202,6 +216,8 @@ export function buildCashRaisePlans(args: {
       remaining,
       needKrw: need,
       saleDate: year.saleDate,
+      windowStart: year.windowStart,
+      releaseNearLongTerm: release,
       usdKrwRate: rate,
       recentBuys: input.recentBuys,
       sellFirst,
@@ -215,6 +231,7 @@ export function buildCashRaisePlans(args: {
     return {
       plan: {
         year: year.year,
+        windowStart: year.windowStart,
         saleDate: year.saleDate,
         picks,
         forced: forcedHere.allowed,
@@ -262,7 +279,7 @@ export function buildCashRaisePlans(args: {
   const noneForced: Forced = { allowed: [], blocked: [] }
   const forcedOne = forcedOn(yearOne.saleDate)
   const thisYear = combine('this_year', [runYear(yearOne, Math.max(sellNeed(forcedOne.allowed), 0), allLots, forcedOne)])
-  if (args.neededBy.slice(0, 4) <= input.asOf.slice(0, 4)) {
+  if (lastSettling < nextStart) {
     return { countedCashKrw, needKrw, plans: [thisYear], best: 'this_year' }
   }
   // Measured at the end of next year, as the other plans are: with nothing sold then, next year's
@@ -292,7 +309,8 @@ export function buildCashRaisePlans(args: {
   const splits: CashRaisePlan[] = []
   if (splitNeed > KRW_EPS) {
     for (let pct = SPLIT_STEP_PCT; pct < 100; pct += SPLIT_STEP_PCT) {
-      const first = runYear(yearOne, (splitNeed * pct) / 100, allLots, splitOne)
+      // The second year is still to come, so the first does not sell what is about to turn long-term.
+      const first = runYear(yearOne, (splitNeed * pct) / 100, allLots, splitOne, false)
       const second = runYear(
         yearTwo(first.plan.carry),
         Math.max(splitNeed - first.plan.proceedsKrw, 0),
