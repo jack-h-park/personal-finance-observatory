@@ -326,3 +326,5 @@ Copy keys (en / ko), exact titles:
 ## Not in this plan
 
 Overview alignment (spec § Phases 3) is a follow-up: decide whether the Overview's income-and-spending card adopts this expense definition and the left-over figure. Writing the owner's real `bankOutflowRules` is the maintainer's rollout on the laptop's `data/manual-mappings.json`, after Task 2 ships and the unclassified list shows what needs rules.
+
+The spec's `card_payment` sanity check (spec § Bank outflows: warn when a `card_payment` rule matches a card whose purchases have no ledger activity in the same months) is not done in this plan. It is a follow-up: until it lands, a `card_payment` rule written for a card the ledger does not hold drops that card's spending from consumption without a warning.
