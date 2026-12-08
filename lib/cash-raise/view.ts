@@ -211,3 +211,14 @@ export function whyBest(plans: CashRaisePlan[], best: PlanKind): 'tax' | 'raises
   const tax = plans.find((plan) => plan.kind === best)!.taxKrw
   return plans.some((plan) => plan.taxKrw < tax - KRW_EPS) ? 'raises_most' : 'tax'
 }
+
+/**
+ * What a year of sales does to the tax, or `null` when there is no figure: no stored rate for the
+ * computed sales, or only holdings put first. `partial` means it leaves a put-first holding's tax out.
+ */
+export function yearTax(taxKrw: number, rows: Pick<SaleRow, 'forced'>[], hasRate: boolean): { effect: ReturnType<typeof taxEffect>; partial: boolean } | null {
+  const picks = rows.some((row) => !row.forced)
+  const forced = rows.some((row) => row.forced)
+  if ((!hasRate && picks) || (forced && !picks)) return null
+  return { effect: taxEffect(taxKrw), partial: forced }
+}

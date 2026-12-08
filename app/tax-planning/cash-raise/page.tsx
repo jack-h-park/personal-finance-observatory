@@ -25,6 +25,7 @@ import {
   salesState,
   taxEffect,
   whyBest,
+  yearTax,
   type SaleRow,
 } from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
@@ -437,12 +438,11 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
       ),
     },
   ]
-  // The year's tax is unmeasured with no stored rate, and leaves out the tax of a holding put first.
-  const yearTax = (taxKrw: number, rows: SaleRow[]) => {
-    const picks = rows.some((row) => !row.forced)
-    const forced = rows.some((row) => row.forced)
-    if ((!hasRate && picks) || (forced && !picks)) return s.taxNotComputed
-    return forced ? copy.comparison.withNotComputed(fmtKrw(taxKrw)) : fmtKrw(taxKrw)
+  const yearTaxWords = (taxKrw: number, rows: SaleRow[]) => {
+    const tax = yearTax(taxKrw, rows, hasRate)
+    if (!tax) return s.taxNotComputed
+    const words = tax.effect.kind === 'none' ? copy.tax.none : copy.tax[tax.effect.kind](fmtKrw(tax.effect.krw))
+    return tax.partial ? copy.comparison.withNotComputed(words) : words
   }
 
   return (
@@ -467,7 +467,7 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
                   fmtDateShort(year.windowStart, language),
                   fmtDateShort(year.saleDate, language),
                   fmtKrw(year.proceedsKrw),
-                  yearTax(year.taxKrw, year.rows)
+                  yearTaxWords(year.taxKrw, year.rows)
                 )}
               >
                 {s.yearHeading(year.year)}
