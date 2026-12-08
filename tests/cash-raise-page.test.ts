@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, missingWonCost, raiseParts, whyBest, saleYears, salesState, taxEffect } from '../lib/cash-raise/view'
+import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, missingWonCost, raiseParts, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -211,6 +211,16 @@ test('the best plan is called lowest in tax only when no other plan has less', (
   assert.equal(whyBest([of('this_year', 100), of('split', 90)], 'split'), 'tax')
   assert.equal(whyBest([of('this_year', 90.4), of('split', 90)], 'this_year'), 'tax')
   assert.equal(whyBest([of('this_year', 63), of('next_year', 73)], 'next_year'), 'raises_most')
+})
+
+test('a year of sales says what it does to the tax in the same words as the plan', () => {
+  const picked = { forced: false }
+  const forced = { forced: true }
+  assert.deepEqual(yearTax(-1500, [picked], true), { effect: { kind: 'less', krw: 1500 }, partial: false })
+  assert.deepEqual(yearTax(1500, [picked, forced], true), { effect: { kind: 'more', krw: 1500 }, partial: true })
+  // With no stored rate a computed sale's tax is unmeasured, and a year of forced holdings only has none.
+  assert.equal(yearTax(0, [picked], false), null)
+  assert.equal(yearTax(0, [forced], true), null)
 })
 
 test('splits the amount needed into cash used, each year of sales and what is not raised', () => {
