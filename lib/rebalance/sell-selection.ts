@@ -29,6 +29,8 @@ export const KRW_EPS = 1
 const HOLD_WINDOW_DAYS = 30
 const WASH_WINDOW_DAYS = 30
 const DAY_MS = 86_400_000
+/** Below this a positive gain is floating-point noise on a break-even lot. */
+const LOSS_EPS = 1e-6
 export const STALE_NOTE = 'stale data: check quantity in the broker app'
 
 function addDays(date: string, days: number): string {
@@ -356,7 +358,11 @@ export function selectSells(
 
   const isLoss = (c: TaxPlanCandidate) => Number(c.gainKrw ?? 0) < 0 || usGainUsd(c, ctx.usdKrwRate) < 0
 
-  /** Whether a lot cannot sell (no price, or about to turn long-term), warning once if so. */
+  // Only the US rate depends on the holding period; with no stored rate the won gain stands in.
+  const atUsGain = (c: TaxPlanCandidate) =>
+    (input.usdKrwRate > 0 ? usGainUsd(c, ctx.usdKrwRate) : Number(c.gainKrw ?? 0)) > LOSS_EPS
+
+  /** Whether a lot cannot sell (no price, or a gain about to turn long-term), warning once if so. */
   const lotBlocked = (h: Holding, lot: TaxPlanningLot): boolean => {
     if (lot.native_market_value == null) {
       warn({ code: 'unpriced', ticker: h.ticker, brokerage: h.brokerage, account: h.account, message: `${h.ticker} has no current price, so it is not sold` })
@@ -368,7 +374,7 @@ export function selectSells(
       return true
     }
     const eligible = longTermEligibleOn(lot.acquired_date)
-    if (c.holdingBucket === 'short' && eligible > input.asOf && eligible <= holdUntil) {
+    if (c.holdingBucket === 'short' && eligible > input.asOf && eligible <= holdUntil && atUsGain(c)) {
       warn({
         code: 'near_long_term',
         ticker: h.ticker,

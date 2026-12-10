@@ -168,7 +168,8 @@ that.
    - a sell is blocked, with a warning, if the same instrument was bought in the
      last 30 days in any account, including the agentic account's automatic buys
      and recent Robinhood orders;
-   - a lot that turns long-term within 30 days is held, with a note;
+   - a lot at a US gain that turns long-term within 30 days is held, with a note (a loss lot is not
+     held, since waiting gains nothing on it; with no stored FX rate the won gain decides);
    - instructions below a minimum trade amount are dropped;
    - the plan is scaled down to `maxTurnoverPctPerProposal`.
 7. **Accounts with `managedBy` set** (the agentic account, run by its own

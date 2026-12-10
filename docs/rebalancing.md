@@ -198,7 +198,7 @@ Warnings travel with the plan and appear on the Summary and Plan tabs.
 | `unclassified` | A holding has no sleeve in the classes file; it is left out of the totals. |
 | `unpriced` | A holding has no current price; it is counted at cost and never sold. |
 | `wash_sale_block` | Both sides of the 30-day window. Sell: a sale that would realize a loss is held back because the same security was bought within the window. Buy: a buy-list security is not bought because a loss was realized on it within the window. |
-| `near_long_term` | A short-term lot turns long-term within the next 30 days, so it is held back. |
+| `near_long_term` | A short-term lot at a US gain turns long-term within the next 30 days, so it is held back. A lot at a loss is not held. With no stored exchange rate, the won gain decides. |
 | `stale_account` | An account's data is older than `staleDataDays`, or its date is unknown. |
 | `turnover_capped` | Sells were scaled down to the per-proposal turnover cap. |
 | `below_min_trade` | Trades under `minTradeKrw`, or under one tradable unit, were left out. |
