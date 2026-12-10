@@ -285,3 +285,21 @@ test('released, a lot about to turn long-term is sold only when nothing else cov
   assert.equal(both.picks[0].longTermOn, undefined)
   assert.deepEqual(ids(run([soon(), other()], 1500)), [2]) // not released: held as before
 })
+
+test('a loss about to turn long-term is sold without waiting', () => {
+  const soon = () => position('SOON', [lot(1, 'SOON', 10, 150, 100, '2025-12-20')]) // long-term from 2026-12-21
+  const out = run([soon(), gain()], 1000)
+  assert.deepEqual(ids(out), [1])
+  assert.deepEqual(out.blocked, [])
+  assert.equal(out.picks[0].longTermOn, undefined)
+})
+
+test('the long-term hold goes by the gain on the US return', () => {
+  // Bought for won at a rate far from today's 1400, so the won and dollar results have opposite signs.
+  const soon = (cost: number, costUsd: number) =>
+    position('SOON', [{ ...lot(1, 'SOON', 10, cost, 100, '2025-12-20'), acquisition_cost_usd: costUsd }])
+  assert.deepEqual(ids(run([soon(50, 1)], 1000)), [1]) // won gain, dollar loss
+  const held = run([soon(150, 0.5)], 1000) // won loss, dollar gain
+  assert.deepEqual(ids(held), [])
+  assert.deepEqual(held.blocked.map((b) => b.reason), ['near_long_term'])
+})
