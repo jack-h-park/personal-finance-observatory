@@ -1,7 +1,7 @@
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { TrendBarChart } from '@/components/charts'
-import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note, TextLink, marketTone } from '@/components/ui'
 import { getIncomeReview } from '@/lib/adapters/portfolio-db'
 import { EMPTY_VALUE, fmtNumber, fmtPct } from '@/lib/format'
 import { createMoneyFormatter, formatMoneyIn } from '@/lib/currency'
@@ -10,7 +10,7 @@ import { getGlossary } from '@/lib/glossary'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata, routeName, routeSection } from '@/lib/page-names'
 import { incomeLinkedIssues } from '@/lib/header-status'
 import { CardRow, KpiBand } from '@/components/layout'
 import { PositionCell } from '@/components/PositionCell'
@@ -39,7 +39,14 @@ export default async function IncomePage() {
         eyebrow={routeSection('/income', language)}
         title={copy.title}
         emphasis={copy.emphasis}
-        subtitle={copy.subtitle(fmtNumber(income.totals.row_count), latestMonthLabel)}
+        subtitle={
+          <>
+            {copy.subtitle(fmtNumber(income.totals.row_count), latestMonthLabel)}{' '}
+            {copy.seeAlso.realized}: <TextLink href="/realized">{routeName('/realized', language)}</TextLink>
+            {' · '}
+            {copy.seeAlso.cashInflow}: <TextLink href="/cash-inflow">{routeName('/cash-inflow', language)}</TextLink>
+          </>
+        }
         status={tickerless.status}
       />
 

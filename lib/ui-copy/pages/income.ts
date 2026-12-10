@@ -2,9 +2,10 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const income = defineCopy({
   en: {
-    title: 'Income',
-    emphasis: 'Income',
-    subtitle: (rows: string, month: string) => `${rows} income rows across KR and US sources. Latest month: ${month}.`,
+    title: 'Dividends & Interest',
+    emphasis: 'Interest',
+    subtitle: (rows: string, month: string) => `Dividends, distributions, interest and other payouts from brokerage accounts, pensions excluded. ${rows} rows, latest month ${month}.`,
+    seeAlso: { realized: 'Gains from selling', cashInflow: 'Cash received, net of withholding, with salary and bank interest' },
     tickerlessRows: (count: string) => `${count} tickerless row(s)`,
     undatedRows: (count: string) => `${count} row(s) at today's rate`,
     tickerlessAndUndated: (tickerless: string, undated: string) => `${tickerless} tickerless · ${undated} at today's rate`,
@@ -66,9 +67,10 @@ export const income = defineCopy({
     },
   },
   ko: {
-    title: '수익 내역',
-    emphasis: '내역',
-    subtitle: (rows: string, month: string) => `한국/미국 원본의 수익 행 ${rows}건입니다. 최신 월: ${month}.`,
+    title: '배당·이자',
+    emphasis: '이자',
+    subtitle: (rows: string, month: string) => `연금을 제외한 증권 계좌에서 받은 배당, 분배금, 이자와 기타 지급액입니다. ${rows}건, 최신 월 ${month}.`,
+    seeAlso: { realized: '매도 차익', cashInflow: '원천징수 후 실수령액과 급여·은행 이자' },
     tickerlessRows: (count: string) => `종목 미연결 ${count}건`,
     undatedRows: (count: string) => `오늘 환율 적용 ${count}건`,
     tickerlessAndUndated: (tickerless: string, undated: string) => `종목 미연결 ${tickerless}건 · 오늘 환율 ${undated}건`,
