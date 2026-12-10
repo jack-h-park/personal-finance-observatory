@@ -52,7 +52,7 @@ export const overview = defineCopy({
     inflowLastRecord: (month: string) => `latest record ${month}`,
     noRecordsYet: 'No records yet',
     openCashInflow: 'Cash inflow',
-    openIncome: 'Income',
+    openIncome: 'Dividends & Interest',
     openRealized: 'Realized',
     flowTitle: 'Income and spending',
     flowInfo:
@@ -218,7 +218,7 @@ export const overview = defineCopy({
     inflowLastRecord: (month: string) => `마지막 기록 ${month}`,
     noRecordsYet: '아직 기록 없음',
     openCashInflow: '현금 유입',
-    openIncome: '수익 내역',
+    openIncome: '배당·이자',
     openRealized: '실현 손익 내역',
     flowTitle: '수입과 지출',
     flowInfo:
