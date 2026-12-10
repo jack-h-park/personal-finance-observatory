@@ -3887,10 +3887,24 @@ export function getCashInflowRows(period: string, display: DisplayCurrency, cate
   }
 }
 
+/** Each quoted ticker's long name, else its short one, from one market's price file. */
+function quoteNames(filePath: string): Map<string, string> {
+  const names = new Map<string, string>()
+  const prices = readJson(filePath)?.prices
+  for (const entry of Array.isArray(prices) ? prices : []) {
+    const ticker = typeof entry?.ticker === 'string' ? entry.ticker.toUpperCase() : ''
+    const name = String(entry?.longName || entry?.shortName || '').trim()
+    if (ticker && name) names.set(ticker, name)
+  }
+  return names
+}
+
 /**
- * One name per security code, from what is or was held: the name of the largest
- * position. Codes are looked up without a market, since a Korean brokerage books
- * a US stock under its own side and the two code shapes do not collide.
+ * One name per security code. A US security takes the name its price quote
+ * carries, since broker exports spell it in capitals, cut it short or repeat the
+ * code. Anything unquoted takes the name of the largest position held or once
+ * held. Codes are looked up without a market, since a Korean brokerage books a US
+ * stock under its own side and the two code shapes do not collide.
  */
 export function getSecurityNames(): Map<string, string> {
   const conn = db()
@@ -3902,12 +3916,14 @@ export function getSecurityNames(): Map<string, string> {
     for (const table of tables) {
       const value = table === 'holdings_all' ? 'native_market_value' : '0'
       const rows = conn.prepare(`select ticker, name, ${value} as value from ${table}`).all() as { ticker: string; name: string; value: number | null }[]
-      const found = displayNames(rows.map((r) => ({ market: '', ticker: r.ticker, name: r.name, valueKrw: r.value })))
+      const named = rows.filter((r) => String(r.name ?? '').trim().toUpperCase() !== String(r.ticker).toUpperCase())
+      const found = displayNames(named.map((r) => ({ market: '', ticker: r.ticker, name: r.name, valueKrw: r.value })))
       for (const [key, name] of found) {
         const ticker = key.slice(key.indexOf(':') + 1)
         if (!names.has(ticker)) names.set(ticker, name)
       }
     }
+    for (const [ticker, name] of quoteNames(config.stockUsPricesPath)) names.set(ticker, name)
     return names
   } finally {
     conn.close()
