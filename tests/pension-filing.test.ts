@@ -163,6 +163,35 @@ test('a 삼성 ledger with no period line is refused, and one that is not 연금
   assert.match(other, /unidentified[\s\S]*b\.pdf/)
 })
 
+// The same ledger downloaded in Korean: titled 계좌거래내역, with the account
+// type in the 계좌번호 value and the period on the 조회일자 line.
+const samsungLedgerKo = (accountText: string, dateLine = '조회구분 상세보기[전체] 조회일자 2026-01-01 ~ 2026-11-18') =>
+  pdfOf([
+    [
+      '계좌거래내역',
+      '[2026-11-18 13:13:25]',
+      `계좌번호 0000000000-15 ${accountText} 고 객 명 예시고객`,
+      dateLine,
+      '거래일자 거래명 거래수량 거래금액 제세금/ 현금잔액 상대계좌명',
+    ],
+  ])
+
+test('the Korean 삼성 연금저축 계좌거래내역 files by its 조회일자', () => {
+  const out = fileDownloads({ '거래내역확인서_00000.pdf': samsungLedgerKo('연금저축(비대면)(회사지원)') })
+  assert.match(out, /→ kr-statements\/samsung-pension-transactions-20260101-20261118\.pdf/)
+})
+
+test('a Korean 연금저축 계좌거래내역 with no 조회일자 is refused, and other 계좌거래내역 are not claimed by it', () => {
+  const noPeriod = fileDownloads({ 'a.pdf': samsungLedgerKo('연금저축(비대면)', '조회구분 상세보기[전체]') })
+  assert.match(noPeriod, /recognised but not filed[\s\S]*a\.pdf[\s\S]*조회일자/)
+  const other = fileDownloads({ 'b.pdf': samsungLedgerKo('종합(비대면)') })
+  assert.match(other, /unidentified[\s\S]*b\.pdf/)
+  // The 주식보상 listing shares the title and stays with its own detector.
+  const rsu = fileDownloads({ 'c.pdf': samsungLedgerKo('종합(주식보상)(비대면)') })
+  assert.match(rsu, /→ kr-statements\/samsung-rsu-transactions-/)
+  assert.doesNotMatch(rsu, /samsung-pension-transactions/)
+})
+
 // --- the hand-made pension holdings snapshot -----------------------------------
 
 const HOLDINGS = [

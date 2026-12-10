@@ -91,6 +91,12 @@ TYPE_MAP = {
     "Deposit": "DEPOSIT",
     "Interest": "INTEREST",
     "Reinvestment": "REINVEST",
+    # The same ledger downloaded in Korean. 대체입금 is the contribution (the
+    # English Deposit), 재투자 the English Reinvestment.
+    "대체입금": "DEPOSIT",
+    "매수": "BUY",
+    "매도": "SELL",
+    "재투자": "REINVEST",
 }
 
 # The ledger's cash-in and cash-out types, for its Total Deposit(A) / Total
@@ -98,7 +104,8 @@ TYPE_MAP = {
 # the Deposit rows plus the MMF Interest credited, checked against the real
 # ledger (Deposit alone falls short by exactly the interest). A Sell's proceeds
 # and a Reinvestment are movements inside the account and are not in it.
-LEDGER_INFLOW_TYPES = {"Deposit", "Interest"}
+# The Korean ledger's 입금액합계(A) is the same sum under its Korean names.
+LEDGER_INFLOW_TYPES = {"Deposit", "Interest", "대체입금", "이용료입금"}
 LEDGER_OUTFLOW_TYPES = {"Withdrawal"}
 
 # A fund name in the ledger starts with its numeric product code in brackets,
@@ -192,8 +199,9 @@ def parse(path, source_name, password, report):
     out = []
     totals = None
     account = DEFAULT_ACCOUNT
-    # The English ledger (연금저축). Its column 5 second line is the fund
-    # evaluation price, not a running share count.
+    # The 연금저축 ledger, English or Korean. Its column 5 second line is the
+    # fund evaluation price, not a running share count, and its totals count
+    # contributions and interest rather than every inbound amount.
     ledger = False
     with pdfplumber.open(path, password=password or "") as pdf:
         for page_no, page in enumerate(pdf.pages, start=1):
@@ -203,14 +211,13 @@ def parse(path, source_name, password, report):
                     first = nfc(cells[0]).strip()
                     if len(cells) >= 2 and first in ("계좌번호", "Account No."):
                         account = account_label(cells[1])
-                        ledger = ledger or first == "Account No."
+                        ledger = ledger or first == "Account No." or "연금저축" in nfc(cells[1])
                         continue
                     if len(cells) >= 7 and (first.startswith("입금액합계") or first.startswith("Total Deposit")):
                         totals = {
                             "inflow": number(cells[1]),
                             "outflow": number(cells[3]),
                             "net": number(cells[6]),
-                            "ledger": first.startswith("Total Deposit"),
                         }
                         continue
                     if len(cells) < 12:
@@ -254,6 +261,8 @@ def parse(path, source_name, password, report):
                         "counterparty": " ".join(lines(cells[COL_COUNTERPARTY])),
                         "page": page_no,
                     })
+    if totals is not None:
+        totals["ledger"] = ledger
     return out, totals, account
 
 

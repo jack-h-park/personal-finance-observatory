@@ -173,6 +173,42 @@ function samsungLedger(totalDeposit: string): Page[] {
   ]
 }
 
+// The same ledger downloaded in Korean: the header is in Korean, the types are
+// Korean (대체입금 is the contribution), and the totals row is 입금액합계(A).
+// Column 5's second line is still the fund evaluation price.
+const SAMSUNG_HEADER_KO: Table = [
+  ['거래일자', '거래명', '거래수량', '거래금액', '제세금/\n대출이자\n수수료/Fee', '현금잔액\n잔고수량/\n펀드평가금액', '상대계좌명', '변제금액', '통화코드', '외화정산금액', '처리점', '처리\n시간'],
+  ['거래번호', '종목명', '거래단가', '정산금액', null, null, '상대계좌번호', '신용/대출금', '외화거래금액', '외화예수금액', '처리자', null],
+]
+
+const SAMSUNG_ROWS_KO: Cell[][] = [
+  ledgerRow('2026/01/21', '1', '대체입금', '0\n0', '500,000\n500,000', '500,000\n0'),
+  ledgerRow('2026/01/22', '1', '이용료입금\n예시MMF\n제1호-CP', '0\n0', '45\n45', '500,045\n1,000,000'),
+  ledgerRow('2026/01/22', '2', '매수\n(001)예시MMF\n제1호-CP', '400,000\n1,000.00', '400,000\n400,000', '100,045\n1,400,000', '', 'KRW\n0'),
+  ledgerRow('2026/02/02', '1', '재투자\n(001)예시MMF\n제1호-CP', '120\n1,000.00', '120\n120', '100,045\n1,400,120', '', 'KRW\n0'),
+  ledgerRow('2026/03/04', '1', '매도\n(001)예시MMF\n제1호-CP', '100,000\n1,010.00', '101,000\n101,000', '201,045\n1,299,120', '', 'KRW\n0'),
+]
+
+function samsungLedgerKo(totalDeposit: string): Page[] {
+  return [
+    {
+      text: '계좌거래내역\n[2026-11-18 13:13:25]\n계좌번호 0000000000-15 연금저축(비대면)(회사지원) 고 객 명 예시고객\n조회구분 상세보기[전체] 조회일자 2026-01-01 ~ 2026-11-18',
+      tables: [
+        [
+          [null, null, null, null, '[2026-11-18 13:13:25]'],
+          ['계좌번호', '0000000000-15 연금저축(비대면)(회사지원)', '고 객 명', '예시고객', null],
+          ['조회구분', '상세보기[전체]', '조회일자', '2026-01-01 ~ 2026-11-18', null],
+        ],
+        [...SAMSUNG_HEADER_KO, ...SAMSUNG_ROWS_KO],
+      ],
+    },
+    {
+      text: `입금액합계(A) ${totalDeposit} 출금액합계(B) 0 증감(A-B) ${totalDeposit}\n- 출력 끝 -\n삼성증권(주)`,
+      tables: [[['입금액합계(A)', totalDeposit, '출금액합계(B)', '0', null, '증감(A-B)', totalDeposit]]],
+    },
+  ]
+}
+
 type Row = Record<string, string>
 
 function readTsv(file: string): Row[] {
@@ -182,7 +218,7 @@ function readTsv(file: string): Row[] {
 }
 
 // Total Deposit(A) is the Deposit rows plus the Interest credited: 500,000 + 120.
-function runKrExtract(samsungTotal = '500,120') {
+function runKrExtract(samsungTotal = '500,120', samsung: { name: string; pages: Page[] } | null = null) {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'pension-extract-'))
   const outDir = path.join(dataDir, 'out')
   const statements = path.join(dataDir, 'kr-statements')
@@ -192,7 +228,8 @@ function runKrExtract(samsungTotal = '500,120') {
     miraeCertificate('금현물', '2026/01/01 ~ 2026/10/10', GOLD_RECORDS))
   writeDoc(path.join(statements, 'mirae-isa-transactions-20240101-20261029.pdf'),
     miraeCertificate('ISA(중개형)', '2024/01/01 ~ 2026/10/29', ISA_RECORDS, '000-01'))
-  writeDoc(path.join(statements, 'samsung-pension-transactions-20240101-20251231.pdf'), samsungLedger(samsungTotal))
+  const ledger = samsung ?? { name: 'samsung-pension-transactions-20240101-20251231.pdf', pages: samsungLedger(samsungTotal) }
+  writeDoc(path.join(statements, ledger.name), ledger.pages)
   const result = spawnSync(PY, ['scripts/extract-kr-statements.py'], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
@@ -281,6 +318,31 @@ test('(c) the 삼성 연금저축 ledger: English types, the pension label, and 
 test('(c) a ledger whose Total Deposit disagrees with its Deposit rows is reported', () => {
   const run = runKrExtract('600,000')
   assert.ok(run.kinds.has('totals-break'), JSON.stringify(run.findings))
+})
+
+// Total Deposit is the contribution plus the interest credited: 500,000 + 45.
+const runKoLedger = (total = '500,045') =>
+  runKrExtract('500,120', { name: 'samsung-pension-transactions-20260101-20261118.pdf', pages: samsungLedgerKo(total) })
+
+test('(c) the Korean 삼성 연금저축 ledger: Korean types, the pension label, and a passing totals check', () => {
+  const run = runKoLedger()
+  const rows = run.transactions.filter((r) => r.Account === '삼성증권(연금저축)')
+  assert.deepEqual(rows.map((r) => [r.Type, r['Raw Type']]), [
+    ['DEPOSIT', '대체입금'], ['INTEREST', '이용료입금'], ['BUY', '매수'], ['REINVEST', '재투자'], ['SELL', '매도'],
+  ])
+  const buy = rows[2]
+  assert.equal(buy.Name, '예시MMF 제1호-CP')
+  assert.equal(Number(buy.Quantity), 400000)
+  assert.equal(Number(buy['Native Amount']), 400000)
+  // Column 5's second line is a fund evaluation price, not a running share count.
+  assert.ok(rows.every((r) => Number(r.Balance) === 0), JSON.stringify(rows.map((r) => r.Balance)))
+  for (const kind of ['totals-break', 'no-totals', 'samsung-unmapped-type', 'samsung-unresolved-symbol', 'share-balance-break']) {
+    assert.ok(!run.kinds.has(kind), `${kind}: ${JSON.stringify(run.findings)}`)
+  }
+})
+
+test('(c) a Korean ledger whose 입금액합계 disagrees with its contribution and interest rows is reported', () => {
+  assert.ok(runKoLedger('600,000').kinds.has('totals-break'))
 })
 
 // --- year-end evidence ---------------------------------------------------------

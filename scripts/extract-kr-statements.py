@@ -81,7 +81,7 @@ MIRAE_PREFIX = "mirae-"
 TOSS_PREFIX = "toss-"
 SAMSUNG_PREFIX = "samsung-"
 BALANCE_DOCTYPE = "-balance-"
-# 삼성증권 accounts read from the English 연금저축 ledger
+# 삼성증권 accounts read from the 연금저축 ledger, English or Korean
 # (`samsung-pension-transactions-<from>-<to>.pdf`, which the samsung- glob
 # already finds; 미래에셋 IRP and 금현물 certificates are `mirae-irp-…` and
 # `mirae-gold-…` under the mirae- glob, each its own statement series).
