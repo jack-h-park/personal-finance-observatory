@@ -53,7 +53,7 @@ export default async function TaxRecordPage({
   const reason = () => (
     <label className="grid gap-1 text-body">
       {copy.reason}
-      <input required name="reason" maxLength={2000} className="rounded-sm border border-line bg-card p-2" />
+      <input required name="reason" maxLength={2000} className="rounded-sm border border-line-control bg-control p-2" />
     </label>
   )
   return (
@@ -110,7 +110,7 @@ export default async function TaxRecordPage({
               <select
                 name="basis"
                 required
-                className="rounded-sm border border-line bg-card p-2"
+                className="rounded-sm border border-line-control bg-control p-2"
                 defaultValue={
                   obligation.effectiveBasis
                     ? `${obligation.effectiveBasis.kind}:${obligation.effectiveBasis.id}`
@@ -125,7 +125,7 @@ export default async function TaxRecordPage({
               </select>
             </label>
             {reason()}
-            <button type="submit" className="justify-self-start rounded-sm border border-line bg-surface px-4 py-2">
+            <button type="submit" className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong">
               {copy.selectBasis}
             </button>
           </form>
@@ -224,7 +224,7 @@ export default async function TaxRecordPage({
                       <select
                         name="review"
                         defaultValue="evidenced"
-                        className="rounded-sm border border-line bg-card p-2"
+                        className="rounded-sm border border-line-control bg-control p-2"
                       >
                         <option value="evidenced">{copy.evidenced}</option>
                         <option value="unreviewed">{copy.unreviewed}</option>
@@ -233,7 +233,7 @@ export default async function TaxRecordPage({
                     {reason()}
                     <button
                       type="submit"
-                      className="justify-self-start rounded-sm border border-line bg-surface px-4 py-2"
+                      className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong"
                     >
                       {copy.save}
                     </button>
@@ -297,7 +297,7 @@ export default async function TaxRecordPage({
                       {reason()}
                       <button
                         type="submit"
-                        className="justify-self-start rounded-sm border border-line bg-surface px-4 py-2"
+                        className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong"
                       >
                         {copy.relink}
                       </button>

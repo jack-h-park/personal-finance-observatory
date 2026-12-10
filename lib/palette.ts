@@ -111,6 +111,13 @@ export const CASH_FLOW_COLOR: Record<'income' | 'expenses', string> = {
   expenses: 'var(--brand-pink)',
 }
 
+// A split by account country keeps the category's hue: full for Korea, lighter for the
+// United States, fainter still for money with no known country.
+export const CASH_INFLOW_SPLIT_COLOR = {
+  dividend: { KR: 'var(--brand-cyan)', US: 'color-mix(in srgb, var(--brand-cyan) 50%, var(--bg-card))', none: 'color-mix(in srgb, var(--brand-cyan) 25%, var(--bg-card))' },
+  interest: { KR: 'var(--brand-purple)', US: 'color-mix(in srgb, var(--brand-purple) 50%, var(--bg-card))', none: 'color-mix(in srgb, var(--brand-purple) 25%, var(--bg-card))' },
+}
+
 /**
  * The categorical series colours (styles/globals.css --series-1..8), in the
  * order they are assigned. Eight, never cycled: anything past them folds into

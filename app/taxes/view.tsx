@@ -76,7 +76,7 @@ export async function TaxHistoryScreen({
           <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-body">
               {copy.taxUnit}
-              <select name="unit" defaultValue={unitId} className="rounded-sm border border-line bg-card p-2">
+              <select name="unit" defaultValue={unitId} className="rounded-sm border border-line-control bg-control p-2">
                 <option value="__all__">{copy.allUnits}</option>
                 {units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
@@ -93,7 +93,7 @@ export async function TaxHistoryScreen({
                 min="1900"
                 max="2200"
                 defaultValue={value('year') ?? (cash ? '' : (selected?.year ?? units[0]?.year))}
-                className="w-28 rounded-sm border border-line bg-card p-2"
+                className="w-28 rounded-sm border border-line-control bg-control p-2"
               />
             </label>
             <label className="grid gap-1 text-body">
@@ -101,7 +101,7 @@ export async function TaxHistoryScreen({
               <input
                 name="authority"
                 defaultValue={value('authority')}
-                className="w-40 rounded-sm border border-line bg-card p-2"
+                className="w-40 rounded-sm border border-line-control bg-control p-2"
               />
             </label>
             {cash && (
@@ -112,7 +112,7 @@ export async function TaxHistoryScreen({
                     type="date"
                     name="from"
                     defaultValue={value('from')}
-                    className="rounded-sm border border-line bg-card p-2"
+                    className="rounded-sm border border-line-control bg-control p-2"
                   />
                 </label>
                 <label className="grid gap-1 text-body">
@@ -121,12 +121,12 @@ export async function TaxHistoryScreen({
                     type="date"
                     name="to"
                     defaultValue={value('to')}
-                    className="rounded-sm border border-line bg-card p-2"
+                    className="rounded-sm border border-line-control bg-control p-2"
                   />
                 </label>
               </>
             )}
-            <button className="rounded-sm border border-line bg-surface px-4 py-2" type="submit">
+            <button className="rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong" type="submit">
               {copy.apply}
             </button>
           </form>

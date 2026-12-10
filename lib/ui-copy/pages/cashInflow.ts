@@ -69,7 +69,20 @@ export const cashInflow = defineCopy({
     cellLink: (amount: string, period: string, category: string) => `${amount}: ${category.toLowerCase()} credits of ${period}`,
     detailTitle: (period: string, category: string, count: string, amount: string) => `${period} · ${category}: ${count} credit(s), ${amount}`,
     close: 'Close',
-    reasonColumn: 'Why',
+    split: {
+      dividend: { KR: 'Korea dividends', US: 'US dividends', none: 'Dividends, country unknown' },
+      interest: { KR: 'Korea interest', US: 'US interest', none: 'Interest, country unknown' },
+    },
+    drill: {
+      summaryDividend: 'By security',
+      summary: 'By source',
+      list: 'Each credit',
+      countries: (kr: string, us: string) => `Korea ${kr} · United States ${us}`,
+      countShare: (count: string, share: string | null) => (share == null ? `${count} credit(s)` : `${count} credit(s) · ${share}`),
+      more: (count: string) => `Show ${count} more`,
+      security: 'Paid by',
+      gross: (value: string) => `Gross ${value}`,
+    },
     reasons: {
       rule: (note: string) => `Rule: ${note}`,
       defaultDividend: 'Description names a dividend',
@@ -146,7 +159,20 @@ export const cashInflow = defineCopy({
     cellLink: (amount: string, period: string, category: string) => `${amount}: ${period} ${category} 입금`,
     detailTitle: (period: string, category: string, count: string, amount: string) => `${period} · ${category}: ${count}건, ${amount}`,
     close: '닫기',
-    reasonColumn: '분류 근거',
+    split: {
+      dividend: { KR: '한국 배당', US: '미국 배당', none: '배당 (국가 미확인)' },
+      interest: { KR: '한국 이자', US: '미국 이자', none: '이자 (국가 미확인)' },
+    },
+    drill: {
+      summaryDividend: '종목별',
+      summary: '지급처별',
+      list: '건별 내역',
+      countries: (kr: string, us: string) => `한국 ${kr} · 미국 ${us}`,
+      countShare: (count: string, share: string | null) => (share == null ? `${count}건` : `${count}건 · ${share}`),
+      more: (count: string) => `${count}개 더 보기`,
+      security: '종목·지급처',
+      gross: (value: string) => `세전 ${value}`,
+    },
     reasons: {
       rule: (note: string) => `규칙: ${note}`,
       defaultDividend: '적요에 배당 표시',

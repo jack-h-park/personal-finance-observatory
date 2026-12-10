@@ -1,5 +1,7 @@
+import { maskAccountLabel } from '@/lib/account-label'
 import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
-import type { CashRaisePlan } from '@/lib/cash-raise/plan'
+import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
+import type { CashRaisePlan, PlanKind } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
 
@@ -18,9 +20,15 @@ export type SaleRow = {
   proceedsKrw: number | null
   gainKrw: number | null
   forced: boolean
+  /** The first day of the window on which the whole row can be sold; `waits` when that is not its start. */
+  earliest: string
+  waits: boolean
+  /** Set when some of it is sold short-term shortly before turning long-term on this date. */
+  longTermOn?: string
 }
 export type SaleYear = {
   year: number
+  windowStart: string
   saleDate: string
   rows: SaleRow[]
   /** What the computed sales and the forced holdings of known value raise. */
@@ -28,6 +36,8 @@ export type SaleYear = {
   taxKrw: number
   forcedValueUnknown: boolean
 }
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /** The plan's sales by year, summed per position. Years with nothing to sell are left out. Reads only. */
 export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[] {
@@ -38,19 +48,25 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
     for (const pick of year.picks) {
       const position = positions.get(pick.positionId)
       if (!position) continue
-      const row = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false }
+      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false }
+      if (pick.earliest > row.earliest) row.earliest = pick.earliest
+      if (pick.longTermOn && !(row.longTermOn && row.longTermOn > pick.longTermOn)) row.longTermOn = pick.longTermOn
       row.quantity += pick.quantity
       row.proceedsKrw = (row.proceedsKrw ?? 0) + Number(pick.candidate.proceedsKrw ?? 0)
       row.gainKrw = (row.gainKrw ?? 0) + Number(pick.candidate.gainKrw ?? 0)
       rows.set(pick.positionId, row)
     }
     for (const held of year.forced) {
-      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true })
+      // Not known to be at a gain, so it waits out the 30 days after the latest buy.
+      const bought = held.atGain ? undefined : input.recentBuys.filter((buy) => buy.ticker === held.ticker).map((buy) => buy.date).sort().at(-1)
+      const earliest = [year.windowStart, bought ? addDays(bought, 31) : year.windowStart].sort()[1]
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false })
     }
     if (!rows.size) return []
-    const list = [...rows.values()]
+    const list = [...rows.values()].map((row) => ({ ...row, waits: row.earliest > year.windowStart }))
     return [{
       year: year.year,
+      windowStart: year.windowStart,
       saleDate: year.saleDate,
       rows: list,
       proceedsKrw: list.reduce((n, row) => n + (row.proceedsKrw ?? 0), 0),
@@ -60,10 +76,28 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
   })
 }
 
-/** The plan's blocked rows, less those for a position the plan sells anyway (in any year). */
-export function blockedToShow(plan: CashRaisePlan): Blocked[] {
-  const sold = new Set(plan.years.flatMap((year) => year.picks.map((pick) => pick.positionId)))
-  return plan.blocked.filter((row) => !sold.has(row.positionId))
+export type BlockedRow = { positionId: string; quantity: number; reasons: Pick<Blocked, 'reason' | 'date'>[] }
+
+/**
+ * One row per position that a block keeps partly or wholly unsold, with every reason. The quantity is
+ * what is held back, never more than the plan leaves unsold across its years.
+ */
+export function blockedToShow(plan: CashRaisePlan, input: CashRaiseInput): BlockedRow[] {
+  const held = new Map([...input.positions, ...input.heldBack].map((p) => [p.id, p.quantity]))
+  const sold = new Map<string, number>()
+  const add = (id: string, quantity: number) => sold.set(id, (sold.get(id) ?? 0) + quantity)
+  for (const year of plan.years) {
+    for (const pick of year.picks) add(pick.positionId, pick.quantity)
+    for (const forced of year.forced) add(forced.id, forced.quantity)
+  }
+  const rows = new Map<string, BlockedRow>()
+  for (const { positionId, reason, date, quantity } of plan.blocked) {
+    const unsold = (held.get(positionId) ?? quantity) - (sold.get(positionId) ?? 0)
+    const row = rows.get(positionId) ?? { positionId, quantity: Math.min(quantity, unsold), reasons: [] }
+    row.reasons.push({ reason, date })
+    rows.set(positionId, row)
+  }
+  return [...rows.values()].filter((row) => row.quantity > POSITION_QUANTITY_TOLERANCE)
 }
 
 /** How far the forced holdings of known value overshoot the amount to raise; 0 when they do not. */
@@ -120,7 +154,7 @@ export function choicesToUndo(
   const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
   const ownCard = new Set(input.heldBack.filter((h) => NOT_COMPUTED.has(h.reason)).map((h) => h.id))
   const sold = new Set(plan.years.flatMap((year) => [...year.picks.map((pick) => pick.positionId), ...year.forced.map((h) => h.id)]))
-  const blocked = new Set(blockedToShow(plan).map((row) => row.positionId))
+  const blocked = new Set(blockedToShow(plan, input).map((row) => row.positionId))
   const rows: ChoiceToUndo[] = []
   for (const [ids, choice] of [[params.excluded, 'excluded'], [params.sellFirst, 'sell_first']] as const) {
     for (const id of ids) {
@@ -130,4 +164,61 @@ export function choicesToUndo(
     }
   }
   return rows
+}
+
+/** What a plan's tax figure means to the reader: the sales add tax, reduce it, or change nothing. */
+export function taxEffect(taxKrw: number): { kind: 'more' | 'less' | 'none'; krw: number } {
+  if (Math.abs(taxKrw) <= KRW_EPS) return { kind: 'none', krw: 0 }
+  return { kind: taxKrw > 0 ? 'more' : 'less', krw: Math.abs(taxKrw) }
+}
+
+/** How the amount needed is put together under a plan. `cashKrw` is the cash used, not all that is counted. */
+export function raiseParts(plan: CashRaisePlan, input: CashRaiseInput, amounts: { targetKrw: number; needKrw: number }) {
+  return {
+    cashKrw: Math.max(amounts.targetKrw - amounts.needKrw, 0),
+    years: saleYears(plan, input).map((year) => ({ year: year.year, krw: year.proceedsKrw })),
+    unmetKrw: plan.unmetKrw,
+  }
+}
+
+/** Broker and account for display: masked, and said once when both are the same word. */
+export function accountName(brokerage: string | null, account: string): string {
+  return [...new Set([brokerage, account].map(maskAccountLabel).filter(Boolean))].join(' · ')
+}
+
+export type AccountSales = { key: string; name: string; rows: SaleRow[]; proceedsKrw: number }
+
+/** One year's sales by the account they are placed in, in the order first sold. */
+export function byAccount(rows: SaleRow[]): AccountSales[] {
+  const groups = new Map<string, AccountSales>()
+  for (const row of rows) {
+    const { brokerage, account } = row.position
+    // The stored values, not the masked name: two accounts are one only when their full values match.
+    const key = `${brokerage ?? ''}::${account}`
+    const group = groups.get(key) ?? { key, name: accountName(brokerage, account), rows: [], proceedsKrw: 0 }
+    group.rows.push(row)
+    group.proceedsKrw += row.proceedsKrw ?? 0
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+}
+
+/**
+ * What makes the best plan best. Plans are ranked by what is left unraised and then by tax
+ * (lib/cash-raise/plan.ts), so it may carry more tax than a plan that raises less.
+ */
+export function whyBest(plans: CashRaisePlan[], best: PlanKind): 'tax' | 'raises_most' {
+  const tax = plans.find((plan) => plan.kind === best)!.taxKrw
+  return plans.some((plan) => plan.taxKrw < tax - KRW_EPS) ? 'raises_most' : 'tax'
+}
+
+/**
+ * What a year of sales does to the tax, or `null` when there is no figure: no stored rate for the
+ * computed sales, or only holdings put first. `partial` means it leaves a put-first holding's tax out.
+ */
+export function yearTax(taxKrw: number, rows: Pick<SaleRow, 'forced'>[], hasRate: boolean): { effect: ReturnType<typeof taxEffect>; partial: boolean } | null {
+  const picks = rows.some((row) => !row.forced)
+  const forced = rows.some((row) => row.forced)
+  if ((!hasRate && picks) || (forced && !picks)) return null
+  return { effect: taxEffect(taxKrw), partial: forced }
 }

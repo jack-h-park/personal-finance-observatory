@@ -6,7 +6,7 @@ import { CardRow, KpiBand } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { AccountCell, PositionCell } from '@/components/PositionCell'
-import { Badge, Button, Callout, Card, EmptyState, Label, MetricField, MetricHeroCard, Note, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Button, Callout, Card, EmptyState, Label, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRaisePosition, type HeldBack } from '@/lib/adapters/cash-raise-input'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
@@ -15,12 +15,17 @@ import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult } from '@
 import {
   bestMark,
   blockedToShow,
+  byAccount,
   choicesToUndo,
   forcedOvershootKrw,
   missingWonCost,
   NOT_COMPUTED,
+  raiseParts,
   saleYears,
   salesState,
+  taxEffect,
+  whyBest,
+  yearTax,
   type SaleRow,
 } from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
@@ -64,6 +69,30 @@ function Measured({ copy, picks, forced, children }: { copy: Copy; picks: boolea
     <>
       {children} <span className="text-ink-3">{copy.comparison.plusNotComputed}</span>
     </>
+  )
+}
+
+/** A plan's tax as words: how much the sales add or take off, or that it is not computed. */
+function TaxFigure({ copy, plan, hasRate }: { copy: Copy; plan: CashRaisePlan; hasRate: boolean }) {
+  if (!hasRate && hasPicks(plan)) return <span className="text-ink-3">{copy.comparison.notComputed}</span>
+  const effect = taxEffect(plan.taxKrw)
+  return (
+    <Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}>
+      {effect.kind === 'none' ? copy.tax.none : copy.tax[effect.kind](fmtKrw(effect.krw))}
+    </Measured>
+  )
+}
+
+/** A section kept folded until it is wanted. Its heading says how much there is to report. */
+function Fold({ id, title, count, open, children }: { id?: string; title: string; count?: ReactNode; open?: boolean; children: ReactNode }) {
+  return (
+    <details id={id} open={open || undefined} className="mb-3 rounded-md border border-line bg-card">
+      <summary className="cursor-pointer px-4 py-3 text-body-lg font-medium text-ink">
+        {title}
+        {count ? <span className="ml-2 text-caption font-normal text-ink-3">{count}</span> : null}
+      </summary>
+      <div className="border-t border-line-subtle p-4">{children}</div>
+    </details>
   )
 }
 
@@ -197,40 +226,70 @@ function Plans({ copy, language, params, input, result }: {
   const selected = result.plans.find((plan) => plan.kind === params.plan) ?? result.plans.find((plan) => plan.kind === result.best)!
   const href = (patch: Partial<CashRaiseParams>) => cashRaiseHref(params, patch)
   const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
-  const keptBack = Math.min(params.keepBackKrw, result.countedCashKrw)
+  // Nothing to sell means nothing to compare: no plan cards and no sales.
+  const selling = salesState(selected, result.needKrw) !== 'covered'
 
   return (
     <>
-      <CardRow columns="hero">
-        <MetricHeroCard
-          id="cash-raise-lead"
-          title={copy.lead.title}
-          eyebrow={copy.lead.eyebrow}
-          value={fmtKrw(result.needKrw)}
-          hint={result.needKrw > 0 ? copy.lead.hint : copy.lead.covered}
-        >
-          <KpiBand>
-            <MetricField label={copy.lead.target} value={fmtKrw(params.targetKrw)} />
-            <MetricField label={copy.lead.countedCash} value={fmtKrw(result.countedCashKrw)} />
-            <MetricField label={copy.lead.keepBack} value={fmtKrw(keptBack)} />
-          </KpiBand>
-        </MetricHeroCard>
-      </CardRow>
+      <Verdict copy={copy} params={params} input={input} result={result} plan={selected} hasRate={hasRate} selling={selling} />
 
-      <Comparison copy={copy} params={params} result={result} selected={selected} hasRate={hasRate} />
+      {selling && (
+        <>
+          <PlanChoice copy={copy} params={params} result={result} selected={selected} hasRate={hasRate} />
+          <Sales copy={copy} language={language} params={params} input={input} result={result} plan={selected} hasRate={hasRate} href={href} />
+        </>
+      )}
 
-      <Sales copy={copy} language={language} params={params} input={input} result={result} plan={selected} hasRate={hasRate} href={href} />
+      <CashSection copy={copy} language={language} params={params} cash={input.cash} counted={result.countedCashKrw} href={href} />
 
-      <CashCard copy={copy} language={language} params={params} cash={input.cash} counted={result.countedCashKrw} href={href} />
-
-      <NotComputedCard copy={copy} params={params} heldBack={input.heldBack} href={href} />
-
-      <LeftOutCard copy={copy} language={language} params={params} input={input} plan={selected} positions={positions} href={href} />
+      <UnsoldSection copy={copy} language={language} params={params} input={input} plan={selected} positions={positions} href={href} />
     </>
   )
 }
 
-function Comparison({ copy, params, result, selected, hasRate }: {
+function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
+  copy: Copy
+  params: CashRaiseParams
+  input: CashRaiseInput
+  result: CashRaiseResult
+  plan: CashRaisePlan
+  hasRate: boolean
+  selling: boolean
+}) {
+  const v = copy.verdict
+  const parts = raiseParts(plan, input, { targetKrw: params.targetKrw, needKrw: result.needKrw })
+  const name = copy.comparison.plans[plan.kind]
+  // A plan that sells nothing is not called the best way to do anything.
+  const lowest = result.plans.length > 1 && (hasPicks(plan) || hasForced(plan)) && bestMark(result.plans, hasRate).mark && plan.kind === result.best
+  const effect = taxEffect(plan.taxKrw)
+  const total = parts.cashKrw + parts.years.reduce((n, year) => n + year.krw, 0)
+  const keptBack = Math.min(params.keepBackKrw, result.countedCashKrw)
+  // Needed and cash, then one per year sold, what is short and what is kept: the band is as wide as they are.
+  const fields = 2 + parts.years.length + (parts.unmetKrw > 0 ? 1 : 0) + (!selling && keptBack > 0 ? 1 : 0)
+  return (
+    <div className="mb-5">
+      <MetricHeroCard
+        id="cash-raise-lead"
+        title={v.title}
+        eyebrow={selling ? (lowest ? v.best[whyBest(result.plans, result.best)](name) : v.shown(name)) : v.noSale}
+        value={selling ? <TaxFigure copy={copy} plan={plan} hasRate={hasRate} /> : v.covered}
+        hint={!selling ? v.coveredHint : effect.kind === 'less' && hasRate ? v.lessHint : v.moreHint}
+      >
+        <KpiBand columns={fields >= 5 ? 5 : fields === 4 ? 4 : 3}>
+          <MetricField label={v.target} value={fmtKrw(params.targetKrw)} />
+          <MetricField label={v.cash} value={fmtKrw(parts.cashKrw)} />
+          {parts.years.map((year) => <MetricField key={year.year} label={v.sold(year.year)} value={fmtKrw(year.krw)} />)}
+          {parts.unmetKrw > 0 && <MetricField label={v.unmet} value={<span className="text-warning">{fmtKrw(parts.unmetKrw)}</span>} />}
+          {!selling && keptBack > 0 && <MetricField label={v.keepBack} value={fmtKrw(keptBack)} />}
+        </KpiBand>
+        {selling && total > params.targetKrw + 1 && <Note spacing="above-2">{v.wholeShares(fmtKrw(total - params.targetKrw))}</Note>}
+      </MetricHeroCard>
+      <Note spacing="above-2">{copy.notes.notAdvice}</Note>
+    </div>
+  )
+}
+
+function PlanChoice({ copy, params, result, selected, hasRate }: {
   copy: Copy
   params: CashRaiseParams
   result: CashRaiseResult
@@ -243,12 +302,7 @@ function Comparison({ copy, params, result, selected, hasRate }: {
   const notMeasured = (plan: CashRaisePlan) => !hasRate && hasPicks(plan)
   type Row = { key: string; label: string; cell: (plan: CashRaisePlan) => ReactNode }
   const rows: Row[] = [
-    {
-      key: 'tax',
-      label: c.rows.tax,
-      cell: (plan) =>
-        notMeasured(plan) ? c.notComputed : <Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}>{fmtKrw(plan.taxKrw)}</Measured>,
-    },
+    { key: 'tax', label: c.rows.tax, cell: (plan) => <TaxFigure copy={copy} plan={plan} hasRate={hasRate} /> },
     {
       key: 'net',
       label: c.rows.net,
@@ -276,26 +330,47 @@ function Comparison({ copy, params, result, selected, hasRate }: {
     ...result.plans.map((plan): DataTableColumn<Row> => ({
       key: plan.kind,
       align: 'right',
-      label: (
-        <span className="inline-flex flex-col items-end gap-1">
-          <TextLink href={cashRaiseHref(params, { plan: plan.kind })}>{c.plans[plan.kind]}</TextLink>
-          <span className="flex flex-wrap justify-end gap-1">
-            {best.mark && plan.kind === result.best && <Badge tone="success">{c.best}</Badge>}
-            {plan.incomplete && <Badge tone="warning">{c.incomplete}</Badge>}
-            {plan.kind === selected.kind && <Badge tone="info">{c.selected}</Badge>}
-          </span>
-        </span>
-      ),
+      label: c.plans[plan.kind],
       render: (row) => row.cell(plan),
     })),
   ]
   return (
-    <Card title={c.title} info={c.info} className="mb-5">
-      <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={c.title} minWidth="32rem" />
-      {result.plans.length === 1 && <Note spacing="above-2">{c.onlyThisYear}</Note>}
-      {result.plans.some((plan) => plan.incomplete) && <Note spacing="above-2">{c.incompleteNote}</Note>}
-      {best.reason && <Note spacing="above-2">{c.noBest[best.reason]}</Note>}
-    </Card>
+    <div className="mb-5">
+      {result.plans.length > 1 && (
+        <CardRow columns={3} spacing="none" className="mb-3">
+          {result.plans.map((plan) => (
+            <Panel key={plan.kind} as="a" pad="sm" href={cashRaiseHref(params, { plan: plan.kind })}>
+              <span className="flex flex-wrap items-center gap-1">
+                <span className="mr-1 text-body font-medium text-ink">{c.plans[plan.kind]}</span>
+                {best.mark && plan.kind === result.best && <Badge tone="success">{c.best[whyBest(result.plans, result.best)]}</Badge>}
+                {plan.incomplete && <Badge tone="warning">{c.incomplete}</Badge>}
+                {plan.kind === selected.kind && <Badge tone="info">{c.selected}</Badge>}
+              </span>
+              <span className="mt-1 block text-body-lg tabular-nums text-ink">
+                <TaxFigure copy={copy} plan={plan} hasRate={hasRate} />
+              </span>
+              {plan.unmetKrw > 0 && <span className="block text-caption text-warning">{c.short(fmtKrw(plan.unmetKrw))}</span>}
+            </Panel>
+          ))}
+        </CardRow>
+      )}
+      {result.plans.length === 1 && <Note spacing="below-3">{c.onlyThisYear}</Note>}
+      {result.plans.some((plan) => plan.incomplete) && <Note spacing="below-3">{c.incompleteNote}</Note>}
+      {best.reason && <Note spacing="below-3">{c.noBest[best.reason]}</Note>}
+      <Fold title={c.title}>
+        <Note spacing="below-3">{c.info}</Note>
+        <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={c.title} minWidth="32rem" />
+      </Fold>
+    </div>
+  )
+}
+
+function SaleWhen({ copy, language, row }: { copy: Copy['sales']; language: Language; row: SaleRow }) {
+  return (
+    <>
+      <span className="block">{row.waits ? copy.onOrAfter(fmtDateShort(row.earliest, language)) : copy.anyDay}</span>
+      {row.longTermOn && <span className="block text-warning">{copy.shortTerm(fmtDateShort(row.longTermOn, language))}</span>}
+    </>
   )
 }
 
@@ -314,8 +389,22 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
   const state = salesState(plan, result.needKrw)
   const overshoot = forcedOvershootKrw(plan, result.needKrw)
   const columns: DataTableColumn<SaleRow>[] = [
-    { key: 'holding', label: s.columns.holding, render: (row) => <HoldingCell position={row.position} /> },
+    {
+      key: 'holding',
+      label: s.columns.holding,
+      render: (row) => (
+        <span className="flex flex-wrap items-center gap-x-2">
+          <PositionCell market={row.position.market} ticker={row.position.ticker} layout="ticker" />
+          <span className="text-ink">{row.position.name}</span>
+        </span>
+      ),
+    },
     { key: 'quantity', label: s.columns.quantity, align: 'right', nowrap: true, render: (row) => fmtNumber(row.quantity, QUANTITY_DIGITS, 0) },
+    {
+      key: 'when',
+      label: s.columns.when,
+      render: (row) => <SaleWhen copy={s} language={language} row={row} />,
+    },
     {
       key: 'proceeds',
       label: s.columns.proceeds,
@@ -339,22 +428,21 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
           {params.sellFirst.has(row.positionId) ? (
             <>
               <Badge tone="info">{s.putFirst}</Badge>
-              <TextLink href={href(toggles.notFirst(params, row.positionId))}>{s.notFirst}</TextLink>
+              <TextLink className="whitespace-nowrap" href={href(toggles.notFirst(params, row.positionId))}>{s.notFirst}</TextLink>
             </>
           ) : (
-            <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{s.sellFirst}</TextLink>
+            <TextLink className="whitespace-nowrap" href={href(toggles.sellFirst(params, row.positionId))}>{s.sellFirst}</TextLink>
           )}
-          <TextLink href={href(toggles.exclude(params, row.positionId))}>{s.exclude}</TextLink>
+          <TextLink className="whitespace-nowrap" href={href(toggles.exclude(params, row.positionId))}>{s.exclude}</TextLink>
         </span>
       ),
     },
   ]
-  // The year's tax is unmeasured with no stored rate, and leaves out the tax of a holding put first.
-  const yearTax = (taxKrw: number, rows: SaleRow[]) => {
-    const picks = rows.some((row) => !row.forced)
-    const forced = rows.some((row) => row.forced)
-    if ((!hasRate && picks) || (forced && !picks)) return s.taxNotComputed
-    return forced ? copy.comparison.withNotComputed(fmtKrw(taxKrw)) : fmtKrw(taxKrw)
+  const yearTaxWords = (taxKrw: number, rows: SaleRow[]) => {
+    const tax = yearTax(taxKrw, rows, hasRate)
+    if (!tax) return s.taxNotComputed
+    const words = tax.effect.kind === 'none' ? copy.tax.none : copy.tax[tax.effect.kind](fmtKrw(tax.effect.krw))
+    return tax.partial ? copy.comparison.withNotComputed(words) : words
   }
 
   return (
@@ -375,13 +463,21 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
               <SectionHeading
                 level={3}
                 size="sub"
-                subtitle={s.yearNote(fmtDateShort(year.saleDate, language), fmtKrw(year.proceedsKrw), yearTax(year.taxKrw, year.rows))}
+                subtitle={s.yearNote(
+                  fmtDateShort(year.windowStart, language),
+                  fmtDateShort(year.saleDate, language),
+                  fmtKrw(year.proceedsKrw),
+                  yearTaxWords(year.taxKrw, year.rows)
+                )}
               >
                 {s.yearHeading(year.year)}
               </SectionHeading>
-              <div className="mt-2">
-                <DataTable columns={columns} rows={year.rows} getRowKey={(row) => row.positionId} caption={s.yearHeading(year.year)} size="caption" />
-              </div>
+              {byAccount(year.rows).map((group) => (
+                <div key={group.key} className="mt-3">
+                  <p className="mb-1 text-caption font-medium text-ink-2">{s.account(group.name, fmtKrw(group.proceedsKrw))}</p>
+                  <DataTable columns={columns} rows={group.rows} getRowKey={(row) => row.positionId} caption={`${s.yearHeading(year.year)} · ${group.name}`} size="caption" minWidth="20rem" />
+                </div>
+              ))}
             </section>
           ))}
         </div>
@@ -390,7 +486,7 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
   )
 }
 
-function CashCard({ copy, language, params, cash, counted, href }: {
+function CashSection({ copy, language, params, cash, counted, href }: {
   copy: Copy
   language: Language
   params: CashRaiseParams
@@ -444,15 +540,15 @@ function CashCard({ copy, language, params, cash, counted, href }: {
     },
   ]
   return (
-    <Card title={c.title} className="mb-5">
+    <Fold title={c.title} count={fmtKrw(counted)} open={params.excludedCash.size + params.includedCash.size > 0}>
       <DataTable columns={columns} rows={cash} getRowKey={(row) => row.id} caption={c.title} emptyMessage={c.empty} size="caption" />
       {cash.length > 0 && <Note spacing="above-2">{c.total(fmtKrw(counted))}</Note>}
       {cash.some((row) => row.derived) && <Note spacing="above-2">{c.derivedInfo}</Note>}
-    </Card>
+    </Fold>
   )
 }
 
-function NotComputedCard({ copy, params, heldBack, href }: {
+function NotComputedList({ copy, params, heldBack, href }: {
   copy: Copy
   params: CashRaiseParams
   heldBack: HeldBack[]
@@ -489,20 +585,20 @@ function NotComputedCard({ copy, params, heldBack, href }: {
         ),
     },
   ]
+  if (rows.length === 0) return null
   return (
-    <Card title={n.title} info={n.info} className="mb-5">
-      {rows.length === 0 ? (
-        <EmptyState ok>{n.empty}</EmptyState>
-      ) : (
+    <section className="mt-5">
+      <SectionHeading level={3} size="sub" subtitle={n.info}>{n.title}</SectionHeading>
+      <div className="mt-2">
         <DataTable columns={columns} rows={rows} getRowKey={(row) => row.id} caption={n.title} size="caption" />
-      )}
-    </Card>
+      </div>
+    </section>
   )
 }
 
-type LeftOutRow = { key: string; position: CashRaisePosition; reason: string; action: ReactNode; issue: boolean }
+type LeftOutRow = { key: string; position: CashRaisePosition; reason: ReactNode; action: ReactNode; issue: boolean }
 
-function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
+function UnsoldSection({ copy, language, params, input, plan, positions, href }: {
   copy: Copy
   language: Language
   params: CashRaiseParams
@@ -517,19 +613,28 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
     if (NOT_COMPUTED.has(row.reason)) continue
     rows.push({ key: `held:${row.id}`, position: row, reason: l.reasons[row.reason as keyof typeof l.reasons] ?? row.reason, action: null, issue: true })
   }
-  for (const row of blockedToShow(plan)) {
+  const blocked = blockedToShow(plan, input)
+  for (const row of blocked) {
     const position = positions.get(row.positionId)
     if (!position) continue
-    const date = fmtDateShort(row.date, language)
     rows.push({
-      key: `blocked:${row.positionId}:${row.reason}`,
+      key: `blocked:${row.positionId}`,
       position,
-      reason: row.reason === 'wash_sale' ? l.washSale(date) : l.nearLongTerm(date),
+      reason: (
+        <>
+          <span className="block font-medium">{l.heldQuantity(fmtNumber(row.quantity, QUANTITY_DIGITS, 0))}</span>
+          {row.reasons.map(({ reason, date }) => (
+            <span key={reason} className="block">
+              {(reason === 'wash_sale' ? l.washSale : l.nearLongTerm)(fmtDateShort(date, language))}
+            </span>
+          ))}
+        </>
+      ),
       // Sell first overrides the long-term hold, never the wash-sale block; a holding put first that is
       // still blocked gets its undo here.
       action: params.sellFirst.has(row.positionId) ? (
         <TextLink href={href(toggles.notFirst(params, row.positionId))}>{copy.sales.notFirst}</TextLink>
-      ) : row.reason === 'near_long_term' ? (
+      ) : row.reasons.some((item) => item.reason === 'near_long_term') ? (
         <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{copy.sales.sellFirst}</TextLink>
       ) : null,
       issue: true,
@@ -557,7 +662,11 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
     ...(['negative', 'conflicting'] as const).flatMap((reason) => (omitted(reason).length ? [l.cashOmitted[reason](omitted(reason).join(', '))] : [])),
     ...(wonCost.length ? [l.missingWonCost(wonCost.join(', '))] : []),
   ]
+  const notComputed = input.heldBack.filter((row) => NOT_COMPUTED.has(row.reason))
+  const count = rows.length + notComputed.length
   const issues = rows.filter((row) => row.issue).length + notes.length
+  // A choice made from a row here keeps the section open, so its undo stays in view.
+  const open = rows.some((row) => !row.issue) || notComputed.some((row) => params.excluded.has(row.id) || params.sellFirst.has(row.id))
 
   const columns: DataTableColumn<LeftOutRow>[] = [
     { key: 'holding', label: l.columns.holding, render: (row) => <HoldingCell position={row.position} /> },
@@ -565,20 +674,17 @@ function LeftOutCard({ copy, language, params, input, plan, positions, href }: {
     { key: 'actions', label: l.columns.actions, render: (row) => row.action ?? EMPTY_VALUE },
   ]
   return (
-    <Card id="cash-raise-left-out" title={l.title} issues={{ count: issues }} className="mb-5">
-      {rows.length === 0 && notes.length === 0 ? (
-        <EmptyState ok>{l.empty}</EmptyState>
-      ) : (
-        <>
-          {rows.length > 0 && <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={l.title} size="caption" />}
-          {notes.length > 0 && (
-            <ul className="mt-3 list-disc space-y-1.5 pl-5 text-caption text-ink-2">
-              {notes.map((note) => <li key={note}>{note}</li>)}
-            </ul>
-          )}
-        </>
+    <Fold id="cash-raise-left-out" title={l.title} count={l.count(count, issues)} open={open}>
+      {count === 0 && notes.length === 0 && <EmptyState ok>{l.empty}</EmptyState>}
+      {rows.length > 0 && <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={l.title} size="caption" />}
+      {blocked.length > 0 && <Note spacing="above-2">{l.heldQuantityInfo}</Note>}
+      <NotComputedList copy={copy} params={params} heldBack={input.heldBack} href={href} />
+      {notes.length > 0 && (
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-caption text-ink-2">
+          {notes.map((note) => <li key={note}>{note}</li>)}
+        </ul>
       )}
-    </Card>
+    </Fold>
   )
 }
 
@@ -591,7 +697,8 @@ function Notes({ copy, language, params, input, taxPolicy }: {
 }) {
   const n = copy.notes
   const items = [
-    n.notAdvice,
+    // With a plan on the page this line is already under the verdict.
+    ...(input ? [] : [n.notAdvice]),
     ...(input
       ? [
           input.fxAsOf
@@ -603,14 +710,15 @@ function Notes({ copy, language, params, input, taxPolicy }: {
     n.fees,
     n.deduction,
     n.yearEnd,
+    n.waiting,
     n.washSale,
     ...(params.includeIsa ? [n.isa] : []),
   ]
   return (
-    <Card title={n.title} className="mb-5">
+    <Fold title={n.title}>
       <ul className="list-disc space-y-1.5 pl-5 text-caption text-ink-2">
         {items.map((item) => <li key={item}>{item}</li>)}
       </ul>
-    </Card>
+    </Fold>
   )
 }

@@ -77,7 +77,7 @@ const BTN_LINK_TONE: Record<Tone, string> = {
 }
 
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
-  neutral: 'border-line bg-card text-ink hover:border-ink-3 hover:bg-surface',
+  neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
   info: 'border-info/30 bg-info/10 text-info hover:border-info',
   success:
     'border-success/30 bg-success/10 text-success hover:border-success',
@@ -116,7 +116,7 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={label}
       className={clsx(
-        'grid rounded-md border border-line-subtle bg-surface p-0.5 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.35)]',
+        'grid gap-0.5 rounded-md border border-line-control bg-surface p-0.5',
         className
       )}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
@@ -130,9 +130,9 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(option.value)}
             aria-pressed={active}
             className={clsx(
-              'min-h-8 rounded-[4px] px-2 text-center text-caption font-medium leading-none transition-colors',
+              'min-h-8 rounded-[4px] border px-2 text-center text-caption font-medium leading-none transition-colors',
               'focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40',
-              active ? 'bg-card text-ink shadow-card' : 'text-ink-3 hover:bg-card hover:text-ink'
+              active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
             )}
           >
             {option.label}
@@ -174,7 +174,7 @@ export function Button({
       : clsx('rounded-sm border', BTN_SIZE[size]),
     variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110',
     variant === 'outline' && BTN_OUTLINE_TONE[tone],
-    variant === 'ghost' && 'border-transparent text-ink-2 hover:bg-surface hover:text-ink',
+    variant === 'ghost' && 'border-transparent text-ink-2 hover:bg-hover hover:text-ink',
     loading && 'opacity-60',
     className
   )

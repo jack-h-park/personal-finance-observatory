@@ -5,6 +5,7 @@ import test from 'node:test'
 import type { CashAccount, CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
 import { buildCashRaisePlans, carryoverByCharacter, type CashRaisePlan, type CashRaiseResult } from '../lib/cash-raise/plan'
 import { estimateSaleSet, type TaxPlanningLot } from '../lib/tax-planning'
+import { blockedToShow } from '../lib/cash-raise/view'
 import type { TaxPolicy } from '../lib/tax-policy'
 import { netUsCapitalGains } from '../lib/us-tax-engine'
 
@@ -101,12 +102,27 @@ test('a needed-by date this year offers only this year', () => {
   assert.equal(out.best, 'this_year')
 })
 
-test('next year sells on January 15 or the needed-by date, whichever is earlier', () => {
+test('each year sells inside a window that ends where a sale can still settle in time', () => {
   const positions = [position('GAIN', [usdLot('GAIN', 100, 100, 1000)])]
-  const sale = (neededBy: string) => plan(build(input({ positions }), { targetKrw: 10_000_000, neededBy }), 'next_year').years[0].saleDate
-  assert.equal(sale('2027-03-01'), '2027-01-15')
-  assert.equal(sale('2027-01-10'), '2027-01-10')
-  assert.equal(plan(build(input({ positions }), { targetKrw: 10_000_000 }), 'this_year').years[0].saleDate, '2026-12-06')
+  const windows = (neededBy: string) =>
+    build(input({ positions }), { targetKrw: 10_000_000, neededBy }).plans
+      .filter((p) => p.kind !== 'split')
+      .map((p) => [p.years[0].windowStart, p.years[0].saleDate])
+  // Three weekdays before Tuesday 2027-06-01. This year ends on its last trading days.
+  assert.deepEqual(windows('2027-06-01'), [['2026-12-06', '2026-12-30'], ['2027-01-04', '2027-05-27']])
+  assert.deepEqual(windows('2029-06-01'), [['2026-12-06', '2026-12-30'], ['2027-01-04', '2027-12-30']])
+  // Too early in January for a sale next year to settle: only this year is offered.
+  assert.deepEqual(windows('2027-01-05'), [['2026-12-06', '2026-12-30']])
+  assert.deepEqual(windows('2026-12-18'), [['2026-12-06', '2026-12-15']])
+  // Needed at once: the window does not end before today.
+  assert.deepEqual(windows('2026-12-07'), [['2026-12-06', '2026-12-06']])
+})
+
+test('a lot that turns long-term before the needed-by date is sold then, as long-term', () => {
+  const data = input({ positions: [position('555111', [krwLot('555111', 10, 5000, 10_000, '2026-01-16')])] })
+  const nextYear = plan(build(data, { targetKrw: 1_000_000, neededBy: '2027-06-01' }), 'next_year')
+  assert.deepEqual(picks(nextYear).map((p) => [p.earliest, p.candidate.holdingBucket]), [['2027-01-17', 'long']])
+  assert.deepEqual(nextYear.blocked, [])
 })
 
 test('splitting two large gains across the years is never worse than either single year', () => {
@@ -122,13 +138,16 @@ test('splitting two large gains across the years is never worse than either sing
 })
 
 test('a loss realized this year carries into next year by character, and next year is taxed with it', () => {
-  // LOSS turns long-term on 2027-01-21: sellable now, held near the January sale.
-  // GAIN turns long-term on 2026-12-21: held now, sellable in January.
-  const loss = position('LOSS', [usdLot('LOSS', 10, 4000, 1000, '2026-01-20')])
-  const gain = position('GAIN', [usdLot('GAIN', 200, 100, 1000, '2025-12-20')])
-  const out = build(input({ positions: [loss, gain] }), { targetKrw: 100_000 * RATE })
+  // Needed by 2027-01-18, so next year's sales end on 01-13.
+  // LOSS turns long-term on 2027-02-02: sellable this year, held near next year's sale.
+  // GAIN turns long-term on 2027-01-03: held this year, long-term next year.
+  const loss = position('LOSS', [usdLot('LOSS', 10, 4000, 1000, '2026-02-01')])
+  const gain = position('GAIN', [usdLot('GAIN', 1000, 100, 1000, '2026-01-02')])
+  // Large enough that selling GAIN short-term this year costs more than waiting.
+  const options = { targetKrw: 400_000 * RATE, neededBy: '2027-01-18' }
+  const out = build(input({ positions: [loss, gain] }), options)
 
-  const thisYear = plan(out, 'this_year')
+  const thisYear = plan(build(input({ positions: [loss] }), options), 'this_year')
   // 27,000 is left at the end of this year (y1.carry below); next year's deduction uses 3,000 more.
   assert.deepEqual(thisYear.lossCarried, { shortUsd: 24_000, longUsd: 0 })
   assert.equal(thisYear.lossCarriedInto, 2028)
@@ -278,13 +297,14 @@ test('on a tie in tax the split gives way to the single year, whatever its net g
 test('a holding put first is washed by a recent buy unless it is known to be at a gain', () => {
   const stock = position('111111', [krwLot('111111', 1000, 5000, 10_000)])
   const etf = heldBack('222222', 'fund_or_unknown', 1_000_000)
-  const recentBuys = [{ ticker: '222222', date: '2026-11-26' }]
+  // Within 30 days of this year's last sale date, 12-30.
+  const recentBuys = [{ ticker: '222222', date: '2026-12-05' }]
   const out = build(input({ positions: [stock], heldBack: [etf], recentBuys }), { targetKrw: 3_000_000, sellFirst: new Set(['222222']) })
   const thisYear = plan(out, 'this_year')
   assert.deepEqual(thisYear.years[0].forced, [])
-  assert.deepEqual(thisYear.blocked, [{ positionId: '222222', reason: 'wash_sale', date: '2026-11-26' }])
+  assert.deepEqual(thisYear.blocked, [{ positionId: '222222', reason: 'wash_sale', date: '2026-12-05', quantity: 10 }])
   assert.equal(thisYear.years[0].proceedsKrw, 3_000_000)
-  // January 15 is more than 30 days after the buy.
+  // Next year's last sale date is more than 30 days after the buy.
   assert.deepEqual(plan(out, 'next_year').years[0].forced.map((h) => h.id), ['222222'])
 
   const atGain = build(input({ positions: [stock], heldBack: [{ ...etf, atGain: true }], recentBuys }), {
@@ -292,4 +312,30 @@ test('a holding put first is washed by a recent buy unless it is known to be at 
   })
   assert.deepEqual(plan(atGain, 'this_year').years[0].forced.map((h) => h.id), ['222222'])
   assert.deepEqual(plan(atGain, 'this_year').blocked, [])
+})
+
+test('a plan says how much of a partly sold holding it holds back', () => {
+  // Next year's sales end on 01-13; the newer lot turns long-term on 01-21 and the older lot covers the need.
+  const stock = position('333333', [krwLot('333333', 6, 5000, 10_000), krwLot('333333', 4, 5000, 10_000, '2026-01-20')])
+  const data = input({ positions: [stock] })
+  assert.deepEqual(blockedToShow(plan(build(data, { targetKrw: 60_000, neededBy: '2027-01-18' }), 'next_year'), data), [
+    { positionId: '333333', quantity: 4, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
+  ])
+})
+
+test('a split plan reports what the second year still holds back, not what the first did', () => {
+  // The middle lot is held this year and sold next year; the newest is still held then.
+  const stock = position('444444', [
+    krwLot('444444', 6, 5000, 10_000),
+    krwLot('444444', 3, 5000, 10_000, '2026-01-04'),
+    krwLot('444444', 1, 5000, 10_000, '2026-01-20'),
+  ])
+  // Two large gains make splitting the cheapest plan, so it is built from two years.
+  const big = [position('ALFA', [usdLot('ALFA', 100, 100, 1000)]), position('BRAV', [usdLot('BRAV', 100, 100, 1000)])]
+  const data = input({ positions: [stock, ...big] })
+  const out = build(data, { targetKrw: 150_000 * RATE, neededBy: '2027-01-18' })
+  assert.equal(out.best, 'split')
+  assert.deepEqual(blockedToShow(plan(out, 'split'), data), [
+    { positionId: '444444', quantity: 1, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
+  ])
 })

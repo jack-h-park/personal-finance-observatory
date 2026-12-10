@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { DataTable } from '@/components/DataTable'
+import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { RankedBarList } from '@/components/RankedBars'
+import { cashInflowCountrySplit, cashInflowSecurityName, groupCashInflowRows, type CashInflowGroup } from '@/lib/cash-inflow-detail'
+import { columnSortValue, formatSort, knownSort, parseSort, sortRows } from '@/lib/table-sort'
 import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
@@ -25,9 +28,10 @@ import {
   type CashInflowSource,
   type CashInflowPeriod,
   type CashInflowRow,
+  getSecurityNames,
 } from '@/lib/adapters/portfolio-db'
 import { fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
-import { cashInflowSummaryKeys, fractionPct, isSecurityNotNamed, ruleSnippet, type CashInflowSummaryKey } from '@/lib/cash-inflow-format'
+import { cashInflowChartSegments, cashInflowSplitsByCountry, cashInflowSummaryKeys, type CashInflowSegment, fractionPct, isSecurityNotNamed, ruleSnippet, type CashInflowSummaryKey } from '@/lib/cash-inflow-format'
 import { signClass, signTone } from '@/lib/tone'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
@@ -37,7 +41,7 @@ import { routeMetadata, routeSection } from '@/lib/page-names'
 import { cashInflowHeaderStatus } from '@/lib/header-status'
 import { CardRow, KpiBand } from '@/components/layout'
 import { maskAccountLabel } from '@/lib/account-label'
-import { CASH_INFLOW_CATEGORY_COLOR } from '@/lib/palette'
+import { CASH_INFLOW_CATEGORY_COLOR, CASH_INFLOW_SPLIT_COLOR } from '@/lib/palette'
 import { ShareSummary } from '@/components/ShareSummary'
 
 export const dynamic = 'force-dynamic'
@@ -45,6 +49,9 @@ export const generateMetadata = routeMetadata('/cash-inflow')
 
 const BASE = '/cash-inflow'
 const DETAIL_PATTERN = /^\d{4}(-\d{2})?$/
+const DETAIL_SORT_KEYS = ['date', 'security', 'amount', 'withheld']
+/** How many groups the drill-down summary shows before folding the rest. */
+const SUMMARY_GROUPS = 8
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value
@@ -90,11 +97,19 @@ export default async function CashInflowPage({
   const detailCategory = tableCategories.includes(detailCategoryParam as CashInflowCategory) ? (detailCategoryParam as CashInflowCategory) : null
   // Periods arrive limited to the range already.
   const chartPeriods = data.periods
+  const splitByCountry = cashInflowSplitsByCountry(filter, country)
+  const chartSegments = cashInflowChartSegments(categories, chartPeriods, splitByCountry)
+  const segmentLook = ({ category, country: of }: CashInflowSegment) =>
+    splitByCountry && (category === 'dividend' || category === 'interest')
+      ? { label: copy.split[category][of ?? 'none'], color: CASH_INFLOW_SPLIT_COLOR[category][of ?? 'none'] }
+      : { label: copy.categories[category], color: CASH_INFLOW_CATEGORY_COLOR[category] }
 
   // The drill-down for a whole period lists what the row's Total counts, so its
   // subtotal matches it; unclassified rows open from their own cell.
   const detailCategories = detailCategory ? [detailCategory] : categories
   const detailRows = detail ? getCashInflowRows(detail, currencyPreferences.displayCurrency, detailCategories, scope) : []
+  // Largest first: the panel is opened to see what made the period large.
+  const detailSort = knownSort(parseSort(params.sort), DETAIL_SORT_KEYS, { key: 'amount', direction: 'desc' })
   const hasBrokerRows = detailRows.some((r) => r.source === 'dividend')
   const unclassifiedGroups = filter === 'unclassified' ? getCashInflowUnclassified(currencyPreferences.displayCurrency, scope) : []
   const detailLabel = detailCategory ? copy.categories[detailCategory] : copy.filter.options[filter]
@@ -108,12 +123,13 @@ export default async function CashInflowPage({
     ...(country !== 'All' ? { country } : {}),
     ...(range !== '12m' ? { range } : {}),
   }
-  const href = (next: { view?: string; category?: CashInflowFilter; detail?: string | null; detailCategory?: CashInflowCategory | null; anchor?: boolean }) => {
+  const href = (next: { view?: string; category?: CashInflowFilter; detail?: string | null; detailCategory?: CashInflowCategory | null; country?: 'KR' | 'US' | null; anchor?: boolean }) => {
     const q = new URLSearchParams({ ...scopeParams, view: next.view ?? view })
     if (next.category) {
       if (next.category === 'All') q.delete('category')
       else q.set('category', next.category)
     }
+    if (next.country) q.set('country', next.country)
     if (next.detail) q.set('detail', next.detail)
     if (next.detail && next.detailCategory) q.set('detailCategory', next.detailCategory)
     return `${BASE}?${q.toString()}${next.anchor ? '#cash-inflow-detail' : ''}`
@@ -253,41 +269,123 @@ export default async function CashInflowPage({
     )
   }
 
+  // What each credit is called, the same in the summary and the list.
+  const securityNames = detail ? getSecurityNames() : new Map<string, string>()
+  const paidBy = (r: CashInflowRow) => {
+    if (r.ticker) return cashInflowSecurityName(r, securityNames)
+    if (isSecurityNotNamed(r)) return copy.securityNotNamed
+    return r.category === 'interest' || !r.label ? maskAccountLabel(r.account) : r.label
+  }
+  const nativeText = (value: number, currency: string) => `${fmtNumber(value, currency === 'KRW' ? 0 : 2)} ${currency}`
+  const detailColumns: DataTableColumn<CashInflowRow>[] = [
+    { key: 'date', label: copy.columns.date, nowrap: true, sortable: true, sortFirst: 'asc' },
+    {
+      key: 'security',
+      label: copy.drill.security,
+      sortable: true,
+      sortFirst: 'asc',
+      sortValue: paidBy,
+      // The name opens what the source printed, so the list stays one line per fact.
+      render: (r) => {
+        const name = paidBy(r)
+        const account = maskAccountLabel(r.account)
+        const under = [r.ticker && r.ticker !== name ? r.ticker : null, detailCategory ? null : copy.categories[r.category], name === account ? null : account]
+        return (
+          <div className="min-w-0">
+            <details>
+              <summary className="min-h-6 cursor-pointer text-ink">{name}</summary>
+              <div className="my-1 flex max-w-[28rem] flex-col gap-0.5 text-micro text-ink-3">
+                {r.label && r.label !== name ? <span className="break-words">{r.label}</span> : null}
+                {r.gross == null ? null : <span>{copy.drill.gross(nativeText(r.gross, r.currency))}</span>}
+                <span>{reasonText(r)}</span>
+              </div>
+            </details>
+            <div className="text-micro text-ink-3">{under.filter(Boolean).join(' · ')}</div>
+          </div>
+        )
+      },
+    },
+    {
+      key: 'amount',
+      label: copy.columns.amount,
+      align: 'right',
+      nowrap: true,
+      sortable: true,
+      render: (r) => (
+        <>
+          <span className="text-ink">{money(r.amount, data.currency)}</span>
+          {r.currency === data.currency ? null : <span className="block text-micro text-ink-3">{nativeText(r.native, r.currency)}</span>}
+        </>
+      ),
+    },
+    ...(hasBrokerRows
+      ? [{
+          key: 'withheld',
+          label: copy.dividendColumns.withheld,
+          align: 'right' as const,
+          nowrap: true,
+          priority: 'secondary' as const,
+          sortable: true,
+          render: (r: CashInflowRow) => (r.withheld ? nativeText(r.withheld, r.currency) : <span className="text-ink-3">{copy.notAvailable}</span>),
+        }]
+      : []),
+  ]
+
   const detailPanel = () => {
     const subtotal = detailRows.reduce((s, r) => s + r.amount, 0)
+    const groups = groupCashInflowRows(detailRows, securityNames)
+    const split = cashInflowCountrySplit(detailRows)
+    const groupItem = (g: CashInflowGroup) => ({
+      key: g.key,
+      label: g.kind === 'unnamed' ? copy.securityNotNamed : g.kind === 'account' ? maskAccountLabel(g.name) : g.ticker ? `${g.name} · ${g.ticker}` : g.name,
+      value: g.amount,
+      valueText: (
+        <>
+          <span className="text-ink">{money(g.amount, data.currency)}</span>
+          <span className="ml-2 text-ink-3">{copy.drill.countShare(fmtNumber(g.count), g.share == null ? null : fmtPct(g.share * 100, { digits: 1 }))}</span>
+        </>
+      ),
+    })
+    const sortValue = columnSortValue(detailColumns)
     // The period table scrolls sideways on a phone; pinning the panel to the
     // visible width keeps its title, close link and own table on screen.
     return (
-      <div id="cash-inflow-detail" key={`${detail}:${detailCategory ?? ''}`} className="sticky left-0 flex max-w-[calc(100vw-4rem)] scroll-mt-24 flex-col gap-2 md:max-w-none">
+      <div id="cash-inflow-detail" key={`${detail}:${detailCategory ?? ''}`} className="sticky left-0 flex max-w-[calc(100vw-4rem)] scroll-mt-24 flex-col gap-4 md:max-w-none">
         <ScrollOnHash id="cash-inflow-detail" />
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-body font-medium text-ink">{copy.detailTitle(detail!, detailLabel, fmtNumber(detailRows.length), money(subtotal, data.currency))}</p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <p className="text-body font-medium text-ink">{copy.detailTitle(detail!, detailLabel, fmtNumber(detailRows.length), money(subtotal, data.currency))}</p>
+            {split.KR && split.US ? <Note>{copy.drill.countries(money(split.KR, data.currency), money(split.US, data.currency))}</Note> : null}
+          </div>
           <Link href={href({})} scroll={false} className="text-label font-medium text-info hover:underline">
             {copy.close}
           </Link>
         </div>
-        <DataTable
-          rows={detailRows}
-          minWidth="40rem"
-          getRowKey={(_r, i) => `${detail}:${i}`}
-          columns={[
-            { key: 'date', label: copy.columns.date, nowrap: true },
-            ...(detailCategory ? [] : [{ key: 'category', label: copy.columns.category, render: (r: CashInflowRow) => copy.categories[r.category] }]),
-            { key: 'label', label: copy.columns.label, render: (r: CashInflowRow) => (isSecurityNotNamed(r) ? <span className="text-ink-3">{copy.securityNotNamed}</span> : r.label) },
-            { key: 'account', label: copy.columns.account, priority: 'tertiary' as const, render: (r: CashInflowRow) => maskAccountLabel(r.account) },
-            { key: 'native', label: copy.columns.native, align: 'right' as const, priority: 'secondary' as const, render: (r: CashInflowRow) => `${fmtNumber(r.native, r.currency === 'KRW' ? 0 : 2)} ${r.currency}` },
-            { key: 'amount', label: copy.columns.amount, align: 'right' as const, render: (r: CashInflowRow) => money(r.amount, data.currency) },
-            // Broker rows only: what the dividend paid before withholding, and what was withheld.
-            ...(hasBrokerRows
-              ? [
-                  { key: 'ticker', label: copy.dividendColumns.ticker, priority: 'secondary' as const, render: (r: CashInflowRow) => r.ticker ?? '' },
-                  { key: 'gross', label: copy.dividendColumns.gross, align: 'right' as const, priority: 'secondary' as const, render: (r: CashInflowRow) => (r.gross == null ? '' : `${fmtNumber(r.gross, r.currency === 'KRW' ? 0 : 2)} ${r.currency}`) },
-                  { key: 'withheld', label: copy.dividendColumns.withheld, align: 'right' as const, priority: 'secondary' as const, render: (r: CashInflowRow) => (r.withheld == null ? '' : `${fmtNumber(r.withheld, r.currency === 'KRW' ? 0 : 2)} ${r.currency}`) },
-                ]
-              : []),
-            { key: 'reason', label: copy.reasonColumn, render: (r: CashInflowRow) => <span className="text-ink-3">{reasonText(r)}</span> },
-          ]}
-        />
+        {groups.length > 1 ? (
+          <section className="max-w-[48rem]">
+            <h3 className="mb-2 text-label font-medium text-ink-3">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</h3>
+            <RankedBarList items={groups.slice(0, SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
+            {groups.length > SUMMARY_GROUPS ? (
+              <details className="mt-2">
+                <summary className="min-h-6 cursor-pointer text-label font-medium text-info">{copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}</summary>
+                <div className="mt-2">
+                  <RankedBarList items={groups.slice(SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
+                </div>
+              </details>
+            ) : null}
+          </section>
+        ) : null}
+        <section>
+          <h3 className="mb-1 text-label font-medium text-ink-3">{copy.drill.list}</h3>
+          <DataTable
+            rows={sortRows(detailRows, detailSort, sortValue)}
+            minWidth="0"
+            getRowKey={(r) => `${r.date}:${detailRows.indexOf(r)}`}
+            sort={detailSort}
+            sortHref={(next) => `${href({ detail, detailCategory })}&sort=${formatSort(next)}#cash-inflow-detail`}
+            columns={detailColumns}
+          />
+        </section>
       </div>
     )
   }
@@ -362,16 +460,16 @@ export default async function CashInflowPage({
             <StackedBarChart
               data={chartPeriods.map((p) => ({
                 period: view === 'month' ? p.period.slice(2) : p.period,
-                ...Object.fromEntries(categories.map((c) => [c, p[c]])),
+                ...Object.fromEntries(chartSegments.map((segment) => [segment.key, segment.value(p)])),
                 partial: p.period === currentPeriod,
-                // A segment click filters to its category and opens its credits.
-                links: Object.fromEntries(categories.map((c) => [c, href({ category: c, detail: p.period, detailCategory: c, anchor: true })])),
+                // A segment click filters to its category, and its country when split, and opens its credits.
+                links: Object.fromEntries(chartSegments.map((segment) => [segment.key, href({ category: segment.category, country: segment.country, detail: p.period, detailCategory: segment.category, anchor: true })])),
               }))}
               linkKey="links"
               partial={{ key: 'partial', label: copy.partialLabel }}
               toggleable
               xKey="period"
-              series={categories.map((c) => ({ key: c, label: copy.categories[c], color: CASH_INFLOW_CATEGORY_COLOR[c] }))}
+              series={chartSegments.map((segment) => ({ key: segment.key, ...segmentLook(segment) }))}
               height={320}
               yAxisLabel={usd ? copy.axisUsd : copy.axisKrw}
               allowDecimals={usd}

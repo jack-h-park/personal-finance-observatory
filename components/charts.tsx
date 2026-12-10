@@ -622,6 +622,10 @@ export function StackedBarChart({
         <Legend
           wrapperStyle={{ fontSize: 11, cursor: toggleable ? 'pointer' : undefined }}
           onClick={toggleable ? (entry: { dataKey?: unknown }) => toggle(entry.dataKey) : undefined}
+          // The square carries the series colour; a name in a light shade would not read.
+          formatter={(name: string, entry) => (
+            <span style={{ color: 'var(--text-secondary)', textDecoration: hidden.has(String(entry.dataKey)) ? 'line-through' : undefined }}>{name}</span>
+          )}
         />
         {series.map((s) => (
           <Bar

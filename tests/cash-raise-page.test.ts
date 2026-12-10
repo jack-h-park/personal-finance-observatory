@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { bestMark, blockedToShow, choicesToUndo, forcedOvershootKrw, missingWonCost, saleYears, salesState } from '../lib/cash-raise/view'
+import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, missingWonCost, raiseParts, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -72,7 +72,7 @@ const RATE = 1400
 const candidate = (proceedsKrw: number, gainKrw: number): TaxPlanCandidate =>
   ({ proceedsKrw, gainKrw, holdingBucket: 'long' }) as unknown as TaxPlanCandidate
 const pick = (positionId: string, lotId: number, quantity: number, proceedsKrw: number, gainKrw: number): SalePick => ({
-  positionId, lotId, quantity, candidate: candidate(proceedsKrw, gainKrw),
+  positionId, lotId, quantity, candidate: candidate(proceedsKrw, gainKrw), earliest: '2026-12-06',
 })
 const rule = { lotMethod: 'average' as const, fractional: false, managedBy: null, excludedCash: false }
 const sellable = (id: string): SellablePosition => ({
@@ -81,7 +81,7 @@ const sellable = (id: string): SellablePosition => ({
 })
 const held = (id: string, valueKrw: number | null, reason: HeldBack['reason'] = 'fund_or_unknown'): HeldBack => ({ ...sellable(id), valueKrw, reason, atGain: false })
 const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan => ({
-  year: y, saleDate: `${y}-12-06`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
+  year: y, windowStart: `${y}-12-06`, saleDate: `${y}-12-30`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
   taxKrw: 10, netGainKrw: 0, netGainUsd: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
@@ -128,13 +128,24 @@ test('a forced holding is sold whole, and an unknown value stays unknown', () =>
   assert.equal(forcedOvershootKrw(shown, 9000), 0)
 })
 
-test('a blocked row is not shown for a position the plan sells anyway', () => {
+test('a held-back row stays while the plan leaves some of the holding unsold, one row per holding', () => {
+  // Each sample holding is 3 shares.
+  const data = input({ positions: [sellable('A'), sellable('B'), sellable('C')] })
   const shown = plan(
-    [year(2026, [pick('A', 1, 1, 1000, 10)]), year(2027, [])],
-    [{ positionId: 'A', reason: 'near_long_term', date: '2027-01-02' }, { positionId: 'B', reason: 'wash_sale', date: '2026-11-30' }]
+    [year(2026, [pick('A', 1, 1, 1000, 10), pick('C', 3, 1, 1000, 10)]), year(2027, [pick('C', 3, 2, 2000, 20)])],
+    [
+      { positionId: 'A', reason: 'near_long_term', date: '2027-01-02', quantity: 3 },
+      { positionId: 'B', reason: 'wash_sale', date: '2026-11-30', quantity: 1 },
+      { positionId: 'B', reason: 'near_long_term', date: '2027-01-16', quantity: 1 },
+      { positionId: 'C', reason: 'wash_sale', date: '2026-11-30', quantity: 2 },
+    ]
   )
-  assert.deepEqual(blockedToShow(shown).map((b) => b.positionId), ['B'])
-  assert.equal(shown.blocked.length, 2)
+  // A is partly sold, so no more than the 2 left can be held back. C is sold in full by next year.
+  assert.deepEqual(blockedToShow(shown, data), [
+    { positionId: 'A', quantity: 2, reasons: [{ reason: 'near_long_term', date: '2027-01-02' }] },
+    { positionId: 'B', quantity: 1, reasons: [{ reason: 'wash_sale', date: '2026-11-30' }, { reason: 'near_long_term', date: '2027-01-16' }] },
+  ])
+  assert.equal(shown.blocked.length, 4)
 })
 
 test('the sales card says nothing can be sold, not that cash covers the target, when an amount is still needed', () => {
@@ -186,6 +197,62 @@ test('cash off by default is counted through its own parameter, and clearing dro
   assert.equal(cleared.searchParams.get('target'), '1000')
 })
 
+test('a tax figure says whether the sales add tax, reduce it or neither', () => {
+  assert.deepEqual(taxEffect(1500.4), { kind: 'more', krw: 1500.4 })
+  assert.deepEqual(taxEffect(-1500), { kind: 'less', krw: 1500 })
+  // Within a won of zero, either side.
+  assert.deepEqual(taxEffect(0.4), { kind: 'none', krw: 0 })
+  assert.deepEqual(taxEffect(-0.4), { kind: 'none', krw: 0 })
+})
+
+test('the best plan is called lowest in tax only when no other plan has less', () => {
+  // Plans are ranked by what is left unraised before tax, so the best one can carry more tax.
+  const of = (kind: CashRaisePlan['kind'], taxKrw: number) => ({ ...plan([]), kind, taxKrw })
+  assert.equal(whyBest([of('this_year', 100), of('split', 90)], 'split'), 'tax')
+  assert.equal(whyBest([of('this_year', 90.4), of('split', 90)], 'this_year'), 'tax')
+  assert.equal(whyBest([of('this_year', 63), of('next_year', 73)], 'next_year'), 'raises_most')
+})
+
+test('a year of sales says what it does to the tax in the same words as the plan', () => {
+  const picked = { forced: false }
+  const forced = { forced: true }
+  assert.deepEqual(yearTax(-1500, [picked], true), { effect: { kind: 'less', krw: 1500 }, partial: false })
+  assert.deepEqual(yearTax(1500, [picked, forced], true), { effect: { kind: 'more', krw: 1500 }, partial: true })
+  // With no stored rate a computed sale's tax is unmeasured, and a year of forced holdings only has none.
+  assert.equal(yearTax(0, [picked], false), null)
+  assert.equal(yearTax(0, [forced], true), null)
+})
+
+test('splits the amount needed into cash used, each year of sales and what is not raised', () => {
+  const shown = { ...plan([year(2026, [pick('A', 1, 1, 1000, 10)]), year(2027, [pick('B', 2, 1, 500, 5)])]), unmetKrw: 300 }
+  assert.deepEqual(raiseParts(shown, input(), { targetKrw: 10_000, needKrw: 1_800 }), {
+    cashKrw: 8_200,
+    years: [{ year: 2026, krw: 1000 }, { year: 2027, krw: 500 }],
+    unmetKrw: 300,
+  })
+  // Cash beyond the target is not used.
+  assert.deepEqual(raiseParts(plan([year(2026, [])]), input(), { targetKrw: 10_000, needKrw: 0 }), { cashKrw: 10_000, years: [], unmetKrw: 0 })
+})
+
+test('groups a year of sales by account, in the order first sold, with each account total', () => {
+  const other = { ...sellable('C'), account: 'T-2' }
+  const [only] = saleYears(
+    plan([year(2026, [pick('A', 1, 1, 1000, 10), pick('C', 3, 1, 700, 7), pick('B', 2, 1, 500, 5)])]),
+    input({ positions: [sellable('A'), sellable('B'), other] })
+  )
+  const groups = byAccount(only.rows)
+  assert.deepEqual(groups.map((g) => [g.name, g.proceedsKrw, g.rows.map((r) => r.positionId)]), [
+    ['Invented Broker · T-1', 1500, ['A', 'B']],
+    ['Invented Broker · T-2', 700, ['C']],
+  ])
+})
+
+test('an account name says a repeated broker once and masks an account number', () => {
+  assert.equal(accountName('Invented Broker', 'Invented Broker'), 'Invented Broker')
+  assert.equal(accountName(null, 'Main'), 'Main')
+  assert.equal(accountName('Invented Broker', 'AB-12345678'), 'Invented Broker · …5678')
+})
+
 test('names the sold holdings whose won cost at the acquisition-date rate is missing', () => {
   const warned = (positionId: string, lotId: number) => ({
     ...pick(positionId, lotId, 1, 100, 10),
@@ -203,8 +270,17 @@ test('a choice the sales table does not show gets its undo in the left-out card'
     heldBack: [held('ETF', 5000), held('FUND', null), held('MGD', 100, 'managed')],
   })
   const soldFirst = parseCashRaiseParams({ target: '1000', first: ['SOLD'] }, '2026-12-06')
-  const p = plan([year(2026, [pick('SOLD', 1, 1, 100, 10)])], [{ positionId: 'WASHED', reason: 'wash_sale', date: '2026-11-26' }])
+  const p = plan([year(2026, [pick('SOLD', 1, 1, 100, 10)])], [{ positionId: 'WASHED', reason: 'wash_sale', date: '2026-11-26', quantity: 3 }])
   // ETF and FUND are undone from the not-computed card; WASHED from its blocked row; GONE matches nothing.
   assert.deepEqual(choicesToUndo(params, data, p).map((c) => [c.position.id, c.choice]), [['A', 'excluded'], ['B', 'sell_first'], ['MGD', 'sell_first']])
   assert.deepEqual(choicesToUndo(soldFirst, data, p), [])
+})
+
+test('a sale row waits until its latest pick may be sold, and says when it goes short-term', () => {
+  const late = { ...pick('A', 2, 1, 100, 10), earliest: '2026-12-21', longTermOn: '2027-01-11' }
+  const [only] = saleYears(plan([year(2026, [pick('A', 1, 1, 100, 10), late, pick('B', 3, 1, 100, 10)])]), input())
+  const rows = new Map(only.rows.map((row) => [row.positionId, row]))
+  assert.deepEqual([rows.get('A')!.earliest, rows.get('A')!.waits, rows.get('A')!.longTermOn], ['2026-12-21', true, '2027-01-11'])
+  assert.deepEqual([rows.get('B')!.waits, rows.get('B')!.longTermOn], [false, undefined])
+  assert.equal(only.windowStart, '2026-12-06')
 })
