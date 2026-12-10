@@ -52,9 +52,8 @@ form offers **Clear these choices**.
    member's account) are listed but not counted until **Count it** is chosen.
 6. **Not sold, and caveats** (folded, with counts on the heading): what is left
    out and why, the holdings that are not computed, each with a **Sell first**
-   link, and the caveats below. A holding that a wash-sale block or the long-term
-   hold keeps wholly or partly unsold has one row with the quantity held back and
-   every reason. The quantity includes what the account's lot method cannot reach
+   link, and the caveats below. A holding that a wash-sale block keeps wholly or
+   partly unsold has one row with the quantity held back and every reason. The quantity includes what the account's lot method cannot reach
    behind a blocked lot. An excluded holding, and a holding put first that the
    selected plan does not sell, are listed here with their undo link.
 7. **Before you act** (folded): transaction taxes and fees are not modeled, the
@@ -119,14 +118,18 @@ in whichever year it may be sold, this year first.
 Also left out, with the reason shown: a holding whose open lots do not add up to
 the quantity held (including open lots with no holding row at all), a holding
 with no price (or a dollar holding with no stored exchange rate), and a loss sale
-blocked by a buy in the 30 days before it. A lot at a gain on the US measure that
-turns long-term within 30 days after the last sale date is held while other
-holdings cover the need; when they do not, it is sold short-term and the row says
-from which date it would have been long-term. The first year of a split never does
-this, because the second year follows. A lot at a loss is not held, since waiting
-gains nothing on it. **Sell first** lifts the hold. In an account without
-fractional shares every sale is a whole number of shares, even when the lots hold
-fractions; a remainder below one share is not sold.
+blocked by a buy in the 30 days before it.
+
+Only the first year of a split waits for long-term status. It leaves a lot at a
+gain on the US measure that turns long-term within 30 days after this year's last
+sale date, and in time for next year's sales, to the second year. Every other
+plan prices such a lot short-term, sells it when that costs less than the
+alternative, and the row says from which date it would have been long-term.
+Waiting is then a choice between the plans. A lot at a loss is never held, since
+waiting gains nothing on it. **Sell first** lifts the hold.
+
+In an account without fractional shares every sale is a whole number of shares,
+even when the lots hold fractions; a remainder below one share is not sold.
 
 When a sold dollar lot has no won cost at its purchase date's exchange rate, the
 caveats name the holding: Korea's gain on it is measured with the cost at today's

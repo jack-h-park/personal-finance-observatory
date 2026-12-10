@@ -134,18 +134,17 @@ test('a held-back row stays while the plan leaves some of the holding unsold, on
   const shown = plan(
     [year(2026, [pick('A', 1, 1, 1000, 10), pick('C', 3, 1, 1000, 10)]), year(2027, [pick('C', 3, 2, 2000, 20)])],
     [
-      { positionId: 'A', reason: 'near_long_term', date: '2027-01-02', quantity: 3 },
+      { positionId: 'A', reason: 'wash_sale', date: '2026-11-28', quantity: 3 },
       { positionId: 'B', reason: 'wash_sale', date: '2026-11-30', quantity: 1 },
-      { positionId: 'B', reason: 'near_long_term', date: '2027-01-16', quantity: 1 },
       { positionId: 'C', reason: 'wash_sale', date: '2026-11-30', quantity: 2 },
     ]
   )
   // A is partly sold, so no more than the 2 left can be held back. C is sold in full by next year.
   assert.deepEqual(blockedToShow(shown, data), [
-    { positionId: 'A', quantity: 2, reasons: [{ reason: 'near_long_term', date: '2027-01-02' }] },
-    { positionId: 'B', quantity: 1, reasons: [{ reason: 'wash_sale', date: '2026-11-30' }, { reason: 'near_long_term', date: '2027-01-16' }] },
+    { positionId: 'A', quantity: 2, reasons: [{ reason: 'wash_sale', date: '2026-11-28' }] },
+    { positionId: 'B', quantity: 1, reasons: [{ reason: 'wash_sale', date: '2026-11-30' }] },
   ])
-  assert.equal(shown.blocked.length, 4)
+  assert.equal(shown.blocked.length, 3)
 })
 
 test('the sales card says nothing can be sold, not that cash covers the target, when an amount is still needed', () => {
