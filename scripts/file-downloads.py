@@ -2060,10 +2060,15 @@ def detect_samsung_pension_ledger(doc):
     TRANSACTIONS DETAIL`, and the account type lives in the `Account No.` value
     (`<n>-15 연금저축 CMA(비대면)(회사지원)`). The period is the declared
     `Date YYYY-MM-DD ~ YYYY-MM-DD`, named from and to.
+
+    The same ledger downloaded in Korean is titled `계좌거래내역`, prints the
+    account type in the `계좌번호` value (`<n>-15 연금저축(비대면)(회사지원)`) and
+    its period on the `조회일자` line. The 주식보상 listing shares that title, so
+    only a 계좌번호 value naming 연금저축 is claimed here.
     """
     text = doc.page_text(0)
     if "LEDGERA/CTRANSACTIONSDETAIL" not in despace(text):
-        return None
+        return detect_samsung_pension_ledger_ko(doc, text)
     account = re.search(r"Account\s*No\.(.*)", text)
     if not account or "연금저축" not in account.group(1):
         return None
@@ -2079,6 +2084,28 @@ def detect_samsung_pension_ledger(doc):
         DIR_KR,
         f"samsung-pension-transactions-{compact(start)}-{compact(end)}.pdf",
         [f"Date {iso(start)} ~ {iso(end)}", "Account No. names 연금저축"],
+    )
+
+
+def detect_samsung_pension_ledger_ko(doc, text):
+    """The Korean-labelled 연금저축 계좌거래내역; see detect_samsung_pension_ledger."""
+    if "계좌거래내역" not in despace(text):
+        return None
+    account = re.search(r"계좌번호\s*(.*)", text)
+    if not account or "연금저축" not in account.group(1) or "주식보상" in account.group(1):
+        return None
+    window = re.search(r"조회일자\s*(\d{4}-\d{2}-\d{2})\s*~\s*(\d{4}-\d{2}-\d{2})", text)
+    if not window:
+        return Refusal(
+            "삼성증권 연금저축 거래내역확인서",
+            "the first page has no `조회일자 YYYY-MM-DD ~ YYYY-MM-DD` period, and the "
+            "period must come from the document",
+        )
+    start, end = parse_ymd(window.group(1)), parse_ymd(window.group(2))
+    return Plan(
+        DIR_KR,
+        f"samsung-pension-transactions-{compact(start)}-{compact(end)}.pdf",
+        [f"조회일자 {iso(start)} ~ {iso(end)}", "계좌번호 names 연금저축"],
     )
 
 

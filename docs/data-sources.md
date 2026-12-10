@@ -541,7 +541,7 @@ no account at all, so their names carry a `token` from the account map.
 | --- | --- |
 | 미래에셋 IRP 거래내역증명서 (계좌번호 = the IRP entry's `accountNumber`; page 2 `계좌유형 퇴직연금_개인IRP`) | `kr-statements/mirae-irp-transactions-<from>-<to>.pdf` |
 | 미래에셋 금현물 거래내역증명서 (계좌번호 = a `kind: "gold"` entry; page 2 `계좌유형 금현물`) | `kr-statements/mirae-gold-transactions-<from>-<to>.pdf` |
-| 삼성증권 연금저축 ledger (`LEDGER A/C TRANSACTIONS DETAIL`, `Account No.` naming 연금저축) | `kr-statements/samsung-pension-transactions-<from>-<to>.pdf` |
+| 삼성증권 연금저축 ledger (`LEDGER A/C TRANSACTIONS DETAIL` with `Account No.` naming 연금저축, or the Korean download `계좌거래내역` with `계좌번호` naming 연금저축; period from `Date` or `조회일자`) | `kr-statements/samsung-pension-transactions-<from>-<to>.pdf` |
 | Pension holdings snapshot, made by hand | `pension/<token>-holdings-<YYYYMMDD>.csv` |
 | 미래에셋 퇴직연금 잔고현황 (year-end; prints no 계좌번호, see [the exception](#미래에셋-account-identity)) | `pension/evidence/<token>-balance-status-<YYYYMMDD>.pdf` |
 | 미래에셋 IRP 잔고증명서, either title (year-end; 계좌번호 = the IRP entry's `accountNumber`) | `pension/evidence/<token>-balance-certificate-<YYYYMMDD>.pdf` |
