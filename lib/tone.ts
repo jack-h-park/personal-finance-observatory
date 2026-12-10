@@ -466,6 +466,15 @@ export const TAX_REPORT_TONE: Record<string, Tone> = {
   robinhood_statement_pdf: 'neutral',
 }
 
+/** /realized/cross-border: a sale taxed by both countries is the one to look at. */
+export const SALE_SCOPE_TONE: Record<'both' | 'us-only', Tone> = { both: 'warning', 'us-only': 'neutral' }
+
+/** /realized/cross-border: an estimated tax figure waits on a filing; a filed one is settled. */
+export const TAX_FIGURE_SOURCE_TONE: Record<'estimated' | 'filed', Tone> = { estimated: 'warning', filed: 'success' }
+
+/** /realized/cross-border: a refund claim is in progress until decided. */
+export const REFUND_CLAIM_TONE: Record<'planned' | 'filed' | 'decided', Tone> = { planned: 'info', filed: 'info', decided: 'success' }
+
 /** A rebalance row's suggested action. Fallback `warning` (Add or Reduce: something to do). */
 export const REBALANCE_ACTION_TONE: Record<string, Tone> = {
   Hold: 'success',
