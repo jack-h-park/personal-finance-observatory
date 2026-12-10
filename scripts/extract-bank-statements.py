@@ -1892,13 +1892,19 @@ def main():
                 "description": t.get("description", ""), "counterparty": t.get("counterparty", ""),
                 "ownTransfer": bool(t.get("ownTransfer") or t.get("term"))}
                for inst, alias, cur, txns in inflow_sources for t in txns if t["amount"] > 0]
+    # The debit side, read from the same rows after the same marks; `amount` is the absolute value.
+    outflows = [{"institution": inst, "account": alias, "currency": cur, "date": t["date"], "amount": round(abs(t["amount"]), 2),
+                 "description": t.get("description", ""), "counterparty": t.get("counterparty", ""),
+                 "ownTransfer": bool(t.get("ownTransfer") or t.get("term"))}
+                for inst, alias, cur, txns in inflow_sources for t in txns if t["amount"] < 0]
     accounts.extend(derive_accounts(account_map, inflow_sources, findings, notes))
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     document = {"generatedAt": datetime.now(timezone.utc).isoformat(), "accounts": accounts, "coverage": coverage,
                 "estimatedAccounts": estimated, "externalInflows": external_inflows, "inflows": inflows,
+                "outflows": outflows,
                 "findings": findings, "notes": notes}
     OUT_PATH.write_text(json.dumps(document, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"bank balances: {len(accounts)} account(s), {len(estimated)} estimated, {len(inflows)} inflow(s), {len(external_inflows)} external inflow(s), "
+    print(f"bank balances: {len(accounts)} account(s), {len(estimated)} estimated, {len(inflows)} inflow(s), {len(outflows)} outflow(s), {len(external_inflows)} external inflow(s), "
           f"{len(findings)} finding(s), "
           f"{len(notes)} note(s) → {OUT_PATH}")
 

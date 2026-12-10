@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { householdTransitSeries } from '../scripts/household-transit.mjs'
+import { householdNeedles, householdTransitSeries } from '../scripts/household-transit.mjs'
 
 // Own dollars that pass through a household member's account and come back days later
 // (scripts/household-transit.mjs). Every figure below is invented.
@@ -38,4 +38,9 @@ test('a balance never goes below zero: what the holder sends beyond what was sen
 
 test('nothing declared and nobody named means no series', () => {
   assert.deepEqual(householdTransitSeries({ events: [ev('2026-01-05', '09:00:00', 'IN', 1_000, 'Holder')] }), [])
+})
+
+test('needles drop anything that is not a string instead of matching the text "null"', () => {
+  assert.deepEqual(householdNeedles([null, undefined, 42, '  Holder ', '', '   ']), ['Holder'])
+  assert.deepEqual(householdNeedles(null), [])
 })

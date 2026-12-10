@@ -33,7 +33,7 @@ function monthsBetween(start: string, end: string) {
 }
 
 /** A row's amount in the display currency (major units, money out negative), or null without a rate. */
-function inDisplay(row: SpendingViewRow, display: 'KRW' | 'USD', rates: ReadonlyMap<string, SpendingFxRate>): number | null {
+export function spendingRowInDisplay(row: SpendingViewRow, display: 'KRW' | 'USD', rates: ReadonlyMap<string, SpendingFxRate>): number | null {
   if (display === 'KRW') return spendingInKrw(row, rates).amount
   if (row.currency === 'USD') return row.amountMinor / 100
   const quote = spendingRateOn(rates, row.postedDate)
@@ -60,7 +60,7 @@ export function sumSpendingWindow(input: {
     if (!inWindow.has(month)) continue
     sums[row.currency] -= row.amountMinor
     observed[row.currency].add(month)
-    const amount = inDisplay(row, input.display, input.rates)
+    const amount = spendingRowInDisplay(row, input.display, input.rates)
     if (amount === null) missingFx += 1
     else converted = (converted ?? 0) - amount
   }

@@ -28,6 +28,9 @@ b('2025-03-13', 'USD', 12.34, 'dividend', 1400)
 b('2025-03-14', 'USD', 400, 'unclassified', 1400)
 b('2024-01-05', 'USD', 1000, 'salary', 1500, 0)
 b('2024-02-05', 'KRW', 1000, 'other', 1500, 0)
+// A salary and a spouse credit in one month before every other fixture row, so no other window sees them.
+b('2023-12-05', 'KRW', 2_000_000, 'salary', 1500)
+b('2023-12-06', 'KRW', 800_000, 'household', 1500)
 
 const div = db.prepare('insert into dividends values (?,?,?,?,?,?,?,?,?,?,?,?)')
 const d = (date: string, native: number, tax: number | null, type: string, category: string, source = 'invented_pdf', currency = 'USD', rate = 1300) =>
@@ -138,4 +141,13 @@ test('the current month follows the app time zone, not UTC', async () => {
     if (before === undefined) delete process.env.STOCK_TIME_ZONE
     else process.env.STOCK_TIME_ZONE = before
   }
+})
+
+test('/cash-inflow leaves household out', async () => {
+  const { getCashInflow, getCashInflowUnclassified, getCashInflowRows } = await import('../lib/adapters/portfolio-db')
+  const all = { range: 'all' } as const
+  const december = getCashInflow('month', 'KRW', NOW, 'All', all).periods.find((p) => p.period === '2023-12')!
+  assert.equal(december.total, 2_000_000)
+  assert.equal(getCashInflowRows('2023-12', 'KRW').length, 1)
+  assert.ok(!getCashInflowUnclassified('KRW', all, NOW).some((g) => g.rows.some((r) => r.date === '2023-12-06')))
 })

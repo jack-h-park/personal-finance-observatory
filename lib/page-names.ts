@@ -30,6 +30,7 @@ export const ROUTE_HREFS = [
   '/income',
   '/cash-inflow',
   '/spending',
+  '/cash-flow',
   '/tax-planning',
   '/taxes',
   '/taxes/history',

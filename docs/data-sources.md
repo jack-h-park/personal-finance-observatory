@@ -230,13 +230,14 @@ ingest loads them into
 `bank_inflows` and gives each one a `category`, first match wins:
 
 1. `ownTransfer` is set: `transfer`. Never counted as income.
-2. The first valid entry of `bankInflowRules` in `manual-mappings.json`.
-3. A description matching `/배당|DIVIDEND/i`: `dividend`.
-4. A description holding 이자 as a memo word (alone, or with 보통예금/정기예금/예금/적금/결산/자동 before it, and whitespace, 입금, 지급 or a bracketed note such as `(세후)` after it) or `INTEREST`: `interest`. A name that merely contains 이자 does not match.
-5. Otherwise `unclassified`.
+2. The description or counterparty contains an entry of `householdTransit.counterpartyMatch` in the account map (`accounts.local.json`): `household`. Money from the spouse's account is handled by the household pool, not counted as income here.
+3. The first valid entry of `bankInflowRules` in `manual-mappings.json`.
+4. A description matching `/배당|DIVIDEND/i`: `dividend`.
+5. A description holding 이자 as a memo word (alone, or with 보통예금/정기예금/예금/적금/결산/자동 before it, and whitespace, 입금, 지급 or a bracketed note such as `(세후)` after it) or `INTEREST`: `interest`. A name that merely contains 이자 does not match.
+6. Otherwise `unclassified`.
 
 A `bankInflowRules` entry is `{ "id", "match", "category", "note" }`. `category`
-is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement` or `transfer`. `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
+is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement`, `transfer` or `household` (set by the account map's household names). `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
 `institution`, `accountIncludes`, `descriptionIncludes`, `counterpartyIncludes`
 and `currency`; every key given must hit, and at least one must have a non-empty
 value after trimming (an empty or blank needle matches everything, so a rule with
@@ -267,7 +268,7 @@ The example only shows the shape (`EXAMPLE CO PAYROLL`).
 
 No bank statement was found to repeat a row that `dividends` already holds, so
 there is no de-duplication rule: a brokerage cash-management credit such as
-`DIVIDEND RECEIVED` is new money and lands in `dividend` by step 3. Dividends on
+`DIVIDEND RECEIVED` is new money and lands in `dividend` by step 4. Dividends on
 the page are the net amount from `dividends`: a Toss `외화증권배당금입금` is
 already net, a `환급` row is taken as it arrives, and anything else is gross minus
 `native_tax_withheld` (`NET_DIVIDEND_SQL`, `lib/adapters/income-fx.ts`). The
@@ -287,6 +288,70 @@ per-currency sums, never descriptions. Fix them by adding a rule. Known gaps:
   savings return and so marked `ownTransfer`.
 - The 미래에셋 CMA statement was not checked for repeated dividends: the file
   was encrypted.
+
+#### Bank outflows
+
+The extractor also writes `outflows` to `bank-balances.json`: every debit of the
+same statements, with the inflow fields and `amount` as a positive number. An
+older file has no `outflows` key, which the ingest reads as none. The ingest loads
+them into `bank_outflows` (same columns as `bank_inflows`) and gives each one a
+`category`, first match wins:
+
+1. `ownTransfer` is set: `transfer`.
+2. The description or counterparty contains an entry of `householdTransit.counterpartyMatch`: `household`. It wins over any rule.
+3. The first valid entry of `bankOutflowRules` in `manual-mappings.json`.
+4. Otherwise `unclassified`. There are no built-in description patterns: an unclassified row is shown and fixed with a rule.
+
+| Category | Counts as expense | Meaning |
+|---|---|---|
+| `tax` | yes | Taxes paid separately, not withheld at source |
+| `rent` | yes | Rent |
+| `insurance` | yes | Insurance premiums |
+| `loan` | yes | Loan repayments |
+| `living` | yes | Utilities, management fees, phone and internet, payments to third parties |
+| `card_bill` | yes, as consumption | A card bill whose purchases the spending ledger does not hold |
+| `card_payment` | no | A card bill whose purchases the spending ledger already holds |
+| `purchase` | no | A purchase the spending ledger already holds |
+| `transfer` | no | A move between the owner's own accounts |
+| `household` | by the household pool | Money sent to the spouse's account |
+| `unclassified` | no, shown as a gap | No rule matched |
+
+A `bankOutflowRules` entry has the shape of a `bankInflowRules` entry (`id`,
+`match`, `category`, `note`, the same text keys and bounds) with the outflow
+categories above. The `card_payment` and `card_bill` split is made by the owner's
+rules, one per card, not inferred. Rules live in the laptop's untracked
+`data/manual-mappings.json`, which `push-sources` carries to the ops host. Invalid
+rules are skipped and reported by `bank_outflow_rules_valid`; unclassified
+debits are reported by `bank_outflows_classified` as counts and per-currency
+sums, never descriptions.
+
+Matching against `counterpartyMatch` is a case-sensitive substring test on the
+trimmed entries (non-string and blank entries are dropped), the same test
+`householdTransitSeries` uses, so `HONG GILSOON` does not match `Hong Gilsoon`.
+The same rule files a `bank_inflows` row as `household` (before
+`bankInflowRules`), and `/cash-inflow` leaves those rows out, as it does
+transfers.
+
+The ingest also writes `household_flows` (`currency`, `date`, `direction`
+`out`/`in`, `amount` in the row's own currency, `source`), the money sent to and
+received from the spouse, from three sources:
+
+- `bank`: every `bank_outflows` row (`out`) and `bank_inflows` row (`in`) filed as
+  `household`, whether by the counterparty match above or by a `bankOutflowRules`
+  or `bankInflowRules` entry with category `household`.
+- `hana`: the Hana USD ledger's transfers whose note names the spouse (the same
+  needles), `OUT` as `out` and `IN` as `in`.
+- `declared`: each `householdTransit.moves` entry, as a USD `out`. A move is
+  skipped when a USD `household` bank outflow of the same amount lies within three
+  days of its date, because the bank row already holds that send; each outflow
+  absorbs at most one move, the nearest first.
+
+`/cash-flow` reads all of it as a household pool, one per currency
+(`lib/domain/household-pool.ts`): money received pays back the oldest open send
+first (FIFO). A send not paid back within 60 days is an expense in the month it
+was sent; a younger one is shown as money that may still come back and is not
+counted; money received beyond what the pool holds counts as income on
+`/cash-flow` only. `/cash-inflow` and `/spending` do not read the pool.
 
 #### Money that arrived from outside, and the asset events list
 

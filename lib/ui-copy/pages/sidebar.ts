@@ -33,6 +33,7 @@ export const sidebar = defineCopy({
           { href: '/income', label: 'Income' },
           { href: '/cash-inflow', label: 'Cash Inflow' },
           { href: '/spending', label: spendingTitles.en, localPilot: true },
+          { href: '/cash-flow', label: 'Cash Flow' },
           {
             group: 'Detailed Records',
             collapsible: true,
@@ -105,6 +106,7 @@ export const sidebar = defineCopy({
           { href: '/income', label: '수익 내역' },
           { href: '/cash-inflow', label: '현금 유입' },
           { href: '/spending', label: spendingTitles.ko, localPilot: true },
+          { href: '/cash-flow', label: '현금 흐름' },
           {
             group: '상세 기록',
             collapsible: true,

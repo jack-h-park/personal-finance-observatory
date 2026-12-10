@@ -19,6 +19,19 @@
       "note": "Classify a bank credit for /cash-inflow. First match wins. Categories: salary, bonus, expense (an employer payment into an expense account; salary, bonus and expense make up earned income), dividend, interest, other, reimbursement (money already spent coming back, not counted), transfer (an own-account move, never counted). A credit no rule matches shows as unclassified."
     }
   ],
+  "bankOutflowRules": [
+    { "id": "tax-example", "match": { "descriptionIncludes": "EXAMPLE TAX OFFICE" }, "category": "tax" },
+    { "id": "rent-example", "match": { "descriptionIncludes": "EXAMPLE LANDLORD" }, "category": "rent" },
+    { "id": "insurance-example", "match": { "descriptionIncludes": "EXAMPLE INSURER" }, "category": "insurance" },
+    { "id": "loan-example", "match": { "descriptionIncludes": "EXAMPLE LENDER" }, "category": "loan" },
+    { "id": "living-example", "match": { "descriptionIncludes": "EXAMPLE UTILITY" }, "category": "living" },
+    {
+      "id": "card-bill-example",
+      "match": { "descriptionIncludes": "EXAMPLE CARD BILL" },
+      "category": "card_bill",
+      "note": "Classify a bank debit for /cash-flow. First match wins. Counted as expense: tax, rent, insurance, loan, living, card_bill (a card whose purchases the spending ledger does not hold). Not counted: card_payment (a card the ledger holds), purchase, transfer, household. A debit no rule matches shows as unclassified."
+    }
+  ],
   "instrumentAliases": [
     {
       "from": "US5949181045",

@@ -105,6 +105,12 @@ export const CASH_INFLOW_CATEGORY_COLOR: Record<
   unclassified: TONE_VAR.warning,
 }
 
+/** /cash-flow's monthly bars: money in and money out. */
+export const CASH_FLOW_COLOR: Record<'income' | 'expenses', string> = {
+  income: 'var(--brand-blue)',
+  expenses: 'var(--brand-pink)',
+}
+
 // A split by account country keeps the category's hue: full for Korea, lighter for the
 // United States, fainter still for money with no known country.
 export const CASH_INFLOW_SPLIT_COLOR = {

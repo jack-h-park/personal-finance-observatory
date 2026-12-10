@@ -17,12 +17,13 @@ import { repriceFromQuote } from './broker-quote-reprice.mjs'
 import { resolveCryptoFiles, resolveUsHoldingFiles, resolveUsTransactionFiles, robinhoodStrategyLabel } from './source-files.mjs'
 import { anchoredCashSeries, nextBusinessDay, openingAnchorFromFlows } from './anchored-cash.mjs'
 import { manualBankTransferFlows } from './robinhood-transfer-attribution.mjs'
-import { householdTransitSeries } from './household-transit.mjs'
+import { householdNeedles as readHouseholdNeedles, householdTransitSeries, namesHousehold } from './household-transit.mjs'
 import { DECIDABLE_WRAPPERS, resolveWrapperTreatment } from './wrapper-treatment.mjs'
 import { pensionProductId } from './pension-ids.mjs'
 import { matchGoldLots } from './gold-lots.mjs'
 import { buildPathFor, publishBuiltDb, removeAbandonedBuilds, removeDbFiles } from './db-swap.mjs'
-import { BANK_INFLOW_BOUND_KEYS, BANK_INFLOW_CATEGORIES, BANK_INFLOW_MATCH_KEYS } from './bank-inflow-rules.mjs'
+import { BANK_INFLOW_CATEGORIES, BANK_OUTFLOW_CATEGORIES } from './bank-inflow-rules.mjs'
+import { bankRuleMatches, matchesHousehold, validBankRules } from './bank-rules.mjs'
 import { loadConnectorShadow, compareConnectorPositions } from './connector-import.mjs'
 
 loadLocalEnv()
@@ -88,7 +89,7 @@ function normalizeBankBalances(raw) {
   }
   if (!isObject(raw)) {
     problems.push('top level is not an object')
-    return { doc: { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [] }, problems }
+    return { doc: { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [], outflows: [] }, problems }
   }
   let rawAccounts = raw.accounts
   if (!Array.isArray(rawAccounts)) {
@@ -205,24 +206,53 @@ function normalizeBankBalances(raw) {
       ownTransfer: Boolean(f.ownTransfer),
     })
   })
+  // Money leaving a bank account; an older extractor run has no key, which reads as none.
+  const outflows = []
+  const rawBankOutflows = raw.outflows === undefined ? [] : raw.outflows
+  if (!Array.isArray(rawBankOutflows)) problems.push('outflows is not an array')
+  ;(Array.isArray(rawBankOutflows) ? rawBankOutflows : []).forEach((f, i) => {
+    const label = `outflows[${i}]`
+    if (!isObject(f) || ['institution', 'account', 'date'].some((k) => typeof f[k] !== 'string' || !f[k])) {
+      problems.push(`${label} lacks a string institution, account and date; outflow dropped`)
+      return
+    }
+    if (!['KRW', 'USD'].includes(f.currency)) {
+      problems.push(`${label} has unsupported currency '${f.currency}'; outflow dropped`)
+      return
+    }
+    if (typeof f.amount !== 'number' || !Number.isFinite(f.amount) || f.amount <= 0) {
+      problems.push(`${label} lacks a finite positive amount; outflow dropped`)
+      return
+    }
+    outflows.push({
+      institution: f.institution,
+      account: f.account,
+      currency: f.currency,
+      date: f.date,
+      amount: f.amount,
+      description: typeof f.description === 'string' ? f.description : '',
+      counterparty: typeof f.counterparty === 'string' ? f.counterparty : '',
+      ownTransfer: Boolean(f.ownTransfer),
+    })
+  })
   const coverage = []
   if (raw.coverage != null && !Array.isArray(raw.coverage)) problems.push('coverage is not an array')
   for (const row of Array.isArray(raw.coverage) ? raw.coverage : []) {
     if (isObject(row)) coverage.push(row)
     else problems.push('coverage entry is not an object')
   }
-  return { doc: { accounts, estimatedAccounts, externalInflows, findings, notes, inflows, coverage }, problems }
+  return { doc: { accounts, estimatedAccounts, externalInflows, findings, notes, inflows, outflows, coverage }, problems }
 }
 let bankBalancesProblems = []
 const bankBalances = (() => {
-  if (!fs.existsSync(bankBalancesPath)) return { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [] }
+  if (!fs.existsSync(bankBalancesPath)) return { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [], outflows: [] }
   try {
     const { doc, problems } = normalizeBankBalances(JSON.parse(fs.readFileSync(bankBalancesPath, 'utf8')))
     bankBalancesProblems = problems
     return doc
   } catch (error) {
     bankBalancesProblems = [error instanceof Error ? error.message : String(error)]
-    return { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [] }
+    return { accounts: [], estimatedAccounts: [], externalInflows: [], findings: [], notes: [], inflows: [], outflows: [] }
   }
 })()
 const assetEventLabelsPath =
@@ -1095,7 +1125,7 @@ create table cash_balances (
 
 -- Money arriving in a bank account, from the "inflows" of bank-balances.json. The
 -- category is decided at ingest: salary | bonus | expense | dividend | interest |
--- other | transfer | reimbursement | unclassified. An own-account move is a transfer and never counts as new money.
+-- other | transfer | reimbursement | household | unclassified. An own-account move is a transfer and never counts as new money.
 create table bank_inflows (
   id integer primary key,
   institution text not null,
@@ -1111,6 +1141,37 @@ create table bank_inflows (
   rule_note text,
   usd_krw_rate real,
   usd_krw_rate_dated integer not null default 0
+);
+
+-- Money leaving a bank account, from the "outflows" of bank-balances.json; same columns as
+-- bank_inflows. The category is decided at ingest: tax | rent | insurance | loan | living |
+-- card_bill | card_payment | purchase | transfer | household | unclassified.
+create table bank_outflows (
+  id integer primary key,
+  institution text not null,
+  account text not null,
+  currency text not null,
+  date text not null,
+  amount real not null,
+  description text not null default '',
+  counterparty text not null default '',
+  category text not null,
+  rule text,
+  -- The matched rule's note, so the page can say why a row has its category.
+  rule_note text,
+  usd_krw_rate real,
+  usd_krw_rate_dated integer not null default 0
+);
+
+-- Money sent to (out) or received from (in) the spouse, gathered from three sources: hana (the FX
+-- ledger's Hana events naming the spouse), declared (householdTransit.moves, always out, USD) and
+-- bank (bank_outflows / bank_inflows rows filed as household, in their own currency).
+create table household_flows (
+  currency text not null,
+  date text not null,
+  direction text not null check (direction in ('out', 'in')),
+  amount real not null,
+  source text not null
 );
 
 create table cash_estimates (
@@ -5408,68 +5469,29 @@ insertMany(db, 'cash_balances', cashRows, ['institution', 'account', 'owner', 'k
 // Bounds narrow a rule to a period or an amount range (a run of 조의금 in one week,
 // 1원 account-verification credits). They never stand alone: a rule still needs
 // one of the text keys, so a bound cannot turn into a catch-all.
-const bankInflowRuleProblems = []
-// Defaults read the whole description, which for 토스뱅크 is "{적요} {메모}" and for
-// 새마을금고 can be a sender's name. Interest must therefore be the word 이자 standing
-// alone as a memo (optionally 보통예금/정기예금/예금/적금/결산/자동 before it, and
-// whitespace, 입금, 지급 or a bracketed note such as (세후) or (모으기통장) after it),
-// so a sender named 이자영 stays unclassified. Korean names cannot contain 배당.
+// Rules are validated and matched in bank-rules.mjs, shared with the outflow list.
 const BANK_DIVIDEND_RE = /배당|DIVIDEND/i
 const BANK_INTEREST_RE = /(^|\s)(보통예금|정기예금|예금|적금|결산|자동\s?)?이자(\s|입금|지급|\(|$)|INTEREST/i
-// A rule is usable only with an allowed category and a match that constrains at
-// least one known key: includesText treats an empty needle as a hit, so a rule
-// with no usable key would swallow every row. Problems name the rule's id or
-// index and the reason, never its match strings.
-const bankInflowRules = (Array.isArray(manualMappings.bankInflowRules) ? manualMappings.bankInflowRules : []).filter((r, i) => {
-  const isObj = r && typeof r === 'object' && !Array.isArray(r)
-  const name = `bankInflowRules[${i}]${isObj && r.id ? ` (${r.id})` : ''}`
-  if (!isObj || !BANK_INFLOW_CATEGORIES.includes(r.category)) {
-    bankInflowRuleProblems.push(`${name} has a category that is not one of ${BANK_INFLOW_CATEGORIES.join('|')}; rule skipped`)
-    return false
-  }
-  const m = r.match
-  const isMatchObj = m && typeof m === 'object' && !Array.isArray(m)
-  // A key outside the known text keys and bounds would be ignored by the matcher, so the rule
-  // would match more broadly than its author meant: reject the whole rule.
-  if (isMatchObj && Object.keys(m).some((k) => !BANK_INFLOW_MATCH_KEYS.includes(k) && !BANK_INFLOW_BOUND_KEYS.includes(k))) {
-    bankInflowRuleProblems.push(`${name} has a match key outside ${[...BANK_INFLOW_MATCH_KEYS, ...BANK_INFLOW_BOUND_KEYS].join('/')}; rule skipped`)
-    return false
-  }
-  const b = isMatchObj ? m : {}
-  const badDate = ['dateFrom', 'dateTo'].some((k) => b[k] !== undefined && !(typeof b[k] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b[k])))
-  const badAmount = ['amountMin', 'amountMax'].some((k) => b[k] !== undefined && !(typeof b[k] === 'number' && Number.isFinite(b[k])))
-  const reversed = (b.dateFrom && b.dateTo && b.dateFrom > b.dateTo) || (Number.isFinite(b.amountMin) && Number.isFinite(b.amountMax) && b.amountMin > b.amountMax)
-  if (badDate || badAmount || reversed) {
-    bankInflowRuleProblems.push(`${name} has a dateFrom/dateTo that is not YYYY-MM-DD, an amountMin/amountMax that is not a number, or a range whose start is after its end; rule skipped`)
-    return false
-  }
-  // A whitespace-only value trims to '' in includesText, which matches everything.
-  const constrains = isMatchObj && BANK_INFLOW_MATCH_KEYS.some((k) => typeof m[k] === 'string' && m[k].trim() !== '')
-  if (!constrains) {
-    bankInflowRuleProblems.push(`${name} has no match on ${BANK_INFLOW_MATCH_KEYS.join('/')} with a non-blank value; rule skipped`)
-    return false
-  }
-  return true
-})
+const bankInflowChecked = validBankRules(manualMappings.bankInflowRules, { label: 'bankInflowRules', categories: BANK_INFLOW_CATEGORIES })
+const bankInflowRules = bankInflowChecked.rules
+const bankInflowRuleProblems = bankInflowChecked.problems
+const bankOutflowChecked = validBankRules(manualMappings.bankOutflowRules, { label: 'bankOutflowRules', categories: BANK_OUTFLOW_CATEGORIES })
+const bankOutflowRules = bankOutflowChecked.rules
+const bankOutflowRuleProblems = bankOutflowChecked.problems
 // Each kept rule's position in the file, for naming a rule that has no id.
 const bankInflowRuleIndex = new Map(bankInflowRules.map((r) => [r, (manualMappings.bankInflowRules ?? []).indexOf(r)]))
-const bankInflowMatches = (row, match = {}) =>
-  includesText(row.institution, match.institution) &&
-  includesText(row.account, match.accountIncludes) &&
-  includesText(row.description, match.descriptionIncludes) &&
-  includesText(row.counterparty, match.counterpartyIncludes) &&
-  includesText(row.currency, match.currency) &&
-  (match.dateFrom === undefined || row.date >= match.dateFrom) &&
-  (match.dateTo === undefined || row.date <= match.dateTo) &&
-  (match.amountMin === undefined || row.amount >= match.amountMin) &&
-  (match.amountMax === undefined || row.amount <= match.amountMax)
+const bankOutflowRuleIndex = new Map(bankOutflowRules.map((r) => [r, (manualMappings.bankOutflowRules ?? []).indexOf(r)]))
+// A household member's name in the description or counterparty files the row as household,
+// before any rule: the same needles the transit series uses (accounts.local.json).
+const householdNeedles = accountMap.householdTransit?.counterpartyMatch ?? []
 const bankInflowRows = bankBalances.inflows.map((f) => {
   let category = null
   let rule = null
   let ruleNote = null
   if (f.ownTransfer) category = 'transfer'
+  else if (matchesHousehold(f, householdNeedles)) category = 'household'
   if (!category) {
-    const r = bankInflowRules.find((x) => bankInflowMatches(f, x.match))
+    const r = bankInflowRules.find((x) => bankRuleMatches(f, x.match))
     if (r) {
       category = r.category
       // An id is optional; a rule without one is still named, so a row a rule
@@ -5483,6 +5505,67 @@ const bankInflowRows = bankBalances.inflows.map((f) => {
   return { ...f, category, rule, rule_note: ruleNote, usd_krw_rate: fx?.rate ?? null, usd_krw_rate_dated: fx?.dated ? 1 : 0 }
 })
 insertMany(db, 'bank_inflows', bankInflowRows, ['institution', 'account', 'currency', 'date', 'amount', 'description', 'counterparty', 'category', 'rule', 'rule_note', 'usd_krw_rate', 'usd_krw_rate_dated'])
+// Outflows: an own-account move is a transfer; a household member's name files the row as household;
+// the first valid bankOutflowRules match wins; anything else stays unclassified.
+const bankOutflowRows = (bankBalances.outflows ?? []).map((f) => {
+  let category = null
+  let rule = null
+  let ruleNote = null
+  if (f.ownTransfer) category = 'transfer'
+  else if (matchesHousehold(f, householdNeedles)) category = 'household'
+  if (!category) {
+    const r = bankOutflowRules.find((x) => bankRuleMatches(f, x.match))
+    if (r) {
+      category = r.category
+      rule = r.id ?? `bankOutflowRules[${bankOutflowRuleIndex.get(r)}]`
+      ruleNote = typeof r.note === 'string' && r.note.trim() ? r.note.trim() : null
+    }
+  }
+  if (!category) category = 'unclassified'
+  const fx = usdKrwOn(f.date)
+  return { ...f, category, rule, rule_note: ruleNote, usd_krw_rate: fx?.rate ?? null, usd_krw_rate_dated: fx?.dated ? 1 : 0 }
+})
+const householdFlowRows = []
+for (const [rows, direction] of [[bankOutflowRows, 'out'], [bankInflowRows, 'in']]) {
+  for (const r of rows) {
+    if (r.category === 'household') householdFlowRows.push({ currency: r.currency, date: r.date, direction, amount: r.amount, source: 'bank' })
+  }
+}
+{
+  // The same needles and matching as householdTransitSeries, so both agree on what names the spouse.
+  const needles = readHouseholdNeedles(accountMap.householdTransit?.counterpartyMatch)
+  for (const e of fxLedger.events ?? []) {
+    const amount = Number(e.usd_amount)
+    if (e.institution !== 'Hana Bank' || !e.date || !Number.isFinite(amount) || amount <= 0) continue
+    if (e.direction !== 'IN' && e.direction !== 'OUT') continue
+    if (!namesHousehold(needles, String(e.note ?? ''))) continue
+    householdFlowRows.push({ currency: 'USD', date: e.date, direction: e.direction === 'OUT' ? 'out' : 'in', amount, source: 'hana' })
+  }
+  // A declared move the bank ledger already shows as a USD household outflow (same amount, within
+  // DECLARED_MOVE_MATCH_DAYS) is the same send: keep the bank row and skip the move. Each outflow
+  // absorbs at most one move, the nearest first.
+  const DECLARED_MOVE_MATCH_DAYS = 3
+  const dayOf = (date) => Math.round(Date.parse(`${date}T00:00:00Z`) / 86_400_000)
+  const usdSends = bankOutflowRows
+    .filter((r) => r.category === 'household' && r.currency === 'USD')
+    .map((r) => ({ day: dayOf(r.date), cents: Math.round(Number(r.amount) * 100), used: false }))
+  for (const m of accountMap.householdTransit?.moves ?? []) {
+    const amount = Number(m.usdAmount)
+    if (!m.date || !Number.isFinite(amount) || amount <= 0) continue
+    const day = dayOf(m.date)
+    const cents = Math.round(amount * 100)
+    let match = null
+    for (const send of usdSends) {
+      const distance = Math.abs(send.day - day)
+      if (send.used || send.cents !== cents || !(distance <= DECLARED_MOVE_MATCH_DAYS)) continue
+      if (!match || distance < Math.abs(match.day - day)) match = send
+    }
+    if (match) { match.used = true; continue }
+    householdFlowRows.push({ currency: 'USD', date: m.date, direction: 'out', amount, source: 'declared' })
+  }
+}
+insertMany(db, 'household_flows', householdFlowRows, ['currency', 'date', 'direction', 'amount', 'source'])
+insertMany(db, 'bank_outflows', bankOutflowRows, ['institution', 'account', 'currency', 'date', 'amount', 'description', 'counterparty', 'category', 'rule', 'rule_note', 'usd_krw_rate', 'usd_krw_rate_dated'])
 insertMany(
   db,
   'cash_estimates',
@@ -6672,6 +6755,27 @@ check(
   'bank_inflow_rules_valid',
   bankInflowRuleProblems.length === 0,
   bankInflowRuleProblems.length ? `${bankInflowRuleProblems.length} rule(s) skipped: ${bankInflowRuleProblems.slice(0, 3).join('; ')}` : 'every bank inflow rule has an allowed category',
+  'warning',
+  'supplementary'
+)
+const unclassifiedOutflows = bankOutflowRows.filter((r) => r.category === 'unclassified')
+const unclassifiedOutflowSums = ['KRW', 'USD']
+  .map((c) => [c, unclassifiedOutflows.filter((r) => r.currency === c).reduce((n, r) => n + r.amount, 0)])
+  .filter(([, sum]) => sum > 0)
+  .map(([c, sum]) => `${c} ${sum.toLocaleString('en-US', c === 'USD' ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 })}`)
+check(
+  'bank_outflows_classified',
+  unclassifiedOutflows.length === 0,
+  unclassifiedOutflows.length
+    ? `${unclassifiedOutflows.length} bank outflow(s) match no rule: ${unclassifiedOutflowSums.join(' · ')}`
+    : 'every bank outflow is classified',
+  'warning',
+  'supplementary'
+)
+check(
+  'bank_outflow_rules_valid',
+  bankOutflowRuleProblems.length === 0,
+  bankOutflowRuleProblems.length ? `${bankOutflowRuleProblems.length} rule(s) skipped: ${bankOutflowRuleProblems.slice(0, 3).join('; ')}` : 'every bank outflow rule has an allowed category',
   'warning',
   'supplementary'
 )

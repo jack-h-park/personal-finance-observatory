@@ -563,7 +563,8 @@ export function StackedBarChart({
 }: ChartContract & {
   data: Record<string, unknown>[]
   xKey: string
-  series: { key: string; label: string; color: string }[]
+  /** Series sharing a `stack` stack into one bar; series with different stacks stand side by side. Default: one stack. */
+  series: { key: string; label: string; color: string; stack?: string }[]
   /** When set, `data[i][linkKey][seriesKey]` is the href a click on that
    *  segment opens. The hrefs are built by the page; the chart only navigates. */
   linkKey?: string
@@ -631,7 +632,7 @@ export function StackedBarChart({
             key={s.key}
             hide={hidden.has(s.key)}
             dataKey={s.key}
-            stackId="a"
+            stackId={s.stack ?? 'a'}
             fill={s.color}
             name={s.label}
             maxBarSize={28}
