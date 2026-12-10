@@ -322,15 +322,60 @@ test('wash-sale: a loss lot with a buy 10 days ago is blocked and warned', () =>
   assert.deepEqual(sells(q).map((i) => i.ticker), ['III'])
 })
 
-test('a short lot turning long in 20 days is held and warned', () => {
-  // Acquired 2025-11-03: long-term from 2026-11-04, 20 days after 2026-10-15.
-  const lots = [
-    lot({ id: 1, ticker: 'KKK', qty: 25, price: 100, cost: 150, acquired: '2025-11-03', long: false }),
-    lot({ id: 2, ticker: 'LLL', qty: 30, price: 100, cost: 50 }),
-  ]
-  const p = plan(lots, 4_500_000)
+// Acquired 2025-11-03: long-term from 2026-11-04, 20 days after 2026-10-15.
+const NEAR_LONG = { acquired: '2025-11-03', long: false }
+
+const heldNearLongTerm = (p: TradePlan, ticker: string) => p.warnings.some((w) => w.code === 'near_long_term' && w.ticker === ticker)
+
+/** A lot at `cost` USD (price 100) whose won cost is `wonCost` per share: the two gains can disagree. */
+const nearLongLot = (cost: number, wonCost = cost * RATE): TaxPlanningLot => {
+  const base = lot({ id: 1, ticker: 'KKK', qty: 25, price: 100, cost, ...NEAR_LONG })
+  return { ...base, cost_basis_krw: wonCost * 25, acquisition_cost_krw: wonCost * 25 }
+}
+
+const OTHER_GAIN = lot({ id: 2, ticker: 'LLL', qty: 30, price: 100, cost: 50 })
+
+test('a short lot at a gain turning long in 20 days is held and warned', () => {
+  // KKK's gain is the larger one, so it would otherwise fill the KR deduction tier first.
+  const p = plan([nearLongLot(20), OTHER_GAIN], 4_500_000)
   assert.deepEqual(sells(p).map((i) => i.ticker), ['LLL'])
-  assert.ok(p.warnings.some((w) => w.code === 'near_long_term' && w.ticker === 'KKK'))
+  assert.ok(heldNearLongTerm(p, 'KKK'))
+})
+
+test('a short lot at a loss turning long in 20 days is sold: waiting gains nothing on it', () => {
+  const p = plan([nearLongLot(150), OTHER_GAIN], 4_500_000)
+  assert.deepEqual(sells(p).map((i) => i.ticker), ['KKK'])
+  assert.ok(!heldNearLongTerm(p, 'KKK'))
+})
+
+test('the hold follows the US measure: a US gain is held though the won measure shows a loss', () => {
+  const p = plan([nearLongLot(80, 120 * RATE), OTHER_GAIN], 4_500_000)
+  assert.deepEqual(sells(p).map((i) => i.ticker), ['LLL'])
+  assert.ok(heldNearLongTerm(p, 'KKK'))
+})
+
+test('the hold follows the US measure: a US loss is not held though the won measure shows a gain', () => {
+  const p = plan([nearLongLot(120, 80 * RATE), OTHER_GAIN], 4_500_000)
+  assert.deepEqual(sells(p).map((i) => i.ticker), ['KKK'])
+  assert.ok(!heldNearLongTerm(p, 'KKK'))
+})
+
+test('with no stored FX rate the won gain decides the hold', () => {
+  const noRate = { over: { usdKrwRate: 0 } }
+  const wonLoss = plan([nearLongLot(80, 120 * RATE), OTHER_GAIN], 4_500_000, noRate)
+  assert.ok(!heldNearLongTerm(wonLoss, 'KKK'))
+  const wonGain = plan([nearLongLot(120, 80 * RATE), OTHER_GAIN], 4_500_000, noRate)
+  assert.ok(heldNearLongTerm(wonGain, 'KKK'))
+})
+
+test('average account: a loss lot about to turn long-term does not hold the position', () => {
+  const lots = [
+    lot({ id: 1, ticker: 'KKK', qty: 15, price: 100, cost: 60 }),
+    lot({ id: 2, ticker: 'KKK', qty: 10, price: 100, cost: 150, ...NEAR_LONG }),
+    OTHER_GAIN,
+  ]
+  const policy = allocationPolicy({}, { [accountKey('BrokerA', 'acct-1')]: { lotMethod: 'average', fractional: false, managedBy: null, excludedCash: false } })
+  assert.ok(!heldNearLongTerm(plan(lots, 4_500_000, { policy }), 'KKK'))
 })
 
 test('managedBy account contributes to allocation but gets no instructions', () => {
