@@ -119,11 +119,12 @@ in whichever year it may be sold, this year first.
 Also left out, with the reason shown: a holding whose open lots do not add up to
 the quantity held (including open lots with no holding row at all), a holding
 with no price (or a dollar holding with no stored exchange rate), and a loss sale
-blocked by a buy in the 30 days before it. A lot that turns long-term within 30
-days after the last sale date is held while other holdings cover the need; when
-they do not, it is sold short-term and the row says from which date it would have
-been long-term. The first year of a split never does this, because the second
-year follows. **Sell first** lifts the hold. In an account without
+blocked by a buy in the 30 days before it. A lot at a gain on the US measure that
+turns long-term within 30 days after the last sale date is held while other
+holdings cover the need; when they do not, it is sold short-term and the row says
+from which date it would have been long-term. The first year of a split never does
+this, because the second year follows. A lot at a loss is not held, since waiting
+gains nothing on it. **Sell first** lifts the hold. In an account without
 fractional shares every sale is a whole number of shares, even when the lots hold
 fractions; a remainder below one share is not sold.
 

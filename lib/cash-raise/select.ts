@@ -4,7 +4,7 @@ import { longTermEligibleOn, repriceForSaleDate, usGainUsd, type TaxPlanCandidat
 
 /**
  * `earliest`: the first day of the window on which the lot sells with the tax shown. `longTermOn`: set
- * when it is sold short-term within 30 days of turning long-term on that date.
+ * when it is sold short-term at a US gain within 30 days of turning long-term on that date.
  */
 export type SalePick = { positionId: string; lotId: number; quantity: number; candidate: TaxPlanCandidate; earliest: string; longTermOn?: string }
 /**
@@ -37,7 +37,7 @@ const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /** What is left of one lot, valued for the sale date. */
-/** `releasable`: blocked only because it turns long-term soon. */
+/** `releasable`: blocked only because it is a gain that turns long-term soon. */
 type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean; releasable?: boolean }
 /** A pick still being scored: when it can be sold is worked out only for the ones taken. */
 type Part = Omit<SalePick, 'earliest' | 'longTermOn'>
@@ -59,8 +59,9 @@ type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
  * MAX_OPTIONS, a prefix raising less than need / MAX_STEPS is not offered unless it is the last.
  * A step may then take several lots where lot-by-lot steps would have turned to another position
  * partway: a coarser greedy, never an unreachable or oversold sale.
- * A lot that turns long-term within 30 days after `saleDate` is not sold; with `releaseNearLongTerm` it
- * is sold once nothing else is left to cover the need.
+ * A lot at a US gain that turns long-term within 30 days after `saleDate` is not sold; with
+ * `releaseNearLongTerm` it is sold once nothing else is left to cover the need. A loss is not held:
+ * waiting gains nothing on it.
  * Nothing here assumes a shape of `taxKrw`. `compact`, when given, must return rows that `taxKrw`
  * prices the same as the rows given (compactSaleSet for estimateSaleSet); it keeps the cost of a
  * score from growing with what is already sold.
@@ -119,6 +120,9 @@ export function selectForYear(args: {
     return Number(c.gainKrw) < -LOSS_EPS || (us ?? 0) < -LOSS_EPS
   }
 
+  // Only the US rate depends on the holding period; with no stored rate the won gain stands in.
+  const atUsGain = (c: TaxPlanCandidate) => (usGain(c) ?? Number(c.gainKrw)) > LOSS_EPS
+
   const block = (positionId: string, reason: Blocked['reason'], date: string) => {
     const seen = blocked.find((b) => b.positionId === positionId && b.reason === reason)
     if (!seen) blocked.push({ positionId, reason, date, quantity: 0 })
@@ -143,7 +147,7 @@ export function selectForYear(args: {
           isBlocked = true
         }
         const eligible = longTermEligibleOn(lot.acquired_date)
-        if (!sellFirst.has(position.id) && eligible > saleDate && eligible <= holdUntil) {
+        if (!sellFirst.has(position.id) && eligible > saleDate && eligible <= holdUntil && atUsGain(candidate)) {
           block(position.id, 'near_long_term', eligible)
           releasable = !isBlocked
           isBlocked = true
@@ -175,7 +179,7 @@ export function selectForYear(args: {
     const bought = lastBuy.get(candidate.ticker)
     const washClear = bought && mayBeLoss(candidate) ? addDays(bought, WASH_WINDOW_DAYS + 1) : windowStart
     const earliest = [windowStart, long ? eligible : windowStart, washClear].sort()[2]
-    return { ...taken, earliest, ...(!long && eligible <= holdUntil ? { longTermOn: eligible } : {}) }
+    return { ...taken, earliest, ...(!long && eligible <= holdUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
   }
 
   /**

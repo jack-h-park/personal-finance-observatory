@@ -139,15 +139,18 @@ test('splitting two large gains across the years is never worse than either sing
 
 test('a loss realized this year carries into next year by character, and next year is taxed with it', () => {
   // Needed by 2027-01-18, so next year's sales end on 01-13.
-  // LOSS turns long-term on 2027-02-02: sellable this year, held near next year's sale.
+  // Gains already realized this year, in Korea and in the US at a high wage's rate, make the loss worth
+  // realizing this year. Without them next year, which nets it against GAIN, is at least as good.
   // GAIN turns long-term on 2027-01-03: held this year, long-term next year.
-  const loss = position('LOSS', [usdLot('LOSS', 10, 4000, 1000, '2026-02-01')])
+  const loss = position('LOSS', [usdLot('LOSS', 10, 8000, 1000, '2026-02-01')])
   const gain = position('GAIN', [usdLot('GAIN', 1000, 100, 1000, '2026-01-02')])
   // Large enough that selling GAIN short-term this year costs more than waiting.
-  const options = { targetKrw: 400_000 * RATE, neededBy: '2027-01-18' }
-  const out = build(input({ positions: [loss, gain] }), options)
+  const highWage = () => withUs(examplePolicy(), { wageBaseUsd: 800_000 })
+  const options = { targetKrw: 400_000 * RATE, neededBy: '2027-01-18', policy: highWage() }
+  const ytd = { ...input().ytd, krTaxableGainKrw: 80_000 * RATE, usShortUsd: 40_000, lotCount: 1 }
+  const out = build(input({ positions: [loss, gain], ytd }), options)
 
-  const thisYear = plan(build(input({ positions: [loss] }), options), 'this_year')
+  const thisYear = plan(build(input({ positions: [loss], ytd }), options), 'this_year')
   // 27,000 is left at the end of this year (y1.carry below); next year's deduction uses 3,000 more.
   assert.deepEqual(thisYear.lossCarried, { shortUsd: 24_000, longUsd: 0 })
   assert.equal(thisYear.lossCarriedInto, 2028)
@@ -164,7 +167,7 @@ test('a loss realized this year carries into next year by character, and next ye
 
   // The same January sales, taxed with and without the carryover.
   const january = (carry: number) => {
-    const policy = withUs(examplePolicy(), {
+    const policy = withUs(highWage(), {
       taxInputYear: 2027, ytdRealizedShortGainLossUsd: 0, ytdRealizedLongGainLossUsd: 0,
       shortTermCapitalLossCarryoverUsd: carry, longTermCapitalLossCarryoverUsd: 0, foreignTaxCreditCarryoverUsd: 0,
     })
