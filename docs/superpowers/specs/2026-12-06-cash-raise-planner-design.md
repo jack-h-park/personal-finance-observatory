@@ -103,7 +103,7 @@ If the maintainer marks one "sell first", its value counts toward the target, it
 
 - Sale order follows each account's `lotMethod` from the allocation policy (`fifo` by default, `average`, `specific`). Under `fifo` a lot is reachable only through the lots ahead of it, so a gain lot in front of a loss lot is judged together with it.
 - A loss is not realized when the instrument was bought, in any account in scope or not, within 30 days before the sale date. The page also warns not to rebuy for 30 days after.
-- A short-term lot at a US gain that turns long-term within 30 days of the sale date is held. A lot at a loss is not held, since waiting gains nothing on it.
+- Only the first year of a split holds a short-term lot at a US gain that turns long-term within 30 days of its sale date and in time for the second year. Elsewhere the lot is priced short-term and the tax comparison decides. A lot at a loss is never held.
 - Whole shares unless the account rule allows fractions.
 - Objective: cover the shortfall with the lowest estimated tax, as measured for the whole sale set; among equal-tax sets, the lowest net realized gain. Taking losses and the lowest gain-per-won sales first is a starting heuristic, not the criterion: holding period, the Korean deduction, untaxed Korean stock gains and gains that differ between KRW and USD can all change the order. A sale beyond the shortfall is never added just to harvest a loss.
 - "Sell first" holdings are taken before the ranking, whatever their tax, including lots about to turn long-term. The wash-sale block still applies. The split plan may place them in either year. "Excluded" holdings are never touched. Both apply per account and instrument.
@@ -143,6 +143,6 @@ Module layout, the search method for the split, component structure, query param
 - Next year's sales are assumed in January.
 - No saved plans in the first version.
 - A position whose lots and held quantity disagree is left out whole.
-- "Sell first" overrides the 30-day long-term hold but not the wash-sale block.
+- "Sell first" overrides the split's long-term hold but not the wash-sale block.
 - The ordinary-income deduction from a net loss is shown as not counted.
 - Korea REITs and infrastructure funds are excluded through a maintained list.

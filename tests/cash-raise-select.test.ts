@@ -66,12 +66,29 @@ test('rounds up to six decimals where the account allows fractions', () => {
   assert.deepEqual(quantities(run([withRule(gain(), { fractional: true })], 100.00001 + 150)), [2.500001])
 })
 
-test('holds a lot about to turn long-term unless sold first', () => {
-  const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')])
-  const held = run([soon()], 1000)
+const waiting = { waitUntil: '2027-12-30' } // a later year follows
+
+test('with a later year to sell in, holds a lot about to turn long-term unless sold first', () => {
+  const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')]) // long-term from 2026-12-21
+  const held = run([soon()], 1000, waiting)
   assert.deepEqual(ids(held), [])
-  assert.deepEqual(held.blocked, [{ positionId: 'SOON', reason: 'near_long_term', date: '2026-12-21', quantity: 10 }])
-  assert.deepEqual(ids(run([soon()], 1000, { sellFirst: new Set(['SOON']) })), [1])
+  assert.equal(held.unmetKrw, 1000)
+  assert.deepEqual(held.blocked, [])
+  assert.deepEqual(ids(run([soon()], 1000, { ...waiting, sellFirst: new Set(['SOON']) })), [1])
+})
+
+test('with no later year, a lot about to turn long-term is sold short-term when it costs less', () => {
+  const soon = position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')])
+  const other = position('OTHR', [lot(2, 'OTHR', 10, 10)]) // a larger gain
+  const out = run([soon, other], 1000)
+  assert.deepEqual(ids(out), [1])
+  assert.equal(out.picks[0].longTermOn, '2026-12-21')
+})
+
+test('does not hold for a long-term date the later year cannot reach', () => {
+  const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')]) // long-term from 2026-12-21
+  assert.deepEqual(ids(run([soon()], 1000, { waitUntil: '2026-12-20' })), [1])
+  assert.deepEqual(ids(run([soon()], 1000, { waitUntil: '2026-12-21' })), [])
 })
 
 test('sell first wins over tax', () => {
@@ -255,9 +272,9 @@ test('random fractional lots: whole shares per position, sale order kept, no sho
 })
 
 test('a blocked row counts what the lot method keeps back, not only the blocked lot', () => {
-  // Lot 2 turns long-term within 30 days of the sale date.
-  const queue = () => position('SOON', [lot(1, 'SOON', 4, 50), lot(2, 'SOON', 3, 50, 100, '2025-12-20'), lot(3, 'SOON', 2, 50)])
-  const kept = (rule: Partial<SellablePosition['rule']>) => run([withRule(queue(), rule)], 100_000).blocked.map((b) => b.quantity)
+  // Lot 2 is a loss washed by a recent buy.
+  const queue = () => position('SOON', [lot(1, 'SOON', 4, 50), lot(2, 'SOON', 3, 150), lot(3, 'SOON', 2, 50)])
+  const kept = (rule: Partial<SellablePosition['rule']>) => run([withRule(queue(), rule)], 100_000, { recentBuys: [{ ticker: 'SOON', date: '2026-11-26' }] }).blocked.map((b) => b.quantity)
   assert.deepEqual(kept({}), [5]) // fifo: the lot behind it cannot be reached
   assert.deepEqual(kept({ lotMethod: 'specific' }), [3])
   assert.deepEqual(kept({ lotMethod: 'average' }), [9])
@@ -274,21 +291,10 @@ test('a pick says the first day of the window it can be sold with the same tax',
   assert.ok(out.picks.every((p) => p.longTermOn == null))
 })
 
-test('released, a lot about to turn long-term is sold only when nothing else covers the need', () => {
-  const soon = () => position('SOON', [lot(1, 'SOON', 10, 50, 100, '2025-12-20')]) // long-term from 2026-12-21
-  const other = () => position('OTHR', [lot(2, 'OTHR', 10, 10)]) // a larger gain
-  const release = { releaseNearLongTerm: true }
-  assert.deepEqual(ids(run([soon(), other()], 1000, release)), [2])
-  const both = run([soon(), other()], 1500, release)
-  assert.deepEqual(ids(both), [2, 1])
-  assert.equal(both.picks[1].longTermOn, '2026-12-21')
-  assert.equal(both.picks[0].longTermOn, undefined)
-  assert.deepEqual(ids(run([soon(), other()], 1500)), [2]) // not released: held as before
-})
 
 test('a loss about to turn long-term is sold without waiting', () => {
   const soon = () => position('SOON', [lot(1, 'SOON', 10, 150, 100, '2025-12-20')]) // long-term from 2026-12-21
-  const out = run([soon(), gain()], 1000)
+  const out = run([soon(), gain()], 1000, waiting)
   assert.deepEqual(ids(out), [1])
   assert.deepEqual(out.blocked, [])
   assert.equal(out.picks[0].longTermOn, undefined)
@@ -298,8 +304,8 @@ test('the long-term hold goes by the gain on the US return', () => {
   // Bought for won at a rate far from today's 1400, so the won and dollar results have opposite signs.
   const soon = (cost: number, costUsd: number) =>
     position('SOON', [{ ...lot(1, 'SOON', 10, cost, 100, '2025-12-20'), acquisition_cost_usd: costUsd }])
-  assert.deepEqual(ids(run([soon(50, 1)], 1000)), [1]) // won gain, dollar loss
-  const held = run([soon(150, 0.5)], 1000) // won loss, dollar gain
+  assert.deepEqual(ids(run([soon(50, 1)], 1000, waiting)), [1]) // won gain, dollar loss
+  const held = run([soon(150, 0.5)], 1000, waiting) // won loss, dollar gain
   assert.deepEqual(ids(held), [])
-  assert.deepEqual(held.blocked.map((b) => b.reason), ['near_long_term'])
+  assert.equal(held.unmetKrw, 1000)
 })

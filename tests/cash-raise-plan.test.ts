@@ -317,17 +317,7 @@ test('a holding put first is washed by a recent buy unless it is known to be at 
   assert.deepEqual(plan(atGain, 'this_year').blocked, [])
 })
 
-test('a plan says how much of a partly sold holding it holds back', () => {
-  // Next year's sales end on 01-13; the newer lot turns long-term on 01-21 and the older lot covers the need.
-  const stock = position('333333', [krwLot('333333', 6, 5000, 10_000), krwLot('333333', 4, 5000, 10_000, '2026-01-20')])
-  const data = input({ positions: [stock] })
-  assert.deepEqual(blockedToShow(plan(build(data, { targetKrw: 60_000, neededBy: '2027-01-18' }), 'next_year'), data), [
-    { positionId: '333333', quantity: 4, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
-  ])
-})
-
-test('a split plan reports what the second year still holds back, not what the first did', () => {
-  // The middle lot is held this year and sold next year; the newest is still held then.
+test('no plan reports a holding as held back for long-term status', () => {
   const stock = position('444444', [
     krwLot('444444', 6, 5000, 10_000),
     krwLot('444444', 3, 5000, 10_000, '2026-01-04'),
@@ -338,7 +328,18 @@ test('a split plan reports what the second year still holds back, not what the f
   const data = input({ positions: [stock, ...big] })
   const out = build(data, { targetKrw: 150_000 * RATE, neededBy: '2027-01-18' })
   assert.equal(out.best, 'split')
-  assert.deepEqual(blockedToShow(plan(out, 'split'), data), [
-    { positionId: '444444', quantity: 1, reasons: [{ reason: 'near_long_term', date: '2027-01-21' }] },
-  ])
+  for (const p of out.plans) assert.deepEqual(blockedToShow(p, data), [])
+})
+
+test('only the first year of a split waits for a lot to turn long-term', () => {
+  // The newer lot turns long-term on 01-06, inside next year's sales and just after this year's.
+  const soon = () => position('SOON', [usdLot('SOON', 100, 800, 1000, '2026-01-05')])
+  const other = () => position('OTHR', [usdLot('OTHR', 100, 100, 1000)])
+  const out = build(input({ positions: [soon(), other()] }), { targetKrw: 150_000 * RATE })
+  const thisYear = plan(out, 'this_year')
+  assert.deepEqual(picks(thisYear).map((p) => p.positionId).sort(), ['OTHR', 'SOON'])
+  assert.equal(picks(thisYear).find((p) => p.positionId === 'SOON')!.longTermOn, '2027-01-06')
+  const split = plan(out, 'split')
+  assert.equal(split.years.length, 2)
+  assert.deepEqual(split.years[0].picks.map((p) => p.positionId), ['OTHR'])
 })

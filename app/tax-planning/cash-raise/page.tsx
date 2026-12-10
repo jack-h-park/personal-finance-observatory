@@ -625,17 +625,15 @@ function UnsoldSection({ copy, language, params, input, plan, positions, href }:
           <span className="block font-medium">{l.heldQuantity(fmtNumber(row.quantity, QUANTITY_DIGITS, 0))}</span>
           {row.reasons.map(({ reason, date }) => (
             <span key={reason} className="block">
-              {(reason === 'wash_sale' ? l.washSale : l.nearLongTerm)(fmtDateShort(date, language))}
+              {l.washSale(fmtDateShort(date, language))}
             </span>
           ))}
         </>
       ),
-      // Sell first overrides the long-term hold, never the wash-sale block; a holding put first that is
-      // still blocked gets its undo here.
+      // Sell first never overrides the wash-sale block; a holding put first that is still blocked gets its
+      // undo here.
       action: params.sellFirst.has(row.positionId) ? (
         <TextLink href={href(toggles.notFirst(params, row.positionId))}>{copy.sales.notFirst}</TextLink>
-      ) : row.reasons.some((item) => item.reason === 'near_long_term') ? (
-        <TextLink href={href(toggles.sellFirst(params, row.positionId))}>{copy.sales.sellFirst}</TextLink>
       ) : null,
       issue: true,
     })

@@ -8,11 +8,11 @@ import { longTermEligibleOn, repriceForSaleDate, usGainUsd, type TaxPlanCandidat
  */
 export type SalePick = { positionId: string; lotId: number; quantity: number; candidate: TaxPlanCandidate; earliest: string; longTermOn?: string }
 /**
- * `date`: the latest buy that washes the loss, or the first day a held lot sells as long-term.
- * `quantity`: what the account's lot method cannot sell because of the position's blocked lots, the same
- * on each of its rows: those lots, plus the ones behind them (fifo) or the whole position (average).
+ * `date`: the latest buy that washes the loss.
+ * `quantity`: what the account's lot method cannot sell because of the position's blocked lots: those
+ * lots, any held for long-term status, and the ones behind them (fifo) or the whole position (average).
  */
-export type Blocked = { positionId: string; reason: 'wash_sale' | 'near_long_term'; date: string; quantity: number }
+export type Blocked = { positionId: string; reason: 'wash_sale'; date: string; quantity: number }
 export type YearSelection = { picks: SalePick[]; proceedsKrw: number; unmetKrw: number; blocked: Blocked[] }
 
 const HOLD_WINDOW_DAYS = 30
@@ -37,8 +37,7 @@ const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
 /** What is left of one lot, valued for the sale date. */
-/** `releasable`: blocked only because it is a gain that turns long-term soon. */
-type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean; releasable?: boolean }
+type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean }
 /** A pick still being scored: when it can be sold is worked out only for the ones taken. */
 type Part = Omit<SalePick, 'earliest' | 'longTermOn'>
 type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
@@ -59,9 +58,10 @@ type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
  * MAX_OPTIONS, a prefix raising less than need / MAX_STEPS is not offered unless it is the last.
  * A step may then take several lots where lot-by-lot steps would have turned to another position
  * partway: a coarser greedy, never an unreachable or oversold sale.
- * A lot at a US gain that turns long-term within 30 days after `saleDate` is not sold; with
- * `releaseNearLongTerm` it is sold once nothing else is left to cover the need. A loss is not held:
- * waiting gains nothing on it.
+ * With `waitUntil` (the last day of a later sale of the same plan), a lot at a US gain that turns
+ * long-term within 30 days after `saleDate`, and no later than `waitUntil`, is not sold: that sale can
+ * take it as long-term. Without it nothing is held, and `taxKrw` weighs the short-term rate. A loss is
+ * never held: waiting gains nothing on it.
  * Nothing here assumes a shape of `taxKrw`. `compact`, when given, must return rows that `taxKrw`
  * prices the same as the rows given (compactSaleSet for estimateSaleSet); it keeps the cost of a
  * score from growing with what is already sold.
@@ -80,7 +80,7 @@ export function selectForYear(args: {
   needKrw: number
   saleDate: string
   windowStart?: string
-  releaseNearLongTerm?: boolean
+  waitUntil?: string
   usdKrwRate: number
   recentBuys: { ticker: string; date: string }[]
   sellFirst: Set<string>
@@ -95,7 +95,8 @@ export function selectForYear(args: {
   let raised = 0
   if (!(needKrw > KRW_EPS)) return { picks, proceedsKrw: 0, unmetKrw: 0, blocked }
 
-  const holdUntil = addDays(saleDate, HOLD_WINDOW_DAYS)
+  const nearUntil = addDays(saleDate, HOLD_WINDOW_DAYS)
+  const holdUntil = args.waitUntil ? [nearUntil, args.waitUntil].sort()[0] : ''
   const washFrom = addDays(saleDate, -WASH_WINDOW_DAYS)
   const windowStart = args.windowStart ?? saleDate
   const lastBuy = new Map<string, string>()
@@ -139,7 +140,6 @@ export function selectForYear(args: {
       const candidate = value(lot, quantity)
       // No price (or no rate for a dollar lot): it cannot raise anything, and fifo cannot pass it.
       let isBlocked = !(Number(candidate.proceedsKrw) > 0)
-      let releasable = false
       if (!isBlocked) {
         const bought = lastBuy.get(position.ticker)
         if (bought && bought >= washFrom && mayBeLoss(candidate)) {
@@ -148,12 +148,10 @@ export function selectForYear(args: {
         }
         const eligible = longTermEligibleOn(lot.acquired_date)
         if (!sellFirst.has(position.id) && eligible > saleDate && eligible <= holdUntil && atUsGain(candidate)) {
-          block(position.id, 'near_long_term', eligible)
-          releasable = !isBlocked
           isBlocked = true
         }
       }
-      lots.push({ lot, quantity, candidate, blocked: isBlocked, releasable })
+      lots.push({ lot, quantity, candidate, blocked: isBlocked })
     }
     open.set(position.id, lots)
 
@@ -179,7 +177,7 @@ export function selectForYear(args: {
     const bought = lastBuy.get(candidate.ticker)
     const washClear = bought && mayBeLoss(candidate) ? addDays(bought, WASH_WINDOW_DAYS + 1) : windowStart
     const earliest = [windowStart, long ? eligible : windowStart, washClear].sort()[2]
-    return { ...taken, earliest, ...(!long && eligible <= holdUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
+    return { ...taken, earliest, ...(!long && eligible <= nearUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
   }
 
   /**
@@ -307,7 +305,6 @@ export function selectForYear(args: {
 
   let sold: TaxPlanCandidate[] = [] // the picks so far, compacted
   let taxSoFar = taxKrw(sold)
-  let released = !args.releaseNearLongTerm
   while (needKrw - raised > KRW_EPS) {
     const live = positions.filter((p) => open.get(p.id)!.length)
     const budget = Math.max(MIN_PREFIXES, Math.min(MAX_PREFIXES, Math.floor(MAX_OPTIONS / Math.max(live.length, 1))))
@@ -316,12 +313,7 @@ export function selectForYear(args: {
     let options = live.flatMap((p) => chunksOf(p, needKrw - raised, budget, minChunk)).filter((c) => c.proceedsKrw > 0)
     const first = options.filter((c) => sellFirst.has(c.position.id))
     if (first.length) options = first
-    if (!options.length) {
-      if (released) break
-      released = true
-      for (const lots of open.values()) for (const l of lots) if (l.releasable) l.blocked = false
-      continue
-    }
+    if (!options.length) break
 
     const scored = options.map((c) => {
       const candidates = c.parts.map((p) => p.candidate)

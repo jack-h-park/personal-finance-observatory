@@ -207,7 +207,7 @@ export function buildCashRaisePlans(args: {
 
   const allLots = new Map(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot.open_quantity] as [number, number])))
 
-  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, release = true): YearRun => {
+  const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, waitUntil?: string): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
       year.baseUsd
@@ -217,7 +217,7 @@ export function buildCashRaisePlans(args: {
       needKrw: need,
       saleDate: year.saleDate,
       windowStart: year.windowStart,
-      releaseNearLongTerm: release,
+      waitUntil,
       usdKrwRate: rate,
       recentBuys: input.recentBuys,
       sellFirst,
@@ -309,8 +309,8 @@ export function buildCashRaisePlans(args: {
   const splits: CashRaisePlan[] = []
   if (splitNeed > KRW_EPS) {
     for (let pct = SPLIT_STEP_PCT; pct < 100; pct += SPLIT_STEP_PCT) {
-      // The second year is still to come, so the first does not sell what is about to turn long-term.
-      const first = runYear(yearOne, (splitNeed * pct) / 100, allLots, splitOne, false)
+      // The second year is still to come, so the first leaves it what turns long-term in time for it.
+      const first = runYear(yearOne, (splitNeed * pct) / 100, allLots, splitOne, nextSaleDate)
       const second = runYear(
         yearTwo(first.plan.carry),
         Math.max(splitNeed - first.plan.proceedsKrw, 0),
