@@ -130,6 +130,10 @@ file allowed to write `grid-cols-*`), `components/bars.tsx`,
 `components/Tabs.tsx`, `components/FormNotice.tsx` and
 `components/ConfirmSubmitButton.tsx`.
 
+Guidelines D22 asks React apps to take these primitives from the kit's
+`react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
+of the third refactor. Until then the rule above stands.
+
 ### Phone width
 
 `KpiBand` is two across below `sm`, so four figures take two rows instead of
@@ -415,8 +419,25 @@ Korean labels are set solid. Letter-spacing opens up uppercase Latin and pulls
 Hangul apart, so `Label` and the table header carry `[&:lang(ko)]:tracking-normal`, pinned by
 `Label sets Korean solid` in `tests/ui-primitives.test.ts`.
 
-Colours are tokens (`text-ink-3`, `bg-surface`, `border-line`) bound to CSS
-variables in `styles/jp-theme.css`.
+Colours are tokens (`text-ink-3`, `bg-surface`, `border-line`). The variables
+come from the Studio theme kit's copy, `styles/jhp-app-theme.css` (kit v3,
+read-only here); the app's own additions are `--series-1` to `--series-8` in
+`styles/globals.css`; `styles/jp-theme.css` holds aliases and type classes only.
+`tailwind.config.ts` binds the names through `themeColor()`, which uses
+`color-mix`, so an opacity modifier such as `/10` works on a `var()` colour.
+
+**Light and dark.** Every page must read in both themes. The kit defines both
+(guidelines §10, D7: `prefers-color-scheme` plus `data-theme`), and the app
+renders `data-theme` from the shared `jhp_theme` cookie. A fill that marks a
+state on a card must not be `bg-surface`: in dark, `--bg-surface` equals
+`--bg-card` (both `#252525`), so the fill disappears. G22 counts those fills,
+and phase S1 assigns them roles. `tests/token-contrast.test.ts` computes the
+WCAG contrast of the token pairs the app combines, in both themes, compositing
+`/NN` tints onto their real backdrop. Its `KNOWN_FAILURES` list is a ratchet: a
+new failing pair fails the test, and a pair that gets fixed must be removed from
+the list in the same pull request. The floors are 4.5:1 for text, 3.0:1 for
+non-text, and an app floor of 1.04 (`STEP`) for a fill that must differ from
+what it sits on at all.
 
 ### Gradients and first-load motion
 
@@ -439,18 +460,23 @@ and `EntranceMotion` tests sit in `tests/gradient-budget.test.ts`.
 
 ### Warning contrast
 
-`--accent-warning` is `#8F570A`: 4.79:1 in its 10% pill on the surface, 5.15:1
-in the pill on white and 5.50:1 as plain text. The `EmptyState` hint is
-`text-ink-3`. `the warning token clears AA inside its own pill` and `EmptyState
-hint is full-strength tertiary` in `tests/ui-primitives.test.ts` hold the ratios,
-and `pnpm ui:a11y` (axe) checks the pages; do not lighten the token to make a
-pill look softer.
+`--accent-warning` (`#BA7517` light, `#FFA344` dark) is for fills, dots and
+borders. Warning text uses `--accent-warning-text` (`#8F5A0E` light, `#FFA344`
+dark), and Tailwind's `warning` maps to that text token. In light, the text token
+is 4.67:1 in its 10% pill on the surface, 5.03:1 in the pill on a card, 5.77:1
+as plain text on a card and 5.34:1 on the surface; in dark it is 6.35:1 in the
+pill and 7.72:1 as plain text (computed with `lib/contrast.ts`). The
+`EmptyState` hint is `text-ink-3`. `the warning token clears AA inside its own
+pill` and `EmptyState hint is full-strength tertiary` in
+`tests/ui-primitives.test.ts` hold the ratios, and `pnpm ui:a11y` (axe) checks
+the pages; do not lighten the token to make a pill look softer.
 
 ### Already decided
 
 These were rulings in the second plan and are still true: P/L colour is Western
-(green for 0 and above, red below; decision 7), there are no dark tokens
-(decision 8), and `/review` stays slim (decision 10).
+(green for 0 and above, red below; decision 7), and `/review` stays slim
+(decision 10). Decision 8, no dark tokens, is superseded: dark mode is supported
+(kit v3: guidelines §10, D7, D25).
 
 ### Status colour
 
@@ -493,11 +519,10 @@ that is free text (a broker's type, a manual mapping's category) reads through
 `labelFor` in `lib/ui-copy/label.ts`, and `labels[value] ?? value` stays for a
 closed union.
 
-**`styles/jp-theme.css` is shared with `nextjs-react-notion-x`.** Changing a
-token there splits the two projects unless both move together. Two known items
-are waiting on that decision: the `--text-tertiary` contrast fix (`#74736D` →
-`#72716B`, which takes it from 4.40:1 to 4.53:1 on the surface background) and
-the gradient-clipped `h1`, whose cyan stop is 1.7:1 on white.
+**`styles/jp-theme.css` is this app's own file.** Sibling apps hold diverged
+copies and nothing is shared at runtime, so change it here. Colour tokens belong
+to the kit copy (`styles/jhp-app-theme.css`), which is never edited; put app
+tokens in `styles/globals.css`.
 
 ## The mistake this codebase keeps making
 
@@ -532,13 +557,40 @@ request, so it records how many each file has and stops the count from growing.
 | G8 `accent-per-page` | an `accent` bound to a condition, or a second bare `accent` on a page |
 | G9 `date-format-without-language` | `fmtDateTime` or `fmtDateShort` called without the language, so it prints English |
 | G10 `browser-locale-number` | `toLocaleString()` or `toLocaleDateString()`, which formats in the server's locale and then the browser's |
-| G11 `bare-footnote` | a footnote written as a bare `<p className="… text-ink-3">` |
+| G11 `bare-footnote` | a footnote written as a bare `<p className="… text-ink-3">`, or a `<div>`/`<span>` with `text-ink-3`, a small size and `leading-relaxed` (use `Note`) |
 | G12 `english-in-korean-copy` | an English word left in the `ko` half of a copy module (`lot`, `snapshot`, `pnpm refresh`) |
 | G13 `raw-enum-badge` | `<Badge>{row.status}</Badge>`: an enum code shown where a copy label belongs |
-| G14 `form-page-polls` | a route folder with `SubmitButton` or `ConfirmSubmitButton` and no `autoRefresh={false}` |
+| G14 `form-page-polls` | a route folder with `SubmitButton`, `ConfirmSubmitButton` or any mutating `<form>` with a submit control, and no `autoRefresh={false}` |
 | G15 `data-layer-sentence` | a Korean sentence stored as a property value in `lib/`, or a sentence pushed onto a `warnings` / `notes` array, where a code belongs |
+| G16 `bare-chip-label` | a chip group named by a bare grey `<span>` (or `Label`) instead of `ChipGroup` |
+| G17 `raw-button` | a raw `<button>`: use `Button`, `SubmitButton` or the kit's `IconButton` |
+| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or `Textarea` |
+| G19 `raw-table` | a raw `<table>`: use `Table` or `DataTable` |
+| G20 `raw-details` | a raw `<details>`: use the shared disclosure (the coming `Disclosure`) |
+| G21 `raw-label` | a raw `<label>`: use `Field` |
+| G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token |
+| G23 `faded-state` | `opacity-N` or `text-ink-N/NN` showing a state: use a disabled token (`opacity-0` and `opacity-100` are not counted) |
+| G24 `faint-focus-ring` | `ring-info/NN` as a focus ring: use the kit focus ring |
+| G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink` |
+| G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title |
+| G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout` |
+| G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use the coming `Swatch` |
+| G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: let the container own the gap |
 
 Each of these mistakes passes everything else: types, lint and build.
+
+G17 to G29 count places a page builds by hand what a shared component owns, so
+the owning component's own file is excluded: `components/controls.tsx`,
+`components/HelpPopover.tsx` and `app/global-error.tsx` for G17;
+`components/form.tsx` and `app/global-error.tsx` for G18;
+`components/table.tsx` for G19; `components/OperatorDetails.tsx` for G20;
+`components/form.tsx` for G21; `components/controls.tsx`,
+`components/LinkChips.tsx`, `components/DataTable.tsx` and `app/layout.tsx` for
+G25; `components/metric.tsx`, `components/card.tsx` and
+`components/PageHeader.tsx` for G26; `components/card.tsx` and
+`components/LinkChips.tsx` for G27. G22, G23, G24, G28 and G29 have no file
+exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
+upstream, and is never scanned by G17 to G29.
 
 The counts live in `scripts/ui-guardrails.baseline.json`, as check id → file →
 count. A run fails when any file has more hits than its recorded count, and a
@@ -649,8 +701,13 @@ pnpm ui:shape --base http://127.0.0.1:3143     # card budget and lead position, 
 All three need a running sample server, so none is in CI. Run them when you touch
 layout.
 
-The a11y and mobile audits cover `/net-worth` and `/pension`, and run one extra pass over `/` with
-the `stock-observatory-asset-view=all` cookie so the stacked chart is checked.
+`ui:a11y`, `ui:mobile` and `ui:shape` run each route in light and dark
+(`--theme light|dark|both`, default both; dark sets Playwright's `colorScheme`
+and the `jhp_theme` cookie), from the shared route list in
+`scripts/ui-routes.mjs`, which `snap-ui` reads too. A new route is added there,
+once. The a11y and mobile audits also run one extra pass over `/` with the
+asset-view cookie (`stock-observatory-asset-view`) set to `stocks`, the view that
+drops the stacked chart.
 
 Do not audit accessibility by reading the source. The hand survey that started
 P4 was wrong in both directions — it flagged seven selects that were wrapped in
@@ -664,12 +721,12 @@ A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
 `flex`: `flex` drops the disclosure marker in Chromium. An inline text link uses
 `inline-flex min-h-6 items-center`.
 
-Expect zero a11y violations and zero mobile routes over. `ui:shape` is run in
+Expect zero a11y violations and zero mobile routes over, in both themes. `ui:shape` is run in
 both languages.
 
 ## Never point any of this at real data
 
-`snap-ui`, `a11y-audit` and `mobile-audit` all visit every page. Run
+`snap-ui`, `a11y-audit`, `mobile-audit` and `page-shape` all visit every page. Run
 `pnpm seed:sample` first — it refuses while `.env.local` exists — and serve
 that. The scripts default to a port that is deliberately not the usual dev port
 for the same reason.
