@@ -64,7 +64,7 @@ const LINE_CURSOR = { stroke: 'var(--text-tertiary)', strokeDasharray: '3 3' } a
  */
 function SeriesName({ color, children }: { color: string; children: ReactNode }) {
   return (
-    <LegendItem color={color} tone="secondary">
+    <LegendItem color={color} tone="ink-2">
       {children}
     </LegendItem>
   )
