@@ -47,8 +47,8 @@ export function Card({ children, id, className, spacing = 'none', title, info, a
         <IssueCountLabel count={issues.count} capped={issues.capped} />
       </Badge>
     ) : null
-  // One box for the action, so a fragment of chips (TrendRangeLinks) stays one
-  // group instead of becoming nine header items spread by justify-between.
+  // One box for the action, so a fragment of links stays one header item
+  // instead of becoming one item per link spread by justify-between.
   const actionBox = action ? <div className="flex flex-wrap items-center justify-end gap-1">{action}</div> : null
   return (
     <section
@@ -213,13 +213,14 @@ export function Callout({
   size?: 'caption' | 'label' | 'body'
   relaxed?: boolean
   role?: 'status' | 'alert' | 'note'
-  as?: 'div' | 'p' | 'aside'
-  /** The accessible name, for `as="aside"`. */
-  label?: string
   spacing?: 'mb-3' | 'mb-4' | 'mb-5' | 'mt-3'
   layout?: keyof typeof CALLOUT_LAYOUT
   children: ReactNode
-}) {
+} & (
+  | { as?: 'div' | 'p'; label?: never }
+  /** The accessible name: only an `aside` (a landmark) may carry one. */
+  | { as: 'aside'; label?: string }
+)) {
   const className =
     emphasis === 'rule'
       ? clsx(spacing, 'border-l-2', CALLOUT_RULE[tone], 'px-3 py-1', layout && CALLOUT_LAYOUT[layout])

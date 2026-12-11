@@ -5,6 +5,8 @@ import test from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ChipGroup, LinkChip, LinkSegmentedControl } from '../components/LinkChips'
+import { TrendRangeLinks } from '../components/TrendRangeLinks'
+import { TREND_RANGES } from '../lib/trend-ranges'
 
 // next/link reads a global React under the classic JSX runtime; Next supplies it in the app.
 ;(globalThis as { React?: typeof React }).React = React
@@ -57,4 +59,19 @@ test('inside a ChipGroup the segmented control names no group of its own, and it
   assert.match(html, /border-line-control/)
   const unselected = (html.match(/<a [^>]*href="\/y"[^>]*>/) ?? [''])[0]
   assert.match(unselected, /text-ink-2/)
+})
+
+test('TrendRangeLinks renders one segmented track', () => {
+  const selected = TREND_RANGES[2]
+  const html = renderToStaticMarkup(h(TrendRangeLinks, { selected, hrefFor: (key: string) => `/?trend=${key}` }))
+  assert.equal(html.match(/rounded-md border border-line-control/g)?.length, 1)
+  const links = html.match(/<a [^>]*>/g) ?? []
+  assert.equal(links.length, 9)
+  const current = links.filter((link) => link.includes('aria-current="true"'))
+  assert.equal(current.length, 1)
+  assert.ok(current[0].includes(`href="/?trend=${selected.key}"`), current[0])
+  for (const link of links) assert.ok(link.includes('min-h-8'), link)
+  // No group label of its own: today's chips form no group either.
+  assert.doesNotMatch(html, /role="group"/)
+  assert.doesNotMatch(html, /rounded-sm border px-2 py-1/)
 })

@@ -27,9 +27,9 @@ export function Swatch({
   )
 }
 
-const LEGEND_TONE = { inherit: '', secondary: 'text-ink-2', muted: 'text-ink-3' } as const
+const LEGEND_TONE = { inherit: '', 'ink-2': 'text-ink-2', 'ink-3': 'text-ink-3' } as const
 
-/** A swatch and its name, one legend entry. */
+/** A swatch and its name, one legend entry. `tone` names the ink as Disclosure does: ink-2, ink-3, or inherit the parent's. */
 export function LegendItem({
   color,
   children,

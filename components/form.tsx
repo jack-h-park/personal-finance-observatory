@@ -155,6 +155,9 @@ const LABELED_ROW_SIZE = {
 
 const MESSAGE = 'mt-1 block text-label leading-snug'
 
+/** A hint or error shows only when it holds something: null, undefined, false and '' are absent. */
+const isPresent = (node: ReactNode) => node != null && node !== false && node !== ''
+
 type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
 
 /**
@@ -208,20 +211,22 @@ export function LabeledControl({
   const id = child.props.id ?? auto
   const hintId = `${id}-hint`
   const errorId = `${id}-error`
+  const hasHint = isPresent(hint)
+  const hasError = isPresent(error)
   const control = cloneElement(child, {
     id,
-    'aria-describedby': clsx(child.props['aria-describedby'], hint != null && hintId, error != null && errorId) || undefined,
-    'aria-invalid': error != null ? true : child.props['aria-invalid'],
+    'aria-describedby': clsx(child.props['aria-describedby'], hasHint && hintId, hasError && errorId) || undefined,
+    'aria-invalid': hasError ? true : child.props['aria-invalid'],
   })
   const indent = layout === 'checkbox' && 'pl-6'
   const messages = (
     <>
-      {hint != null && (
+      {hasHint && (
         <span id={hintId} className={clsx(MESSAGE, 'text-ink-3', indent)}>
           {hint}
         </span>
       )}
-      {error != null && (
+      {hasError && (
         <span id={errorId} className={clsx(MESSAGE, 'text-danger', indent)}>
           {error}
         </span>
@@ -255,7 +260,7 @@ export function LabeledControl({
     )
   }
 
-  const hasMessages = hint != null || error != null
+  const hasMessages = hasHint || hasError
   const rowClass =
     layout === 'inline'
       ? clsx('flex items-center gap-1.5', LABELED_ROW_SIZE[size], !hasMessages && className)
