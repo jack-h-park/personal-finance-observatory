@@ -281,7 +281,7 @@ export function TaxPlanTimeline({
             </div>
           </div>
 
-          <section className="mt-1 rounded-md border border-line bg-surface/60 p-3 sm:p-4" aria-live="polite">
+          <section className="mt-1 rounded-md border border-line bg-sunken/60 p-3 sm:p-4" aria-live="polite">
             <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <SectionHeading level={3} size="page" action={<Badge>{copy.instructions(fmtNumber(activeMonth.instructionCount))}</Badge>}>

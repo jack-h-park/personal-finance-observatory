@@ -96,7 +96,7 @@ export default async function DataMapPage({
       </CardRow>
 
       <Card id="data-map-review-queue" title={copy.reviewQueue} issues={reviewQueue.issues}>
-        <div className="border-b border-line-subtle bg-surface px-4 py-3 text-label leading-relaxed text-ink-3">
+        <div className="border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
           {copy.retentionGuide}
         </div>
         {actionItems.length === 0 ? (

@@ -19,12 +19,13 @@ async function compile(classes: string): Promise<string> {
 }
 
 test('theme colours accept an opacity modifier', async () => {
-  const css = await compile('bg-danger/10 border-info/30 text-ink-3/50 bg-surface/60 focus-visible:ring-info/40')
+  const css = await compile('bg-danger/10 border-info/30 text-ink-3/50 bg-surface/60 bg-sunken/60 focus-visible:ring-info/40')
   for (const [selector, variable, alpha] of [
     ['.bg-danger\\/10', '--accent-danger', '0.1'],
     ['.border-info\\/30', '--accent-info', '0.3'],
     ['.text-ink-3\\/50', '--text-tertiary', '0.5'],
     ['.bg-surface\\/60', '--bg-surface', '0.6'],
+    ['.bg-sunken\\/60', '--bg-sunken', '0.6'],
     ['.focus-visible\\:ring-info\\/40', '--accent-info', '0.4'],
   ]) {
     const rule = css.slice(css.indexOf(selector))

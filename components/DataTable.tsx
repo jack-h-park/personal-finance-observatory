@@ -30,13 +30,15 @@ export type DataTableColumn<Row = any> = {
 }
 
 // A pinned cell must be opaque, or the cells scrolling under it show through.
-// The row tints are translucent, so a pinned cell lays the same tint over the
-// card colour as an inset shadow: it matches the row and still hides what is beneath.
-const tint = (pct: number) => `inset 0 0 0 100vmax color-mix(in srgb, var(--bg-surface) ${pct}%, transparent)`
+// It keeps the card colour and lays the row's fill over it as an inset shadow:
+// it matches the row and still hides what is beneath. The open tint is
+// translucent like the open row; the hover fill is opaque like the hovered row.
+const PINNED_OPEN_TINT = 'inset 0 0 0 100vmax color-mix(in srgb, var(--bg-sunken) 60%, transparent)'
+const PINNED_HOVER_TINT = 'inset 0 0 0 100vmax var(--bg-row-hover)'
 const PINNED_CLASS = 'sticky -left-4 z-[1] bg-card border-r border-line-subtle md:border-r-0'
-const PINNED_OPEN_STYLE = { boxShadow: tint(60) }
+const PINNED_OPEN_STYLE = { boxShadow: PINNED_OPEN_TINT }
 // Read by the hover class below, which cannot hold the shadow's spaces itself.
-const PINNED_HOVER_STYLE = { '--pinned-hover': tint(70) } as CSSProperties
+const PINNED_HOVER_STYLE = { '--pinned-hover': PINNED_HOVER_TINT } as CSSProperties
 
 const PRIORITY_CLASS = {
   primary: '',
@@ -161,7 +163,7 @@ export function DataTable<Row = any>({
             return (
             <Fragment key={rowKey}>
             {/* The open row shares the panel's tint, so the panel reads as its own. */}
-            <tr className={clsx('group border-b border-line-subtle', expanded ? 'bg-surface/60' : 'hover:bg-surface/70')}>
+            <tr className={clsx('group border-b border-line-subtle', expanded ? 'bg-sunken/60' : 'hover:bg-row-hover')}>
               {columns.map((col, colIndex) => (
                 <td
                   key={col.key}
@@ -183,7 +185,7 @@ export function DataTable<Row = any>({
             </tr>
             {expanded ? (
               <tr>
-                <td colSpan={columns.length} className="border-b border-line bg-surface/60 px-3 py-3">
+                <td colSpan={columns.length} className="border-b border-line bg-sunken/60 px-3 py-3">
                   {renderExpanded(row)}
                 </td>
               </tr>

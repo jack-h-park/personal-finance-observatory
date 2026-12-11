@@ -434,8 +434,12 @@ finding, and phase S1-4 moves them to `styles/jp-theme.css`.
 (guidelines §10, D7: `prefers-color-scheme` plus `data-theme`), and the app
 renders `data-theme` from the shared `jhp_theme` cookie. A fill that marks a
 state on a card must not be `bg-surface`: in dark, `--bg-surface` equals
-`--bg-card` (both `#252525`), so the fill disappears. G22 counts those fills,
-and phase S1 assigns them roles. `tests/token-contrast.test.ts` computes the
+`--bg-card` (both `#252525`), so the fill disappears. G22 counts those fills.
+Use a role instead: `bg-sunken` for an inset, band, well, neutral badge or bar
+track; `bg-row-hover` for a table row's hover; `bg-hover` for a control's hover
+and a skeleton; `bg-selected` with `line-selected` for a chosen option. App
+tokens live in `styles/jp-theme.css`, as new names that alias kit values.
+`tests/token-contrast.test.ts` computes the
 WCAG contrast of the token pairs the app combines, in both themes, compositing
 `/NN` tints onto their real backdrop. Its `KNOWN_FAILURES` list is a ratchet: a
 new failing pair fails the test, and a pair that gets fixed must be removed from

@@ -111,8 +111,10 @@ const PAIRS: Pair[] = [
   { id: 'V7-edge-success', spec: 'success notice edge', fg: 'border-success/30', bg: ['bg-success/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
   { id: 'V7-edge-warning', spec: 'warning notice edge', fg: 'border-warning/30', bg: ['bg-warning/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
   { id: 'V7-edge-danger', spec: 'danger notice edge', fg: 'border-danger/30', bg: ['bg-danger/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
-  // PageSkeleton.tsx:10,16
-  { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-surface', bg: [], on: '--bg-surface', min: STEP },
+  // PageSkeleton.tsx:10,16 bg-hover on the body
+  { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
+  // app/spending/loading.tsx:12 bg-hover in a card
+  { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
   // controls.tsx:32
   { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
@@ -120,17 +122,23 @@ const PAIRS: Pair[] = [
   { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
   // LinkChips.tsx:16
   { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
-  // DataTable.tsx:164,186, table.tsx:76
-  { id: 'D3-row-hover', spec: 'hovered table row', fg: 'bg-surface/70', bg: [], on: '--bg-card', min: STEP },
-  { id: 'D3-row-open', spec: 'open table row', fg: 'bg-surface/60', bg: [], on: '--bg-card', min: STEP },
-  // Sidebar.tsx:62,86 hover:bg-surface
-  { id: 'D3-sidebar-hover', spec: 'hovered sidebar item', fg: 'bg-surface', bg: [], on: '--bg-card', min: STEP },
-  // card.tsx Panel, TaxPlanTimeline.tsx:284
-  { id: 'D4-inset-panel', spec: 'inset panel in a card', fg: 'bg-surface', bg: [], on: '--bg-card', min: STEP },
-  // bars.tsx:11 TRACK.surface
-  { id: 'D5-bar-track', spec: 'bar track in a card', fg: 'bg-surface', bg: [], on: '--bg-card', min: STEP },
-  // charts.tsx var(--bg-surface) cursor
-  { id: 'D5-chart-cursor', spec: 'chart hover cursor', fg: 'var(--bg-surface)', bg: [], on: '--bg-card', min: STEP },
+  // DataTable.tsx:164 and table.tsx:76 hover:bg-row-hover; DataTable.tsx:164,186 bg-sunken/60
+  { id: 'D3-row-hover', spec: 'hovered table row', fg: 'bg-row-hover', bg: [], on: '--bg-card', min: STEP },
+  { id: 'D3-row-open', spec: 'open table row', fg: 'bg-sunken/60', bg: [], on: '--bg-card', min: STEP },
+  // Sidebar.tsx:62,86, SidebarNav.tsx:77 hover:bg-hover
+  { id: 'D3-sidebar-hover', spec: 'hovered sidebar item', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
+  // card.tsx Panel, metric.tsx bottom band, controls.tsx wells and neutral badge: bg-sunken
+  { id: 'D4-inset-panel', spec: 'inset panel in a card', fg: 'bg-sunken', bg: [], on: '--bg-card', min: STEP },
+  // bars.tsx:11 TRACK.sunken, RangeBreakdownPanel.tsx:231
+  { id: 'D5-bar-track', spec: 'bar track in a card', fg: 'bg-sunken', bg: [], on: '--bg-card', min: STEP },
+  // charts.tsx:167,612,696 var(--bg-hover) cursor
+  { id: 'D5-chart-cursor', spec: 'chart hover cursor', fg: 'var(--bg-hover)', bg: [], on: '--bg-card', min: STEP },
+  // Text on the sunken fill, and on a hovered table row
+  { id: 'S1-sunken-ink3', spec: 'tertiary text on an inset', fg: 'text-ink-3', bg: ['bg-sunken'], on: '--bg-card', min: TEXT },
+  { id: 'S1-sunken-info', spec: 'info text on an inset', fg: 'text-info', bg: ['bg-sunken'], on: '--bg-card', min: TEXT },
+  { id: 'S1-row-hover-info', spec: 'info text on a hovered row', fg: 'text-info', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
+  // app/tax-planning/components.tsx:234 ring-line-selected on bg-sunken
+  { id: 'S1-scenario-selected', spec: 'selected scenario row edge', fg: 'ring-line-selected', bg: ['bg-sunken'], on: '--bg-card', min: NON_TEXT },
   // charts.tsx:43-45 tooltip on a card
   { id: 'D6-tooltip-edge', spec: 'chart tooltip edge', fg: 'var(--border-default)', bg: [], on: '--bg-card', min: NON_TEXT },
   // Brand purple and series colours used as tooltip text
@@ -144,8 +152,8 @@ const PAIRS: Pair[] = [
   { id: 'L2-series3', spec: 'series 3 mark', fg: 'var(--series-3)', bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'L2-series4', spec: 'series 4 mark', fg: 'var(--series-4)', bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'L2-series5', spec: 'series 5 mark', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: NON_TEXT },
-  // Tertiary text on a hovered chip or row
-  { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-hover'], on: '--bg-card', min: TEXT },
+  // Tertiary text on a hovered table row (DataTable.tsx:164, table.tsx:76)
+  { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
   // SidebarNav.tsx:44-51 current item boundary (today the fill alone)
   { id: 'L4-sidebar-current', spec: 'current sidebar item fill', fg: 'bg-selected', bg: [], on: '--bg-card', min: NON_TEXT },
 ]
@@ -158,17 +166,6 @@ const PAIRS: Pair[] = [
  * get a regression through.
  */
 const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {
-  // S1-1, surface role tokens. In dark --bg-surface equals --bg-card, so a
-  // surface fill on a card disappears.
-  'V8-skeleton': { light: true, dark: true }, // light 1.00, dark 1.00
-  'D3-row-hover': { dark: true }, // light 1.06, dark 1.00
-  'D3-row-open': { dark: true }, // light 1.05, dark 1.00
-  'D3-sidebar-hover': { dark: true }, // light 1.08, dark 1.00
-  'D4-inset-panel': { dark: true }, // light 1.08, dark 1.00
-  'D5-bar-track': { dark: true }, // light 1.08, dark 1.00
-  'D5-chart-cursor': { dark: true }, // light 1.08, dark 1.00
-  'L3-ink3-hover': { light: true }, // light 4.29, dark 4.83
-
   // S1-2, focus ring and disabled states. WCAG 1.4.3 exempts disabled
   // controls; the V3 pairs stay because S1-2 replaces opacity with disabled
   // tokens and the numbers should move.
@@ -251,7 +248,7 @@ test('pair ids are unique', () => {
 })
 
 test("the kit's two dark blocks agree", () => {
-  for (const file of ['styles/jhp-app-theme.css', 'styles/globals.css']) {
+  for (const file of ['styles/jhp-app-theme.css', 'styles/jp-theme.css', 'styles/globals.css']) {
     const { dark, systemDark } = readCustomProperties(read(file))
     assert.ok(Object.keys(dark).length > 0, `${file} has no dark declarations`)
     assert.deepEqual(systemDark, dark, `${file}: the prefers-color-scheme block and the [data-theme="dark"] block differ`)

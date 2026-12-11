@@ -201,31 +201,8 @@
     "components/charts.tsx": 1
   },
   "surface-fill": {
-    "app/accounts/page.tsx": 1,
-    "app/cash-inflow/page.tsx": 1,
-    "app/daily-briefing/page.tsx": 3,
-    "app/data-map/page.tsx": 1,
-    "app/data-ops/page.tsx": 1,
-    "app/net-worth/page.tsx": 2,
-    "app/spending/loading.tsx": 1,
-    "app/tax-planning/components.tsx": 1,
+    "app/daily-briefing/page.tsx": 1,
     "app/taxes/records/[id]/page.tsx": 3,
-    "app/taxes/view.tsx": 1,
-    "components/DataTable.tsx": 4,
-    "components/HelpPopover.tsx": 1,
-    "components/LinkChips.tsx": 1,
-    "components/PageSkeleton.tsx": 2,
-    "components/RangeBreakdownPanel.tsx": 1,
-    "components/Sidebar.tsx": 2,
-    "components/SidebarNav.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 1,
-    "components/bars.tsx": 1,
-    "components/card.tsx": 1,
-    "components/charts.tsx": 3,
-    "components/controls.tsx": 2,
-    "components/form.tsx": 1,
-    "components/layout.tsx": 1,
-    "components/metric.tsx": 1,
-    "components/table.tsx": 1
+    "app/taxes/view.tsx": 1
   }
 }

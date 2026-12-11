@@ -9,7 +9,7 @@ export default async function LoadingSpending() {
     <div role="status" aria-busy="true">
       <p className="mb-4 text-body text-ink-2">{copy.loading}</p>
       <CardRow columns={2}>
-        {['USD', 'KRW'].map(currency => <Card key={currency} title={currency}><div className="h-16 rounded-md bg-surface" aria-hidden /></Card>)}
+        {['USD', 'KRW'].map(currency => <Card key={currency} title={currency}><div className="h-16 rounded-md bg-hover" aria-hidden /></Card>)}
       </CardRow>
     </div>
   )

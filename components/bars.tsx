@@ -8,7 +8,7 @@ import { signTone, toneBgClass } from '@/lib/tone'
  */
 
 const HEIGHT = { sm: 'h-1.5', md: 'h-2', lg: 'h-3' } as const
-const TRACK = { surface: 'bg-surface', subtle: 'bg-line-subtle' } as const
+const TRACK = { sunken: 'bg-sunken', subtle: 'bg-line-subtle' } as const
 
 const SHARE_SPACING = { 'mt-5': 'mt-5' } as const
 
@@ -27,7 +27,7 @@ export type ShareSegment = {
 export function ShareBar({
   segments,
   height = 'lg',
-  track = 'surface',
+  track = 'sunken',
   spacing,
   ariaHidden,
 }: {

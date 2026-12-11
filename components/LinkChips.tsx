@@ -171,7 +171,7 @@ export function LinkSegmentedControl<K extends string>({
     <div
       role={label ? 'group' : undefined}
       aria-label={label}
-      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line-control bg-surface p-0.5 sm:flex-nowrap"
+      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line-control bg-sunken p-0.5 sm:flex-nowrap"
     >
       {items.map((item) => {
         const active = item.key === current
