@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import React, { type ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { Label, type Tone } from '@/components/ui'
+import { LabeledValue, VALUE_TONE } from '@/components/metric'
 import { BLOCK_SPACING } from '@/components/spacing'
 
 /**
@@ -105,15 +106,6 @@ export function KpiBand({ className, columns = 3, children }: { className?: stri
   return <div className={clsx('grid grid-cols-2 gap-4 border-t border-line-subtle pt-4', KPI_BAND_COLUMNS[columns], className)}>{children}</div>
 }
 
-// The value colour every strip below shares: a tone, with neutral as plain ink.
-const VALUE_TONE: Record<Tone, string> = {
-  neutral: 'text-ink',
-  info: 'text-info',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-danger',
-}
-
 const STAT_STRIP_COLUMNS = {
   '2': '',
   'sm-3': 'sm:grid-cols-3',
@@ -192,14 +184,9 @@ export function MiniStatGrid({
   )
 }
 
-/** A plain-case caption label over a value that inherits the grid's caption size. */
-export function MiniStat({ label, value, tone = 'neutral' }: { label: ReactNode; value: ReactNode; tone?: Tone }) {
-  return (
-    <div>
-      <div className="text-caption text-ink-3">{label}</div>
-      <div className={clsx('font-medium tabular-nums', VALUE_TONE[tone])}>{value}</div>
-    </div>
-  )
+/** A small tile in a MiniStatGrid: the stacked LabeledValue with a plain-case caption label. */
+export function MiniStat(props: { label: ReactNode; value: ReactNode; tone?: Tone }) {
+  return <LabeledValue {...props} labelStyle="caption" />
 }
 
 const TOTALS_COLUMNS = { 'sm-3': 'sm:grid-cols-3', 'sm-4': 'sm:grid-cols-4', 'sm-5': 'sm:grid-cols-5' } as const
@@ -223,14 +210,9 @@ export function TotalsStrip({ columns, children }: { columns: keyof typeof TOTAL
   )
 }
 
-/** One total: the standard label over a caption-sized value. */
-export function Total({ label, value, tone = 'neutral' }: { label: ReactNode; value: ReactNode; tone?: Tone }) {
-  return (
-    <div>
-      <Label>{label}</Label>
-      <div className={clsx('font-medium tabular-nums', VALUE_TONE[tone])}>{value}</div>
-    </div>
-  )
+/** One total in a TotalsStrip: the stacked LabeledValue with the standard Label. */
+export function Total(props: { label: ReactNode; value: ReactNode; tone?: Tone }) {
+  return <LabeledValue {...props} labelStyle="caps" />
 }
 
 /**

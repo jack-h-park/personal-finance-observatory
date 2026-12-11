@@ -1,19 +1,10 @@
 import type { ReactNode } from 'react'
 
 import { Callout } from './card'
-import { Badge } from './controls'
 
-// One shape for the feedback a form page shows after a post: a success badge
-// when the save went through, a danger alert above the page's first card when
-// it did not. Hook-free, so server pages render it directly.
-
-/**
- * A saved notice inside a card, such as an in-card editor's. A saved notice in
- * the page header is not this: it is the header's `status={{ severity: 'ok', label }}`.
- */
-export function FormSaved({ children }: { children: ReactNode }) {
-  return <Badge tone="success">{children}</Badge>
-}
+// One shape for the feedback a form page shows after a failed post: a danger
+// alert above the page's first card. A saved notice is the page header's
+// `status={{ severity: 'ok', label }}`. Hook-free, so server pages render it directly.
 
 /**
  * The error alert: an optional title, then the messages, as a list when there

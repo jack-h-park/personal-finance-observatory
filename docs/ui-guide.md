@@ -96,7 +96,7 @@ a leading substring instead.
 | a submit button | `<SubmitButton>` — shows a pending state |
 | a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious; `Tr hover={false}` for rows that are not scanned across |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
-| a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table |
+| a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table. The label+value atom is `<LabeledValue>`: `MiniStat`, `Total` and `MetaItem` are its named forms, and `as="dl"` renders a dt/dd pair inside a `<dl>` |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
@@ -106,7 +106,7 @@ a leading substring instead.
 | a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
 | a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
 | a card's distance from the next block | `Card spacing` below / above / none — the same values as `CardRow` |
-| the result of a form post | `status={{ severity: 'ok', label }}` on the header; `<FormSaved>` for a saved notice inside a card; `<FormError>` above the first card |
+| the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` above the first card |
 | a button that changes policy | `<ConfirmSubmitButton>` instead of `<SubmitButton>` |
 | a muted footnote | `<Note>` — `size`, `spacing`, `row`, `band`; phrasing content only |
 | a heading inside a page or card body | `<SectionHeading>` — `size`, `eyebrow`, `subtitle`, `layout` |
@@ -128,8 +128,8 @@ utility.
 Import the primitives from `@/components/ui`; it stays the import path and
 re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 `HeroFigure`, `EmptyState`, `HeroAside`, `Panel`, `Callout`),
-`components/metric.tsx` (`MetricField`, `Signed`, `Label`, `MetaRow`,
-`MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
+`components/metric.tsx` (`MetricField`, `Signed`, `Label`, `LabeledValue`,
+`MetaRow`, `MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
 `Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
 (`Button`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
 (`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
@@ -236,9 +236,8 @@ shows two verdicts, and the thing that is clickable is always in the same place.
   every 30 seconds, which re-renders a form mid-entry and discards what was
   typed. G14 checks this per route folder.
 - **A form's outcome is a saved notice or `FormError`**, not a hand-built
-  callout. A saved notice in the header is `status={{ severity: 'ok', label }}`;
-  `FormSaved` is the saved notice inside a card (an in-card editor). The error
-  sits above the first card.
+  callout. A saved notice is the header's `status={{ severity: 'ok', label }}`.
+  The error sits above the first card.
 
 ### Confirming an action
 
@@ -299,7 +298,8 @@ from the options at a glance. The rules, from
 - `FilterBar` renders its rows through `ChipGroup`, so the table filters and the
   chart controls look the same.
 - Inside a card toolbar, a single choice is a `<LinkSegmentedControl>` (one
-  bordered track, one current option): period, view, scope, metric. An on/off
+  bordered track, one current option): period, view, scope, metric.
+  `TrendRangeLinks`, the 1M…All period, is a `LinkSegmentedControl`. An on/off
   toggle or a multi-select stays as chips (`LinkChip` with `ariaCurrent="none"`,
   or its `checkbox` / `swatch` forms). `FilterBar`'s table filters keep their
   `ink` chips: an account list can run long, and the rows fold on a phone.
