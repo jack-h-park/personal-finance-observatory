@@ -213,13 +213,14 @@ export function Callout({
   size?: 'caption' | 'label' | 'body'
   relaxed?: boolean
   role?: 'status' | 'alert' | 'note'
-  as?: 'div' | 'p' | 'aside'
-  /** The accessible name, for `as="aside"`. */
-  label?: string
   spacing?: 'mb-3' | 'mb-4' | 'mb-5' | 'mt-3'
   layout?: keyof typeof CALLOUT_LAYOUT
   children: ReactNode
-}) {
+} & (
+  | { as?: 'div' | 'p'; label?: never }
+  /** The accessible name: only an `aside` (a landmark) may carry one. */
+  | { as: 'aside'; label?: string }
+)) {
   const className =
     emphasis === 'rule'
       ? clsx(spacing, 'border-l-2', CALLOUT_RULE[tone], 'px-3 py-1', layout && CALLOUT_LAYOUT[layout])

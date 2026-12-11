@@ -828,6 +828,13 @@ test('Card header wraps, and a fragment action stays one header item', () => {
   assert.match(cardHeader(html), /^<div class="flex items-center">.*?<\/div><div class="[^"]*"><a href="\/1">1M<\/a><a href="\/2">3M<\/a><\/div>$/)
 })
 
+test('Callout takes a label only as an aside', () => {
+  // @ts-expect-error an aria-label on a role-less div or p is prohibited, so label needs as="aside"
+  const props: React.ComponentProps<typeof Callout> = { tone: 'info', label: 'Note', children: 'x' }
+  assert.ok(props)
+  assert.equal(renderToStaticMarkup(h(Callout, { tone: 'info', as: 'aside', label: 'Note', children: 'x' })).includes('aria-label="Note"'), true)
+})
+
 test('Card issues needs a title', () => {
   // @ts-expect-error a count badge renders only in the header, so it needs a title
   const props: React.ComponentProps<typeof Card> = { issues: { count: 1 }, children: 'x' }
@@ -1467,11 +1474,11 @@ test('LegendItem as li and div, with each tone', () => {
   assert.equal(renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', children: 'A' })), `<span class="inline-flex items-center gap-1.5">${dot}A</span>`)
   assert.equal(renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', as: 'li', children: 'A' })), `<li class="inline-flex items-center gap-1.5">${dot}A</li>`)
   assert.equal(
-    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', as: 'div', tone: 'muted', children: 'A' })),
+    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', as: 'div', tone: 'ink-3', children: 'A' })),
     `<div class="inline-flex items-center gap-1.5 text-ink-3">${dot}A</div>`
   )
   assert.equal(
-    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', tone: 'secondary', children: 'A' })),
+    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', tone: 'ink-2', children: 'A' })),
     `<span class="inline-flex items-center gap-1.5 text-ink-2">${dot}A</span>`
   )
 })
