@@ -618,24 +618,89 @@ export function findBrowserLocaleNumber(source, file = '<source>') {
 }
 
 /**
- * G11. A footnote written as a bare `<p className="… text-ink-3">`. Each one
- * picks its own size, spacing and colour step, so footnotes on two pages never
- * look alike, and a change to how notes read has no single place to land. The
- * tag is read from `<p ` to its closing `>`, which may be lines later; the hit
- * is reported on the line of `<p `.
+ * The `className` value of a tag, quotes included, when it is one literal:
+ * `className="…"`, `className={'…'}` or `` className={`…`} ``. A className
+ * built by clsx or from a variable is not read.
  */
 const CLASS_NAME_LITERAL = /\bclassName=(?:\{\s*)?("[^"]*"|'[^']*'|`[^`]*`)/
 
+/**
+ * Every opening tag `tagPattern` finds in the comment-stripped `text`, read from
+ * its start to the first `>` that is outside braces and quotes and not the end
+ * of `=>`, so a prop such as `title={<span>…</span>}` or `onClick={() => x}`
+ * does not end the tag early. A tag may wrap over lines; `line` is the line of
+ * its start. A tag that never closes is skipped. `tagPattern` must be global.
+ * Yields `{ index, line, tag, className }`, `className` being the
+ * CLASS_NAME_LITERAL capture or null.
+ */
+function* tagsOf(text, tagPattern) {
+  for (const match of text.matchAll(tagPattern)) {
+    const start = match.index + match[0].length
+    const end = scanStructure(text, start, (ch, i, depth) => ch === '>' && depth === 0 && text[i - 1] !== '=')
+    if (end === -1) continue
+    const tag = text.slice(match.index, end + 1)
+    yield {
+      index: match.index,
+      line: text.slice(0, match.index).split('\n').length,
+      tag,
+      className: tag.match(CLASS_NAME_LITERAL)?.[1] ?? null,
+    }
+  }
+}
+
+/**
+ * A whole class token in a class string: preceded by the start, whitespace or a
+ * quote, optionally behind variant prefixes (`hover:`, `disabled:`,
+ * `group-hover:`), and not followed by a word character or `-`, so
+ * `bg-surface/60` and `sm:bg-surface` count and `bg-surface-raised` does not.
+ * `token` is a regex source; the token itself is capture group 1.
+ */
+function classTokenPattern(token, flags = '') {
+  return new RegExp(`(?:^|[\\s"'\`])((?:[\\w-]+:)*(?:${token}))(?![\\w-])`, flags)
+}
+
+function hasClassToken(value, token) {
+  return value !== null && classTokenPattern(token).test(value)
+}
+
+/** One hit per class token found anywhere in the comment-stripped source. */
+function findClassTokens(source, file, tokens) {
+  const text = stripComments(source)
+  const hits = []
+  for (const token of tokens) {
+    for (const match of text.matchAll(classTokenPattern(token, 'g'))) {
+      const at = match.index + match[0].length - match[1].length
+      hits.push({ index: at, hit: hit(file, text.slice(0, at).split('\n').length, match[1]) })
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index).map((h) => h.hit)
+}
+
+/** The small type steps a footnote is set in. */
+const FOOTNOTE_SIZE = 'text-(?:caption|label|micro)'
+
+/**
+ * G11. A footnote written by hand instead of with Note. Each one picks its own
+ * size, spacing and colour step, so footnotes on two pages never look alike,
+ * and a change to how notes read has no single place to land. Two shapes, each
+ * read from the tag's start to its closing `>`, which may be lines later; the
+ * hit is reported on the line where the tag starts:
+ *
+ * - a `<p` whose className literal holds `text-ink-3`;
+ * - a `<div` or `<span` whose className literal holds `text-ink-3`, a small
+ *   size (`text-caption`, `text-label` or `text-micro`) and `leading-relaxed`,
+ *   and none of `flex`, `inline-flex` or `grid`: a layout container that
+ *   happens to set muted small text is not a footnote.
+ */
 export function findBareFootnote(source, file = '<source>') {
   const hits = []
   const text = stripComments(source)
-  for (const match of text.matchAll(/<p\s/g)) {
-    const rest = text.slice(match.index)
-    const end = rest.search(/(?<!=)>/)
-    const tag = end === -1 ? rest : rest.slice(0, end + 1)
-    const cls = tag.match(CLASS_NAME_LITERAL)
-    if (!cls || !/text-ink-3(?![\w-])/.test(cls[1])) continue
-    const line = text.slice(0, match.index).split('\n').length
+  for (const { index, line, tag, className } of tagsOf(text, /<(p|div|span)\s/g)) {
+    if (!hasClassToken(className, 'text-ink-3')) continue
+    if (!text.startsWith('<p', index)) {
+      if (!hasClassToken(className, FOOTNOTE_SIZE) || !hasClassToken(className, 'leading-relaxed')) continue
+      if (hasClassToken(className, 'flex|inline-flex|grid')) continue
+    }
     hits.push(hit(file, line, tag.replace(/\s+/g, ' ')))
   }
   return hits
@@ -668,6 +733,189 @@ export function findBareChipLabel(source, file = '<source>') {
     hits.push(hit(file, line, match[0].replace(/\s+/g, ' ')))
   }
   return hits
+}
+
+/**
+ * The checks from here to G29 count places a page builds by hand what a shared
+ * component already owns. Each is a baseline to drive down, not a ban on the
+ * element: the owning component's own file is excluded, and so are the Studio
+ * kit copies under components/studio-ui/, which are maintained upstream.
+ */
+
+/** One hit per opening tag `tagPattern` finds, with the tag as the snippet. */
+function findTags(source, file, tagPattern, keep = () => true) {
+  const hits = []
+  for (const found of tagsOf(stripComments(source), tagPattern)) {
+    if (keep(found)) hits.push(hit(file, found.line, found.tag.replace(/\s+/g, ' ')))
+  }
+  return hits
+}
+
+/**
+ * G17. A raw `<button>`. Button, SubmitButton and the kit's IconButton carry
+ * the focus ring, the 24px press area and the disabled look; a raw button
+ * picks its own, so two buttons on one screen read differently.
+ */
+export function findRawButton(source, file = '<source>') {
+  return findTags(source, file, /<button(?=[\s>/])/g)
+}
+
+/**
+ * G18. A raw `<input>`, `<select>` or `<textarea>` instead of the form kit's
+ * Input, Select and Textarea, which share one border, height and focus ring. A
+ * hidden input carries a value, not a control, and is not counted. The snippet
+ * starts with the element name so the three can be told apart in a count.
+ */
+export function findRawFormControl(source, file = '<source>') {
+  const hits = []
+  for (const { line, tag } of tagsOf(stripComments(source), /<(?:input|select|textarea)(?=[\s>/])/g)) {
+    const name = tag.match(/^<(\w+)/)[1]
+    if (name === 'input' && /\btype=["']hidden["']/.test(tag)) continue
+    hits.push(hit(file, line, `${name}: ${tag.replace(/\s+/g, ' ')}`))
+  }
+  return hits
+}
+
+/**
+ * G19. A raw `<table>` instead of Table/Th/Td or DataTable. Each hand-built
+ * table picks its own header and cell padding, size and alignment.
+ */
+export function findRawTable(source, file = '<source>') {
+  return findTags(source, file, /<table(?=[\s>/])/g)
+}
+
+/**
+ * G20. A raw `<details>` instead of the shared disclosure. Each one styles its
+ * own summary, and the 24px press area for the toggle is kept only by luck.
+ */
+export function findRawDetails(source, file = '<source>') {
+  return findTags(source, file, /<details(?=[\s>/])/g)
+}
+
+/**
+ * G21. A raw `<label>` instead of the form kit's labelled field. Each picks its
+ * own size, weight and gap, and help or error text is not tied to the control.
+ */
+export function findRawLabel(source, file = '<source>') {
+  return findTags(source, file, /<label(?=[\s>/])/g)
+}
+
+/**
+ * G22. A fill painted with the page's own surface colour: a class token
+ * `bg-surface` (under any variant, with any opacity such as `/60`) or
+ * `var(--bg-surface)`. The body already paints `--bg-surface` (styles/globals.css),
+ * so in a component it is always a fill on top of something, almost always a
+ * card; and the dark kit v3 makes `--bg-surface` equal `--bg-card` (contrast
+ * 1.00), so the fill vanishes. That is how row hovers, open rows, insets, bar
+ * tracks, chart cursors, neutral badges and skeletons disappeared in dark mode.
+ * One lexical rule, no guess at the component tree. Read over the whole
+ * comment-stripped source: these tokens only appear inside string or template
+ * literals, including a template that spans lines.
+ */
+export function findSurfaceFill(source, file = '<source>') {
+  const text = stripComments(source)
+  const hits = findClassTokens(source, file, ['bg-surface(?:/(?:\\d+|\\[[^\\]\\s]+\\]))?'])
+  for (const match of text.matchAll(/var\(--bg-surface\)/g)) {
+    hits.push(hit(file, text.slice(0, match.index).split('\n').length, match[0]))
+  }
+  return hits.sort((a, b) => a.line - b.line)
+}
+
+/**
+ * G23. A state shown by fading: `opacity-N` or `opacity-[…]` under any variant
+ * (`disabled:opacity-50`, `group-hover:opacity-85`), or an ink colour with an
+ * alpha (`text-ink/NN`, `text-ink-2/NN`, `text-ink-3/NN`). A faded element
+ * drops below the contrast floor in one theme or the other, and each picks its
+ * own amount. `opacity-0` and `opacity-100` show and hide; they do not fade,
+ * and are not counted.
+ */
+export function findFadedState(source, file = '<source>') {
+  return findClassTokens(source, file, [
+    'opacity-(?!0(?![\\w-])|100(?![\\w-]))(?:\\d+|\\[[^\\]\\s]+\\])',
+    'text-ink(?:-2|-3)?/(?:\\d+|\\[[^\\]\\s]+\\])',
+  ])
+}
+
+/**
+ * G24. A focus ring drawn as a faint tint, `ring-info/NN` under any variant
+ * (`focus-visible:ring-info/40`, the form kit's `ring-info/30`). It falls below
+ * the 3:1 non-text contrast a focus indicator needs; the kit's `--focus-ring`
+ * replaces it.
+ */
+export function findFaintFocusRing(source, file = '<source>') {
+  return findClassTokens(source, file, ['ring-info/(?:\\d+|\\[[^\\]\\s]+\\])'])
+}
+
+const LINK_COLOUR = 'text-(?:info|ink|ink-2|ink-3|success|warning|danger)'
+
+/**
+ * G25. A link that styles itself: an `<a` or `<Link` whose className literal
+ * holds a colour (`text-info`, `text-ink-3`, a tone) or `underline` under any
+ * variant (`hover:underline`). TextLink and Button href own how a link looks,
+ * hovers and focuses. A className built by clsx is not read.
+ */
+export function findSelfStyledLink(source, file = '<source>') {
+  return findTags(
+    source,
+    file,
+    /<(?:a|Link)\s/g,
+    ({ className }) => hasClassToken(className, LINK_COLOUR) || hasClassToken(className, 'underline'),
+  )
+}
+
+const HEADING_SIZE = 'text-(?:micro|label|caption|body|body-lg|title|metric|hero-sm|hero|role-[\\w-]+|\\[[^\\]\\s]+\\])'
+
+/**
+ * G26. An `<h2` or `<h3` that sets its own size in its className literal.
+ * SectionHeading, the Card title and PageHeader own the heading scale; a
+ * heading sized by hand breaks the outline's visual rhythm.
+ */
+export function findSelfSizedHeading(source, file = '<source>') {
+  return findTags(source, file, /<h[23]\s/g, ({ className }) => hasClassToken(className, HEADING_SIZE))
+}
+
+/**
+ * G27. A card built by hand: a `<div`, `<section` or `<aside` whose className
+ * literal holds a rounded corner (`rounded`, `rounded-*`), a border (`border`,
+ * `border-line*`) and padding (`p-N`, `px-N`, `py-N`). Card, Panel and Callout
+ * own that box, its fill in both themes and its spacing.
+ */
+export function findHandBuiltBox(source, file = '<source>') {
+  return findTags(
+    source,
+    file,
+    /<(?:div|section|aside)\s/g,
+    ({ className }) =>
+      hasClassToken(className, 'rounded(?:-[\\w[\\].%/-]+)?') &&
+      hasClassToken(className, 'border(?:-line[\\w-]*)?(?:/\\d+)?') &&
+      hasClassToken(className, 'p[xy]?-(?:\\d+(?:\\.\\d+)?|px|\\[[^\\]\\s]+\\])'),
+  )
+}
+
+/**
+ * G28. A colour swatch built inline: a `<span` with `style={{ background: … }}`
+ * or `style={{ backgroundColor: … }}` (not `backgroundImage`) whose className
+ * literal holds `rounded-pill` or `rounded-full`. Chart legends and table
+ * legends each draw their own dot; a shared swatch keeps them one shape.
+ */
+export function findInlineSwatch(source, file = '<source>') {
+  return findTags(
+    source,
+    file,
+    /<span\s/g,
+    ({ tag, className }) =>
+      /\bstyle=\{\{\s*background(?:Color)?\s*:/.test(tag) && hasClassToken(className, 'rounded-(?:pill|full)'),
+  )
+}
+
+/**
+ * G29. Spacing between cards passed as a class: a `<Card` whose className
+ * literal holds a bare `mb-5` or `mt-5` (no variant). The page's stack or grid
+ * owns the gap; a margin on one card drifts from its neighbours'. A variant
+ * such as `sm:mb-5` is a deliberate responsive tweak and is not counted.
+ */
+export function findCardMargin(source, file = '<source>') {
+  return findTags(source, file, /<Card(?=[\s>])/g, ({ className }) => className !== null && /(?:^|[\s"'`])m[bt]-5(?![\w-])/.test(className))
 }
 
 /**
@@ -904,25 +1152,52 @@ export function findRawEnumBadge(source, file = '<source>') {
  * This check reads a route folder, not a file: `files` is every file in one
  * folder under app/ (see groupByRoute), so a page whose form lives in a sibling
  * such as `components.tsx`, or whose header lives in `view.tsx`, is judged as
- * one unit. A hit is a folder where some file renders `<SubmitButton` or
- * `<ConfirmSubmitButton` and no file passes `autoRefresh={false}`. It is
- * reported once, on the `<PageHeader` line of page.tsx (or of whichever file
- * renders the header), since that is where the fix goes.
+ * one unit. A hit is a folder where some file submits and no file passes
+ * `autoRefresh={false}`. A file submits when it renders `<SubmitButton` or
+ * `<ConfirmSubmitButton`, or when it renders a mutating `<form` (one with
+ * `action={…}`, `method="post"` or `onSubmit=`, and without `method="get"`)
+ * together with a submitting button: a `<button` or `<Button` with
+ * `type="submit"`, or a `<button` with no `type` at all (an untyped button in a
+ * form submits). It is reported once, on the `<PageHeader` line of page.tsx (or
+ * of whichever file renders the header), since that is where the fix goes.
  *
- * A GET filter form (`method="get"`, as on /realized) uses a plain button, not
- * SubmitButton, and is not a hit: it does not hold typed state across a refresh.
+ * A GET filter form (`method="get"`, as on /realized) is not a hit even with a
+ * submit button: it does not hold typed state across a refresh.
  *
- * Blind spots: a submit button rendered by a shared component in components/
- * (outside the route folder) is not seen, and neither is a header rendered by
- * one; a route that gets its form only that way is not reported. A nested route
- * folder is a separate unit, so its parent's switch does not cover it.
+ * Blind spots: a form rendered by a shared component in components/ (outside
+ * the route folder) is not seen, and neither is a header rendered by one; a
+ * route that gets its form only that way is not reported. The tax and spending
+ * panels are such forms today: KrOverseasStockTax, CrossBorderSaleTax,
+ * InvestmentTaxReserve, TaxPlanTimeline and SpendingOwnerReview. The form and
+ * its button are matched per file, not per form element. A nested route folder
+ * is a separate unit, so its parent's switch does not cover it.
  */
 const SUBMIT_TAG = /<(?:Confirm)?SubmitButton\b/
 const AUTO_REFRESH_OFF = /\bautoRefresh=\{\s*false\s*\}/
 
+function hasMutatingForm(text) {
+  for (const { tag } of tagsOf(text, /<form(?=[\s>])/g)) {
+    if (/\bmethod=["']get["']/i.test(tag)) continue
+    if (/\baction=\{/.test(tag) || /\bmethod=["']post["']/i.test(tag) || /\bonSubmit=/.test(tag)) return true
+  }
+  return false
+}
+
+function hasSubmittingButton(text) {
+  for (const { tag } of tagsOf(text, /<[bB]utton(?=[\s>/])/g)) {
+    if (/\btype=["']submit["']/.test(tag)) return true
+    if (tag.startsWith('<button') && !/\btype=/.test(tag)) return true
+  }
+  return false
+}
+
+function submits(text) {
+  return SUBMIT_TAG.test(text) || (hasMutatingForm(text) && hasSubmittingButton(text))
+}
+
 export function findFormPagePolls(files) {
   const stripped = files.map(({ file, source }) => ({ file, text: stripComments(source) }))
-  const submitting = stripped.filter(({ text }) => SUBMIT_TAG.test(text))
+  const submitting = stripped.filter(({ text }) => submits(text))
   if (submitting.length === 0) return []
   if (stripped.some(({ text }) => AUTO_REFRESH_OFF.test(text))) return []
   const lineOf = (text, re) => {
@@ -933,7 +1208,8 @@ export function findFormPagePolls(files) {
   const target =
     withHeader.find(({ file }) => file.endsWith('/page.tsx')) ?? withHeader[0] ?? submitting[0]
   const headerLine = lineOf(target.text, /<PageHeader\b/)
-  const line = headerLine !== -1 ? headerLine : lineOf(target.text, SUBMIT_TAG)
+  const fallback = [SUBMIT_TAG, /<form\b/].map((re) => lineOf(target.text, re)).find((l) => l !== -1) ?? 1
+  const line = headerLine !== -1 ? headerLine : fallback
   return [hit(target.file, line, target.text.split('\n')[line - 1])]
 }
 
@@ -1055,11 +1331,23 @@ function outside(owners) {
 
 const BILINGUAL_BY_DESIGN = ['app/global-error.tsx']
 
+/** The Studio kit copies: maintained upstream, never edited here, so never counted. */
+const KIT_COPIES = ['components/studio-ui/']
+
+/**
+ * Whether a check's `exclude` list skips `rel`: an entry ending in `/` skips
+ * every path under that folder, any other entry is one exact path.
+ */
+export function isExcluded(rel, exclude) {
+  return exclude.some((entry) => (entry.endsWith('/') ? rel.startsWith(entry) : rel === entry))
+}
+
 /**
  * The counted checks. A counted check may have hits; the baseline records how
  * many each file had when the check arrived, and a run fails only when a file
- * gets worse. `roots` defaults to app and components; `exclude` lists exact
- * paths relative to the repo root; `include`, when set, is a pattern a path must
+ * gets worse. `roots` defaults to app and components; `exclude` lists paths
+ * relative to the repo root, exact or, ending in `/`, a whole folder
+ * (isExcluded); `include`, when set, is a pattern a path must
  * match to be read at all. Add a check by appending to this list.
  *
  * `group: 'route'` changes what `find` receives: instead of one file's source,
@@ -1171,6 +1459,97 @@ export const CHECKS = [
     title: 'chip group named by a bare grey span instead of ChipGroup',
     find: findBareChipLabel,
   },
+  {
+    code: 'G17',
+    id: 'raw-button',
+    title: 'raw <button> instead of Button, SubmitButton or IconButton',
+    exclude: ['components/controls.tsx', 'components/HelpPopover.tsx', 'app/global-error.tsx', ...KIT_COPIES],
+    find: findRawButton,
+  },
+  {
+    code: 'G18',
+    id: 'raw-form-control',
+    title: 'raw <input>, <select> or <textarea> instead of the form kit',
+    exclude: ['components/form.tsx', 'app/global-error.tsx', ...KIT_COPIES],
+    find: findRawFormControl,
+  },
+  {
+    code: 'G19',
+    id: 'raw-table',
+    title: 'raw <table> instead of Table or DataTable',
+    exclude: ['components/table.tsx', ...KIT_COPIES],
+    find: findRawTable,
+  },
+  {
+    code: 'G20',
+    id: 'raw-details',
+    title: 'raw <details> instead of the shared disclosure',
+    exclude: ['components/OperatorDetails.tsx', ...KIT_COPIES],
+    find: findRawDetails,
+  },
+  {
+    code: 'G21',
+    id: 'raw-label',
+    title: 'raw <label> instead of the form kit label',
+    exclude: ['components/form.tsx', ...KIT_COPIES],
+    find: findRawLabel,
+  },
+  {
+    code: 'G22',
+    id: 'surface-fill',
+    title: 'fill painted with the page surface colour, invisible on a dark card',
+    exclude: [...KIT_COPIES],
+    find: findSurfaceFill,
+  },
+  {
+    code: 'G23',
+    id: 'faded-state',
+    title: 'state shown by opacity or a faded ink colour',
+    exclude: [...KIT_COPIES],
+    find: findFadedState,
+  },
+  {
+    code: 'G24',
+    id: 'faint-focus-ring',
+    title: 'focus ring drawn as a faint ring-info tint instead of the kit focus ring',
+    exclude: [...KIT_COPIES],
+    find: findFaintFocusRing,
+  },
+  {
+    code: 'G25',
+    id: 'self-styled-link',
+    title: 'link coloured or underlined by hand instead of TextLink',
+    exclude: ['components/controls.tsx', 'components/LinkChips.tsx', 'app/layout.tsx', ...KIT_COPIES],
+    find: findSelfStyledLink,
+  },
+  {
+    code: 'G26',
+    id: 'self-sized-heading',
+    title: 'h2 or h3 sized by hand instead of SectionHeading or a Card title',
+    exclude: ['components/metric.tsx', 'components/card.tsx', 'components/PageHeader.tsx', ...KIT_COPIES],
+    find: findSelfSizedHeading,
+  },
+  {
+    code: 'G27',
+    id: 'hand-built-box',
+    title: 'rounded, bordered, padded box built by hand instead of Card, Panel or Callout',
+    exclude: ['components/card.tsx', ...KIT_COPIES],
+    find: findHandBuiltBox,
+  },
+  {
+    code: 'G28',
+    id: 'inline-swatch',
+    title: 'colour swatch dot built with an inline background style',
+    exclude: [...KIT_COPIES],
+    find: findInlineSwatch,
+  },
+  {
+    code: 'G29',
+    id: 'card-margin',
+    title: 'Card spaced by a bare mb-5 or mt-5 class instead of its container',
+    exclude: [...KIT_COPIES],
+    find: findCardMargin,
+  },
 ].map((check) => ({ roots: ['app', 'components'], exclude: [], include: null, ...check }))
 
 /**
@@ -1239,7 +1618,7 @@ function scanCounted() {
       if (!fs.existsSync(root)) continue
       for (const file of walk(root).sort()) {
         const rel = file.split(path.sep).join('/')
-        if (/\.test\.tsx?$/.test(rel) || check.exclude.includes(rel)) continue
+        if (/\.test\.tsx?$/.test(rel) || isExcluded(rel, check.exclude)) continue
         if (check.include && !check.include.test(rel)) continue
         files.push(rel)
       }
