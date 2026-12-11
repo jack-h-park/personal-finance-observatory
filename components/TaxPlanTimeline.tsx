@@ -252,7 +252,7 @@ export function TaxPlanTimeline({
                           <span className="text-label font-medium text-ink">
                             {fmtMonth(month.yearMonth, language)}
                           </span>
-                          <span className="mt-0.5 text-micro tabular-nums text-ink-3">
+                          <span className="mt-0.5 text-micro tabular-nums text-ink-2">
                             {fmtNumber(month.positionCount)} {copy.positions}
                           </span>
                           <span className="mt-auto flex h-[3.25rem] items-end">

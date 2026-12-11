@@ -127,7 +127,7 @@ function QuietLine({ label, items, market }: { label: string; items: { ticker: s
       {items.map((it, i) => (
         <span key={it.ticker} className="whitespace-nowrap">
           {/* Korean codes are opaque alone, so the company name stands in where the sheet has one. */}
-          <Link href={positionHref(market.id, it.ticker)} className="text-info hover:underline">
+          <Link href={positionHref(market.id, it.ticker)} className="text-info underline decoration-1 underline-offset-2 hover:decoration-2">
             {it.name || it.ticker}
           </Link>{' '}
           <Signed value={it.pct} format={(v) => fmtPct(v)} className="tabular-nums" />

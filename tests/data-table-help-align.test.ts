@@ -24,7 +24,10 @@ async function headerPanels() {
       ],
     })
   )
-  return [...html.matchAll(/<span[^>]*role="tooltip"[^>]*class="([^"]*)"[^>]*>(\w+) help/g)].map((m) => ({ which: m[2], cls: m[1] }))
+  // The panel is the span the help button's aria-controls names.
+  return [...html.matchAll(/<span[^>]*\sid="([^"]*)"[^>]*class="([^"]*)"[^>]*>(\w+) help/g)]
+    .filter((m) => html.includes(`aria-controls="${m[1]}"`))
+    .map((m) => ({ which: m[3], cls: m[2] }))
 }
 
 test('edge columns and right-aligned figures open their help inward; other columns centre it', async () => {
@@ -38,5 +41,7 @@ test('edge columns and right-aligned figures open their help inward; other colum
 })
 
 test('help text wraps inside its panel even under a nowrap header', async () => {
-  for (const panel of await headerPanels()) assert.match(panel.cls, /whitespace-normal/, panel.which)
+  const panels = await headerPanels()
+  assert.equal(panels.length, 4)
+  for (const panel of panels) assert.match(panel.cls, /whitespace-normal/, panel.which)
 })

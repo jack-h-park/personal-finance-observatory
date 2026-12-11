@@ -82,8 +82,8 @@ const PAIRS: Pair[] = [
   // control uses it since S1-2; the blue is measured against the band it touches and against the card around it.
   { id: 'V1-focus-ring', spec: 'kit focus ring against its inner band', fg: 'var(--brand-blue)', bg: [], on: '--bg-page', min: NON_TEXT },
   { id: 'V1-focus-ring-card', spec: 'kit focus ring on a card', fg: 'var(--brand-blue)', bg: [], on: '--bg-card', min: NON_TEXT },
-  // TaxPlanTimeline.tsx:248,255
-  { id: 'V2-ink3-selected', spec: 'tertiary text on a selected fill', fg: 'text-ink-3', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
+  // TaxPlanTimeline.tsx:248,255: the month count is ink-2 in every state (was ink-3)
+  { id: 'V2-ink3-selected', spec: 'month count on a selected fill', fg: 'text-ink-2', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // controls.tsx Button: the kit's disabled recipe, disabled:text-ink-3 on disabled:bg-card, no opacity
   { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'text-ink-3', bg: ['bg-card'], on: '--bg-card', min: TEXT },
   // form.tsx CONTROL_BASE: disabled:text-ink-3, the fill stays bg-control
@@ -121,11 +121,13 @@ const PAIRS: Pair[] = [
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
   // controls.tsx:32
-  { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
+  { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
   // PageHeader.tsx:112
-  { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
+  { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
+  // controls.tsx:81 BTN_OUTLINE_TONE.info
+  { id: 'D1-info-button', spec: 'info outline button label', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
   // LinkChips.tsx:16
-  { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
+  { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info-text', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // DataTable.tsx:164 and table.tsx:76 hover:bg-row-hover; DataTable.tsx:164,186 bg-sunken/60
   { id: 'D3-row-hover', spec: 'hovered table row', fg: 'bg-row-hover', bg: [], on: '--bg-card', min: STEP },
   { id: 'D3-row-open', spec: 'open table row', fg: 'bg-sunken/60', bg: [], on: '--bg-card', min: STEP },
@@ -158,8 +160,8 @@ const PAIRS: Pair[] = [
   { id: 'L2-series5', spec: 'series 5 mark', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: NON_TEXT },
   // Tertiary text on a hovered table row (DataTable.tsx:164, table.tsx:76)
   { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
-  // SidebarNav.tsx:44-51 current item boundary (today the fill alone)
-  { id: 'L4-sidebar-current', spec: 'current sidebar item fill', fg: 'bg-selected', bg: [], on: '--bg-card', min: NON_TEXT },
+  // SidebarNav.tsx:44 current item edge: outline-line-selected (classColor does not parse outline-)
+  { id: 'L4-sidebar-current', spec: 'current sidebar item outline', fg: 'var(--border-selected)', bg: [], on: '--bg-card', min: NON_TEXT },
 ]
 
 /**
@@ -170,13 +172,6 @@ const PAIRS: Pair[] = [
  * get a regression through.
  */
 const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {
-  // S1-3, info text and selected state.
-  'V2-ink3-selected': { light: true, dark: true }, // light 4.24, dark 3.94
-  'D1-info-pill-card': { dark: true }, // light 4.92, dark 4.39
-  'D1-info-pill-body': { dark: true }, // light 4.57, dark 4.39
-  'D2-info-on-selected': { dark: true }, // light 4.91, dark 3.68
-  'L4-sidebar-current': { light: true, dark: true }, // light 1.15, dark 1.38
-
   // S1-4, chart palette and tooltip.
   'V6-bonus': { light: true, dark: true }, // light 1.83, dark 2.39
   'V6-expense': { light: true, dark: true }, // light 1.34, dark 1.53
