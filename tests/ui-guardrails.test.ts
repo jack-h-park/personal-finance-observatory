@@ -9,20 +9,34 @@ import {
   findBareChipLabel,
   findBareFootnote,
   findBrowserLocaleNumber,
+  findCardMargin,
   findConflicts,
   findDataLayerSentence,
   findDateFormatWithoutLanguage,
   findDeadOpacity,
   findEnglishInKoreanCopy,
   findEnglishProseLiteral,
+  findFadedState,
+  findFaintFocusRing,
   findFormPagePolls,
+  findHandBuiltBox,
   findHandWrittenGrid,
   findHangulLiteral,
   findInlineLanguageBranch,
   findInlineSignTone,
+  findInlineSwatch,
   findNullLiteral,
+  findRawButton,
+  findRawDetails,
   findRawEnumBadge,
+  findRawFormControl,
+  findRawLabel,
+  findRawTable,
+  findSelfSizedHeading,
+  findSelfStyledLink,
+  findSurfaceFill,
   groupByRoute,
+  isExcluded,
   stripComments,
 } from '../scripts/ui-guardrails.mjs'
 
@@ -792,6 +806,19 @@ test('the counted checks are registered in order with their scopes', () => {
       'G14 form-page-polls',
       'G15 data-layer-sentence',
       'G16 bare-chip-label',
+      'G17 raw-button',
+      'G18 raw-form-control',
+      'G19 raw-table',
+      'G20 raw-details',
+      'G21 raw-label',
+      'G22 surface-fill',
+      'G23 faded-state',
+      'G24 faint-focus-ring',
+      'G25 self-styled-link',
+      'G26 self-sized-heading',
+      'G27 hand-built-box',
+      'G28 inline-swatch',
+      'G29 card-margin',
     ],
   )
   const byCode = Object.fromEntries(checks.map((c) => [c.code, c]))
@@ -879,4 +906,163 @@ test('G16 leaves ChipGroup, other colours and non-chip neighbours alone', () => 
   assert.deepEqual(findBareChipLabel('<span className="text-label text-ink-3">x</span>\n<p>y</p>'), [])
   // A chip's own text is not a label in front of the row.
   assert.deepEqual(findBareChipLabel('<LinkChip href="/" active><span className="text-label text-ink-3">x</span></LinkChip>'), [])
+})
+
+test('G11 also catches a div or span set as a small, relaxed, muted footnote', () => {
+  assert.deepEqual(
+    (findBareFootnote('<section>\n  <div className="mt-3 text-label leading-relaxed text-ink-3">{copy.note}</div>\n</section>') as Hit[]).map((h) => h.line),
+    [2],
+  )
+  assert.equal(findBareFootnote('<span\n  className="text-micro leading-relaxed text-ink-3"\n>').length, 1)
+  // A layout container is not a footnote, and leading-relaxed is part of the shape.
+  assert.deepEqual(findBareFootnote('<div className="mt-3 flex text-label leading-relaxed text-ink-3">'), [])
+  assert.deepEqual(findBareFootnote('<div className="grid gap-2 text-label leading-relaxed text-ink-3">'), [])
+  assert.deepEqual(findBareFootnote('<span className="text-label text-ink-3">x</span>'), [])
+  // Body-sized muted text is not a footnote either.
+  assert.deepEqual(findBareFootnote('<div className="text-body leading-relaxed text-ink-3">'), [])
+})
+
+test('G11 reads a template className past a comparison inside its interpolation', () => {
+  assert.equal(findBareFootnote("<p className={`text-label text-ink-3 ${n > 0 ? 'mt-3' : ''}`}>").length, 1)
+})
+
+test('G14 counts a mutating form with a submit or untyped button', () => {
+  const page = (form: string, button: string) =>
+    ['export default function Page() {', '  return (', '    <>', '      <PageHeader title={copy.title} />', `      ${form}`, `        ${button}`, '      </form>', '    </>', '  )', '}'].join('\n')
+  const typed = findFormPagePolls(route({ 'app/planted/page.tsx': page('<form action={save}>', '<button type="submit">{copy.save}</button>') })) as Hit[]
+  assert.deepEqual(typed.map((h) => [h.file, h.line]), [['app/planted/page.tsx', 4]])
+  assert.equal(findFormPagePolls(route({ 'app/planted/page.tsx': page('<form action={save}>', '<button>{copy.save}</button>') })).length, 1)
+  assert.equal(findFormPagePolls(route({ 'app/planted/page.tsx': page('<form method="post">', '<Button type="submit">{copy.save}</Button>') })).length, 1)
+  assert.equal(findFormPagePolls(route({ 'app/planted/page.tsx': page('<form onSubmit={handle}>', '<button>{copy.save}</button>') })).length, 1)
+  // A GET form stays exempt, and so does a plain type="button".
+  assert.deepEqual(findFormPagePolls(route({ 'app/planted/page.tsx': page('<form action={save} method="get">', '<button type="submit">{copy.apply}</button>') })), [])
+  assert.deepEqual(findFormPagePolls(route({ 'app/planted/page.tsx': page('<form action={save}>', '<button type="button" onClick={x}>{copy.x}</button>') })), [])
+  // autoRefresh={false} in a sibling file clears it.
+  const offInSibling = route({
+    'app/planted/page.tsx': page('<form action={save}>', '<button>{copy.save}</button>'),
+    'app/planted/view.tsx': '<PageHeader title={copy.title} autoRefresh={false} />',
+  })
+  assert.deepEqual(findFormPagePolls(offInSibling), [])
+})
+
+test('an exclude entry ending in / skips every path under that folder', () => {
+  assert.equal(isExcluded('components/studio-ui/ui.tsx', ['components/studio-ui/']), true)
+  assert.equal(isExcluded('components/studio-ui/nested/deep.tsx', ['components/studio-ui/']), true)
+  assert.equal(isExcluded('components/studio-ui.tsx', ['components/studio-ui/']), false)
+  assert.equal(isExcluded('components/form.tsx', ['components/form.tsx']), true)
+  assert.equal(isExcluded('components/form.tsx.bak', ['components/form.tsx']), false)
+  assert.equal(isExcluded('app/page.tsx', []), false)
+  type Check = { code: string; exclude: string[] }
+  for (const check of (CHECKS as Check[]).filter((c) => Number(c.code.slice(1)) >= 17)) {
+    assert.ok(check.exclude.includes('components/studio-ui/'), check.code)
+  }
+})
+
+test('G17 counts a raw button', () => {
+  assert.deepEqual((findRawButton('<div>\n  <button type="button" onClick={x}>\n    {copy.go}\n  </button>\n</div>') as Hit[]).map((h) => h.line), [2])
+  assert.equal(findRawButton('<button>{copy.go}</button>').length, 1)
+  assert.equal(findRawButton('<button/>').length, 1)
+  assert.deepEqual(findRawButton('<Button onClick={x}>{copy.go}</Button>'), [])
+  assert.deepEqual(findRawButton('<ButtonGroup>{children}</ButtonGroup>'), [])
+  assert.deepEqual(findRawButton("// a '<button' would be wrong here\n/* <button type=\"button\"> */"), [])
+})
+
+test('G18 counts raw inputs, selects and textareas but not hidden inputs', () => {
+  const hits = findRawFormControl(
+    ['<input name="q" />', '<input', '  name="a"', '/>', '<select name="s">', '<textarea name="t" />'].join('\n'),
+  ) as Hit[]
+  assert.deepEqual(hits.map((h) => [h.line, h.snippet.split(':')[0]]), [
+    [1, 'input'],
+    [2, 'input'],
+    [5, 'select'],
+    [6, 'textarea'],
+  ])
+  assert.deepEqual(findRawFormControl('<input type="hidden" name="id" value={id} />'), [])
+  assert.deepEqual(findRawFormControl("<input type='hidden' name=\"id\" value={id} />"), [])
+  assert.deepEqual(findRawFormControl('<Input name="q" />\n<Select name="s">'), [])
+})
+
+test('G19 to G21 count raw table, details and label tags, whole names only', () => {
+  assert.equal(findRawTable('<table className="w-full">').length, 1)
+  assert.deepEqual(findRawTable('<Table>\n<tableRow>'), [])
+  assert.equal(findRawDetails('<details open>\n<summary>x</summary>').length, 1)
+  assert.equal(findRawDetails('<details>').length, 1)
+  assert.deepEqual(findRawDetails('<OperatorDetails summary={s}>\n<detailsPanel>'), [])
+  assert.equal(findRawLabel('<label htmlFor="x">').length, 1)
+  assert.deepEqual(findRawLabel('<Label size="micro">\n<labelText>'), [])
+})
+
+test('G22 counts a fill painted with the page surface colour', () => {
+  const source = [
+    '<tr className="hover:bg-surface">',
+    "const inset = 'rounded-md bg-surface/60 p-3'",
+    "const cursor = { fill: 'var(--bg-surface)' }",
+    "const style = { background: 'var(--bg-surface)' }",
+  ].join('\n')
+  assert.deepEqual(snippets(findSurfaceFill(source)), ['hover:bg-surface', 'bg-surface/60', 'var(--bg-surface)', 'var(--bg-surface)'])
+  // A template literal that spans lines is read too.
+  assert.equal(findSurfaceFill('className={`flex\n  bg-surface ${x}`}').length, 1)
+  assert.deepEqual(findSurfaceFill('<div className="bg-surface-raised bg-card">'), [])
+  assert.deepEqual(findSurfaceFill('// paints --bg-surface under the card\n/* bg-surface */'), [])
+})
+
+test('G23 counts opacity fades and faded ink colours', () => {
+  assert.deepEqual(snippets(findFadedState('<button className="disabled:opacity-50">')), ['disabled:opacity-50'])
+  assert.deepEqual(snippets(findFadedState('<span className="opacity-60 group-hover:opacity-85">')), ['opacity-60', 'group-hover:opacity-85'])
+  assert.deepEqual(snippets(findFadedState("const c = 'text-ink-3/50 opacity-[0.4]'")), ['text-ink-3/50', 'opacity-[0.4]'])
+  assert.deepEqual(snippets(findFadedState("const c = 'text-ink/70 text-ink-2/80'")), ['text-ink/70', 'text-ink-2/80'])
+  assert.deepEqual(findFadedState('<span className="opacity-0 group-hover:opacity-100 text-info/10 bg-ink/5">'), [])
+})
+
+test('G24 counts a faint ring-info focus ring', () => {
+  assert.deepEqual(snippets(findFaintFocusRing('<a className="focus-visible:ring-2 focus-visible:ring-info/40">')), ['focus-visible:ring-info/40'])
+  assert.deepEqual(snippets(findFaintFocusRing("const c = 'focus-within:ring-info/30'")), ['focus-within:ring-info/30'])
+  assert.deepEqual(findFaintFocusRing('<a className="ring-info ring-2">'), [])
+})
+
+test('G25 counts a link that colours or underlines itself', () => {
+  assert.equal(findSelfStyledLink('<Link href="/x" className="text-info hover:underline">').length, 1)
+  assert.equal(findSelfStyledLink('<a className="underline" href={url}>').length, 1)
+  assert.equal(findSelfStyledLink('<Link\n  href="/x"\n  className="block min-w-0 hover:underline"\n>').length, 1)
+  assert.deepEqual(findSelfStyledLink('<TextLink href="/x">'), [])
+  assert.deepEqual(findSelfStyledLink('<Link href="/x" className="block">'), [])
+  assert.deepEqual(findSelfStyledLink('<a className={clsx(base, "underline")}>'), [])
+  assert.deepEqual(findSelfStyledLink('<Link href="/x" className="underline-offset-4 no-underline">'), [])
+  assert.deepEqual(findSelfStyledLink('<abbr className="underline">'), [])
+})
+
+test('G26 counts an h2 or h3 that sizes itself', () => {
+  assert.equal(findSelfSizedHeading('<h3 className="text-caption font-medium">').length, 1)
+  assert.equal(findSelfSizedHeading('<h2 id="t" className="text-body-lg font-semibold">').length, 1)
+  assert.deepEqual(findSelfSizedHeading('<h3 className="mt-2">'), [])
+  assert.deepEqual(findSelfSizedHeading('<h3 className="text-ink-2">'), [])
+  assert.deepEqual(findSelfSizedHeading('<SectionHeading>{copy.title}</SectionHeading>'), [])
+})
+
+test('G27 counts a rounded, bordered, padded box built by hand', () => {
+  assert.equal(findHandBuiltBox('<div className="rounded-md border border-line-subtle p-4">').length, 1)
+  assert.equal(findHandBuiltBox('<section aria-label={t} className="rounded border px-3 py-2">').length, 1)
+  assert.deepEqual(findHandBuiltBox('<div className="rounded-md border border-line-subtle">'), [])
+  assert.deepEqual(findHandBuiltBox('<Card className="rounded-md border p-4">'), [])
+  assert.deepEqual(findHandBuiltBox('<div className="rounded-pill bg-info">'), [])
+  // border-t is a rule, not a box edge.
+  assert.deepEqual(findHandBuiltBox('<div className="rounded-md border-t p-4">'), [])
+})
+
+test('G28 counts a swatch dot drawn with an inline background', () => {
+  assert.equal(findInlineSwatch('<span className="h-2 w-2 rounded-pill" style={{ backgroundColor: color }} />').length, 1)
+  assert.equal(findInlineSwatch('<span style={{ background: c }} className="rounded-full" />').length, 1)
+  assert.deepEqual(findInlineSwatch("<span className=\"rounded-pill\" style={{ backgroundImage: 'var(--gradient-mini)' }} />"), [])
+  assert.deepEqual(findInlineSwatch('<div className="rounded-pill" style={{ background: c, width }} />'), [])
+  assert.deepEqual(findInlineSwatch('<span className="h-2 w-2" style={{ background: c }} />'), [])
+})
+
+test('G29 counts a Card spaced by a bare mb-5 or mt-5', () => {
+  assert.equal(findCardMargin('<Card className="mb-5">').length, 1)
+  assert.equal(findCardMargin('<Card title={t} className="mt-5 lg:col-span-2">').length, 1)
+  // A JSX prop before the className does not end the tag early.
+  assert.equal(findCardMargin('<Card\n  action={<TextLink href="/x">{copy.more}</TextLink>}\n  className="mb-5"\n>').length, 1)
+  assert.deepEqual(findCardMargin('<Card className="sm:mb-5">'), [])
+  assert.deepEqual(findCardMargin('<CardRow className="mb-5">'), [])
+  assert.deepEqual(findCardMargin('<Card className="mb-50">'), [])
 })
