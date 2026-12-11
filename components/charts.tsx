@@ -35,17 +35,46 @@ const AXIS = { fontSize: 10, fill: 'var(--text-tertiary)' }
 // Brand 4-color cycle for `multicolor` bars — one solid color per bar (no
 // per-bar gradient). Used on time-series trends to carry the brand identity
 // without sacrificing readability. Categorical charts keep a single `color`.
-const BRAND_BARS = ['var(--brand-pink)', 'var(--brand-purple)', 'var(--brand-blue)', 'var(--brand-cyan)']
+const BRAND_BARS = ['var(--brand-pink)', 'var(--brand-purple)', 'var(--brand-blue)', 'var(--chart-cyan)']
 /**
  * The tooltip's surface. Four charts declared this object inline, so a change
  * to the chrome meant finding all four.
  */
 const TOOLTIP_SURFACE = {
-  background: 'var(--bg-card)',
+  background: 'var(--bg-raised)',
   border: '1px solid var(--border-default)',
+  boxShadow: 'var(--shadow-popover)',
   borderRadius: 6,
   fontSize: 12,
 } as const
+
+/**
+ * Default tooltip text. Recharts paints each item in its series colour, and
+ * series colours are marks, not text: values take ink, the date takes tertiary.
+ */
+const TOOLTIP_ITEM = { color: 'var(--text-primary)' } as const
+const TOOLTIP_LABEL = { color: 'var(--text-tertiary)' } as const
+
+/** A line chart's hover cursor. Recharts' default #ccc barely shows on a light card. */
+const LINE_CURSOR = { stroke: 'var(--text-tertiary)', strokeDasharray: '3 3' } as const
+
+/**
+ * A series name in a tooltip or legend: ink-2 text after a dot in the series
+ * colour. The dot is SVG, not a styled span, so it is not an inline swatch (G28).
+ */
+function SeriesName({ color, children }: { color: string; children: ReactNode }) {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
+      <svg aria-hidden width={8} height={8} style={{ flex: 'none' }}>
+        <circle cx={4} cy={4} r={4} fill={color} />
+      </svg>
+      {children}
+    </span>
+  )
+}
+
+/** A legend entry's name in ink-2; the legend's own square keeps the series colour. */
+const legendName = (name: string) => <span style={{ color: 'var(--text-secondary)' }}>{name}</span>
 
 /**
  * The chart contract, shared by all five charts: raw values in `unit`, short
@@ -67,7 +96,12 @@ const tickFormatter = (unit: ChartUnit, language: Language) => (value: number) =
 const integerTicks = (unit: ChartUnit, allowDecimals?: boolean) => (unit.kind === 'percent' ? false : allowDecimals)
 
 const tooltipFormatter = (unit: ChartUnit, language: Language) => (value: number, name: string) =>
-  [tooltipValue(value, unit, language), name] as [string, string]
+  [tooltipValue(value, unit, language), name] as [string, ReactNode]
+
+/** As tooltipFormatter, with the name after a dot in its series colour, for a tooltip listing several series. */
+const seriesTooltipFormatter =
+  (unit: ChartUnit, language: Language) => (value: number, name: string, item: { color?: string }) =>
+    [tooltipValue(value, unit, language), <SeriesName key="name" color={item.color ?? 'var(--text-tertiary)'}>{name}</SeriesName>] as [string, ReactNode]
 
 // marketColor lives in lib/palette.ts with the other chart colours. This
 // re-export has no reader left and is kept for one release only; import it
@@ -166,6 +200,8 @@ export function TrendBarChart({
         <Tooltip
           cursor={{ fill: 'var(--bg-hover)' }}
           contentStyle={TOOLTIP_SURFACE}
+          itemStyle={TOOLTIP_ITEM}
+          labelStyle={TOOLTIP_LABEL}
           formatter={tooltipFormatter(unit, language)}
         />
         <Bar
@@ -233,7 +269,10 @@ export function PortfolioTrendChart({
           label={axisLabel ? { value: axisLabel, angle: -90, position: 'insideLeft', style: AXIS } : undefined}
         />
         <Tooltip
+          cursor={LINE_CURSOR}
           contentStyle={TOOLTIP_SURFACE}
+          itemStyle={TOOLTIP_ITEM}
+          labelStyle={TOOLTIP_LABEL}
           formatter={(value: number) => [tooltipValue(value, unit, language), valueName]}
         />
         <Line
@@ -243,8 +282,8 @@ export function PortfolioTrendChart({
           connectNulls={false}
           stroke={color}
           strokeWidth={2}
-          dot={data.length <= 80 ? { r: 2, strokeWidth: 1 } : false}
-          activeDot={{ r: 4 }}
+          dot={data.length <= 80 ? { r: 2, strokeWidth: 1, fill: color } : false}
+          activeDot={{ r: 4, fill: color, stroke: 'var(--bg-card)', strokeWidth: 2 }}
         />
       </LineChart>
     </ResponsiveContainer>
@@ -272,9 +311,6 @@ export function PortfolioMultiTrendChart({
   if (!hasPlottablePoint(data, series.map((item) => item.dataKey))) return <EmptyState>{emptyMessage}</EmptyState>
   const formatTick = tickFormatter(unit, language)
   const rightSeries = series.filter((item) => item.axis === 'right')
-  // Ticks take the series color when one series owns the axis, so the scale
-  // reads as belonging to that line rather than to the chart.
-  const rightTick = rightSeries.length === 1 ? { ...AXIS, fill: rightSeries[0].color } : AXIS
   return (
     <ResponsiveContainer width="100%" height={height}>
       <LineChart data={data} margin={{ top: 8, right: rightSeries.length ? -18 : 8, bottom: 0, left: -18 }}>
@@ -293,19 +329,22 @@ export function PortfolioMultiTrendChart({
           <YAxis
             yAxisId="right"
             orientation="right"
-            tick={rightTick}
+            tick={AXIS}
             tickLine={false}
             axisLine={false}
             allowDecimals={integerTicks(unit)}
             tickFormatter={formatTick}
-            label={rightAxisLabel ? { value: rightAxisLabel, angle: 90, position: 'insideRight', style: rightTick } : undefined}
+            label={rightAxisLabel ? { value: rightAxisLabel, angle: 90, position: 'insideRight', style: AXIS } : undefined}
           />
         )}
         <Tooltip
+          cursor={LINE_CURSOR}
           contentStyle={TOOLTIP_SURFACE}
-          formatter={tooltipFormatter(unit, language)}
+          itemStyle={TOOLTIP_ITEM}
+          labelStyle={TOOLTIP_LABEL}
+          formatter={seriesTooltipFormatter(unit, language)}
         />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
+        <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendName} />
         {series.map((item) => (
           <Line
             key={item.dataKey}
@@ -316,8 +355,8 @@ export function PortfolioMultiTrendChart({
             connectNulls={false}
             stroke={item.color}
             strokeWidth={2}
-            dot={data.length <= 80 ? { r: 2, strokeWidth: 1 } : false}
-            activeDot={{ r: 4 }}
+            dot={data.length <= 80 ? { r: 2, strokeWidth: 1, fill: item.color } : false}
+            activeDot={{ r: 4, fill: item.color, stroke: 'var(--bg-card)', strokeWidth: 2 }}
           />
         ))}
       </LineChart>
@@ -452,13 +491,13 @@ export function StackedSeriesChart({
                 <div style={{ marginBottom: 4, color: 'var(--text-tertiary)' }}>{label}</div>
                 {childrenBand ? (
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span style={{ color: CHILDREN_COLOR }}>{childrenBand.label}</span>
+                    <SeriesName color={CHILDREN_COLOR}>{childrenBand.label}</SeriesName>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{point.children == null ? EMPTY_VALUE : formatValue(point.children)}</span>
                   </div>
                 ) : null}
                 {[...series].reverse().map((s) => (
                   <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span style={{ color: s.color }}>{s.label}</span>
+                    <SeriesName color={s.color}>{s.label}</SeriesName>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{valueOf(s.key) == null ? EMPTY_VALUE : formatValue(valueOf(s.key)!)}</span>
                   </div>
                 ))}
@@ -476,7 +515,7 @@ export function StackedSeriesChart({
             )
           }}
         />
-        {legend ? <Legend wrapperStyle={{ fontSize: 11 }} /> : null}
+        {legend ? <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendName} /> : null}
         {starts.map((key) => (
           <ReferenceLine key={key} x={startsOn[key]} stroke={series.find((s) => s.key === key)!.color} strokeDasharray="3 3" />
         ))}
@@ -611,7 +650,9 @@ export function StackedBarChart({
         <Tooltip
           cursor={{ fill: 'var(--bg-hover)' }}
           contentStyle={TOOLTIP_SURFACE}
-          formatter={tooltipFormatter(unit, language)}
+          itemStyle={TOOLTIP_ITEM}
+          labelStyle={TOOLTIP_LABEL}
+          formatter={seriesTooltipFormatter(unit, language)}
           labelFormatter={
             partial
               ? (label: ReactNode, payload: ReadonlyArray<{ payload?: Record<string, unknown> }>) =>
@@ -705,7 +746,7 @@ export function DailyChangeBarChart({
                 </div>
                 {shown.map((s) => (
                   <div key={s.key} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                    <span style={{ color: s.color }}>{s.label}</span>
+                    <SeriesName color={s.color}>{s.label}</SeriesName>
                     <span style={{ fontVariantNumeric: 'tabular-nums' }}>{signed(point[s.key])}</span>
                   </div>
                 ))}
@@ -793,7 +834,7 @@ export function CumulativeEffectChart({
           <ReferenceLine y={0} stroke="var(--text-tertiary)" />
           <Tooltip
             trigger={tapToInspect ? 'click' : 'hover'}
-            cursor={{ stroke: 'var(--text-tertiary)', strokeDasharray: '3 3' }}
+            cursor={LINE_CURSOR}
             isAnimationActive={false}
             content={({ active, payload }) => {
               const point = payload?.[0]?.payload as CumulativeEffectPoint | undefined
