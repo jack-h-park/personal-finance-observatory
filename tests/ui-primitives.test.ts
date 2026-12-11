@@ -13,6 +13,11 @@ import { Badge, Callout, Card, EmptyState, Label, MetricHeroCard, FormError, For
 import { LinkChip, LinkChips } from '@/components/LinkChips'
 import { Tabs } from '@/components/Tabs'
 import { Tr } from '@/components/table'
+import { EmptyCell, HeroFigure, LegendItem, Swatch, Td, Th } from '@/components/ui'
+import type { TableDensity } from '@/components/table'
+import { TONE_STYLES } from '@/components/controls'
+import { BLOCK_SPACING } from '@/components/spacing'
+import { EMPTY_VALUE } from '@/lib/format'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { Disclosure } from '@/components/ui'
@@ -1384,4 +1389,142 @@ test('CoverageCalendar squares carry no opacity', () => {
   for (const status of COVERAGE_MONTH_STATUSES) assert.doesNotMatch(squareClass(status), /opacity-/, status)
   assert.match(squareClass('unavailable'), /\bborder-dashed border-line-control bg-transparent\b/)
   assert.match(squareClass('outside'), /\bborder border-line-control bg-line\b/)
+})
+
+// — S2-3: Swatch, HeroFigure, EmptyCell, Card spacing, neutral Callout, table densities ——
+
+const S23_MHC_GOLDEN =
+  '<section data-card="" class="relative rounded-md border border-line bg-card" style="border-radius:var(--radius-md)"><span aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-[3px]" style="background:var(--accent-info);border-radius:var(--radius-md) var(--radius-md) 0 0"></span><header class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line-subtle px-4 py-2.5"><div class="flex items-center"><h2 class="text-body-lg font-medium tracking-tight text-ink">T</h2></div></header><div class="p-4"><div class="flex min-h-[16rem] flex-col justify-between gap-6"><div><div class="font-medium uppercase text-ink-3 text-label tracking-[0.1em] [&amp;:lang(ko)]:tracking-normal">E</div><div class="mt-2 text-hero-sm font-medium leading-none tracking-normal text-ink sm:text-hero">V</div><div class="mt-2 text-body text-ink-3">H</div></div><p>C</p></div></div></section>'
+
+test('MetricHeroCard markup is unchanged by HeroFigure (golden captured before the change)', () => {
+  const html = renderToStaticMarkup(h(MetricHeroCard, { title: 'T', eyebrow: 'E', value: 'V', hint: 'H', children: h('p', null, 'C') }))
+  assert.equal(html, S23_MHC_GOLDEN)
+})
+
+test('HeroFigure renders the eyebrow, the hero value, an optional hint and children', () => {
+  const eyebrow = '<div class="font-medium uppercase text-ink-3 text-label tracking-[0.1em] [&amp;:lang(ko)]:tracking-normal">E</div>'
+  const value = '<div class="mt-2 text-hero-sm font-medium leading-none tracking-normal text-ink sm:text-hero">V</div>'
+  assert.equal(renderToStaticMarkup(h(HeroFigure, { eyebrow: 'E', value: 'V' })), `<div>${eyebrow}${value}</div>`)
+  assert.equal(
+    renderToStaticMarkup(h(HeroFigure, { eyebrow: 'E', value: 'V', hint: 'H', children: h('p', null, 'C') })),
+    `<div>${eyebrow}${value}<div class="mt-2 text-body text-ink-3">H</div><p>C</p></div>`
+  )
+})
+
+test('Swatch sizes and the in-text placement', () => {
+  assert.equal(
+    renderToStaticMarkup(h(Swatch, { color: 'var(--x)' })),
+    '<span aria-hidden="true" class="inline-block shrink-0 rounded-pill h-2 w-2" style="background-color:var(--x)"></span>'
+  )
+  assert.equal(
+    renderToStaticMarkup(h(Swatch, { color: 'var(--x)', size: 'md' })),
+    '<span aria-hidden="true" class="inline-block shrink-0 rounded-pill h-2.5 w-2.5" style="background-color:var(--x)"></span>'
+  )
+  assert.equal(
+    renderToStaticMarkup(h(Swatch, { color: 'var(--x)', size: 'md', placement: 'text' })),
+    '<span aria-hidden="true" class="inline-block shrink-0 rounded-pill h-2.5 w-2.5 mr-2 align-middle" style="background-color:var(--x)"></span>'
+  )
+})
+
+test('LegendItem as li and div, with each tone', () => {
+  const dot = '<span aria-hidden="true" class="inline-block shrink-0 rounded-pill h-2 w-2" style="background-color:var(--x)"></span>'
+  assert.equal(renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', children: 'A' })), `<span class="inline-flex items-center gap-1.5">${dot}A</span>`)
+  assert.equal(renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', as: 'li', children: 'A' })), `<li class="inline-flex items-center gap-1.5">${dot}A</li>`)
+  assert.equal(
+    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', as: 'div', tone: 'muted', children: 'A' })),
+    `<div class="inline-flex items-center gap-1.5 text-ink-3">${dot}A</div>`
+  )
+  assert.equal(
+    renderToStaticMarkup(h(LegendItem, { color: 'var(--x)', tone: 'secondary', children: 'A' })),
+    `<span class="inline-flex items-center gap-1.5 text-ink-2">${dot}A</span>`
+  )
+})
+
+test('Card spacing leads the class list with the CardRow values; the default adds no margin', () => {
+  const sectionClass = (spacing?: 'below' | 'above' | 'none') =>
+    outer(renderToStaticMarkup(h(Card, { spacing, children: 'x' }))).className ?? ''
+  assert.ok(sectionClass('below').startsWith('mb-5 relative rounded-md border border-line bg-card'))
+  assert.ok(sectionClass('above').startsWith('mt-5 relative rounded-md border border-line bg-card'))
+  assert.equal(sectionClass(), 'relative rounded-md border border-line bg-card')
+  assert.equal(sectionClass('none'), 'relative rounded-md border border-line bg-card')
+  for (const spacing of ['below', 'above'] as const) {
+    const row = outer(renderToStaticMarkup(h(CardRow, { spacing, children: 'x' }))).className ?? ''
+    assert.equal(row.split(' ')[0], BLOCK_SPACING[spacing])
+    assert.equal(sectionClass(spacing).split(' ')[0], BLOCK_SPACING[spacing])
+  }
+})
+
+test('Callout neutral: soft, strong (the Badge neutral triplet) and rule', () => {
+  assert.equal(
+    outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'soft', children: 'x' }))).className,
+    'rounded-md border px-3 py-2 border-line bg-card text-ink-2'
+  )
+  assert.equal(
+    outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', children: 'x' }))).className,
+    `rounded-md border px-3 py-2 ${TONE_STYLES.neutral}`
+  )
+  assert.equal(
+    outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'rule', children: 'x' }))).className,
+    'border-l-2 border-line px-3 py-1'
+  )
+})
+
+test('Callout layout="page" is the boundary page box with one padding pair', () => {
+  const cls = outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'soft', layout: 'page', children: 'x' }))).className ?? ''
+  const tokens = cls.split(' ')
+  assert.deepEqual(
+    [...tokens].sort(),
+    'mx-auto max-w-xl rounded-md border border-line bg-card px-5 py-6 shadow-card text-ink-2'.split(' ').sort()
+  )
+  assert.ok(!tokens.includes('px-3') && !tokens.includes('py-2'))
+})
+
+test('Callout as="aside" with a label, spacing="mb-5" and size="body"', () => {
+  const box = outer(
+    renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'soft', as: 'aside', label: 'L', spacing: 'mb-5', size: 'body', children: 'x' }))
+  )
+  assert.equal(box.tag, 'aside')
+  assert.match(box.attrs, / aria-label="L"/)
+  assert.equal(box.className, 'mb-5 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2')
+})
+
+test('the boundary pages use the neutral page Callout, not a hand-built box', () => {
+  for (const file of ['app/error.tsx', 'app/not-found.tsx']) {
+    const source = readFileSync(file, 'utf8')
+    assert.ok(source.includes('<Callout tone="neutral" emphasis="soft" layout="page">'), `${file} lacks the page Callout`)
+    assert.ok(!source.includes('rounded-md border'), `${file} still builds its box by hand`)
+  }
+})
+
+test('Th and Td densities: flush keeps today\'s classes, padded and spacious pad all sides', () => {
+  const cell = (el: typeof Th | typeof Td, density?: TableDensity) => {
+    const html = renderToStaticMarkup(h('table', null, h('tbody', null, h('tr', null, h(el, { density, children: 'x' })))))
+    return html.match(/<t[hd] class="([^"]*)"/)?.[1] ?? ''
+  }
+  assert.equal(cell(Th), 'pb-2 pr-3 font-medium')
+  assert.equal(cell(Td), 'py-2 pr-3')
+  assert.equal(cell(Th, 'flush'), 'pb-2 pr-3 font-medium')
+  assert.equal(cell(Th, 'padded'), 'p-2 font-medium')
+  assert.equal(cell(Td, 'padded'), 'p-2')
+  assert.equal(cell(Th, 'spacious'), 'p-3 font-medium')
+  assert.equal(cell(Td, 'spacious'), 'p-3')
+  for (const density of ['flush', 'padded', 'spacious'] as const) {
+    for (const el of [Th, Td]) {
+      const tokens = cell(el, density).split(' ')
+      const hasP = tokens.some((t) => /^p-/.test(t))
+      const hasAxis = tokens.some((t) => /^p[xytrbl]-/.test(t))
+      assert.ok(!(hasP && hasAxis), `${density}: ${tokens.join(' ')}`)
+    }
+  }
+})
+
+test('Tr hover={false} drops the row hover', () => {
+  const html = renderToStaticMarkup(h('table', null, h('tbody', null, h(Tr, { hover: false, children: h('td', null, 'x') }))))
+  assert.match(html, /<tr class="align-top">/)
+})
+
+test('EmptyCell renders the dash by default and its children otherwise', () => {
+  assert.equal(renderToStaticMarkup(h(EmptyCell)), `<span class="text-ink-3">${EMPTY_VALUE}</span>`)
+  assert.equal(renderToStaticMarkup(h(EmptyCell)), '<span class="text-ink-3">—</span>')
+  assert.equal(renderToStaticMarkup(h(EmptyCell, { children: 'None' })), '<span class="text-ink-3">None</span>')
 })

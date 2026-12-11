@@ -5,12 +5,16 @@ import { IssueCountLabel } from '@/components/LanguageProvider'
 import { severityTone, type IssueSeverity } from '@/lib/tone'
 import { Badge, TONE_STYLES } from './controls'
 import { Label } from './metric'
+import { BLOCK_SPACING } from './spacing'
 
 type CardBaseProps = {
   children: ReactNode
   /** Anchor for a link to this card, such as a header status pill's `href`. */
   id?: string
   className?: string
+  /** Distance from the next block (`below`) or the previous one (`above`): the
+   *  same values as `CardRow`. Not a margin in `className` (G29). */
+  spacing?: keyof typeof BLOCK_SPACING
   info?: ReactNode
   action?: ReactNode
   /** Make the body a flex column that fills the card's height. Pair with a height
@@ -36,7 +40,7 @@ export type CardIssues = { count: number; severity?: IssueSeverity; capped?: boo
 export type CardProps = CardBaseProps &
   ({ title?: ReactNode; issues?: undefined } | { title: ReactNode; issues: CardIssues })
 
-export function Card({ children, id, className, title, info, action, fill, accent, issues }: CardProps) {
+export function Card({ children, id, className, spacing = 'none', title, info, action, fill, accent, issues }: CardProps) {
   const badge =
     issues && issues.count > 0 ? (
       <Badge tone={severityTone(issues.severity ?? 'attention')}>
@@ -52,6 +56,7 @@ export function Card({ children, id, className, title, info, action, fill, accen
       // The page-shape card budget counts this marker (scripts/page-shape.mjs CARD_SELECTOR).
       data-card=""
       className={clsx(
+        BLOCK_SPACING[spacing],
         'relative rounded-md border border-line bg-card',
         fill && 'flex flex-col',
         // A link lands below the phone's sticky top bar, as other anchors do.
@@ -160,6 +165,7 @@ export function Panel({
 }
 
 const CALLOUT_SOFT = {
+  neutral: 'border-line bg-card text-ink-2',
   info: 'border-info/30 bg-info/5 text-ink-2',
   success: 'border-success/30 bg-success/5 text-ink-2',
   warning: 'border-warning/30 bg-warning/5 text-ink-2',
@@ -167,6 +173,7 @@ const CALLOUT_SOFT = {
 } as const
 
 const CALLOUT_RULE = {
+  neutral: 'border-line',
   info: 'border-info',
   success: 'border-success',
   warning: 'border-warning',
@@ -175,11 +182,19 @@ const CALLOUT_RULE = {
 
 type CalloutTone = keyof typeof CALLOUT_SOFT
 
+const CALLOUT_LAYOUT = {
+  aside: 'shrink-0 lg:max-w-[19rem]',
+  page: 'mx-auto max-w-xl shadow-card',
+} as const
+
 /**
  * A toned message box. `strong` tints with the Badge triplet and colours the
  * text (a result or an error); `soft` tints lightly and keeps neutral text (a
  * caution inside a card); `rule` is a left rule with no fill. A soft box with
- * no `size` sets no font size, for content that sizes itself.
+ * no `size` sets no font size, for content that sizes itself. `neutral` is the
+ * untinted card surface (a notice, a boundary page). `layout="page"` is a
+ * boundary page's centred box (error, not found): wider padding in place of
+ * the default pair, never in addition to it.
  */
 export function Callout({
   tone,
@@ -188,32 +203,36 @@ export function Callout({
   relaxed = false,
   role,
   as = 'div',
+  label,
   spacing,
   layout,
   children,
 }: {
   tone: CalloutTone
   emphasis?: 'strong' | 'soft' | 'rule'
-  size?: 'caption' | 'label'
+  size?: 'caption' | 'label' | 'body'
   relaxed?: boolean
   role?: 'status' | 'alert' | 'note'
-  as?: 'div' | 'p'
-  spacing?: 'mb-3' | 'mb-4' | 'mt-3'
-  layout?: 'aside'
+  as?: 'div' | 'p' | 'aside'
+  /** The accessible name, for `as="aside"`. */
+  label?: string
+  spacing?: 'mb-3' | 'mb-4' | 'mb-5' | 'mt-3'
+  layout?: keyof typeof CALLOUT_LAYOUT
   children: ReactNode
 }) {
   const className =
     emphasis === 'rule'
-      ? clsx(spacing, 'border-l-2', CALLOUT_RULE[tone], 'px-3 py-1', layout === 'aside' && 'shrink-0 lg:max-w-[19rem]')
+      ? clsx(spacing, 'border-l-2', CALLOUT_RULE[tone], 'px-3 py-1', layout && CALLOUT_LAYOUT[layout])
       : clsx(
           spacing,
-          'rounded-md border px-3 py-2',
-          size === 'label' ? 'text-label' : size === 'caption' ? 'text-caption' : null,
+          'rounded-md border',
+          layout === 'page' ? 'px-5 py-6' : 'px-3 py-2',
+          size === 'label' ? 'text-label' : size === 'caption' ? 'text-caption' : size === 'body' ? 'text-body' : null,
           relaxed && 'leading-relaxed',
           emphasis === 'strong' ? TONE_STYLES[tone] : CALLOUT_SOFT[tone],
-          layout === 'aside' && 'shrink-0 lg:max-w-[19rem]'
+          layout && CALLOUT_LAYOUT[layout]
         )
-  return createElement(as, { className, role }, children)
+  return createElement(as, { 'aria-label': label, className, role }, children)
 }
 
 /**
@@ -251,6 +270,35 @@ export function HeroAside({
   )
 }
 
+const HERO_VALUE = 'mt-2 text-hero-sm font-medium leading-none tracking-normal text-ink sm:text-hero'
+
+/**
+ * A page's lead figure: the eyebrow, the hero-sized value and an optional
+ * hint. `MetricHeroCard` renders one inside its card; a page whose lead figure
+ * sits in another layout renders it directly, with any extra block (a
+ * coverage line, a note) as `children`.
+ */
+export function HeroFigure({
+  eyebrow,
+  value,
+  hint,
+  children,
+}: {
+  eyebrow: ReactNode
+  value: ReactNode
+  hint?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <div>
+      <Label variant="eyebrow">{eyebrow}</Label>
+      <div className={HERO_VALUE}>{value}</div>
+      {hint ? <div className="mt-2 text-body text-ink-3">{hint}</div> : null}
+      {children}
+    </div>
+  )
+}
+
 export function MetricHeroCard({
   id,
   title,
@@ -273,11 +321,7 @@ export function MetricHeroCard({
   return (
     <Card id={id} title={title} info={info} accent className={className}>
       <div className="flex min-h-[16rem] flex-col justify-between gap-6">
-        <div>
-          <Label variant="eyebrow">{eyebrow}</Label>
-          <div className="mt-2 text-hero-sm font-medium leading-none tracking-normal text-ink sm:text-hero">{value}</div>
-          {hint ? <div className="mt-2 text-body text-ink-3">{hint}</div> : null}
-        </div>
+        <HeroFigure eyebrow={eyebrow} value={value} hint={hint} />
         {children}
       </div>
     </Card>
