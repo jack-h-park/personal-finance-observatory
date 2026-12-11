@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import Database from 'better-sqlite3'
+import { readRealizedLots } from '../lib/adapters/rebalance-input'
 import {
   compareWithPolicy,
   deriveYtdRealized,
@@ -174,4 +176,71 @@ test('US totals take the US-taxable wrappers given; the KR pool stays taxable-on
   assert.deepEqual([without.lotCount, without.usLongUsd, without.krTaxableGainKrw], [0, 0, 0])
   const withIsa = deriveYtdRealized(rows, 2026, 1300, ['isa'])
   assert.deepEqual([withIsa.lotCount, withIsa.usLongUsd, withIsa.usShortUsd, withIsa.krTaxableGainKrw], [1, 100, 0, 0])
+})
+
+test('KR taxable gain is KRW proceeds less the acquisition-date KRW cost, not the dollar gain at the sale-date rate', () => {
+  // Cost 1,000 USD bought at 1,100, sold for 1,000 USD at 1,400: no dollar gain, a 300,000 KRW gain.
+  const out = deriveYtdRealized(
+    [row({ realized_gl_krw: 0, native_realized_gl: 0, proceeds_krw: 1_400_000, acquisition_cost_krw: 1_100_000, cost_basis_krw: 1_400_000 })],
+    2026,
+    1300
+  )
+  assert.equal(out.krTaxableGainKrw, 300_000)
+  assert.equal(out.usShortUsd, 0)
+})
+
+test('KR taxable gain falls back to cost_basis_krw, then to realized_gl_krw, when a column is null', () => {
+  const noAcquisitionCost = row({ proceeds_krw: 1_400_000, acquisition_cost_krw: null, cost_basis_krw: 1_000_000, realized_gl_krw: 1 })
+  const noProceeds = row({ proceeds_krw: null, acquisition_cost_krw: 1_000_000, cost_basis_krw: 1_000_000, realized_gl_krw: 50_000 })
+  const noCost = row({ proceeds_krw: 1_400_000, acquisition_cost_krw: null, cost_basis_krw: null, realized_gl_krw: 7_000 })
+  assert.equal(deriveYtdRealized([noAcquisitionCost], 2026, 1300).krTaxableGainKrw, 400_000)
+  assert.equal(deriveYtdRealized([noProceeds], 2026, 1300).krTaxableGainKrw, 50_000)
+  assert.equal(deriveYtdRealized([noCost], 2026, 1300).krTaxableGainKrw, 7_000)
+})
+
+test('a sold non-USD lot converts its proceeds at the sale-date rate, whatever the current rate is', () => {
+  const sold = row({ market: 'KR', currency: 'KRW', realized_gl_krw: 1_400_000, native_realized_gl: 1_400_000, proceeds_krw: 14_000_000, acquisition_cost_usd: 9_000, sold_usd_krw_rate: 1400 })
+  assert.equal(deriveYtdRealized([sold], 2026, 1300).usShortUsd, 1_000)
+  assert.equal(deriveYtdRealized([sold], 2026, 1500).usShortUsd, 1_000)
+})
+
+test('a sold non-USD lot without a USD cost converts its KRW gain at the sale-date rate', () => {
+  const sold = row({ market: 'KR', currency: 'KRW', realized_gl_krw: 1_400_000, native_realized_gl: 1_400_000, acquisition_cost_usd: null, sold_usd_krw_rate: 1400 })
+  assert.equal(deriveYtdRealized([sold], 2026, 1300).usShortUsd, 1_000)
+})
+
+function lotsDb(extraColumns: string, fxTable: boolean) {
+  const conn = new Database(':memory:')
+  conn.exec(`create table realized_lots (market text, currency text, sold_date text, tax_term text, realized_gl_krw real,
+    native_realized_gl real, account_wrapper text, superseded_by text, proceeds_krw real, acquisition_cost_usd real${extraColumns})`)
+  if (fxTable) {
+    conn.exec(`create table historical_fx_rates (price_date text, rate real);
+      insert into historical_fx_rates values ('2026-03-09', 1400), ('2026-03-20', 1500);`)
+  }
+  return conn
+}
+
+test('readRealizedLots gives each lot its KRW cost columns and the USD/KRW rate of its sale date', () => {
+  const conn = lotsDb(', acquisition_cost_krw real, cost_basis_krw real, proceeds_usd real', true)
+  const insert = conn.prepare(
+    `insert into realized_lots (market, currency, sold_date, proceeds_krw, acquisition_cost_krw, cost_basis_krw, proceeds_usd)
+     values ('KR', 'KRW', ?, ?, ?, ?, ?)`
+  )
+  insert.run('2026-03-10', 2_800_000, 11, 12, null) // no rate that day: the earlier one
+  insert.run('2026-03-21', 3_000_000, 21, 22, 2_400) // stored dollar proceeds win over the table
+  insert.run('2026-03-01', 1_000_000, null, null, null) // older than the table
+  const rows = readRealizedLots(conn)
+  assert.deepEqual(
+    rows.map((r) => [r.sold_usd_krw_rate, r.acquisition_cost_krw, r.cost_basis_krw]),
+    [[1400, 11, 12], [1250, 21, 22], [null, null, null]]
+  )
+  conn.close()
+})
+
+test('readRealizedLots reads an older database without the new columns or the rate history', () => {
+  const conn = lotsDb('', false)
+  conn.exec(`insert into realized_lots (market, currency, sold_date, proceeds_krw) values ('KR', 'KRW', '2026-03-10', 1000)`)
+  const [only] = readRealizedLots(conn)
+  assert.deepEqual([only.sold_usd_krw_rate, only.acquisition_cost_krw, only.cost_basis_krw], [null, null, null])
+  conn.close()
 })
