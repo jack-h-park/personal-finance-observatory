@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
-import { Button, Card, Disclosure, Note, TextLink } from '@/components/ui'
+import { Button, Card, Disclosure, Note, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { estimateCrossBorderSaleTax, type CreditAmounts, type CrossBorderSaleInput } from '@/lib/domain/taxes/cross-border-sale-tax'
 import { reserveFields } from '@/lib/domain/taxes/investment-tax-reserve'
 import { localeFor } from '@/lib/format'
@@ -25,26 +25,24 @@ function ResultTable({ language, rows }: { language: Language; rows: ResultRow[]
 
   return (
     <div className="overflow-x-auto p-4">
-      <table className="w-full text-body">
-        <thead>
-          <tr>
-            <th scope="col" className="text-left">{copy.item}</th>
-            <th scope="col" className="text-right">{copy.before}</th>
-            <th scope="col" className="text-right">{copy.after}</th>
-            <th scope="col" className="text-right">{copy.delta}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table>
+        <Thead>
+          <Th scope="col">{copy.item}</Th>
+          <Th scope="col" align="right">{copy.before}</Th>
+          <Th scope="col" align="right">{copy.after}</Th>
+          <Th scope="col" align="right">{copy.delta}</Th>
+        </Thead>
+        <Tbody>
           {rows.map(([label, currency, baseline, scenario, delta]) => (
-            <tr key={label} className="border-t border-line-subtle">
-              <th scope="row" className="py-2 text-left font-medium">{label}</th>
-              <td className="whitespace-nowrap px-1 text-right tabular-nums">{format(currency, baseline, false)}</td>
-              <td className="whitespace-nowrap px-1 text-right tabular-nums">{format(currency, scenario, false)}</td>
-              <td className="whitespace-nowrap px-1 text-right tabular-nums">{format(currency, delta, true)}</td>
-            </tr>
+            <Tr key={label} hover={false}>
+              <Th scope="row">{label}</Th>
+              <Td align="right" className="whitespace-nowrap tabular-nums">{format(currency, baseline, false)}</Td>
+              <Td align="right" className="whitespace-nowrap tabular-nums">{format(currency, scenario, false)}</Td>
+              <Td align="right" className="whitespace-nowrap tabular-nums">{format(currency, delta, true)}</Td>
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </Tbody>
+      </Table>
     </div>
   )
 }

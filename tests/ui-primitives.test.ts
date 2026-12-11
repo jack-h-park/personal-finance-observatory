@@ -24,6 +24,7 @@ import { Disclosure } from '@/components/ui'
 import { PageHeader } from '@/components/PageHeader'
 import { routeName, routeSection } from '@/lib/page-names'
 import { readCustomProperties } from '@/lib/contrast'
+import { AllocationShares } from '@/components/AllocationShares'
 import { AnnualTaxSummary } from '@/components/AnnualTaxSummary'
 import { AssetCoverageNote } from '@/components/AssetCoverageNote'
 import { getAnnualTaxSummary } from '@/lib/application/annual-tax-summary'
@@ -1621,6 +1622,22 @@ test('Th scope: col adds only the attribute, row pads like a Td and aligns left'
       assert.ok(!(hasP && hasAxis), `${scope} ${density}: ${tokens.join(' ')}`)
     }
   }
+})
+
+test('AllocationShares draws its rows through Thead, Th and Td, header text unchanged', () => {
+  const html = renderToStaticMarkup(h(AllocationShares<'a' | 'b'>, {
+    title: 'Split',
+    shares: [{ key: 'a', valueKrw: 600, pct: 60 }, { key: 'b', valueKrw: 400, pct: 40 }],
+    labels: { a: 'Alpha', b: 'Beta' },
+    colors: { a: 'red', b: 'blue' },
+    money: (krw: number) => `${krw} won`,
+    columns: { name: 'Name', value: 'Value', pct: 'Share' },
+  }))
+  // Thead uppercases by CSS only; the header text stays as the copy gives it.
+  assert.match(html, /<thead><tr class="border-b border-line text-left text-label uppercase[^"]*"><th scope="col" class="pb-2 pr-3 font-medium">Name<\/th><th scope="col" class="pb-2 pr-3 font-medium text-right">Value<\/th><th scope="col" class="pb-2 pr-3 font-medium text-right">Share<\/th><\/tr><\/thead>/)
+  assert.match(html, /<tbody class="divide-y[^"]*"><tr class="align-top"><th scope="row" class="py-2 pr-3 font-medium text-left text-ink">/)
+  assert.match(html, /<td class="py-2 pr-3 text-right tabular-nums">600 won<\/td><td class="py-2 pr-3 text-right font-medium tabular-nums text-ink">60\.0%<\/td>/)
+  assert.ok(!html.includes('hover:bg-row-hover'))
 })
 
 test('Tr forwards an id so a row can be a link target', () => {

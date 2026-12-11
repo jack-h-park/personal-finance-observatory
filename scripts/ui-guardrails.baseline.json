@@ -57,13 +57,6 @@
     "components/ShareSummary.tsx": 1,
     "components/SnapshotTrendCard.tsx": 1
   },
-  "raw-table": {
-    "components/AllocationShares.tsx": 1,
-    "components/CrossBorderSaleTax.tsx": 1,
-    "components/InvestmentTaxReserve.tsx": 1,
-    "components/KrOverseasStockTax.tsx": 1,
-    "components/SavedSaleComparisons.tsx": 2
-  },
   "self-sized-heading": {
     "app/cash-inflow/page.tsx": 2,
     "components/AllocationShares.tsx": 1,

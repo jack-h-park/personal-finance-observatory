@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
-import { Button, Disclosure, Note, TextLink } from '@/components/ui'
+import { Button, Disclosure, Note, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { compareHoldingSale, readSavedHoldingSale, SAVED_SALE_PREFIX, type SaleComparisonAssumptions, type SavedHoldingSale, type SavedSaleLine } from '@/lib/application/saved-holding-sales'
 import type { ForeignCreditRecord } from '@/lib/application/foreign-credit-evidence'
 import type { snapshotTaxPayments } from '@/lib/application/snapshot-tax-payments'
@@ -199,27 +199,27 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
               {creditRecords == null ? <Note>{copy.creditEvidenceUnavailable}</Note> :
                 creditRecords.length === 0 ? <Note>{copy.creditEvidenceEmpty}</Note> : (
                 <div className="overflow-x-auto" role="region" aria-label={copy.creditEvidence} tabIndex={0}>
-                  <table className="w-full text-body">
-                    <thead><tr>
-                      {copy.evidenceColumns.map(column => <th key={column} scope="col" className="p-2 text-left">{column}</th>)}
-                    </tr></thead>
-                    <tbody>{creditRecords.map(row => {
+                  <Table>
+                    <Thead>
+                      {copy.evidenceColumns.map(column => <Th key={column} scope="col" density="padded">{column}</Th>)}
+                    </Thead>
+                    <Tbody>{creditRecords.map(row => {
                       const currency = row.authority === 'us' ? 'USD' : 'KRW'
                       const showAmount = (minor: string | null) => money(currency, minor == null ? null : Number(minor) / (currency === 'USD' ? 100 : 1))
                       return (
-                        <tr key={row.id} className="border-t border-line-subtle">
-                          <th scope="row" className="p-2 text-left">
+                        <Tr key={row.id} hover={false}>
+                          <Th scope="row" density="padded">
                             <TextLink href={row.source}>{copy.evidenceSource[row.authority](row.year, row.page)}</TextLink>
                             <span className="block text-caption text-ink-2">{copy.evidenceCategories[row.category]}</span>
-                          </th>
-                          <td className="p-2">{creditCopy.authorities[row.authority]}</td>
+                          </Th>
+                          <Td density="padded">{creditCopy.authorities[row.authority]}</Td>
                           {[row.eligibleMinor, row.limitMinor, row.appliedMinor].map((amount, index) =>
-                            <td key={index} className="whitespace-nowrap p-2 tabular-nums">{showAmount(amount)}</td>
+                            <Td key={index} density="padded" className="whitespace-nowrap tabular-nums">{showAmount(amount)}</Td>
                           )}
-                        </tr>
+                        </Tr>
                       )
-                    })}</tbody>
-                  </table>
+                    })}</Tbody>
+                  </Table>
                 </div>
               )}
               {paid.length > 0 && (
@@ -333,25 +333,25 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
             </Disclosure>
           ) : <p className="text-body text-ink-2">{copy.creditAfterCalculation}</p>}
           <div className="max-w-full overflow-x-auto" role="region" aria-label={copy.table} tabIndex={0}>
-            <table className="w-full text-body">
+            <Table>
               <caption className="sr-only">{copy.table}</caption>
-              <thead><tr>
-                <th scope="col" className="p-2 text-left">{copy.name}</th>
-                {copy.columns.map(column => <th key={column} scope="col" className="min-w-28 p-2 text-right">{column}</th>)}
-              </tr></thead>
-              <tbody>
+              <Thead>
+                <Th scope="col" density="padded">{copy.name}</Th>
+                {copy.columns.map(column => <Th key={column} scope="col" align="right" density="padded" className="min-w-28">{column}</Th>)}
+              </Thead>
+              <Tbody>
                 {rows.map(({ combo, estimate }) => (
-                  <tr key={combo.id} className="border-t border-line-subtle">
-                    <th scope="row" className="min-w-28 break-all p-2 text-left">{combo.name}
+                  <Tr key={combo.id} hover={false}>
+                    <Th scope="row" density="padded" className="min-w-28 break-all">{combo.name}
                       {(estimate.invalidLines || estimate.missingBasis.us || estimate.missingBasis.kr) && <span className="block text-caption text-ink-2">{copy.review}</span>}
-                    </th>
+                    </Th>
                     {[
                       money('USD', estimate.grossUsd), money('KRW', estimate.grossKrw),
                       money('USD', estimate.us?.delta, true), money('USD', estimate.us?.after),
                       money('KRW', estimate.kr?.delta, true), money('KRW', estimate.kr?.after),
                       money('KRW', estimate.combined?.grossDeltaKrw, true), money('KRW', estimate.combined?.creditEffectKrw, true),
-                    ].map((value, index) => <td key={index} className="whitespace-nowrap p-2 text-right tabular-nums">{value}</td>)}
-                    <td className="p-2 text-right tabular-nums">
+                    ].map((value, index) => <Td key={index} align="right" density="padded" className="whitespace-nowrap tabular-nums">{value}</Td>)}
+                    <Td align="right" density="padded" className="tabular-nums">
                       {estimate.combined?.afterKrw != null ? money('KRW', estimate.combined.afterKrw) : (
                         <>
                           <span className="whitespace-nowrap">{copy.creditReview}</span>
@@ -360,11 +360,11 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
                           )}
                         </>
                       )}
-                    </td>
-                  </tr>
+                    </Td>
+                  </Tr>
                 ))}
-              </tbody>
-            </table>
+              </Tbody>
+            </Table>
           </div>
           <p className="sr-only" role="status">{applied && copy.compared}</p>
           {applied && rows.some(({ estimate }) => !estimate.us || !estimate.kr) && <Note>{copy.unavailable}</Note>}
