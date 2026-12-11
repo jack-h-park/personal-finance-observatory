@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { test } from 'node:test'
 
 import {
@@ -21,10 +22,12 @@ import { CASH_INFLOW_CATEGORY_COLOR, CASH_INFLOW_SPLIT_COLOR, SPENDING_SHARE_COL
 
 // The token files, in the order app/layout.tsx imports them, read from its
 // import lines so the order cannot drift from what the browser loads.
-const layoutSource = readFileSync('app/layout.tsx', 'utf8')
+const ROOT = path.resolve(import.meta.dirname, '..')
+const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8')
+const layoutSource = read('app/layout.tsx')
 const cssFiles = [...layoutSource.matchAll(/^import '@\/(styles\/[\w.-]+\.css)'/gm)].map((m) => m[1])
-const themes = themeVariables(cssFiles.map((file) => readFileSync(file, 'utf8')))
-const map = tailwindColorVars(readFileSync('tailwind.config.ts', 'utf8'))
+const themes = themeVariables(cssFiles.map((file) => read(file)))
+const map = tailwindColorVars(read('tailwind.config.ts'))
 
 type Theme = 'light' | 'dark'
 const THEMES: Theme[] = ['light', 'dark']
@@ -236,7 +239,7 @@ const results = PAIRS.flatMap((pair) =>
 
 const fmt = (ratio: number) => ratio.toFixed(2)
 
-test('the layout imports both token files the pairs read', () => {
+test('the layout imports five stylesheets, the kit theme and globals.css among them', () => {
   assert.equal(cssFiles.length, 5, `expected five stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
   assert.ok(cssFiles.includes('styles/jhp-app-theme.css'))
   assert.ok(cssFiles.includes('styles/globals.css'))
@@ -249,7 +252,7 @@ test('pair ids are unique', () => {
 
 test("the kit's two dark blocks agree", () => {
   for (const file of ['styles/jhp-app-theme.css', 'styles/globals.css']) {
-    const { dark, systemDark } = readCustomProperties(readFileSync(file, 'utf8'))
+    const { dark, systemDark } = readCustomProperties(read(file))
     assert.ok(Object.keys(dark).length > 0, `${file} has no dark declarations`)
     assert.deepEqual(systemDark, dark, `${file}: the prefers-color-scheme block and the [data-theme="dark"] block differ`)
   }
