@@ -450,8 +450,10 @@ Use a role instead: `bg-sunken` for an inset, band, well, neutral badge or bar
 track; `bg-row-hover` for a table row's hover; `bg-hover` for a control's hover
 and a skeleton; `bg-selected` with `line-selected` for a chosen option. App
 tokens live in `styles/jp-theme.css`. They alias kit values where one serves;
-the rest (dark `--accent-info-text`, the series colours, the `--chart-*` shades)
-hold a hex, which is allowed only in that file.
+the rest hold a hex, which is allowed only in that file: `--accent-info-text` in
+dark only (light aliases `--accent-info`), the `--series-*` colours in both
+themes, and the `--chart-*` shades in both themes (dark `--chart-cyan` aliases
+`--brand-cyan`).
 Text on an info tint or a selected fill takes `text-info-text`, and a selected
 option is marked by its fill plus a `line-selected` edge or outline.
 `tests/token-contrast.test.ts` computes the
@@ -755,10 +757,10 @@ white band in dark, and `outline-none` drops the kit's forced-colors outline.
 G24 catches a `ring`, `ring-N`, `ring-<colour>`, `ring-offset-*` or `outline-none`
 under a `focus:`, `focus-visible:` or `focus-within:` variant, and a faint
 `ring-info/NN`; it does not match `shadow-*`, so keep a `shadow-*` off focus
-states by review. Two controls deliberately use `outline-none`:
-`components/Tabs.tsx` draws an inset focus shadow on the tab, and the input inside
-a suffixed `Field` in `components/form.tsx`, whose `overflow-hidden` wrapper
-draws the kit ring with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`
+states by review. One control deliberately self-styles focus: `components/Tabs.tsx`
+draws an inset `focus-visible:shadow-[inset_0_0_0_2px_var(--brand-blue)]` on the
+tab. One deliberately uses `outline-none`: the input inside a suffixed `Field` in
+`components/form.tsx`, whose `overflow-hidden` wrapper draws the kit ring with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`
 (and an outline in forced-colors mode, where box-shadow is dropped). Disabled
 is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).
