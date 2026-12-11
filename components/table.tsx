@@ -11,9 +11,13 @@ const CELL_ALIGN = { left: '', right: 'text-right', center: 'text-center' } as c
 // Cell padding. `flush` is the data tables' rhythm (no left padding, a gap on
 // the right); `padded` and `spacious` pad all four sides, for the bordered
 // tables that set p-2 or p-3 by hand. One padding source per cell, so a `p-*`
-// never meets a `py-*` on the same element.
-const TH_DENSITY = { flush: 'pb-2 pr-3', padded: 'p-2', spacious: 'p-3' } as const
-const TD_DENSITY = { flush: 'py-2 pr-3', padded: 'p-2', spacious: 'p-3' } as const
+// never meets a `py-*` on the same element. `grid` is the bordered matrix
+// rhythm (/data-connections): 8px all round, 16px at the sides from `sm` up.
+// Its body cells centre vertically; its column headers sit at the top, set
+// here rather than by the caller so two vertical-align utilities never meet
+// on one cell.
+const TH_DENSITY = { flush: 'pb-2 pr-3', padded: 'p-2', spacious: 'p-3', grid: 'p-2 align-top sm:px-4' } as const
+const TD_DENSITY = { flush: 'py-2 pr-3', padded: 'p-2', spacious: 'p-3', grid: 'p-2 align-middle sm:px-4' } as const
 export type TableDensity = keyof typeof TH_DENSITY
 
 export function Table({

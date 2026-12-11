@@ -223,7 +223,7 @@ test("the app's CSS holds hex only in the token file", () => {
     .split('\n')
     .filter((file) => file && !path.basename(file).startsWith('jhp-'))
   assert.ok(
-    files.includes('styles/jp-theme.css') && files.includes('styles/globals.css') && files.includes('app/data-connections/coverage.module.css'),
+    files.includes('styles/jp-theme.css') && files.includes('styles/globals.css'),
     `unexpected file list: ${files.join(', ')}`)
   const found: string[] = []
   for (const file of files) {

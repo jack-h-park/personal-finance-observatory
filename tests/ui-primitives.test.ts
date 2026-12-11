@@ -1590,7 +1590,9 @@ test('Th and Td densities: flush keeps today\'s classes, padded and spacious pad
   assert.equal(cell(Td, 'padded'), 'p-2')
   assert.equal(cell(Th, 'spacious'), 'p-3 font-medium')
   assert.equal(cell(Td, 'spacious'), 'p-3')
-  for (const density of ['flush', 'padded', 'spacious'] as const) {
+  assert.equal(cell(Th, 'grid'), 'p-2 align-top sm:px-4 font-medium')
+  assert.equal(cell(Td, 'grid'), 'p-2 align-middle sm:px-4')
+  for (const density of ['flush', 'padded', 'spacious', 'grid'] as const) {
     for (const el of [Th, Td]) {
       const tokens = cell(el, density).split(' ')
       const hasP = tokens.some((t) => /^p-/.test(t))
@@ -1612,9 +1614,11 @@ test('Th scope: col adds only the attribute, row pads like a Td and aligns left'
   assert.equal(rowClass('flush'), 'py-2 pr-3 font-medium text-left')
   assert.equal(rowClass('padded'), 'p-2 font-medium text-left')
   assert.equal(rowClass('spacious'), 'p-3 font-medium text-left')
+  // A grid row header is a body cell: it centres like a grid Td.
+  assert.equal(rowClass('grid'), 'p-2 align-middle sm:px-4 font-medium text-left')
   // An explicit alignment replaces the left default rather than joining it.
   assert.match(cell({ scope: 'row', align: 'right' }), /class="py-2 pr-3 font-medium text-right"/)
-  for (const density of ['flush', 'padded', 'spacious'] as const) {
+  for (const density of ['flush', 'padded', 'spacious', 'grid'] as const) {
     for (const scope of ['col', 'row'] as const) {
       const tokens = (cell({ scope, density }).match(/class="([^"]*)"/)?.[1] ?? '').split(' ')
       const hasP = tokens.some((t) => /^p-/.test(t))
