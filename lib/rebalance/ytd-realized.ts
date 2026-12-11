@@ -13,6 +13,11 @@ export type RealizedLotRow = {
   /** Optional: absent in older databases. With acquisition_cost_usd, gives a non-USD lot's US gain. */
   proceeds_krw?: number | null
   acquisition_cost_usd?: number | null
+  /** The won cost at the acquisition-date rate, else the stored won cost: Korea's cost of the lot. */
+  acquisition_cost_krw?: number | null
+  cost_basis_krw?: number | null
+  /** USD/KRW of the sale date; absent where the database keeps no rate history that far back. */
+  sold_usd_krw_rate?: number | null
 }
 
 export type YtdRealized = {
@@ -35,6 +40,11 @@ function num(value: number | null | undefined) {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }
 
+function krGainKrw(row: RealizedLotRow) {
+  const cost = row.acquisition_cost_krw ?? row.cost_basis_krw
+  return row.proceeds_krw == null || cost == null ? num(row.realized_gl_krw) : num(row.proceeds_krw) - num(cost)
+}
+
 /**
  * Sums the tax year's realized gains from realized lots, superseded rows excluded.
  * The US short/long totals are worldwide (a US taxpayer): every market's lots, in
@@ -43,6 +53,11 @@ function num(value: number | null | undefined) {
  * The KR pool (krTaxableGainKrw) takes taxable accounts only, limited to lots
  * krTaxable accepts; without a policy the domestic-stock flags are off, so only
  * US-market lots feed it.
+ *
+ * A closed lot's figures do not move with today's rate: Korea's gain is the won
+ * proceeds less the won cost (as the ingest's kr_ytd_realized check measures it),
+ * and a non-USD lot's dollar proceeds are taken at the rate of its sale date.
+ * usdKrwRate stands in only where a lot has no sale-date rate.
  */
 export function deriveYtdRealized(rows: RealizedLotRow[], year: number, usdKrwRate: number, usTaxableWrappers: string[] = []): YtdRealized {
   let krTaxableGainKrw = 0
@@ -57,17 +72,18 @@ export function deriveYtdRealized(rows: RealizedLotRow[], year: number, usdKrwRa
     if (wrapper !== 'taxable' && !usTaxableWrappers.includes(wrapper)) continue
     if (Number(String(row.sold_date).slice(0, 4)) !== year) continue
     lotCount += 1
-    if (wrapper === 'taxable' && krTaxable(row)) krTaxableGainKrw += num(row.realized_gl_krw)
-    // The planner's convention (tax-planning usGainUsd): a non-USD lot with a USD acquisition cost
-    // is measured as its proceeds in USD less that cost; otherwise the KRW gain at the rate.
+    if (wrapper === 'taxable' && krTaxable(row)) krTaxableGainKrw += krGainKrw(row)
+    // A non-USD lot with a USD acquisition cost is its proceeds in USD less that cost, as
+    // tax-planning usGainUsd measures an open lot; otherwise the KRW gain at the same rate.
+    const rate = num(row.sold_usd_krw_rate) > 0 ? num(row.sold_usd_krw_rate) : usdKrwRate
     const usd =
       row.currency === 'USD'
         ? num(row.native_realized_gl)
-        : !(usdKrwRate > 0)
+        : !(rate > 0)
           ? 0
           : row.acquisition_cost_usd != null && row.proceeds_krw != null
-            ? num(row.proceeds_krw) / usdKrwRate - num(row.acquisition_cost_usd)
-            : num(row.realized_gl_krw) / usdKrwRate
+            ? num(row.proceeds_krw) / rate - num(row.acquisition_cost_usd)
+            : num(row.realized_gl_krw) / rate
     const long = /long/i.test(row.tax_term ?? '')
     if (long) usLongUsd += usd
     else usShortUsd += usd

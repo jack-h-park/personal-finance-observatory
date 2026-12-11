@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { config } from '@/config'
 import { accountKey } from '@/lib/rebalance/allocation-policy'
 import type { RebalanceCash, RebalancePosition } from '@/lib/rebalance/allocation'
+import { rateOnOrBefore } from '@/lib/realized-lots'
 import { deriveYtdRealized, type RealizedLotRow, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { allAssetsTable, getTaxPlanningLots, getWashSaleReview, selfOnlyAnd } from '@/lib/adapters/portfolio-db'
 import { getTaxPolicyState, usTaxableWrappers } from '@/lib/tax-policy'
@@ -166,17 +167,28 @@ function readAccountDataAsOf(conn: Database.Database, wrappers: string[]): Recor
 export function readRealizedLots(conn: Database.Database): RealizedLotRow[] {
   const table = allAssetsTable(conn, 'realized_lots')
   const columns = columnsOf(conn, table)
-  const superseded = columns.has('superseded_by') ? 'superseded_by' : 'null as superseded_by'
-  const wrapper = columns.has('account_wrapper') ? 'account_wrapper' : "'taxable' as account_wrapper"
-  const proceeds = columns.has('proceeds_krw') ? 'proceeds_krw' : 'null as proceeds_krw'
-  const costUsd = columns.has('acquisition_cost_usd') ? 'acquisition_cost_usd' : 'null as acquisition_cost_usd'
-  return conn
+  const col = (name: string, fallback = 'null') => (columns.has(name) ? name : `${fallback} as ${name}`)
+  const rows = conn
     .prepare(
       `select market, sold_date, tax_term, realized_gl_krw, native_realized_gl, currency,
-              ${wrapper}, ${superseded}, ${proceeds}, ${costUsd}
+              ${col('account_wrapper', "'taxable'")}, ${col('superseded_by')}, ${col('proceeds_krw')},
+              ${col('acquisition_cost_usd')}, ${col('acquisition_cost_krw')}, ${col('cost_basis_krw')},
+              ${col('proceeds_usd')}
          from ${table} where sold_date is not null${selfOnlyAnd(conn, table)}`
     )
-    .all() as RealizedLotRow[]
+    .all() as (RealizedLotRow & { proceeds_usd: number | null })[]
+  const rates = hasTable(conn, 'historical_fx_rates')
+    ? (conn.prepare('select price_date, rate from historical_fx_rates order by price_date').all() as { price_date: string; rate: number }[])
+    : []
+  // The dollar proceeds the ingest stored (physical gold) give its own sale-date rate; every other won
+  // lot takes the history's rate on or before the day it was sold, as the /realized page does.
+  return rows.map(({ proceeds_usd, ...row }) => ({
+    ...row,
+    sold_usd_krw_rate:
+      proceeds_usd && row.proceeds_krw
+        ? row.proceeds_krw / proceeds_usd
+        : (rateOnOrBefore(rates, row.sold_date)?.rate ?? null),
+  }))
 }
 
 function readHealthErrors(conn: Database.Database): string[] {
