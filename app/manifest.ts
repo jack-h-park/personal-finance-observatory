@@ -10,6 +10,10 @@ export default function manifest(): MetadataRoute.Manifest {
     description: UI_COPY_BY_LANG.en.common.appDescription,
     start_url: '/',
     display: 'standalone',
+    // A manifest holds one value of each, so both are the light theme (the app
+    // cannot know the system's default here): `--bg-surface` for the
+    // background and `--bg-page` for the theme colour. `generateViewport` in
+    // the layout supplies the dark theme-color.
     background_color: '#F7F6F3',
     theme_color: '#FFFFFF',
     icons: [

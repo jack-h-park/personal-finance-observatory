@@ -461,6 +461,10 @@ non-text, 1.3:1 (`PANEL_EDGE`, guidelines D25) for the `--border-default` edge
 of a raised panel that also carries a shadow, and an app floor of 1.04 (`STEP`)
 for a fill that must differ from what it sits on at all.
 
+### Error page and browser colour
+
+The global error page imports the kit theme itself, because the layout that reads the theme cookie is what failed, so it follows the OS theme. The browser `theme-color` follows the shared theme preference through `generateViewport`, while the manifest stays light because it can hold only one value.
+
 ### Gradients and first-load motion
 
 A screen carries at most three gradients: the sidebar marker (`--gradient-mini`
