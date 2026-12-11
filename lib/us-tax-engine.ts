@@ -38,15 +38,37 @@ export type UsTaxEstimate = {
 
 type ProgressiveBracket = { upTo: number; rate: number }
 
-const FEDERAL_2026_MFJ: ProgressiveBracket[] = [
-  { upTo: 24_800, rate: 0.1 },
-  { upTo: 100_800, rate: 0.12 },
-  { upTo: 211_400, rate: 0.22 },
-  { upTo: 403_550, rate: 0.24 },
-  { upTo: 512_450, rate: 0.32 },
-  { upTo: 768_700, rate: 0.35 },
-  { upTo: Number.POSITIVE_INFINITY, rate: 0.37 },
-]
+type FederalMfjSchedule = {
+  brackets: ProgressiveBracket[]
+  standardDeductionUsd: number
+  zeroRateCeilingUsd: number
+  fifteenRateCeilingUsd: number
+}
+
+const bracketRates = [0.1, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37]
+
+function mfjSchedule(ceilings: number[], standardDeductionUsd: number, zeroRateCeilingUsd: number, fifteenRateCeilingUsd: number): FederalMfjSchedule {
+  return {
+    brackets: bracketRates.map((rate, index) => ({ upTo: ceilings[index] ?? Number.POSITIVE_INFINITY, rate })),
+    standardDeductionUsd,
+    zeroRateCeilingUsd,
+    fifteenRateCeilingUsd,
+  }
+}
+
+// Published schedules: Rev. Proc. 2025-32 (2026) and Rev. Proc. 2026-35 sections 3.01, 3.03 and 3.15 (2027).
+const FEDERAL_MFJ_SCHEDULES: Record<number, FederalMfjSchedule> = {
+  2026: mfjSchedule([24_800, 100_800, 211_400, 403_550, 512_450, 768_700], 32_200, 98_900, 613_700),
+  2027: mfjSchedule([25_600, 104_050, 218_250, 416_650, 529_100, 793_650], 33_200, 102_100, 633_600),
+}
+const FIRST_PUBLISHED_FEDERAL_YEAR = 2026
+const LAST_PUBLISHED_FEDERAL_YEAR = 2027
+
+// The published schedule for the year, or the nearest published one to project from.
+function federalScheduleFor(year: number) {
+  const baseYear = Math.min(Math.max(year, FIRST_PUBLISHED_FEDERAL_YEAR), LAST_PUBLISHED_FEDERAL_YEAR)
+  return { baseYear, schedule: FEDERAL_MFJ_SCHEDULES[baseYear], published: baseYear === year }
+}
 
 const CALIFORNIA_2025_MFJ: ProgressiveBracket[] = [
   { upTo: 22_158, rate: 0.01 },
@@ -138,9 +160,10 @@ export function netUsCapitalGains({
 
 function federalLongTermTax(baseTaxableIncomeUsd: number, longTermGainUsd: number, year: number, inflationPct: number) {
   if (longTermGainUsd <= 0) return 0
-  const factor = inflationFactor(year, 2026, inflationPct)
-  const zeroRateCeiling = 98_900 * factor
-  const fifteenRateCeiling = 613_700 * factor
+  const { baseYear, schedule } = federalScheduleFor(year)
+  const factor = inflationFactor(year, baseYear, inflationPct)
+  const zeroRateCeiling = schedule.zeroRateCeilingUsd * factor
+  const fifteenRateCeiling = schedule.fifteenRateCeilingUsd * factor
   const zeroRateAmount = Math.min(longTermGainUsd, Math.max(zeroRateCeiling - baseTaxableIncomeUsd, 0))
   const remainingAfterZero = longTermGainUsd - zeroRateAmount
   const fifteenRateAmount = Math.min(
@@ -196,8 +219,9 @@ export function estimateUsCapitalGainTax({
 }): UsTaxEstimate {
   const normalizedStatus = filingStatus.toUpperCase()
   const isMfj = normalizedStatus === 'MFJ' || normalizedStatus === 'MARRIED_FILING_JOINTLY'
-  const federalFactor = inflationFactor(year, 2026, federalBracketInflationPct)
-  const federalStandardDeductionUsd = 32_200 * federalFactor
+  const { baseYear: federalBaseYear, schedule: federalSchedule, published: federalPublished } = federalScheduleFor(year)
+  const federalFactor = inflationFactor(year, federalBaseYear, federalBracketInflationPct)
+  const federalStandardDeductionUsd = federalSchedule.standardDeductionUsd * federalFactor
   const californiaFactor = inflationFactor(year, 2025, californiaBracketInflationPct)
   const californiaStandardDeductionUsd = 11_412 * californiaFactor
   const federalTaxableIncomeBeforeGainsUsd = Math.max(ordinaryIncomeUsd - federalStandardDeductionUsd, 0)
@@ -211,7 +235,7 @@ export function estimateUsCapitalGainTax({
     ordinaryLossDeductionLimitUsd,
   })
 
-  const federalBrackets = inflateBrackets(FEDERAL_2026_MFJ, federalFactor)
+  const federalBrackets = inflateBrackets(federalSchedule.brackets, federalFactor)
   const federalShortTermTaxUsd = isMfj
     ? incrementalProgressiveTax(
         federalTaxableIncomeBeforeGainsUsd,
@@ -285,7 +309,9 @@ export function estimateUsCapitalGainTax({
       californiaStandardDeductionUsd,
       niitThresholdUsd,
       federalBracketBasis: isMfj
-        ? `2026 IRS MFJ schedule projected ${federalBracketInflationPct.toFixed(2)}% annually after 2026`
+        ? federalPublished
+          ? `${federalBaseYear} IRS MFJ schedule`
+          : `${federalBaseYear} IRS MFJ schedule projected ${federalBracketInflationPct.toFixed(2)}% annually ${year > federalBaseYear ? 'after' : 'before'} ${federalBaseYear}`
         : 'Configured screening federal rates',
       californiaBracketBasis,
     },
