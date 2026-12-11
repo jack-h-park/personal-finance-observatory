@@ -1,7 +1,10 @@
 /**
  * Run axe-core over every route, in both languages, and report what fails.
  *
- *   node scripts/a11y-audit.mjs --base http://127.0.0.1:3143
+ *   node scripts/a11y-audit.mjs --base http://127.0.0.1:3143 [--theme light|dark|both]
+ *
+ * Every route runs in light and dark unless `--theme` picks one; the routes come
+ * from scripts/ui-routes.mjs.
  *
  * Exits non-zero if anything is found, so it can gate a branch.
  *
@@ -15,17 +18,8 @@
  */
 import fs from 'node:fs'
 
-const ROUTES = [
-  '/', '/net-worth', '/pension', '/daily-briefing', '/holdings', '/review', '/rebalance', '/income',
-  '/tax-planning', '/tax-settings', '/lots', '/realized', '/fbar',
-  '/transactions', '/fx', '/crypto-premium', '/accounts', '/health', '/data-ops',
-  '/reconciliation', '/data-map', '/positions/KR/005930', '/tax-planning/plans/none',
-  // The surfaces R2's primitives touch that the net never checked.
-  '/cash-inflow', '/rebalance/settings', '/taxes', '/taxes/history', '/taxes/records/us-2025',
-  // A 404 where no spending ledger or snapshot is configured; audited as that page then.
-  '/spending',
-  '/cash-flow',
-]
+import { UI_ROUTES, parseThemes, themeContextOptions, themeCookie } from './ui-routes.mjs'
+
 const LANGUAGES = ['en', 'ko']
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']
 const LANGUAGE_COOKIE = 'stock-observatory-language'
@@ -41,21 +35,28 @@ function arg(flag, fallback) {
 }
 
 const baseUrl = arg('--base', 'http://127.0.0.1:3120')
+const themes = parseThemes(process.argv)
 const axeSource = fs.readFileSync('node_modules/axe-core/axe.min.js', 'utf8')
 const { chromium } = await import('playwright')
 const browser = await chromium.launch()
 const found = new Map()
 
+for (const theme of themes) {
 for (const language of LANGUAGES) {
  for (const view of VIEWS) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 },
+    reducedMotion: 'reduce',
+    ...themeContextOptions(theme),
+  })
   const domain = new URL(baseUrl).hostname
   await context.addCookies([
     { name: LANGUAGE_COOKIE, value: language, domain, path: '/' },
+    themeCookie(theme, domain),
     ...(view ? [{ name: ASSET_VIEW_COOKIE, value: view, domain, path: '/' }] : []),
   ])
   const page = await context.newPage()
-  for (const route of view ? ['/'] : ROUTES) {
+  for (const route of view ? ['/'] : UI_ROUTES) {
     try {
       await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle', timeout: 45_000 })
       await page.waitForTimeout(600)
@@ -69,24 +70,25 @@ for (const language of LANGUAGES) {
           found.set(violation.id, { impact: violation.impact, help: violation.help, where: new Set(), nodes: new Set() })
         }
         const entry = found.get(violation.id)
-        entry.where.add(`${route} (${language}${view ? `, ${view}` : ''})`)
+        entry.where.add(`${route} (${language}, ${theme}${view ? `, ${view}` : ''})`)
         for (const node of violation.nodes.slice(0, 3)) entry.nodes.add(node.html.slice(0, 120))
       }
     } catch (error) {
-      console.error(`FAIL ${route} ${language}${view ? ` ${view}` : ''}: ${error.message.split('\n')[0]}`)
+      console.error(`FAIL ${route} ${language} ${theme}${view ? ` ${view}` : ''}: ${error.message.split('\n')[0]}`)
     }
   }
   await context.close()
  }
 }
+}
 await browser.close()
 
 const violations = [...found.entries()].sort((a, b) => b[1].where.size - a[1].where.size)
 for (const [id, v] of violations) {
-  console.log(`\n${id}  [${v.impact}]  ${v.where.size} route-languages`)
+  console.log(`\n${id}  [${v.impact}]  ${v.where.size} route-language-themes`)
   console.log(`  ${v.help}`)
   console.log(`  ${[...v.where].slice(0, 5).join(', ')}${v.where.size > 5 ? ' …' : ''}`)
   for (const node of [...v.nodes].slice(0, 2)) console.log(`  · ${node}`)
 }
-console.log(`\n${violations.length} distinct violation(s) across ${(ROUTES.length + 1) * LANGUAGES.length} route-languages`)
+console.log(`\n${violations.length} distinct violation(s) across ${(UI_ROUTES.length + 1) * LANGUAGES.length * themes.length} route-language-themes`)
 process.exit(violations.length === 0 ? 0 : 1)
