@@ -14,6 +14,18 @@ const ICON_BUTTON_CLASS =
 const TRIGGER_BUTTON_CLASS =
   'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-control bg-sunken px-2.5 py-1 text-left text-caption text-ink-2 transition-colors hover:border-info hover:text-ink'
 
+/**
+ * Escape hides the panel with display none, so focus inside it would fall to
+ * the body. Move it back to the button first (WCAG 2.4.3).
+ */
+export function returnFocusOnClose(
+  root: Pick<Node, 'contains'> | null,
+  button: Pick<HTMLElement, 'focus'> | null,
+  active: Element | null
+) {
+  if (root && active && root.contains(active)) button?.focus()
+}
+
 export function HelpPopover({
   children,
   label,
@@ -38,6 +50,7 @@ export function HelpPopover({
   const [pageLanguage, setPageLanguage] = useState<Language>(language ?? contextLanguage)
   const panelId = useId()
   const rootRef = useRef<HTMLSpanElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const copy = getUiCopy(pageLanguage).common
 
   useEffect(() => {
@@ -56,7 +69,9 @@ export function HelpPopover({
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setOpen(false)
+      if (event.key !== 'Escape') return
+      returnFocusOnClose(rootRef.current, buttonRef.current, document.activeElement)
+      setOpen(false)
     }
     const onPointerDown = (event: PointerEvent) => {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
@@ -72,6 +87,7 @@ export function HelpPopover({
   return (
     <span ref={rootRef} className={clsx('group/help relative inline-flex items-center align-middle', className)}>
       <button
+        ref={buttonRef}
         type="button"
         // A trigger's own text names the button; an aria-label would hide it from a screen reader.
         aria-label={trigger ? undefined : label ?? copy.help}
@@ -100,7 +116,9 @@ export function HelpPopover({
           // Closed is display none, so the panel's links leave the tab order and the
           // panel leaves the page's scroll width. The named group keeps an
           // ancestor's `group` (a table row, a timeline button) from opening it.
-          open ? 'block' : 'hidden group-hover/help:block',
+          // Hover reveal only where the pointer can hover: a touch tap leaves
+          // :hover stuck and would keep the panel showing.
+          open ? 'block' : 'hidden [@media(hover:hover)]:group-hover/help:block',
           align === 'center' && 'md:left-1/2 md:-translate-x-1/2',
           align === 'left' && 'md:left-0',
           align === 'right' && 'md:right-0'

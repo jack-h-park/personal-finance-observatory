@@ -160,7 +160,8 @@ const PAIRS: Pair[] = [
   { id: 'L2-series5', spec: 'series 5 mark', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: NON_TEXT },
   // Tertiary text on a hovered table row (DataTable.tsx:164, table.tsx:76)
   { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
-  // SidebarNav.tsx:44 current item edge: outline-line-selected (classColor does not parse outline-)
+  // SidebarNav.tsx:44 current item edge: outline-line-selected, written as its variable because
+  // neither classColor nor resolvePaint parses outline- (both would need it)
   { id: 'L4-sidebar-current', spec: 'current sidebar item outline', fg: 'var(--border-selected)', bg: [], on: '--bg-card', min: NON_TEXT },
 ]
 
