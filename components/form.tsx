@@ -1,5 +1,7 @@
 import { clsx } from 'clsx'
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
+import { Children, cloneElement, useId } from 'react'
+import type { InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { HelpPopover } from '@/components/HelpPopover'
 import { Label } from '@/components/ui'
 
 /**
@@ -70,6 +72,20 @@ export function Select({
   )
 }
 
+/**
+ * A multi-line text field on the same recipe as `Input`. `w-full` but not
+ * `block`: the textareas this replaces are inline-block, and `block` would
+ * remove the descender gap beneath them. `mono` is for pasted ticker lists.
+ */
+export function Textarea({
+  size = 'lg',
+  mono = false,
+  className,
+  ...rest
+}: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> & { size?: ControlSize; mono?: boolean }) {
+  return <textarea className={clsx(CONTROL_BASE, CONTROL_SIZE[size], 'w-full', mono && 'font-mono', className)} {...rest} />
+}
+
 export function Checkbox({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
@@ -128,6 +144,143 @@ export function Field({
       </span>
       {hint && <span className="mt-1 block text-label leading-snug text-ink-3">{hint}</span>}
     </label>
+  )
+}
+
+const LABELED_ROW_SIZE = {
+  label: 'text-label',
+  caption: 'text-caption',
+  body: 'text-body',
+} as const
+
+const MESSAGE = 'mt-1 block text-label leading-snug'
+
+type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
+
+/**
+ * A label, one control, and an optional hint or error tied to it.
+ *
+ * The kit's `Field` links its parts through a render-prop child, which a server
+ * component cannot pass. This clones its single child instead: the child keeps
+ * its own `id` (or gets one from `useId`), the label names it, and the hint and
+ * error describe it through `aria-describedby`. Both render outside the
+ * `<label>`, so they describe the control without joining its name. Any child
+ * that forwards `id` and `aria-*` to its focusable node works: `Input`,
+ * `Select`, `Textarea`, `Checkbox`, or a raw native element; not `Field`,
+ * which brings its own label.
+ *
+ *   stacked   label above the control (`caps`, `caps-micro`, or `muted` text)
+ *   inline    label text, then the control, on one row
+ *   checkbox  the control, then its text, on one row
+ *
+ * `className` is placement only (basis-*, flex-1, min-w-0, max-w-*).
+ */
+export function LabeledControl({
+  label,
+  children,
+  layout = 'stacked',
+  labelStyle = 'caps',
+  size = 'label',
+  align = 'center',
+  hint,
+  error,
+  info,
+  className,
+}: {
+  label: ReactNode
+  /** Exactly one control element that forwards id and aria-* to the focusable node. */
+  children: ReactElement
+  layout?: 'stacked' | 'inline' | 'checkbox'
+  /** Stacked only. */
+  labelStyle?: 'caps' | 'caps-micro' | 'muted'
+  /** Inline and checkbox row text. */
+  size?: keyof typeof LABELED_ROW_SIZE
+  /** Checkbox only; `start` for a wrapping description. */
+  align?: 'center' | 'start'
+  hint?: ReactNode
+  error?: ReactNode
+  /** Stacked only: a HelpPopover after the label. */
+  info?: ReactNode
+  className?: string
+}) {
+  const auto = useId()
+  const child = Children.only(children) as ReactElement<ControlProps>
+  const id = child.props.id ?? auto
+  const hintId = `${id}-hint`
+  const errorId = `${id}-error`
+  const control = cloneElement(child, {
+    id,
+    'aria-describedby': clsx(child.props['aria-describedby'], hint != null && hintId, error != null && errorId) || undefined,
+    'aria-invalid': error != null ? true : child.props['aria-invalid'],
+  })
+  const indent = layout === 'checkbox' && 'pl-6'
+  const messages = (
+    <>
+      {hint != null && (
+        <span id={hintId} className={clsx(MESSAGE, 'text-ink-3', indent)}>
+          {hint}
+        </span>
+      )}
+      {error != null && (
+        <span id={errorId} className={clsx(MESSAGE, 'text-danger', indent)}>
+          {error}
+        </span>
+      )}
+    </>
+  )
+
+  if (layout === 'stacked') {
+    const name = info != null ? (
+      <div className="mb-1.5 flex items-center">
+        <Label as="label" htmlFor={id} size="micro">
+          {label}
+        </Label>
+        <HelpPopover align="left">{info}</HelpPopover>
+      </div>
+    ) : labelStyle === 'muted' ? (
+      <label htmlFor={id} className="block text-label text-ink-3">
+        {label}
+      </label>
+    ) : (
+      <Label as="label" htmlFor={id} size={labelStyle === 'caps-micro' ? 'micro' : 'label'} className="mb-1 block">
+        {label}
+      </Label>
+    )
+    return (
+      <div className={clsx('block', className)}>
+        {name}
+        {control}
+        {messages}
+      </div>
+    )
+  }
+
+  const hasMessages = hint != null || error != null
+  const rowClass =
+    layout === 'inline'
+      ? clsx('flex items-center gap-1.5', LABELED_ROW_SIZE[size], !hasMessages && className)
+      : clsx('flex gap-2', align === 'start' ? 'items-start' : 'min-h-6 items-center', LABELED_ROW_SIZE[size], !hasMessages && className)
+  const row = (
+    <label className={rowClass}>
+      {layout === 'inline' ? (
+        <>
+          {label}
+          {control}
+        </>
+      ) : (
+        <>
+          {control}
+          {label}
+        </>
+      )}
+    </label>
+  )
+  if (!hasMessages) return row
+  return (
+    <div className={className}>
+      {row}
+      {messages}
+    </div>
   )
 }
 

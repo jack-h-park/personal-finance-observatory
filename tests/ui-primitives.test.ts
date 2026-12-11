@@ -15,6 +15,7 @@ import { Tabs } from '@/components/Tabs'
 import { Tr } from '@/components/table'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { OperatorDetails } from '@/components/OperatorDetails'
+import { Disclosure } from '@/components/ui'
 import { PageHeader } from '@/components/PageHeader'
 import { routeName, routeSection } from '@/lib/page-names'
 import { readCustomProperties } from '@/lib/contrast'
@@ -27,7 +28,7 @@ import { validateTaxHistory } from '@/lib/domain/taxes/history'
 import taxExample from '@/examples/tax-history.synthetic.json'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { Button } from '@/components/controls'
-import { Field, Input } from '@/components/form'
+import { Field, Input, Textarea } from '@/components/form'
 import { squareClass } from '@/components/CoverageCalendar'
 import { SidebarNav } from '@/components/SidebarNav'
 import { HelpPopover, returnFocusOnClose } from '@/components/HelpPopover'
@@ -1086,6 +1087,119 @@ test('OperatorDetails summary has a 24px target', () => {
   assert.match(summary[0], /class="[^"]*\bmin-h-6\b/)
   assert.match(summary[0], /class="[^"]*\bleading-6\b/)
   assert.doesNotMatch(summary[0], /class="[^"]*\b(inline-)?flex\b/)
+})
+
+test('OperatorDetails markup is unchanged by the Disclosure wrapper', () => {
+  assert.equal(
+    renderToStaticMarkup(h(OperatorDetails, { language: 'en', children: h('p', null, 'x') })),
+    '<details class="rounded-md border border-line-subtle p-3 text-label text-ink-3"><summary class="min-h-6 cursor-pointer font-medium leading-6 text-ink-2">Operator details</summary><div class="mt-3 space-y-3"><p>x</p></div></details>'
+  )
+  assert.equal(
+    renderToStaticMarkup(h(OperatorDetails, { language: 'ko', children: h('p', null, 'x') })),
+    '<details class="rounded-md border border-line-subtle p-3 text-label text-ink-3"><summary class="min-h-6 cursor-pointer font-medium leading-6 text-ink-2">운영 정보</summary><div class="mt-3 space-y-3"><p>x</p></div></details>'
+  )
+})
+
+const disclosureTags = (html: string) => ({
+  details: html.match(/<details[^>]*>/)?.[0] ?? '',
+  summary: html.match(/<summary[^>]*>/)?.[0] ?? '',
+})
+
+test('Disclosure plain with nothing set has no details class and the bare summary recipe', () => {
+  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { summary: 'S', children: 'b' })))
+  assert.equal(details, '<details>')
+  assert.equal(summary, '<summary class="min-h-6 cursor-pointer leading-6">')
+})
+
+test('Disclosure boxed draws the subtle box and a medium summary', () => {
+  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'boxed', summary: 'S', children: 'b' })))
+  assert.equal(details, '<details class="rounded-md border border-line-subtle p-3">')
+  assert.equal(summary, '<summary class="min-h-6 cursor-pointer font-medium leading-6">')
+})
+
+test('Disclosure link is always info ink, whatever tone says', () => {
+  const { details, summary } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { variant: 'link', size: 'label', tone: 'ink', summary: 'S', children: 'b' }))
+  )
+  assert.equal(details, '<details>')
+  assert.equal(summary, '<summary class="min-h-6 cursor-pointer text-label font-medium leading-6 text-info">')
+})
+
+test('Disclosure card draws the card box and pads its summary', () => {
+  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'card', summary: 'S', children: 'b' })))
+  assert.equal(details, '<details class="rounded-md border border-line bg-card">')
+  assert.equal(summary, '<summary class="min-h-6 cursor-pointer px-4 py-2.5 font-medium leading-6">')
+})
+
+test('Disclosure summary has a 24px target', () => {
+  for (const variant of ['plain', 'boxed', 'link', 'card'] as const) {
+    for (const size of [undefined, 'body', 'caption', 'label', 'micro'] as const) {
+      const { summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant, size, summary: 'S', children: 'b' })))
+      assert.match(summary, /class="[^"]*\bmin-h-6\b/, `${variant} ${size}`)
+      assert.match(summary, /class="[^"]*\bleading-6\b/, `${variant} ${size}`)
+      assert.doesNotMatch(summary, /class="[^"]*\b(inline-)?flex\b/, `${variant} ${size}`)
+    }
+  }
+})
+
+test('Disclosure weight, text and plain tone compose in order', () => {
+  const { details, summary } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { summary: 'S', size: 'body', tone: 'ink', weight: 'medium', text: 'caption-3', spacing: 'mt-4', children: 'b' }))
+  )
+  assert.equal(details, '<details class="mt-4 text-caption text-ink-3">')
+  assert.equal(summary, '<summary class="min-h-6 cursor-pointer text-body font-medium leading-6 text-ink">')
+  const regular = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'boxed', weight: 'regular', summary: 'S', children: 'b' })))
+  assert.equal(regular.summary, '<summary class="min-h-6 cursor-pointer leading-6">')
+})
+
+test('Disclosure defaultOpen sets the open attribute, and its absence emits none', () => {
+  assert.match(disclosureTags(renderToStaticMarkup(h(Disclosure, { defaultOpen: true, summary: 'S', children: 'b' }))).details, /\sopen=""/)
+  assert.doesNotMatch(renderToStaticMarkup(h(Disclosure, { summary: 'S', children: 'b' })), /\sopen/)
+  assert.doesNotMatch(renderToStaticMarkup(h(Disclosure, { defaultOpen: false, summary: 'S', children: 'b' })), /\sopen/)
+})
+
+test('Disclosure forwards id and the inset spacing', () => {
+  const { details } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { id: 'anchor', variant: 'boxed', spacing: 'inset', text: 'label-2', summary: 'S', children: 'b' }))
+  )
+  assert.equal(details, '<details class="mx-4 mb-3 rounded-md border border-line-subtle p-3 text-label text-ink-2" id="anchor">')
+})
+
+test('Disclosure renders children directly after the summary with no wrapper', () => {
+  const html = renderToStaticMarkup(h(Disclosure, { summary: 'S', children: [h('p', { key: 'a' }, 'one'), 'two'] }))
+  assert.ok(html.endsWith('>S</summary><p>one</p>two</details>'), html)
+})
+
+const classOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}[^>]*class="([^"]*)"`))?.[1] ?? ''
+
+test('Textarea uses the control recipe at a size, full width but not block', () => {
+  for (const size of ['sm', 'md', 'lg'] as const) {
+    const input = classOf(renderToStaticMarkup(h(Input, { size })), 'input')
+    const area = classOf(renderToStaticMarkup(h(Textarea, { size })), 'textarea')
+    assert.equal(area, `${input} w-full`)
+  }
+  const fallback = classOf(renderToStaticMarkup(h(Textarea, {})), 'textarea')
+  assert.equal(fallback, `${classOf(renderToStaticMarkup(h(Input, { size: 'lg' })), 'input')} w-full`)
+  assert.doesNotMatch(fallback, /(^| )block( |$)/)
+})
+
+test('Textarea mono adds the mono face', () => {
+  assert.match(classOf(renderToStaticMarkup(h(Textarea, { mono: true })), 'textarea'), / w-full font-mono$/)
+  assert.doesNotMatch(classOf(renderToStaticMarkup(h(Textarea, {})), 'textarea'), /font-mono/)
+})
+
+test('Textarea forwards native attributes', () => {
+  const html = renderToStaticMarkup(h(Textarea, { rows: 4, name: 'notes', 'aria-label': 'Notes', defaultValue: 'hello' }))
+  assert.match(html, /\srows="4"/)
+  assert.match(html, /\sname="notes"/)
+  assert.match(html, /\saria-label="Notes"/)
+  assert.match(html, />hello<\/textarea>/)
+})
+
+test('Textarea sets no opacity and no ring of its own', () => {
+  const area = classOf(renderToStaticMarkup(h(Textarea, { size: 'sm', mono: true })), 'textarea')
+  assert.doesNotMatch(area, /opacity-/)
+  assert.doesNotMatch(area, /(^| |:)ring-/)
 })
 
 // Every caller knows the reader's language; a default would let a new caller
