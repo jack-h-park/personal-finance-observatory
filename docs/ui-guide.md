@@ -111,6 +111,9 @@ a leading substring instead.
 | a route's loading state | `app/loading.tsx` renders `<PageSkeleton>` |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
+| a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary |
+| a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby` |
+| a multi-line text field | `<Textarea>` |
 | equal columns of fields, panels or cards inside a card | `<Columns>` — `columns` (a recipe key such as `sm-2`, `2-md-4`), `gap`, `as` div / dl; `className` never carries `grid-cols-*` or `gap-*` |
 
 Do not write the grid class by hand. Fifty-one copies of five arrangements
@@ -123,7 +126,10 @@ re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 (`MetricField`, `Signed`, `Label`, `MetaRow`, `MetaItem`, `Note`,
 `SectionHeading`), `components/table.tsx` (`Table`, `Thead`, `Th`, `Tbody`,
 `Tr`, `Td`) and `components/controls.tsx` (`Button`, `SegmentedControl`,
-`TextLink`, `Badge`). The rest are imported from their own files:
+`TextLink`, `Badge`), plus `Disclosure` (`components/Disclosure.tsx`). The rest
+are imported from their own files: `components/form.tsx` (`Input`, `Select`,
+`Textarea`, `Checkbox`, `LabeledControl`, `Field`), which the barrel cannot
+re-export because `form.tsx` imports `Label` from it,
 `components/layout.tsx` (`CardRow`, `Split`, `Columns`, `KpiBand` and the strips, the one
 file allowed to write `grid-cols-*`), `components/bars.tsx`,
 `components/PositionCell.tsx`, `components/LinkChips.tsx`,
@@ -142,11 +148,12 @@ footer rather than the header. `KpiBand is two across on a phone` in
 `tests/ui-primitives.test.ts` pins the band.
 
 Touch targets are 24 px, with two recipes. A `<summary>` gets `min-h-6
-leading-6` (never `flex`, which drops the disclosure marker in Chromium). An
+leading-6` (never `flex`, which drops the disclosure marker in Chromium);
+`Disclosure` owns that recipe, so use it rather than a raw `<details>`. An
 inline text link gets `inline-flex min-h-6 items-center`. `pnpm ui:mobile` checks
-the routes, and the unit tests pin the primitives (`OperatorDetails summary has a
-24px target`, `AnnualTaxSummary links…`, `AssetCoverageNote summaries and
-links…`).
+the routes, and the unit tests pin the primitives (`Disclosure summary has a
+24px target`, `OperatorDetails summary has a 24px target`, `AnnualTaxSummary
+links…`, `AssetCoverageNote summaries and links…`).
 
 ### Loading
 
@@ -361,8 +368,8 @@ quietly.
 
 Paths, hashes, stderr tails and commands are for whoever runs the pipeline, not
 for the reader of a figure. Put them in `<OperatorDetails language={language}>`
-(`components/OperatorDetails.tsx`): a closed `<details>` whose summary is
-`common.operatorDetails`. It goes at the bottom of the page, except that a
+(`components/OperatorDetails.tsx`): a closed `<Disclosure variant="boxed">`
+whose summary is `common.operatorDetails`. It goes at the bottom of the page, except that a
 stderr tail stays inside its own step on `/health`. On `/data-map` it holds the
 data directory, on `/health` the stderr tail and the refresh-runs path, and on
 the position page the evidence-summary and lineage cards. Keep these out of
@@ -595,10 +602,10 @@ request, so it records how many each file has and stops the count from growing.
 | G15 `data-layer-sentence` | a Korean sentence stored as a property value in `lib/`, or a sentence pushed onto a `warnings` / `notes` array, where a code belongs |
 | G16 `bare-chip-label` | a chip group named by a bare grey `<span>` (or `Label`) instead of `ChipGroup` |
 | G17 `raw-button` | a raw `<button>`: use `Button`, `SubmitButton` or the kit's `IconButton` |
-| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or the coming `Textarea` |
+| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or `Textarea` |
 | G19 `raw-table` | a raw `<table>`: use `Table` or `DataTable` |
-| G20 `raw-details` | a raw `<details>`: use the shared disclosure (the coming `Disclosure`) |
-| G21 `raw-label` | a raw `<label>`: use `Field` |
+| G20 `raw-details` | a raw `<details>`: use `Disclosure` |
+| G21 `raw-label` | a raw `<label>`: use `LabeledControl` (or `Field` for a suffixed number) |
 | G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token |
 | G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted) |
 | G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none`: use the kit focus ring |
@@ -614,7 +621,7 @@ G17 to G29 count places a page builds by hand what a shared component owns, so
 the owning component's own file is excluded: `components/controls.tsx`,
 `components/HelpPopover.tsx` and `app/global-error.tsx` for G17;
 `components/form.tsx` and `app/global-error.tsx` for G18;
-`components/table.tsx` for G19; `components/OperatorDetails.tsx` for G20;
+`components/table.tsx` for G19; `components/Disclosure.tsx` for G20;
 `components/form.tsx` for G21; `components/controls.tsx`,
 `components/LinkChips.tsx`, `components/DataTable.tsx` and `app/layout.tsx` for
 G25; `components/metric.tsx`, `components/card.tsx` and
@@ -766,7 +773,8 @@ is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).
 
 A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
-`flex`: `flex` drops the disclosure marker in Chromium. An inline text link uses
+`flex`: `flex` drops the disclosure marker in Chromium. `Disclosure` owns the
+recipe (`Disclosure summary has a 24px target`). An inline text link uses
 `inline-flex min-h-6 items-center`.
 
 The target is zero a11y violations and zero mobile routes over, in both themes.
