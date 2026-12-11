@@ -1,7 +1,8 @@
 import type { Config } from 'tailwindcss'
 
-// Tailwind utilities are bound to the jp-theme CSS variables (styles/jp-theme.css,
-// copied from nextjs-react-notion-x) so both projects share one visual language.
+// Tailwind utilities are bound to the theme kit's CSS variables
+// (styles/jhp-app-theme.css, plus the app's own tokens in styles/jp-theme.css;
+// the --series-* tokens still sit in styles/globals.css until phase S1-4).
 /**
  * A theme colour that still takes Tailwind's opacity modifier.
  *
