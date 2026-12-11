@@ -106,8 +106,6 @@
   font-weight: 500;
 }
 
-/* Inline code */
-
 /* App colour tokens.
    Tokens this app needs that the kit does not define. New names only: never
    redeclare a kit token here (tests/chip-group.test.ts enforces it for the

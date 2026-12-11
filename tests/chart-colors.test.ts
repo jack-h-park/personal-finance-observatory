@@ -219,10 +219,12 @@ test("the app's CSS holds hex only in the token file", () => {
   // Mirrors the governance conformance `hex` check: styles/jp-theme.css is the
   // app's token file, and a hex value is accepted only there, as a custom
   // property. jhp-*.css files are kit copies and are not checked here.
-  const files = execFileSync('git', ['ls-files', 'styles/*.css'], { cwd: ROOT, encoding: 'utf8' })
+  const files = execFileSync('git', ['ls-files', '*.css'], { cwd: ROOT, encoding: 'utf8' })
     .split('\n')
     .filter((file) => file && !path.basename(file).startsWith('jhp-'))
-  assert.ok(files.includes('styles/jp-theme.css') && files.includes('styles/globals.css'), `unexpected file list: ${files.join(', ')}`)
+  assert.ok(
+    files.includes('styles/jp-theme.css') && files.includes('styles/globals.css') && files.includes('app/data-connections/coverage.module.css'),
+    `unexpected file list: ${files.join(', ')}`)
   const found: string[] = []
   for (const file of files) {
     for (const [property, value] of declarations(read(file))) {
