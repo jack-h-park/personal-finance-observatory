@@ -96,12 +96,51 @@ const tickFormatter = (unit: ChartUnit, language: Language) => (value: number) =
 const integerTicks = (unit: ChartUnit, allowDecimals?: boolean) => (unit.kind === 'percent' ? false : allowDecimals)
 
 const tooltipFormatter = (unit: ChartUnit, language: Language) => (value: number, name: string) =>
-  [tooltipValue(value, unit, language), name] as [string, ReactNode]
+  [tooltipValue(value, unit, language), name] as [string, string]
 
-/** As tooltipFormatter, with the name after a dot in its series colour, for a tooltip listing several series. */
-const seriesTooltipFormatter =
-  (unit: ChartUnit, language: Language) => (value: number, name: string, item: { color?: string }) =>
-    [tooltipValue(value, unit, language), <SeriesName key="name" color={item.color ?? 'var(--text-tertiary)'}>{name}</SeriesName>] as [string, ReactNode]
+/** One item of the payload Recharts hands a tooltip's `content`. */
+type TooltipItem = { name?: string | number; value?: unknown; color?: string; dataKey?: unknown; payload?: Record<string, unknown> }
+
+/**
+ * The tooltip of a chart with several series: the label, then one row per
+ * series, its name after a dot in its colour and its value in ink.
+ *
+ * Recharts' default content shows an item's name only when the formatter
+ * returns a string or number, so a coloured dot cannot go through `formatter`:
+ * the names vanish. Rows keep Recharts' order and, like the default, skip an
+ * item with no value. Exported for tests/chart-colors.test.ts only.
+ */
+export function SeriesTooltip({
+  active,
+  label,
+  payload,
+  unit,
+  language,
+  partial,
+}: {
+  active?: boolean
+  label?: ReactNode
+  payload?: readonly TooltipItem[]
+  unit: ChartUnit
+  language: Language
+  /** A row whose `payload[partial.key]` is true adds `partial.label` to the title: a period still in progress. */
+  partial?: { key: string; label: string }
+}) {
+  if (!active || !payload?.length) return null
+  const rows = payload.filter((item) => item.value != null && item.name != null)
+  const title = partial && payload[0]?.payload?.[partial.key] ? <>{label} · {partial.label}</> : label
+  return (
+    <div style={{ ...TOOLTIP_SURFACE, padding: '6px 8px' }}>
+      <div style={{ marginBottom: 4, ...TOOLTIP_LABEL }}>{title}</div>
+      {rows.map((item, i) => (
+        <div key={`${String(item.dataKey ?? item.name)}-${i}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+          <SeriesName color={item.color ?? 'var(--text-tertiary)'}>{item.name}</SeriesName>
+          <span style={{ ...TOOLTIP_ITEM, fontVariantNumeric: 'tabular-nums' }}>{tooltipValue(Number(item.value), unit, language)}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 // marketColor lives in lib/palette.ts with the other chart colours. This
 // re-export has no reader left and is kept for one release only; import it
@@ -339,10 +378,9 @@ export function PortfolioMultiTrendChart({
         )}
         <Tooltip
           cursor={LINE_CURSOR}
-          contentStyle={TOOLTIP_SURFACE}
-          itemStyle={TOOLTIP_ITEM}
-          labelStyle={TOOLTIP_LABEL}
-          formatter={seriesTooltipFormatter(unit, language)}
+          content={({ active, label, payload }) => (
+            <SeriesTooltip active={active} label={label} payload={payload} unit={unit} language={language} />
+          )}
         />
         <Legend wrapperStyle={{ fontSize: 11 }} formatter={legendName} />
         {series.map((item) => (
@@ -649,16 +687,9 @@ export function StackedBarChart({
         />
         <Tooltip
           cursor={{ fill: 'var(--bg-hover)' }}
-          contentStyle={TOOLTIP_SURFACE}
-          itemStyle={TOOLTIP_ITEM}
-          labelStyle={TOOLTIP_LABEL}
-          formatter={seriesTooltipFormatter(unit, language)}
-          labelFormatter={
-            partial
-              ? (label: ReactNode, payload: ReadonlyArray<{ payload?: Record<string, unknown> }>) =>
-                  payload?.[0]?.payload?.[partial.key] ? `${label} · ${partial.label}` : label
-              : undefined
-          }
+          content={({ active, label, payload }) => (
+            <SeriesTooltip active={active} label={label} payload={payload} unit={unit} language={language} partial={partial} />
+          )}
         />
         <Legend
           wrapperStyle={{ fontSize: 11, cursor: toggleable ? 'pointer' : undefined }}

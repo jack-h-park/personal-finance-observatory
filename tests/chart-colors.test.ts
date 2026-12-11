@@ -3,7 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
+import { SeriesTooltip } from '@/components/charts'
+import { tooltipValue } from '@/lib/chart-format'
 import { contrastRatio, over, resolveColor, themeVariables } from '@/lib/contrast'
 import {
   ASSET_CLASS_COLOR,
@@ -16,6 +20,9 @@ import {
   TONE_VAR,
   WRAPPER_COLOR,
 } from '@/lib/palette'
+
+// components/charts.tsx compiles JSX to React.createElement (tsconfig jsx: preserve).
+;(globalThis as { React?: typeof React }).React = React
 
 // Series colours are marks: lines, bars, dots, swatches. Chart text is ink, with
 // an SVG dot carrying the colour, because several series hues fall under 4.5:1
@@ -75,6 +82,53 @@ test('chart text never takes a series colour', () => {
   for (const tag of legends) {
     assert.match(tag, /formatter=/, `the legend at line ${lineOf(tag)} paints names in the series colour; pass a formatter`)
   }
+})
+
+test('a tooltip formatter never returns JSX as the series name', () => {
+  // Recharts' default tooltip content prints an item's name only when the
+  // formatter returns a string or number; a JSX name silently drops it, leaving
+  // bare values. A coloured name needs a custom `content` (SeriesTooltip).
+  // Legend formatters may return JSX: Recharts renders a legend name as a node.
+  for (const tag of tags(charts, 'Tooltip')) {
+    for (const value of propValues(tag, /\bformatter=\{/g)) {
+      assert.doesNotMatch(value, /</, `a tooltip formatter returns JSX: formatter={${value}}`)
+    }
+  }
+  for (const match of charts.matchAll(/const (\w*[fF]ormatter)\s*=([\s\S]*?)\n\n/g)) {
+    assert.doesNotMatch(match[2], /<SeriesName/, `${match[1]} returns a SeriesName, which Recharts' default content drops`)
+  }
+})
+
+test('the series tooltip names every series beside its value', () => {
+  const unit = { kind: 'money', currency: 'KRW' } as const
+  const payload = [
+    { name: 'Series A', value: 1200000, color: 'var(--series-1)', dataKey: 'a', payload: { month: '2026-01' } },
+    { name: 'Series B', value: 34000, color: 'var(--series-2)', dataKey: 'b', payload: { month: '2026-01' } },
+    { name: 'Series C', value: null, color: 'var(--series-3)', dataKey: 'c', payload: { month: '2026-01' } },
+  ]
+  const html = renderToStaticMarkup(
+    React.createElement(SeriesTooltip, { active: true, label: 'Jan', payload, unit, language: 'en' })
+  )
+  for (const item of payload.slice(0, 2)) {
+    assert.ok(html.includes(item.name), `missing name ${item.name}: ${html}`)
+    assert.ok(html.includes(tooltipValue(item.value!, unit, 'en')), `missing value of ${item.name}: ${html}`)
+    assert.ok(html.includes(`fill="${item.color}"`), `missing dot for ${item.name}: ${html}`)
+  }
+  assert.ok(html.indexOf('Series A') < html.indexOf('Series B'), 'rows keep the payload order')
+  assert.ok(!html.includes('Series C'), 'an item with no value is skipped, as the default content does')
+  assert.ok(html.includes('Jan'), 'the label is shown')
+  const partial = renderToStaticMarkup(
+    React.createElement(SeriesTooltip, {
+      active: true,
+      label: 'Jan',
+      payload: payload.map((item) => ({ ...item, payload: { inProgress: true } })),
+      unit,
+      language: 'en',
+      partial: { key: 'inProgress', label: 'so far' },
+    })
+  )
+  assert.match(partial, /Jan · so far/)
+  assert.equal(renderToStaticMarkup(React.createElement(SeriesTooltip, { active: false, payload, unit, language: 'en' })), '')
 })
 
 test('line dots and cursors are explicit', () => {
