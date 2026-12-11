@@ -234,6 +234,15 @@ test("the kit's two dark blocks agree", () => {
   }
 })
 
+test('every custom property declared in the light block is declared in each dark block, and the reverse', () => {
+  const file = 'styles/jp-theme.css'
+  const { light, dark, systemDark } = readCustomProperties(read(file))
+  const names = (vars: ThemeVars) => Object.keys(vars).sort()
+  assert.ok(names(light).length > 0, `${file} has no light declarations`)
+  assert.deepEqual(names(dark), names(light), `${file}: the [data-theme="dark"] block and the light :root block declare different tokens`)
+  assert.deepEqual(names(systemDark), names(light), `${file}: the prefers-color-scheme block and the light :root block declare different tokens`)
+})
+
 test('every pair resolves in both themes', () => {
   const broken = results
     .filter((r) => r.error !== null || !Number.isFinite(r.ratio) || r.ratio < 1 || r.ratio > 21)

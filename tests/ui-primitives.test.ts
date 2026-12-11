@@ -27,7 +27,7 @@ import { validateTaxHistory } from '@/lib/domain/taxes/history'
 import taxExample from '@/examples/tax-history.synthetic.json'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { Button } from '@/components/controls'
-import { Input } from '@/components/form'
+import { Field, Input } from '@/components/form'
 import { squareClass } from '@/components/CoverageCalendar'
 import { SidebarNav } from '@/components/SidebarNav'
 import { HelpPopover, returnFocusOnClose } from '@/components/HelpPopover'
@@ -445,6 +445,15 @@ test('Panel as="a" adds the hover border and forwards href, target and rel', () 
   assert.match(el.attrs, / href="https:\/\/example.com\/"/)
   assert.match(el.attrs, / target="_blank"/)
   assert.match(el.attrs, / rel="noreferrer"/)
+})
+
+test('a suffixed Field draws focus on its wrapper, in forced-colors mode too', () => {
+  const html = renderToStaticMarkup(h(Field, { label: 'L', name: 'n', defaultValue: 1, suffix: 'x' }))
+  const wrapper = html.match(/<span class="(flex items-center overflow-hidden[^"]*)"/)?.[1] ?? ''
+  const tokens = wrapper.split(' ')
+  assert.ok(tokens.includes('has-[:focus-visible]:[box-shadow:var(--focus-ring)]'))
+  assert.ok(tokens.includes('forced-colors:has-[:focus-visible]:outline'))
+  assert.ok(tokens.includes('forced-colors:has-[:focus-visible]:outline-2'))
 })
 
 test('Panel as="form" pad="md" forwards action', () => {
