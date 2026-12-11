@@ -243,7 +243,7 @@ export function TaxPlanTimeline({
                           onClick={() => chooseMonth(month.yearMonth)}
                           aria-pressed={selected}
                           aria-label={copy.plannedSalesAria(fmtMonth(month.yearMonth, language, { year: true }), money(month.proceedsKrw, 'KRW'))}
-                          className={`group relative flex h-[8.5rem] w-[5.1rem] shrink-0 flex-col items-center rounded-md border px-1.5 py-2 text-center transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info ${
+                          className={`relative flex h-[8.5rem] w-[5.1rem] shrink-0 flex-col items-center rounded-md border px-1.5 py-2 text-center transition-colors ${
                             selected
                               ? 'border-line-selected bg-selected'
                               : 'border-transparent hover:border-line-control hover:bg-hover'
@@ -257,9 +257,10 @@ export function TaxPlanTimeline({
                           </span>
                           <span className="mt-auto flex h-[3.25rem] items-end">
                             <span
-                              className={`block w-5 rounded-t-sm transition-all ${toneBgClass(
+                              // Always full colour: selection is the card's selected edge and fill plus the arrow.
+                              className={`block w-5 rounded-t-sm ${toneBgClass(
                                 categoryTone(PLAN_ROLE_TONE, month.gainKrw >= 0 ? 'gain' : 'loss'),
-                              )} ${selected ? 'opacity-100' : 'opacity-60 group-hover:opacity-85'}`}
+                              )}`}
                               style={{ height: `${barHeight}px` }}
                             />
                           </span>

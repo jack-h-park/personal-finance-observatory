@@ -39,6 +39,7 @@ const config: Config = {
         selected: themeColor('--bg-selected'),
         sunken: themeColor('--bg-sunken'),
         'row-hover': themeColor('--bg-row-hover'),
+        scrim: themeColor('--dialog-scrim'),
         info: themeColor('--accent-info'),
         success: themeColor('--accent-success'),
         warning: themeColor('--accent-warning-text'),

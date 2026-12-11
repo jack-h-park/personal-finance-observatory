@@ -250,7 +250,7 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
                       defaultValue={saved?.answer ?? ''}
                       placeholder={copy.outlook.answerPlaceholder}
                       aria-label={copy.outlook.answerLabel(i + 1)}
-                      className="w-full rounded-md border border-line-control bg-control px-3 py-2 text-caption text-ink focus:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/30"
+                      className="w-full rounded-md border border-line-control bg-control px-3 py-2 text-caption text-ink focus-visible:border-info"
                     />
                     <div className="flex flex-wrap items-center gap-3">
                       <SubmitButton>{copy.outlook.answerSave}</SubmitButton>

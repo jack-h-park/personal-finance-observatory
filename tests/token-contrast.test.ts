@@ -43,7 +43,7 @@ const NON_TEXT = 3.0
  */
 const STEP = 1.04
 
-type Backdrop = '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | '--bg-selected'
+type Backdrop = '--bg-page' | '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | '--bg-selected'
 
 /**
  * One foreground against what it is painted on.
@@ -78,23 +78,25 @@ const PAIRS: Pair[] = [
   { id: 'base-ink3-card', spec: 'tertiary text on a card', fg: 'text-ink-3', bg: [], on: '--bg-card', min: TEXT },
   { id: 'base-ink3-raised', spec: 'tertiary text in a popover', fg: 'text-ink-3', bg: [], on: '--bg-raised', min: TEXT },
 
-  // controls.tsx, LinkChips.tsx, table.tsx, DataTable.tsx: focus-visible:ring-info/40
-  { id: 'V1-focus-ring', spec: 'focus ring on a card', fg: 'ring-info/40', bg: [], on: '--bg-card', min: NON_TEXT },
+  // The kit's --focus-ring (jhp-app-theme.css): a 2px --bg-page band inside a 2px --brand-blue ring. Every
+  // control uses it since S1-2; the blue is measured against the band it touches and against the card around it.
+  { id: 'V1-focus-ring', spec: 'kit focus ring against its inner band', fg: 'var(--brand-blue)', bg: [], on: '--bg-page', min: NON_TEXT },
+  { id: 'V1-focus-ring-card', spec: 'kit focus ring on a card', fg: 'var(--brand-blue)', bg: [], on: '--bg-card', min: NON_TEXT },
   // TaxPlanTimeline.tsx:248,255
   { id: 'V2-ink3-selected', spec: 'tertiary text on a selected fill', fg: 'text-ink-3', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
-  // controls.tsx:171 disabled:opacity-50 (wins over opacity-60 while loading)
-  { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'text-ink', bg: ['bg-card'], on: '--bg-card', opacity: 0.5, min: TEXT },
-  // form.tsx:22 disabled:opacity-60
-  { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink', bg: ['bg-control'], on: '--bg-card', opacity: 0.6, min: TEXT },
-  // CoverageCalendar.tsx:28-29 opacity-30 on outside cells, bg-ink-3 (lib/tone.ts:86, neutral)
-  { id: 'V3-calendar-faded', spec: 'faded outside-range coverage cell', fg: 'bg-ink-3', bg: [], on: '--bg-card', opacity: 0.3, min: NON_TEXT },
-  // TaxPlanTimeline.tsx:260-262 opacity-60; PLAN_ROLE_TONE (lib/tone.ts:492-495) gain -> info, loss -> danger
-  { id: 'V3-timeline-bar-faded', spec: 'faded gain bar on the timeline', fg: 'bg-info', bg: [], on: '--bg-card', opacity: 0.6, min: NON_TEXT },
-  { id: 'V3-timeline-bar-faded-loss', spec: 'faded loss bar on the timeline', fg: 'bg-danger', bg: [], on: '--bg-card', opacity: 0.6, min: NON_TEXT },
-  // DataTable.tsx:135 text-ink-3/50
-  { id: 'V4-sort-arrow', spec: 'inactive sort arrow', fg: 'text-ink-3/50', bg: [], on: '--bg-card', min: NON_TEXT },
-  // app/daily-briefing/page.tsx:167 text-ink-3/60 on bg-surface
-  { id: 'V4-pager-disabled', spec: 'disabled pager label', fg: 'text-ink-3/60', bg: ['bg-surface'], on: '--bg-card', min: TEXT },
+  // controls.tsx Button: the kit's disabled recipe, disabled:text-ink-3 on disabled:bg-card, no opacity
+  { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'text-ink-3', bg: ['bg-card'], on: '--bg-card', min: TEXT },
+  // form.tsx CONTROL_BASE: disabled:text-ink-3, the fill stays bg-control
+  { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink-3', bg: ['bg-control'], on: '--bg-card', min: TEXT },
+  // CoverageCalendar.tsx squareClass: outside and unavailable squares take a border-line-control edge, no opacity
+  { id: 'V3-calendar-faded', spec: 'outside or unavailable coverage cell edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  // TaxPlanTimeline.tsx bar: always full colour; PLAN_ROLE_TONE (lib/tone.ts) gain -> info, loss -> danger
+  { id: 'V3-timeline-bar-faded', spec: 'gain bar on the timeline', fg: 'bg-info', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'V3-timeline-bar-faded-loss', spec: 'loss bar on the timeline', fg: 'bg-danger', bg: [], on: '--bg-card', min: NON_TEXT },
+  // DataTable.tsx unsorted arrow: text-ink-3
+  { id: 'V4-sort-arrow', spec: 'inactive sort arrow', fg: 'text-ink-3', bg: [], on: '--bg-card', min: NON_TEXT },
+  // app/daily-briefing/page.tsx disabled pager: the kit's disabled look, text-ink-3 on bg-card, on the body
+  { id: 'V4-pager-disabled', spec: 'disabled pager label', fg: 'text-ink-3', bg: ['bg-card'], on: '--bg-surface', min: TEXT },
   // lib/palette.ts CASH_INFLOW_CATEGORY_COLOR
   { id: 'V6-bonus', spec: 'bonus band on a chart', fg: CASH_INFLOW_CATEGORY_COLOR.bonus, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-expense', spec: 'expense band on a chart', fg: CASH_INFLOW_CATEGORY_COLOR.expense, bg: [], on: '--bg-card', min: NON_TEXT },
@@ -106,11 +108,13 @@ const PAIRS: Pair[] = [
   { id: 'V6-div-none', spec: 'no-country dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.none, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-us', spec: 'US interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.US, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-none', spec: 'no-country interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.none, bg: [], on: '--bg-card', min: NON_TEXT },
-  // controls.tsx:81-87 border-<tone>/30 over bg-<tone>/10, measured against the card outside the button
-  { id: 'V7-edge-info', spec: 'info notice edge', fg: 'border-info/30', bg: ['bg-info/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
-  { id: 'V7-edge-success', spec: 'success notice edge', fg: 'border-success/30', bg: ['bg-success/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
-  { id: 'V7-edge-warning', spec: 'warning notice edge', fg: 'border-warning/30', bg: ['bg-warning/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
-  { id: 'V7-edge-danger', spec: 'danger notice edge', fg: 'border-danger/30', bg: ['bg-danger/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  // controls.tsx BTN_OUTLINE_TONE: tone outline buttons take the control edge, measured against the card around them
+  { id: 'V7-edge-info', spec: 'info outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'V7-edge-success', spec: 'success outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'V7-edge-warning', spec: 'warning outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'V7-edge-danger', spec: 'danger outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  // Sidebar.tsx below lg: the drawer (bg-raised) against the page dimmed by the bg-scrim overlay
+  { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
   // PageSkeleton.tsx:10,16 bg-hover on the body
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
   // app/spending/loading.tsx:12 bg-hover in a card
@@ -166,22 +170,6 @@ const PAIRS: Pair[] = [
  * get a regression through.
  */
 const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {
-  // S1-2, focus ring and disabled states. WCAG 1.4.3 exempts disabled
-  // controls; the V3 pairs stay because S1-2 replaces opacity with disabled
-  // tokens and the numbers should move.
-  'V1-focus-ring': { light: true, dark: true }, // light 1.84, dark 1.93
-  'V3-button-disabled': { light: true, dark: true }, // light 2.81, dark 4.47
-  'V3-control-disabled': { light: true }, // light 3.65, dark 6.08
-  'V3-calendar-faded': { light: true, dark: true }, // light 1.48, dark 1.68
-  'V3-timeline-bar-faded': { light: true, dark: true }, // light 2.62, dark 2.73
-  'V3-timeline-bar-faded-loss': { dark: true }, // light 3.04, dark 2.94
-  'V4-sort-arrow': { light: true, dark: true }, // light 1.99, dark 2.42
-  'V4-pager-disabled': { light: true, dark: true }, // light 2.25, dark 2.89
-  'V7-edge-info': { light: true, dark: true }, // light 1.75, dark 1.83
-  'V7-edge-success': { light: true, dark: true }, // light 1.76, dark 2.23
-  'V7-edge-warning': { light: true, dark: true }, // light 1.73, dark 2.24
-  'V7-edge-danger': { light: true, dark: true }, // light 1.91, dark 1.91
-
   // S1-3, info text and selected state.
   'V2-ink3-selected': { light: true, dark: true }, // light 4.24, dark 3.94
   'D1-info-pill-card': { dark: true }, // light 4.92, dark 4.39

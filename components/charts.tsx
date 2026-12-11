@@ -536,7 +536,7 @@ export function StackedSeriesChart({
         <div className="mb-1 flex justify-end">
           <Link
             href={rangeSelect.clearHref}
-            className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+            className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline"
           >
             {rangeSelect.clearLabel}
           </Link>

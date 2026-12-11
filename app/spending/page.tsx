@@ -215,7 +215,7 @@ export default async function SpendingPage({ searchParams }: {
           <div className="mt-2 divide-y divide-line-subtle">
             {[...byAccount].map(([id, items]) => (
               <details key={id} open={items.length <= 5} className="py-1">
-                <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+                <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-body">
                   <span className="font-medium">{name(id)}</span>
                   <span className="ml-2 text-caption text-ink-2">{copy.heldCount(count(items.length))}</span>
                 </summary>
