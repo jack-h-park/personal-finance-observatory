@@ -42,6 +42,12 @@ const NON_TEXT = 3.0
  * `bg-surface/70` on white is about 1.06; identical colours are 1.00.
  */
 const STEP = 1.04
+/**
+ * Studio guidelines D25: a panel edge (`--border-default`) separates a raised
+ * surface that also carries a shadow, and its floor is 1.3:1, not 1.4.11's 3:1.
+ * The kit's dialog and the app's HelpPopover use the same edge.
+ */
+const PANEL_EDGE = 1.3
 
 type Backdrop = '--bg-page' | '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | '--bg-selected'
 
@@ -97,13 +103,13 @@ const PAIRS: Pair[] = [
   { id: 'V4-sort-arrow', spec: 'inactive sort arrow', fg: 'text-ink-3', bg: [], on: '--bg-card', min: NON_TEXT },
   // app/daily-briefing/page.tsx disabled pager: the kit's disabled look, text-ink-3 on bg-card, on the body
   { id: 'V4-pager-disabled', spec: 'disabled pager label', fg: 'text-ink-3', bg: ['bg-card'], on: '--bg-surface', min: TEXT },
-  // lib/palette.ts CASH_INFLOW_CATEGORY_COLOR
+  // lib/palette.ts CASH_INFLOW_CATEGORY_COLOR: bonus --chart-blue-2, expense --chart-blue-3 (styles/jp-theme.css)
   { id: 'V6-bonus', spec: 'bonus band on a chart', fg: CASH_INFLOW_CATEGORY_COLOR.bonus, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-expense', spec: 'expense band on a chart', fg: CASH_INFLOW_CATEGORY_COLOR.expense, bg: [], on: '--bg-card', min: NON_TEXT },
-  // lib/palette.ts SPENDING_SHARE_COLORS[4], [5]
+  // lib/palette.ts SPENDING_SHARE_COLORS[4], [5]: --chart-blue-2, --chart-cyan-2
   { id: 'V6-spend-5', spec: 'fifth spending share', fg: SPENDING_SHARE_COLORS[4], bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-spend-6', spec: 'sixth spending share', fg: SPENDING_SHARE_COLORS[5], bg: [], on: '--bg-card', min: NON_TEXT },
-  // lib/palette.ts CASH_INFLOW_SPLIT_COLOR
+  // lib/palette.ts CASH_INFLOW_SPLIT_COLOR: US takes the -2 shade, no country the -3 shade
   { id: 'V6-div-us', spec: 'US dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.US, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-div-none', spec: 'no-country dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.none, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-us', spec: 'US interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.US, bg: [], on: '--bg-card', min: NON_TEXT },
@@ -145,16 +151,23 @@ const PAIRS: Pair[] = [
   { id: 'S1-row-hover-info', spec: 'info text on a hovered row', fg: 'text-info', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
   // app/tax-planning/components.tsx:234 ring-line-selected on bg-sunken
   { id: 'S1-scenario-selected', spec: 'selected scenario row edge', fg: 'ring-line-selected', bg: ['bg-sunken'], on: '--bg-card', min: NON_TEXT },
-  // charts.tsx:43-45 tooltip on a card
-  { id: 'D6-tooltip-edge', spec: 'chart tooltip edge', fg: 'var(--border-default)', bg: [], on: '--bg-card', min: NON_TEXT },
-  // Brand purple and series colours used as tooltip text
-  { id: 'D9-purple-text', spec: 'brand purple as text', fg: 'var(--brand-purple)', bg: [], on: '--bg-card', min: TEXT },
-  { id: 'D9-series2-text', spec: 'series 2 as text', fg: 'var(--series-2)', bg: [], on: '--bg-card', min: TEXT },
-  { id: 'D9-series5-text', spec: 'series 5 as text', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: TEXT },
+  // charts.tsx TOOLTIP_SURFACE: a --bg-raised panel with a --border-default edge and --shadow-popover,
+  // on a card (O3: a D25 panel edge)
+  { id: 'D6-tooltip-edge', spec: 'chart tooltip edge', fg: 'var(--border-default)', bg: [], on: '--bg-card', min: PANEL_EDGE },
+  // charts.tsx TOOLTIP_ITEM: tooltip values in ink on the raised surface
+  { id: 'D6-tooltip-text', spec: 'chart tooltip value', fg: 'var(--text-primary)', bg: [], on: '--bg-raised', min: TEXT },
+  // Tooltip and legend names were painted in brand purple and the series colours. They now render in
+  // ink-2 after a coloured SVG dot (charts.tsx SeriesName, legendName); tests/chart-colors.test.ts keeps
+  // series colours out of chart text. These pairs measure what the names render as now.
+  { id: 'D9-purple-text', spec: 'series name where brand purple was the text colour', fg: 'var(--text-secondary)', bg: [], on: '--bg-raised', min: TEXT },
+  { id: 'D9-series2-text', spec: 'series name where series 2 was the text colour', fg: 'var(--text-secondary)', bg: [], on: '--bg-raised', min: TEXT },
+  { id: 'D9-series5-text', spec: 'series name where series 5 was the text colour', fg: 'var(--text-secondary)', bg: [], on: '--bg-raised', min: TEXT },
+  // charts.tsx LINE_CURSOR on a card
+  { id: 'L5-line-cursor', spec: 'line chart hover cursor', fg: 'var(--text-tertiary)', bg: [], on: '--bg-card', min: NON_TEXT },
 
-  // lib/palette.ts brand cyan swatches and bands
-  { id: 'L1-cyan-mark', spec: 'brand cyan mark', fg: 'var(--brand-cyan)', bg: [], on: '--bg-card', min: NON_TEXT },
-  // styles/globals.css --series-3..5 as marks
+  // lib/palette.ts cyan swatches and bands: --chart-cyan replaces brand cyan as a mark (styles/jp-theme.css)
+  { id: 'L1-cyan-mark', spec: 'cyan mark', fg: 'var(--chart-cyan)', bg: [], on: '--bg-card', min: NON_TEXT },
+  // styles/jp-theme.css --series-3..5 as marks
   { id: 'L2-series3', spec: 'series 3 mark', fg: 'var(--series-3)', bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'L2-series4', spec: 'series 4 mark', fg: 'var(--series-4)', bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'L2-series5', spec: 'series 5 mark', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: NON_TEXT },
@@ -172,25 +185,7 @@ const PAIRS: Pair[] = [
  * phase S1 PR expected to fix it. Delete entries as S1 lands; never add one to
  * get a regression through.
  */
-const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {
-  // S1-4, chart palette and tooltip.
-  'V6-bonus': { light: true, dark: true }, // light 1.83, dark 2.39
-  'V6-expense': { light: true, dark: true }, // light 1.34, dark 1.53
-  'V6-spend-5': { light: true, dark: true }, // light 1.72, dark 2.20
-  'V6-spend-6': { light: true }, // light 1.37, dark 3.15
-  'V6-div-us': { light: true }, // light 1.37, dark 3.15
-  'V6-div-none': { light: true, dark: true }, // light 1.17, dark 1.74
-  'V6-int-us': { light: true, dark: true }, // light 2.11, dark 1.73
-  'V6-int-none': { light: true, dark: true }, // light 1.43, dark 1.27
-  'D6-tooltip-edge': { light: true, dark: true }, // light 1.43, dark 1.60
-  'D9-purple-text': { dark: true }, // light 4.57, dark 3.35
-  'D9-series2-text': { light: true, dark: true }, // light 3.20, dark 3.95
-  'D9-series5-text': { light: true, dark: true }, // light 2.69, dark 3.89
-  'L1-cyan-mark': { light: true }, // light 1.84, dark 8.34
-  'L2-series3': { light: true }, // light 2.82, dark 4.50
-  'L2-series4': { light: true }, // light 2.17, dark 4.99
-  'L2-series5': { light: true }, // light 2.69, dark 3.89
-}
+const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {}
 
 function measure(pair: Pair, vars: ThemeVars): number {
   const on = resolveColor(`var(${pair.on})`, vars)
@@ -232,7 +227,7 @@ test('pair ids are unique', () => {
 })
 
 test("the kit's two dark blocks agree", () => {
-  for (const file of ['styles/jhp-app-theme.css', 'styles/jp-theme.css', 'styles/globals.css']) {
+  for (const file of ['styles/jhp-app-theme.css', 'styles/jp-theme.css']) {
     const { dark, systemDark } = readCustomProperties(read(file))
     assert.ok(Object.keys(dark).length > 0, `${file} has no dark declarations`)
     assert.deepEqual(systemDark, dark, `${file}: the prefers-color-scheme block and the [data-theme="dark"] block differ`)

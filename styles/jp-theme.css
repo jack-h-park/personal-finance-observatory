@@ -129,11 +129,39 @@
                    fill. The info analogue of the kit's --accent-warning-text
                    and a kit candidate. Light keeps --accent-info; the dark
                    kit value falls under 4.5:1 on those fills, so dark uses
-                   #529CCA lightened in HSL, which clears 5:1 on each. */
+                   #529CCA lightened in HSL, which clears 5:1 on each.
+   --series-1..8   eight categorical series colours, for charts that tell
+                   individual securities apart (the /holdings weight trend).
+                   Assigned in this order, never cycled: a ninth security folds
+                   into "Other". Each mode is its own validated set (CVD
+                   separation and normal-vision floor against the card:
+                   #FFFFFF light, #252525 dark), and every light and dark slot
+                   clears 3:1 against the card. Marks only: chart text is ink.
+   --chart-*       chart marks the kit's brand hues cannot serve. Light
+                   --chart-cyan replaces brand cyan as a mark (1.84:1 on the
+                   white card); the -2 and -3 shades are further shades of one
+                   hue for a family of stacked bands, each 3:1 on the card and
+                   apart from its neighbour. Hex values, because a color-mix
+                   toward the card fades below 3:1. Marks only. */
 :root {
   --bg-sunken: var(--bg-surface);
   --bg-row-hover: var(--bg-surface);
   --accent-info-text: var(--accent-info);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #189D6E;
+  --series-4: #C48500;
+  --series-5: #E36192;
+  --series-6: #008300;
+  --series-7: #6250d6;
+  --series-8: #e34948;
+  --chart-cyan: #1D9BAB;
+  --chart-cyan-2: #177B88;
+  --chart-cyan-3: #13646E;
+  --chart-blue-2: #2366EA;
+  --chart-blue-3: #1454D0;
+  --chart-purple-2: #931EBC;
+  --chart-purple-3: #781999;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -141,6 +169,21 @@
     --bg-sunken: var(--bg-page);
     --bg-row-hover: var(--bg-hover);
     --accent-info-text: #74B6DE;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --series-6: #0ca30c;
+    --series-7: #9085e9;
+    --series-8: #e66767;
+    --chart-cyan: var(--brand-cyan);
+    --chart-cyan-2: #21AFC1;
+    --chart-cyan-3: #1D9BAB;
+    --chart-blue-2: #93B4F4;
+    --chart-blue-3: #B8CEF8;
+    --chart-purple-2: #C86EE8;
+    --chart-purple-3: #D591ED;
   }
 }
 
@@ -149,4 +192,19 @@
   --bg-sunken: var(--bg-page);
   --bg-row-hover: var(--bg-hover);
   --accent-info-text: #74B6DE;
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-6: #0ca30c;
+  --series-7: #9085e9;
+  --series-8: #e66767;
+  --chart-cyan: var(--brand-cyan);
+  --chart-cyan-2: #21AFC1;
+  --chart-cyan-3: #1D9BAB;
+  --chart-blue-2: #93B4F4;
+  --chart-blue-3: #B8CEF8;
+  --chart-purple-2: #C86EE8;
+  --chart-purple-3: #D591ED;
 }

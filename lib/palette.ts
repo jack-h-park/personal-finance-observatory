@@ -42,26 +42,26 @@ export const ASSET_CLASS_COLOR: Record<
 > = {
   stocks: 'var(--brand-blue)',
   us_equity: 'var(--brand-blue)',
-  kr_equity: 'var(--brand-cyan)',
+  kr_equity: 'var(--chart-cyan)',
   bonds: 'var(--accent-info)',
   gold: 'var(--brand-pink)',
   crypto: marketColor('CRYPTO'),
   pensions: 'var(--brand-purple)',
   pension: 'var(--brand-purple)',
   cash: 'var(--accent-success)',
-  memberCapital: 'var(--brand-cyan)',
+  memberCapital: 'var(--chart-cyan)',
   unclassified: 'var(--text-tertiary)',
 }
 
 /** One fixed colour per account wrapper. */
 export const WRAPPER_COLOR: Record<'taxable' | 'isa' | 'pension', string> = {
   taxable: 'var(--brand-blue)',
-  isa: 'var(--brand-cyan)',
+  isa: 'var(--chart-cyan)',
   pension: 'var(--brand-purple)',
 }
 
 /** The children's accounts, drawn as their own band on the total-assets chart. */
-export const CHILDREN_COLOR = 'var(--brand-cyan)'
+export const CHILDREN_COLOR = 'var(--chart-cyan)'
 
 /**
  * One fixed colour per cash-inflow category. Counted categories take brand
@@ -76,11 +76,11 @@ export const CHILDREN_COLOR = 'var(--brand-cyan)'
  */
 export const SPENDING_SHARE_COLORS = [
   'var(--brand-blue)',
-  'var(--brand-cyan)',
+  'var(--chart-cyan)',
   'var(--brand-purple)',
   'var(--brand-pink)',
-  'color-mix(in srgb, var(--brand-blue) 50%, var(--bg-card))',
-  'color-mix(in srgb, var(--brand-cyan) 50%, var(--bg-card))',
+  'var(--chart-blue-2)',
+  'var(--chart-cyan-2)',
 ] as const
 
 export function spendingShareColor(key: string, index: number): string {
@@ -93,12 +93,13 @@ export const CASH_INFLOW_CATEGORY_COLOR: Record<
   'salary' | 'bonus' | 'expense' | 'dividend' | 'interest' | 'other' | 'reimbursement' | 'unclassified',
   string
 > = {
-  // Earned income is one family: salary, then lighter shades of the same blue,
-  // so its parts stack as one band and the other categories stand apart.
+  // Earned income is one family: salary, then further shades of the same blue,
+  // each 3:1 on the card, so its parts stack as one band and the other
+  // categories stand apart.
   salary: 'var(--brand-blue)',
-  bonus: 'color-mix(in srgb, var(--brand-blue) 55%, var(--bg-card))',
-  expense: 'color-mix(in srgb, var(--brand-blue) 28%, var(--bg-card))',
-  dividend: 'var(--brand-cyan)',
+  bonus: 'var(--chart-blue-2)',
+  expense: 'var(--chart-blue-3)',
+  dividend: 'var(--chart-cyan)',
   interest: 'var(--brand-purple)',
   other: 'var(--text-tertiary)',
   reimbursement: 'var(--brand-pink)',
@@ -111,15 +112,16 @@ export const CASH_FLOW_COLOR: Record<'income' | 'expenses', string> = {
   expenses: 'var(--brand-pink)',
 }
 
-// A split by account country keeps the category's hue: full for Korea, lighter for the
-// United States, fainter still for money with no known country.
+// A split by account country keeps the category's hue: the base shade for Korea, then
+// further shades of the same hue, each 3:1 on the card, for the United States and for
+// money with no known country.
 export const CASH_INFLOW_SPLIT_COLOR = {
-  dividend: { KR: 'var(--brand-cyan)', US: 'color-mix(in srgb, var(--brand-cyan) 50%, var(--bg-card))', none: 'color-mix(in srgb, var(--brand-cyan) 25%, var(--bg-card))' },
-  interest: { KR: 'var(--brand-purple)', US: 'color-mix(in srgb, var(--brand-purple) 50%, var(--bg-card))', none: 'color-mix(in srgb, var(--brand-purple) 25%, var(--bg-card))' },
+  dividend: { KR: 'var(--chart-cyan)', US: 'var(--chart-cyan-2)', none: 'var(--chart-cyan-3)' },
+  interest: { KR: 'var(--brand-purple)', US: 'var(--chart-purple-2)', none: 'var(--chart-purple-3)' },
 }
 
 /**
- * The categorical series colours (styles/globals.css --series-1..8), in the
+ * The categorical series colours (styles/jp-theme.css --series-1..8), in the
  * order they are assigned. Eight, never cycled: anything past them folds into
  * "Other", drawn in OTHER_SERIES_COLOR.
  */
