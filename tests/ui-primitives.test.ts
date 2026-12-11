@@ -30,7 +30,7 @@ import { Button } from '@/components/controls'
 import { Input } from '@/components/form'
 import { squareClass } from '@/components/CoverageCalendar'
 import { SidebarNav } from '@/components/SidebarNav'
-import { HelpPopover } from '@/components/HelpPopover'
+import { HelpPopover, returnFocusOnClose } from '@/components/HelpPopover'
 import { getPageCopy } from '@/lib/ui-copy'
 import { COVERAGE_MONTH_STATUSES } from '@/lib/application/coverage-calendar'
 
@@ -841,7 +841,15 @@ test('the current sidebar item has a selected outline and no ring', () => {
   )
   const current = html.match(/<a[^>]*aria-current="page"[^>]*>/)?.[0] ?? ''
   const cls = (attr(current, 'class') ?? '').split(' ')
-  for (const c of ['bg-selected', 'outline', 'outline-1', '-outline-offset-1', 'outline-line-selected']) {
+  for (const c of [
+    'bg-selected',
+    'outline',
+    'outline-1',
+    '-outline-offset-1',
+    'outline-line-selected',
+    'forced-colors:focus-visible:outline-2',
+    'forced-colors:focus-visible:outline-offset-2',
+  ]) {
     assert.ok(cls.includes(c), `${c} missing from ${current}`)
   }
   assert.doesNotMatch(attr(current, 'class') ?? '', SELF_FOCUS)
@@ -860,8 +868,24 @@ test('HelpPopover renders its panel hidden with no aria-hidden and no tooltip ro
   const panel = html.match(new RegExp(`<span[^>]*id="${panelId}"[^>]*>`))?.[0] ?? ''
   const cls = (attr(panel, 'class') ?? '').split(' ')
   assert.ok(cls.includes('hidden'), panel)
-  assert.ok(cls.includes('group-hover/help:block'), panel)
+  assert.ok(cls.includes('[@media(hover:hover)]:group-hover/help:block'), panel)
+  assert.ok(!cls.includes('group-hover/help:block'), panel)
   assert.ok(!cls.includes('block'), panel)
+})
+
+test('HelpPopover Escape returns focus to the button only when focus is inside the popover', () => {
+  // No DOM in this suite, so the Escape handler's focus step is tested as the pure function it calls.
+  const inside = {} as Element
+  const outside = {} as Element
+  const root = { contains: (n: Node | null) => n === (inside as unknown as Node) }
+  let focused = 0
+  const button = { focus: () => { focused += 1 } }
+  returnFocusOnClose(root, button, outside)
+  returnFocusOnClose(root, button, null)
+  returnFocusOnClose(null, button, inside)
+  assert.equal(focused, 0)
+  returnFocusOnClose(root, button, inside)
+  assert.equal(focused, 1)
 })
 
 /** The text a reader sees: tags (and so their attributes) removed. */
