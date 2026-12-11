@@ -137,7 +137,9 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 //   solid   — filled ink, for the primary commit in a surface (e.g. Save)
 //   outline — bordered; tone colors the border/text (gate decisions, triggers)
 //   ghost   — chromeless, for icon/secondary controls
-//   link    — inline text affordance (no padding); tone ignored, always info
+//   link    — TextLink's action look (24px row, medium info text, underline on
+//             hover) on a <button>, for an action that is not a navigation;
+//             `linkSize` sets the text size and tone="danger" a destructive one
 type ButtonVariant = 'solid' | 'outline' | 'ghost' | 'link'
 
 const BTN_SIZE: Record<'sm' | 'md', string> = {
@@ -145,15 +147,10 @@ const BTN_SIZE: Record<'sm' | 'md', string> = {
   md: 'px-4 py-2 text-body',
 }
 
-// Link-variant text color. Defaults (neutral) to the info blue, the app's
-// standard inline-affordance color; pass tone="danger" for destructive links.
-const BTN_LINK_TONE: Record<Tone, string> = {
-  neutral: 'text-info',
-  info: 'text-info',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-danger',
-}
+// The link variant is TextLink's action link, so a link-looking button and a
+// link agree. tone="danger" swaps the info blue for the danger ink (one colour
+// class, never two); every other tone keeps the info blue.
+const BTN_LINK_DANGER = `${TEXT_LINK_LAYOUT} font-medium text-danger hover:underline`
 
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
@@ -226,6 +223,7 @@ export function Button({
   variant = 'outline',
   tone = 'neutral',
   size = 'sm',
+  linkSize = 'caption',
   loading = false,
   href,
   className,
@@ -237,6 +235,8 @@ export function Button({
   variant?: ButtonVariant
   tone?: Tone
   size?: 'sm' | 'md'
+  /** `link` only: the text size (default caption, as TextLink's action link). */
+  linkSize?: 'caption' | 'label' | 'body'
   /** Show a busy state: disables the control and marks it aria-busy (caller supplies the label text). */
   loading?: boolean
   /** Render as a Next.js <Link> instead of a <button>. */
@@ -253,7 +253,7 @@ export function Button({
     'inline-flex items-center justify-center gap-1.5 font-medium transition-colors',
     'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
     variant === 'link'
-      ? clsx('hover:underline', BTN_LINK_TONE[tone])
+      ? clsx(tone === 'danger' ? BTN_LINK_DANGER : TEXT_LINK_ACTION, TEXT_LINK_SIZE[linkSize])
       : clsx('rounded-sm border', BTN_SIZE[size]),
     (variant === 'solid' || variant === 'outline') && 'disabled:border-line disabled:bg-card',
     variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110 disabled:filter-none',

@@ -57,22 +57,7 @@
     "components/ShareSummary.tsx": 1,
     "components/SnapshotTrendCard.tsx": 1
   },
-  "raw-button": {
-    "app/realized/page.tsx": 1,
-    "components/AutoRefresh.tsx": 2,
-    "components/LanguageSwitcher.tsx": 1,
-    "components/Sidebar.tsx": 2,
-    "components/SpendingOwnerReview.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 1
-  },
-  "raw-form-control": {
-    "app/realized/page.tsx": 2,
-    "app/rebalance/proposals/[id]/page.tsx": 1,
-    "app/rebalance/settings/page.tsx": 1,
-    "components/SpendingOwnerReview.tsx": 2
-  },
   "raw-label": {
-    "app/realized/page.tsx": 2,
     "app/rebalance/proposals/[id]/page.tsx": 6,
     "app/rebalance/settings/page.tsx": 3,
     "app/tax-planning/cash-raise/page.tsx": 4,

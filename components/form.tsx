@@ -172,7 +172,9 @@ type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?:
  * `Select`, `Textarea`, `Checkbox`, or a raw native element; not `Field`,
  * which brings its own label.
  *
- *   stacked   label above the control (`caps`, `caps-micro`, or `muted` text)
+ *   stacked   label above the control (`caps`, `caps-micro`, `muted`, or
+ *             `plain`: sentence-case label text in inherited ink, the tax
+ *             calculators' look)
  *   inline    label text, then the control, on one row
  *   checkbox  the control, then its text, on one row
  *
@@ -195,7 +197,7 @@ export function LabeledControl({
   children: ReactElement
   layout?: 'stacked' | 'inline' | 'checkbox'
   /** Stacked only. */
-  labelStyle?: 'caps' | 'caps-micro' | 'muted'
+  labelStyle?: 'caps' | 'caps-micro' | 'muted' | 'plain'
   /** Inline and checkbox row text. */
   size?: keyof typeof LABELED_ROW_SIZE
   /** Checkbox only; `start` for a wrapping description. */
@@ -244,6 +246,10 @@ export function LabeledControl({
       </div>
     ) : labelStyle === 'muted' ? (
       <label htmlFor={id} className="block text-label text-ink-3">
+        {label}
+      </label>
+    ) : labelStyle === 'plain' ? (
+      <label htmlFor={id} className="mb-1 block text-label">
         {label}
       </label>
     ) : (

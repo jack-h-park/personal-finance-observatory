@@ -238,6 +238,7 @@ export function TaxPlanTimeline({
                       const selected = month.yearMonth === activeMonth.yearMonth
                       const barHeight = Math.max(Math.round((month.proceedsKrw / maxProceeds) * 48), 6)
                       return (
+                        // guardrail:allow raw-button: a timeline month column, a chart bar tile with aria-pressed, not a button look
                         <button
                           key={month.yearMonth}
                           type="button"

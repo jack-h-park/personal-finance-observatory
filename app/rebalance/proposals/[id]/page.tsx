@@ -7,7 +7,7 @@ import { Tabs } from '@/components/Tabs'
 import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
-import { Checkbox, Input, Select } from '@/components/form'
+import { Checkbox, Input, Select, Textarea } from '@/components/form'
 import { CardRow, Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { getRebalanceInput } from '@/lib/adapters/rebalance-input'
@@ -243,14 +243,14 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
                   <form action={answerQuestionAction} className="mt-2 space-y-1.5">
                     <input type="hidden" name="proposalId" value={proposal.id} />
                     <input type="hidden" name="questionIndex" value={i} />
-                    <textarea
+                    <Textarea
+                      size="md"
                       name="answer"
                       rows={2}
                       maxLength={MAX_ANSWER}
                       defaultValue={saved?.answer ?? ''}
                       placeholder={copy.outlook.answerPlaceholder}
                       aria-label={copy.outlook.answerLabel(i + 1)}
-                      className="w-full rounded-md border border-line-control bg-control px-3 py-2 text-caption text-ink focus-visible:border-info"
                     />
                     <div className="flex flex-wrap items-center gap-3">
                       <SubmitButton>{copy.outlook.answerSave}</SubmitButton>

@@ -1,4 +1,6 @@
 import { Card, Note } from '@/components/ui'
+import { Button } from '@/components/controls'
+import { Select, Textarea } from '@/components/form'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomes } from '@/lib/adapters/spending-owner-review'
 import { spendingOwnerReviewCopy } from '@/lib/ui-copy/spending-owner-review'
@@ -27,14 +29,14 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
             <input type="hidden" name="key" value={key} />
             <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {copy.row} {hold.row}</div>
             <label htmlFor={key + '-outcome'}>{copy.outcome}</label>
-            <select className="w-full rounded-md border border-line-control bg-control p-2" id={key + '-outcome'} name="outcome"
+            <Select size="md" className="w-full" id={key + '-outcome'} name="outcome"
               defaultValue={saved?.outcome ?? 'needs_evidence'}>
               {reviewOutcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
-            </select>
+            </Select>
             <label htmlFor={key}>{copy.note}</label>
-            <textarea className="w-full rounded-md border border-line-control bg-control p-2" id={key} name="note"
+            <Textarea size="md" id={key} name="note"
               defaultValue={saved?.note} maxLength={500} required rows={2} />
-            <button className="min-h-11 justify-self-start rounded-md border border-line-control px-3 hover:border-line-strong" type="submit">{copy.save}</button>
+            <Button type="submit" size="md" className="justify-self-start">{copy.save}</Button>
           </form>
         )
       })}

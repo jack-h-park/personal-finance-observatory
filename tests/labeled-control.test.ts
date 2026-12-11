@@ -32,6 +32,11 @@ test('stacked caps-micro and muted label styles', () => {
   assert.match(muted, /^<div class="block"><label for="[^"]+" class="block text-label text-ink-3">A<\/label><input /)
 })
 
+test('stacked plain is the calculators\' sentence-case label: no colour, no weight', () => {
+  const html = render({ label: 'Sale price', labelStyle: 'plain' }, h(Input, { id: 'price' }))
+  assert.ok(html.startsWith('<div class="block"><label for="price" class="mb-1 block text-label">Sale price</label><input '), html)
+})
+
 test('stacked takes placement classes on the root', () => {
   assert.ok(render({ label: 'A', className: 'basis-40' }, h(Input, {})).startsWith('<div class="block basis-40">'))
 })

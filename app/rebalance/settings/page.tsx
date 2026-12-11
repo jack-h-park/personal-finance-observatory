@@ -3,7 +3,7 @@ import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Badge, Card, EmptyState, FormError, Note } from '@/components/ui'
-import { Checkbox, Field, Input, Select } from '@/components/form'
+import { Checkbox, Field, Input, Select, Textarea } from '@/components/form'
 import { CardRow, Columns } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { getRebalanceInput } from '@/lib/adapters/rebalance-input'
@@ -177,13 +177,14 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
             {SLEEVES.map((sleeve) => (
               <label key={sleeve} className="block">
                 <span className="mb-1 block text-label font-medium text-ink-2">{copy.sleeves[sleeve]}</span>
-                <textarea
+                <Textarea
+                  size="sm"
+                  mono
                   name={`buy_${sleeve}`}
                   rows={3}
                   defaultValue={(policy.preferredInstruments[sleeve] ?? [])
                     .map((p) => `${p.market}:${p.ticker}@${p.brokerage ?? ''}::${p.account}`)
                     .join('\n')}
-                  className="w-full rounded-md border border-line-control bg-control px-3 py-2 font-mono text-label text-ink focus-visible:border-info"
                 />
               </label>
             ))}
