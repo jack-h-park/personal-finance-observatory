@@ -9,7 +9,7 @@ import { ProgressBar, ShareBar } from '@/components/bars'
 import { AccountCell, PositionCell } from '@/components/PositionCell'
 import { maskAccountLabel } from '@/lib/account-label'
 import { getUiCopy } from '@/lib/ui-copy'
-import { Badge, Callout, Card, EmptyState, Label, MetricHeroCard, FormError, FormSaved, HeroAside, MetricField, Note, Panel, SectionHeading } from '@/components/ui'
+import { Badge, Callout, Card, EmptyState, Label, LabeledValue, MetaItem, MetricHeroCard, FormError, HeroAside, MetricField, Note, Panel, SectionHeading } from '@/components/ui'
 import { LinkChip, LinkChips } from '@/components/LinkChips'
 import { Tabs } from '@/components/Tabs'
 import { Tr } from '@/components/table'
@@ -181,6 +181,50 @@ test('MiniStat is a bare div with a caption label and an unsized value', () => {
 test('MiniStat defaults to neutral ink', () => {
   const html = renderToStaticMarkup(h(MiniStat, { label: 'L', value: 'V' }))
   assert.equal(classOfText(html, 'V'), 'font-medium tabular-nums text-ink')
+})
+
+test('MetaItem is a span with an ink-3 label, a space, and the value inheriting', () => {
+  const html = renderToStaticMarkup(h(MetaItem, { label: 'L', children: 'V' }))
+  assert.equal(html, '<span><span class="text-ink-3">L </span>V</span>')
+})
+
+// --- LabeledValue: the one label+value atom MiniStat, Total and MetaItem wrap ---
+
+test('LabeledValue stacks a caption label over a medium tabular value by default', () => {
+  const html = renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V' }))
+  assert.equal(
+    html,
+    '<div><div class="text-caption text-ink-3">L</div><div class="font-medium tabular-nums text-ink">V</div></div>'
+  )
+})
+
+test('LabeledValue labelStyle="caps" puts the Label recipe on the label', () => {
+  const html = renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V', labelStyle: 'caps' }))
+  assert.equal(
+    html,
+    '<div><div class="font-medium uppercase text-ink-3 text-label tracking-[0.08em] [&amp;:lang(ko)]:tracking-normal">L</div><div class="font-medium tabular-nums text-ink">V</div></div>'
+  )
+})
+
+test('LabeledValue tone colours the value', () => {
+  const html = renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V', tone: 'success' }))
+  assert.equal(classOfText(html, 'V'), 'font-medium tabular-nums text-success')
+})
+
+test('LabeledValue as="dl" renders a dt/dd pair with the same classes', () => {
+  assert.equal(
+    renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V', as: 'dl', tone: 'danger' })),
+    '<div><dt class="text-caption text-ink-3">L</dt><dd class="font-medium tabular-nums text-danger">V</dd></div>'
+  )
+  assert.equal(
+    renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V', as: 'dl', labelStyle: 'caps' })),
+    '<div><dt class="font-medium uppercase text-ink-3 text-label tracking-[0.08em] [&amp;:lang(ko)]:tracking-normal">L</dt><dd class="font-medium tabular-nums text-ink">V</dd></div>'
+  )
+})
+
+test('LabeledValue layout="inline" is the MetaItem markup', () => {
+  const html = renderToStaticMarkup(h(LabeledValue, { label: 'L', value: 'V', layout: 'inline' }))
+  assert.equal(html, '<span><span class="text-ink-3">L </span>V</span>')
 })
 
 const TOTALS = 'grid gap-3 rounded-md border border-line-subtle bg-sunken px-3 py-2 text-caption'
@@ -776,7 +820,7 @@ test('Card with an action and no issues puts the action in one wrapping box', ()
 })
 
 test('Card header wraps, and a fragment action stays one header item', () => {
-  // TrendRangeLinks passes its chips as a fragment. Unboxed, each chip became a header
+  // An action passed as a fragment of links. Unboxed, each link became a header
   // item, and on a phone the title shrank to one Hangul character per line.
   const chips = h(React.Fragment, null, h('a', { href: '/1' }, '1M'), h('a', { href: '/2' }, '3M'))
   const html = renderToStaticMarkup(h(Card, { title: 'T', action: chips, children: 'x' }))
@@ -808,14 +852,6 @@ test('FormError with one message renders no list and needs no title', () => {
   assert.ok(!html.includes('<li'), html)
   assert.ok(!html.includes('font-medium'), html)
   assert.ok(html.includes('only'), html)
-})
-
-test('FormSaved renders the success Badge', () => {
-  assert.equal(
-    renderToStaticMarkup(h(FormSaved, { children: 'Saved' })),
-    renderToStaticMarkup(h(Badge, { tone: 'success', children: 'Saved' })),
-  )
-  assert.match(renderToStaticMarkup(h(FormSaved, { children: 'Saved' })), /border-success\/30 bg-success\/10 text-success/)
 })
 
 test('FormError with no messages renders the title alone', () => {

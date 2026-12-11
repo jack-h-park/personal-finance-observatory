@@ -47,8 +47,8 @@ export function Card({ children, id, className, spacing = 'none', title, info, a
         <IssueCountLabel count={issues.count} capped={issues.capped} />
       </Badge>
     ) : null
-  // One box for the action, so a fragment of chips (TrendRangeLinks) stays one
-  // group instead of becoming nine header items spread by justify-between.
+  // One box for the action, so a fragment of links stays one header item
+  // instead of becoming one item per link spread by justify-between.
   const actionBox = action ? <div className="flex flex-wrap items-center justify-end gap-1">{action}</div> : null
   return (
     <section
