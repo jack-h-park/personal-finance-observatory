@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Button, Card, Note } from '@/components/ui'
+import { Button, Card, Disclosure, Note } from '@/components/ui'
 import { Input, Select } from '@/components/form'
 import { STANDALONE_ESTIMATE_YEAR, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
 import type { Language } from '@/lib/i18n'
@@ -235,13 +235,12 @@ export function InvestmentTaxReserve({
           </Card>
         ) : null}
       </div>
-      <details>
-        <summary className="min-h-6 cursor-pointer underline">{copy.rules}</summary>
+      <Disclosure variant="link" summary={copy.rules}>
         <ul className="mt-2 space-y-2 text-caption">
           {sources.map((url, index) => <li key={url}><a className="underline" href={url}>{copy.sources(year)[index]}</a></li>)}
           {hasWorksheet && <li><a className="underline" href={RESERVE_RULES.qualifiedGainWorksheet}>{copy.worksheetReference}</a></li>}
         </ul>
-      </details>
+      </Disclosure>
     </div>
   )
 }

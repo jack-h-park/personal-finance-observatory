@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { updateSavedInstructionExecutionAction } from '@/app/tax-planning/actions'
 import { getPageCopy } from '@/lib/ui-copy'
-import { Badge, Button, Card, EmptyState, Label, Note, SectionHeading, Signed, marketTone, type Tone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, Note, SectionHeading, Signed, marketTone, type Tone } from '@/components/ui'
 import { Stat, StatStrip } from '@/components/layout'
 import { fmtDateShort, fmtMonth, fmtNumber, fmtSigned, localeFor } from '@/lib/format'
 import { useMoneyFormatter } from '@/components/LanguageProvider'
@@ -71,34 +71,35 @@ function ExecutionStatusControl({
         </Select>
         <SubmitButton>{copy.save}</SubmitButton>
       </div>
-      <details className="mt-1.5 text-micro text-ink-3">
-        <summary className="flex min-h-6 cursor-pointer items-center">{copy.actualsAndNote}</summary>
-        <div className="mt-2 grid gap-1.5">
-          <Input
-            type="date"
-            name="executedAt"
-            defaultValue={execution?.executedAt ?? ''}
-            aria-label={copy.executedDate} size="sm" />
-          <Input
-            type="number"
-            name="actualProceedsKrw"
-            defaultValue={execution?.actualProceedsKrw ?? ''}
-            placeholder={copy.actualProceedsKrw}
-            aria-label={copy.actualProceedsKrw} size="sm" />
-          <Input
-            type="number"
-            name="actualGainKrw"
-            defaultValue={execution?.actualGainKrw ?? ''}
-            placeholder={copy.actualGainLossKrw}
-            aria-label={copy.actualGainOrLossKrw} size="sm" />
-          <Input
-            type="text"
-            name="note"
-            defaultValue={execution?.note ?? ''}
-            placeholder={copy.executionNote}
-            aria-label={copy.executionNote} size="sm" />
-        </div>
-      </details>
+      <div className="mt-1.5 text-micro text-ink-3">
+        <Disclosure summary={copy.actualsAndNote}>
+          <div className="mt-2 grid gap-1.5">
+            <Input
+              type="date"
+              name="executedAt"
+              defaultValue={execution?.executedAt ?? ''}
+              aria-label={copy.executedDate} size="sm" />
+            <Input
+              type="number"
+              name="actualProceedsKrw"
+              defaultValue={execution?.actualProceedsKrw ?? ''}
+              placeholder={copy.actualProceedsKrw}
+              aria-label={copy.actualProceedsKrw} size="sm" />
+            <Input
+              type="number"
+              name="actualGainKrw"
+              defaultValue={execution?.actualGainKrw ?? ''}
+              placeholder={copy.actualGainLossKrw}
+              aria-label={copy.actualGainOrLossKrw} size="sm" />
+            <Input
+              type="text"
+              name="note"
+              defaultValue={execution?.note ?? ''}
+              placeholder={copy.executionNote}
+              aria-label={copy.executionNote} size="sm" />
+          </div>
+          </Disclosure>
+      </div>
     </form>
   )
 }

@@ -1,5 +1,5 @@
 import React from 'react'
-import { Badge, Button, Card, Note, TextLink } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, Note, TextLink } from '@/components/ui'
 import { Select } from '@/components/form'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
@@ -36,9 +36,9 @@ export function HypotheticalTaxPlanning({ selection, language }: { selection: un
           <dl className="flex flex-wrap gap-4">
             {bases.map(key => <div key={key} className="min-w-0 flex-1 basis-64"><dt className="text-label">{copy.bases[key]}</dt><dd className="break-all text-body tabular-nums">{preview.input.amounts[key] ? formatMoney(preview.input.amounts[key]!) : copy.missing}</dd></div>)}
           </dl>
-          <details><summary className="min-h-6 cursor-pointer underline">{copy.inputs}</summary>
+          <Disclosure variant="link" summary={copy.inputs}>
             <pre className="mt-3 whitespace-pre-wrap break-all text-caption">{JSON.stringify(preview.input, null, 2)}</pre>
-          </details>
+          </Disclosure>
         </> : null}
       </div>
     </Card>
@@ -55,14 +55,14 @@ export function HypotheticalTaxPlanning({ selection, language }: { selection: un
             <p className="mt-2 break-all text-body tabular-nums">{component.amountMinor === null ? copy.missing : formatMoney({ currency: preview.input.currency, minor: component.amountMinor })}</p>
             {component.amountMinor === null ? <Note spacing="above-1">{preview.reference ? copy.blocked.kr : preview.id === 'unsupported-method' ? copy.blocked.special : preview.id === 'missing-input' ? copy.blocked.missing : copy.blocked.generic}</Note> : null}
           </div>)}
-          <details><summary className="min-h-6 cursor-pointer underline">{copy.trace}</summary>
+          <Disclosure variant="link" summary={copy.trace}>
             <pre className="mt-3 whitespace-pre-wrap break-all text-caption">{JSON.stringify({ result: preview.result, reference: preview.reference }, null, 2)}</pre>
-          </details>
-          <details><summary className="min-h-6 cursor-pointer underline">{copy.sources}</summary>
+          </Disclosure>
+          <Disclosure variant="link" summary={copy.sources}>
             <ul className="mt-3 space-y-2 text-caption">
               {preview.sources.map(source => <li key={source.id} className="break-words"><a className="underline" href={source.url}>{source.id}</a> · {source.taxYear} · {source.locator}<p className="break-all">{source.sha256}</p></li>)}
             </ul>
-          </details>
+          </Disclosure>
           <div className="border-t border-line-subtle pt-3">
             <TextLink href={`/taxes?year=2025&authority=${encodeURIComponent(preview.input.authority)}`}>{copy.context}</TextLink>
             <Note spacing="above-1">{copy.contextNote}</Note>

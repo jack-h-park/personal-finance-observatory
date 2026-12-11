@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Checkbox, Input, Select } from '@/components/form'
-import { Button, Note, TextLink } from '@/components/ui'
+import { Button, Disclosure, Note, TextLink } from '@/components/ui'
 import { compareHoldingSale, readSavedHoldingSale, SAVED_SALE_PREFIX, type SaleComparisonAssumptions, type SavedHoldingSale, type SavedSaleLine } from '@/lib/application/saved-holding-sales'
 import type { ForeignCreditRecord } from '@/lib/application/foreign-credit-evidence'
 import type { snapshotTaxPayments } from '@/lib/application/snapshot-tax-payments'
@@ -196,9 +196,8 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
               <span className="block">{snapshotTax[language].recordedCoverage(ledger.kr.lots, ledger.kr.skipped)}</span>
             </Note>
           ) : <Note>{copy.ledgerMissing}</Note>}
-          <details className="space-y-3 rounded-md border border-line p-3">
-            <summary className="cursor-pointer text-body font-medium">{copy.creditEvidence}</summary>
-            <div className="space-y-3">
+          <Disclosure variant="boxed" size="body" summary={copy.creditEvidence}>
+            <div className="mt-3 space-y-3">
               <p className="text-body text-ink-2">{copy.creditEvidenceHint(year)}</p>
               {creditRecords == null ? <Note>{copy.creditEvidenceUnavailable}</Note> :
                 creditRecords.length === 0 ? <Note>{copy.creditEvidenceEmpty}</Note> : (
@@ -244,7 +243,7 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
                 </div>
               )}
             </div>
-          </details>
+          </Disclosure>
           <form autoComplete="off" className="space-y-3" onSubmit={event => { event.preventDefault(); setApplied(inputs) }}>
             <fieldset className="space-y-2 rounded-md border border-line p-3">
               <legend className="px-1 text-label">{copy.usInputs}</legend>
@@ -302,9 +301,8 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
             <Button type="submit" disabled={!ledger}>{copy.compare}</Button>
           </form>
           {applied ? (
-            <details className="space-y-3 rounded-md border border-line p-3">
-              <summary className="cursor-pointer text-body font-medium">{creditCopy.credit}</summary>
-              <div className="space-y-3">
+            <Disclosure variant="boxed" size="body" summary={creditCopy.credit}>
+              <div className="mt-3 space-y-3">
                 <p className="text-body text-ink-2" id="saved-sale-credit-hint">{copy.creditHint}</p>
                 <label className="block max-w-xl">
                   <span className="mb-1 block text-label">{copy.creditDirection}</span>
@@ -343,7 +341,7 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
                   </label>
                 ))}
               </div>
-            </details>
+            </Disclosure>
           ) : <p className="text-body text-ink-2">{copy.creditAfterCalculation}</p>}
           <div className="max-w-full overflow-x-auto" role="region" aria-label={copy.table} tabIndex={0}>
             <table className="w-full text-body">

@@ -5,7 +5,7 @@ import { ChipGroup, LinkChip } from '@/components/LinkChips'
 import { DivergingBarList, type RankedBarItem } from '@/components/RankedBars'
 import { CumulativeEffectChart } from '@/components/charts'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Card, Note, Signed } from '@/components/ui'
+import { Card, Disclosure, Note, Signed } from '@/components/ui'
 import { convertMoney, type CurrencyPreferences } from '@/lib/currency'
 import type { CumulativeEffectPoint } from '@/lib/daily-change'
 import type { DayChange } from '@/lib/day-change'
@@ -359,8 +359,7 @@ function Movers({ copy, up, down }: { copy: PeriodChangeCopy; up: RankedBarItem[
  */
 function CalculationRules({ title, rules }: { title: string; rules: PeriodChangeCopy['rules'] }) {
   return (
-    <details className="mx-4 mb-3 rounded-md border border-line-subtle p-3 text-label text-ink-2">
-      <summary className="min-h-6 cursor-pointer font-medium leading-6 text-ink-2">{title}</summary>
+    <Disclosure variant="boxed" spacing="inset" text="label-2" tone="ink-2" summary={title}>
       <div className="mt-2 space-y-3">
         {rules.map((group) => (
           <section key={group.title}>
@@ -373,6 +372,6 @@ function CalculationRules({ title, rules }: { title: string; rules: PeriodChange
           </section>
         ))}
       </div>
-    </details>
+    </Disclosure>
   )
 }

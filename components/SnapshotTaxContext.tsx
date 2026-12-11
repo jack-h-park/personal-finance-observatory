@@ -1,4 +1,4 @@
-import { Note, TextLink } from '@/components/ui'
+import { Disclosure, Note, TextLink } from '@/components/ui'
 import { SnapshotTaxEstimates } from '@/components/SnapshotTaxEstimates'
 import { todayLosAngeles } from '@/lib/cli/common'
 import type { HoldingsForSale } from '@/lib/domain/taxes/holding-sale'
@@ -53,8 +53,7 @@ export function SnapshotTaxContext({ language }: { language: Language }) {
   }
 
   return (
-    <details className="mt-3 rounded-md border border-line-subtle p-3">
-      <summary className="min-h-6 cursor-pointer text-body font-medium">{copy.title}</summary>
+    <Disclosure variant="boxed" spacing="mt-3" size="body" summary={copy.title}>
       <div className="mt-3 space-y-4">
         <div className="space-y-2">
           <h3 className="text-body font-medium">{copy.payment}</h3>
@@ -84,6 +83,6 @@ export function SnapshotTaxContext({ language }: { language: Language }) {
         </div>
         <SnapshotTaxEstimates language={language} defaultYear={defaultYear} recorded={recorded} saleYear={saleYear} sales={sales} saleRecorded={saleRecorded} creditRecords={creditRecords} payments={payments} />
       </div>
-    </details>
+    </Disclosure>
   )
 }

@@ -68,6 +68,7 @@ export function SidebarNav({
               const open = openGroups[entry.group] !== false || entry.items.some((item) => item.href === active)
               return (
                 <li key={entry.group}>
+                  {/* guardrail:allow raw-details: nav group; S4 removes the collapsible group */}
                   <details
                     open={open}
                     onToggle={(event) => onToggle(entry.group, event.currentTarget.open)}

@@ -3,7 +3,7 @@ import { investmentTaxReserve } from '@/lib/ui-copy/pages/investmentTaxReserve'
 import { krOverseasStockTax } from '@/lib/ui-copy/pages/krOverseasStockTax'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Button, Card, FormError, HelpPopover, Label, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, FormError, HelpPopover, Label, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
 import { getOperationalHealth, getOverview, getTaxPlanningLots, getWashSaleReview, getWrapperReview } from '@/lib/adapters/portfolio-db'
 import { WrapperEstimateNote } from '@/components/WrapperReviewCard'
 import { WashSaleBanner } from '@/components/WashSaleBanner'
@@ -273,12 +273,13 @@ export default async function TaxPlanningPage({
 
       <Card title={copy.page.recommendedSaleLotSequence} className="mb-5">
         <CandidateTable rows={plan.recommended} copy={copy} money={money} />
-        <details className="mt-4 border-t border-line-subtle pt-3">
-          <summary className="min-h-6 cursor-pointer text-body font-medium leading-6 text-ink">{copy.page.allOpenLotCandidates}</summary>
-          <div className="mt-3">
-            <CandidateTable rows={plan.candidates.slice(0, 80)} copy={copy} money={money} />
-          </div>
-        </details>
+        <div className="mt-4 border-t border-line-subtle pt-3">
+          <Disclosure size="body" tone="ink" weight="medium" summary={copy.page.allOpenLotCandidates}>
+            <div className="mt-3">
+              <CandidateTable rows={plan.candidates.slice(0, 80)} copy={copy} money={money} />
+            </div>
+          </Disclosure>
+        </div>
       </Card>
 
       {hasPlanningTarget ? (
@@ -339,10 +340,7 @@ export default async function TaxPlanningPage({
         </Card>
       )}
 
-      <details className="mb-5 rounded-md border border-line bg-card shadow-card">
-        <summary className="cursor-pointer px-4 py-3 text-body font-medium text-ink">
-          {copy.page.openStaticOpportunityAnalysis}
-        </summary>
+      <Disclosure variant="card" spacing="mb-5" size="body" tone="ink" summary={copy.page.openStaticOpportunityAnalysis}>
         <div className="border-t border-line-subtle p-4">
           <DecisionSummary
             hasPlanningTarget={hasPlanningTarget}
@@ -364,7 +362,7 @@ export default async function TaxPlanningPage({
             copy={copy}
           />
         </div>
-      </details>
+      </Disclosure>
     </>
   )
 }

@@ -202,12 +202,14 @@ test('app/rebalance/actions.ts no longer saves a market split', () => {
 // A phone tap needs a 24px target; the summary stays a block (flex drops the
 // disclosure marker in Chromium), so the height comes from min-h-6 and leading-6.
 test('app/tax-planning/page.tsx gives the lot-candidates summary a 24px target', () => {
+  // The 24px recipe lives in Disclosure (pinned by `Disclosure summary has a 24px target`);
+  // this guards that the summary goes through it rather than a hand-styled <summary>.
   const text = source('app/tax-planning/page.tsx')
-  const at = text.indexOf('{copy.page.allOpenLotCandidates}</summary>')
+  const at = text.indexOf('summary={copy.page.allOpenLotCandidates}')
   assert.ok(at >= 0)
-  const open = text.slice(text.lastIndexOf('<summary', at), at)
-  assert.match(open, /\bmin-h-6\b/)
-  assert.doesNotMatch(open, /\bflex\b/)
+  const open = text.lastIndexOf('<Disclosure', at)
+  assert.ok(open >= 0 && !text.slice(open, at).includes('>'), 'the summary is a prop of the enclosing <Disclosure')
+  assert.doesNotMatch(text, /<summary/)
 })
 
 test('app/cash-inflow/page.tsx puts the view switch in the filter bar and folds the JSON rule', () => {
@@ -218,12 +220,11 @@ test('app/cash-inflow/page.tsx puts the view switch in the filter bar and folds 
   assert.match(text, /id="cash-inflow-lead"/)
   const pre = text.indexOf('<pre')
   const summary = text.lastIndexOf('<summary', text.indexOf('copy.triage.group('))
-  const nested = text.lastIndexOf('<details', pre)
-  assert.ok(pre > 0 && nested > summary, 'the <pre is inside a <details opened after the group summary')
-  assert.ok(text.slice(nested, pre).includes('copy.triage.rule'))
-  const rule = text.slice(text.indexOf('<summary', nested), text.indexOf('</summary>', nested))
-  assert.match(rule, /\bmin-h-6\b/)
-  assert.doesNotMatch(rule, /\bflex\b/)
+  const nested = text.lastIndexOf('<Disclosure', pre)
+  assert.ok(pre > 0 && nested > summary, 'the <pre is inside a <Disclosure opened after the group summary')
+  // The rule's 24px summary comes from Disclosure, not a hand-styled <summary>.
+  assert.ok(text.slice(nested, pre).includes('summary={copy.triage.rule}'))
+  assert.doesNotMatch(text.slice(nested, pre), /<summary/)
 })
 
 test('/cash-inflow leads with one card: the total, its change, the filters, then the chart', () => {

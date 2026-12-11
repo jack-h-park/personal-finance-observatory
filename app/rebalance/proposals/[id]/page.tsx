@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
 import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { SubmitButton } from '@/components/SubmitButton'
-import { Badge, Callout, Card, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { Checkbox, Input, Select } from '@/components/form'
 import { CardRow, Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
@@ -693,8 +693,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
         r.lots.length === 0 ? (
           <span className="text-ink-3">{EMPTY_VALUE}</span>
         ) : (
-          <details className="text-label">
-            <summary className="cursor-pointer text-ink-2">{copy.plan.lotCount(r.lots.length)}</summary>
+          <Disclosure text="label-2" summary={copy.plan.lotCount(r.lots.length)}>
             <ul className="mt-1 space-y-0.5 tabular-nums text-ink-3">
               {r.lots.map((lot, index) => (
                 <li key={index}>
@@ -703,7 +702,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
                 </li>
               ))}
             </ul>
-          </details>
+          </Disclosure>
         ),
     },
     { key: 'quantity', label: copy.plan.quantity, align: 'right' as const, render: (r: Instruction) => (r.kind === 'transfer' ? EMPTY_VALUE : fmtQuantity(r.quantity)) },

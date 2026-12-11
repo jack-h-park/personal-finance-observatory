@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
 import {
   getArchiveStatus,
   getBriefing,
@@ -399,10 +399,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
             )}
 
             {/* The portfolio pages already show holdings; here the table is kept for looking back, closed by default. */}
-            <details className="mb-5 rounded-md border border-line bg-card">
-              <summary className="min-h-6 cursor-pointer px-4 py-2.5 text-body font-medium text-ink-2">
-                {copy.largestToggle(m.aggregates!.largest.length)}
-              </summary>
+            <Disclosure variant="card" spacing="mb-5" size="body" tone="ink-2" summary={copy.largestToggle(m.aggregates!.largest.length)}>
               <div className="border-t border-line-subtle p-4">
                 <Note spacing="none" relaxed>{copy.largestInfo}</Note>
                 <Table scroll>
@@ -442,20 +439,19 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
                   </Tbody>
                 </Table>
               </div>
-            </details>
+            </Disclosure>
           </section>
         )
       })}
 
       {/* Closed by default: the published page carries this paragraph in full. */}
-      <details className="mb-5 rounded-md border border-line bg-card">
-        <summary className="min-h-6 cursor-pointer px-4 py-2.5 text-body font-medium text-ink-2">{copy.marketContext}</summary>
+      <Disclosure variant="card" spacing="mb-5" size="body" tone="ink-2" summary={copy.marketContext}>
         {/* Pipeline-generated HTML (<b> emphasis only), from our own cron — not user input. */}
         <div
           className="briefing-macro border-t border-line-subtle p-4 text-body leading-relaxed text-ink-2"
           dangerouslySetInnerHTML={{ __html: doc.narrative.macro }}
         />
-      </details>
+      </Disclosure>
 
       <MetaRow>
         <MetaItem label={copy.briefingDate}>{doc.date}</MetaItem>

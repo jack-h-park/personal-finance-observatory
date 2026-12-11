@@ -3,7 +3,7 @@ import { loadCashBalanceEvidence } from '@/lib/adapters/cash-balance-evidence'
 import { CoverageLine } from '@/components/CoverageLine'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, Label, Note } from '@/components/ui'
+import { Badge, Card, Disclosure, Label, Note } from '@/components/ui'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { TotalAssetsChangeField } from '@/components/TotalAssetsChangeField'
 import { StackedAssetChart } from '@/components/charts'
@@ -380,10 +380,14 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           </KpiBand>
         </div>
         {eventMarkers.length ? (
-          <details className="-mx-4 -mb-4 mt-4 border-t border-line-subtle">
-            <summary className="cursor-pointer px-4 py-3 text-label text-ink-2">{copy.eventsToggle(eventsCopy.title, eventMarkers.length)}</summary>
-            <AssetEventList markers={eventMarkers} copy={eventsCopy} money={(krw) => money(krw)} language={language} />
-          </details>
+          <div className="-mx-4 -mb-4 mt-4 border-t border-line-subtle px-4 py-2">
+            <Disclosure size="label" tone="ink-2" summary={copy.eventsToggle(eventsCopy.title, eventMarkers.length)}>
+              {/* The list keeps its full-bleed placement: undo the wrapper's side and bottom padding. */}
+              <div className="-mx-4 -mb-2 mt-2">
+                <AssetEventList markers={eventMarkers} copy={eventsCopy} money={(krw) => money(krw)} language={language} />
+              </div>
+            </Disclosure>
+          </div>
         ) : null}
       </Card>
 
@@ -444,14 +448,11 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         {allocation.marketDefaults.length || allocation.unclassified.length ? (
           <div className="-mx-4 -mb-4 mt-4 flex flex-col gap-1 border-t border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
             {allocation.marketDefaults.length ? (
-              <details>
-                <summary className="cursor-pointer">
-                  {allocationCopy.marketDefaults(allocation.marketDefaults.length)} {allocationCopy.showDefaults}
-                </summary>
+              <Disclosure summary={<>{allocationCopy.marketDefaults(allocation.marketDefaults.length)} {allocationCopy.showDefaults}</>}>
                 <span className="mt-1 block">
                   {allocation.marketDefaults.map((row) => `${row.market}:${row.ticker} ${row.name} (${allocationCopy.classes[row.market === 'US' ? 'us_equity' : 'kr_equity']})`).join(' · ')}
                 </span>
-              </details>
+              </Disclosure>
             ) : null}
             {allocation.unclassified.length ? <span>{allocationCopy.unclassified(allocation.unclassified.map((row) => row.name).join(', '))}</span> : null}
           </div>
@@ -628,8 +629,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
                   return <>
                     {maskAccountLabel(row.account)}
                     {evidence ? (
-                      <details className="mt-1">
-                        <summary className="min-h-6 cursor-pointer leading-6 text-label font-medium text-info">{copy.cashEvidence.details}</summary>
+                      <Disclosure variant="link" spacing="mt-1" size="label" summary={copy.cashEvidence.details}>
                         <dl className="mt-1 grid gap-2 text-label">
                           <div>
                             <dt>{copy.cashEvidence.statement}</dt>
@@ -645,7 +645,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
                           {copy.cashEvidence.csvUnconfirmed}
                           <span className="block">{copy.cashEvidence.index}</span>
                         </Note>
-                      </details>
+                      </Disclosure>
                     ) : null}
                   </>
                 },
