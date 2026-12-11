@@ -1,6 +1,6 @@
 import { Card, Note } from '@/components/ui'
 import { Button } from '@/components/controls'
-import { Select, Textarea } from '@/components/form'
+import { LabeledControl, Select, Textarea } from '@/components/form'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomes } from '@/lib/adapters/spending-owner-review'
 import { spendingOwnerReviewCopy } from '@/lib/ui-copy/spending-owner-review'
@@ -28,14 +28,16 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
           <form key={key} action="/api/spending-review" method="post" className="mb-4 grid gap-2">
             <input type="hidden" name="key" value={key} />
             <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {copy.row} {hold.row}</div>
-            <label htmlFor={key + '-outcome'}>{copy.outcome}</label>
-            <Select size="md" className="w-full" id={key + '-outcome'} name="outcome"
-              defaultValue={saved?.outcome ?? 'needs_evidence'}>
-              {reviewOutcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
-            </Select>
-            <label htmlFor={key}>{copy.note}</label>
-            <Textarea size="md" id={key} name="note"
-              defaultValue={saved?.note} maxLength={500} required rows={2} />
+            <LabeledControl label={copy.outcome}>
+              <Select size="md" className="w-full" id={key + '-outcome'} name="outcome"
+                defaultValue={saved?.outcome ?? 'needs_evidence'}>
+                {reviewOutcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
+              </Select>
+            </LabeledControl>
+            <LabeledControl label={copy.note}>
+              <Textarea size="md" id={key} name="note"
+                defaultValue={saved?.note} maxLength={500} required rows={2} />
+            </LabeledControl>
             <Button type="submit" size="md" className="justify-self-start">{copy.save}</Button>
           </form>
         )

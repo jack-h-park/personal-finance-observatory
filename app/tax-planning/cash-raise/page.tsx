@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FormError } from '@/components/FormNotice'
-import { Checkbox, Input } from '@/components/form'
+import { Checkbox, Input, LabeledControl } from '@/components/form'
 import { CardRow, KpiBand } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
@@ -194,22 +194,18 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
   return (
     <form method="get" action={CASH_RAISE_PATH} className="mb-5">
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <label className="block" htmlFor="cash-raise-target">
-          <Label as="span" className="mb-1 block">{copy.form.target}</Label>
+        <LabeledControl label={copy.form.target}>
           <Input id="cash-raise-target" name="target" inputMode="numeric" autoComplete="off" defaultValue={typed.get('target') ?? (params.targetKrw > 0 ? fmtNumber(params.targetKrw) : '')} className="w-44" />
-        </label>
-        <label className="block" htmlFor="cash-raise-by">
-          <Label as="span" className="mb-1 block">{copy.form.neededBy}</Label>
+        </LabeledControl>
+        <LabeledControl label={copy.form.neededBy}>
           <Input id="cash-raise-by" name="by" type="date" defaultValue={params.neededBy} className="w-44" />
-        </label>
-        <label className="block" htmlFor="cash-raise-keep">
-          <Label as="span" className="mb-1 block">{copy.form.keepBack}</Label>
+        </LabeledControl>
+        <LabeledControl label={copy.form.keepBack}>
           <Input id="cash-raise-keep" name="keep" inputMode="numeric" autoComplete="off" defaultValue={typed.get('keep') ?? (params.keepBackKrw > 0 ? fmtNumber(params.keepBackKrw) : '')} className="w-44" />
-        </label>
-        <label className="flex min-h-10 items-center gap-2 text-caption text-ink-2" htmlFor="cash-raise-isa">
+        </LabeledControl>
+        <LabeledControl layout="checkbox" size="caption" label={copy.form.includeIsa}>
           <Checkbox id="cash-raise-isa" name="isa" value="1" defaultChecked={params.includeIsa} />
-          {copy.form.includeIsa}
-        </label>
+        </LabeledControl>
         {hidden.map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
         <Button type="submit" variant="solid" size="md">{copy.form.submit}</Button>
       </div>

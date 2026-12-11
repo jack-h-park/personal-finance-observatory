@@ -3,7 +3,7 @@ import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Badge, Card, EmptyState, FormError, Note } from '@/components/ui'
-import { Checkbox, Field, Input, Select, Textarea } from '@/components/form'
+import { Checkbox, Field, Input, LabeledControl, Select, Textarea } from '@/components/form'
 import { CardRow, Columns } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { getRebalanceInput } from '@/lib/adapters/rebalance-input'
@@ -153,20 +153,32 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                 <Field key={name} label={copy.limits[name]} name={name} defaultValue={policy.bounds[name]} suffix={copy.limits[unit]} />
               ))}
             </Columns>
-            <label className="flex items-start gap-2 text-caption text-ink-2">
+            <LabeledControl
+              layout="checkbox"
+              align="start"
+              size="caption"
+              label={
+                <span>
+                  <span className="font-medium text-ink">{copy.limits.usTaxPerson}</span>
+                  <span className="block text-label text-ink-3">{copy.limits.usTaxPersonHelp}</span>
+                </span>
+              }
+            >
               <Checkbox name="investor_usTaxPerson" defaultChecked={policy.investor?.usTaxPerson ?? false} />
-              <span>
-                <span className="font-medium text-ink">{copy.limits.usTaxPerson}</span>
-                <span className="block text-label text-ink-3">{copy.limits.usTaxPersonHelp}</span>
-              </span>
-            </label>
-            <label className="flex items-start gap-2 text-caption text-ink-2">
+            </LabeledControl>
+            <LabeledControl
+              layout="checkbox"
+              align="start"
+              size="caption"
+              label={
+                <span>
+                  <span className="font-medium text-ink">{copy.limits.includeIsa}</span>
+                  <span className="block text-label text-ink-3">{copy.limits.includeIsaHelp}</span>
+                </span>
+              }
+            >
               <Checkbox name="scope_includeIsa" defaultChecked={policy.scope?.includeIsa ?? false} />
-              <span>
-                <span className="font-medium text-ink">{copy.limits.includeIsa}</span>
-                <span className="block text-label text-ink-3">{copy.limits.includeIsaHelp}</span>
-              </span>
-            </label>
+            </LabeledControl>
             <SubmitButton>{copy.limits.save}</SubmitButton>
           </form>
         </Card>
@@ -175,8 +187,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
           <form action={saveBuyLists} className="space-y-4">
             <Note>{copy.buyLists.format}</Note>
             {SLEEVES.map((sleeve) => (
-              <label key={sleeve} className="block">
-                <span className="mb-1 block text-label font-medium text-ink-2">{copy.sleeves[sleeve]}</span>
+              <LabeledControl key={sleeve} label={copy.sleeves[sleeve]}>
                 <Textarea
                   size="sm"
                   mono
@@ -186,7 +197,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                     .map((p) => `${p.market}:${p.ticker}@${p.brokerage ?? ''}::${p.account}`)
                     .join('\n')}
                 />
-              </label>
+              </LabeledControl>
             ))}
             <SubmitButton>{copy.buyLists.save}</SubmitButton>
           </form>

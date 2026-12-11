@@ -3,7 +3,7 @@ import { investmentTaxReserve } from '@/lib/ui-copy/pages/investmentTaxReserve'
 import { krOverseasStockTax } from '@/lib/ui-copy/pages/krOverseasStockTax'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Button, Card, Disclosure, FormError, HelpPopover, Label, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, FormError, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
 import { getOperationalHealth, getOverview, getTaxPlanningLots, getWashSaleReview, getWrapperReview } from '@/lib/adapters/portfolio-db'
 import { WrapperEstimateNote } from '@/components/WrapperReviewCard'
 import { WashSaleBanner } from '@/components/WashSaleBanner'
@@ -24,7 +24,7 @@ import { annualProfiles, getTaxPolicyState } from '@/lib/tax-policy'
 import { CandidateTable, MasterPlanAnnualTax, MasterPlanOverview, MasterScenarioComparison, SavedPlansPanel } from './components'
 import { DecisionSummary, PlanningMap, buildOpportunityRows, opportunitySummary, type OpportunityCoverage } from './opportunity-analysis'
 import { multiYearScenarioDescription, multiYearScenarioName, sameKrw, taxPlanWarningText } from './view-utils'
-import { Input, Select } from '@/components/form'
+import { Input, LabeledControl, Select } from '@/components/form'
 import { DataTable } from '@/components/DataTable'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { routeMetadata, routeSection } from '@/lib/page-names'
@@ -166,45 +166,29 @@ export default async function TaxPlanningPage({
       <WrapperEstimateNote rows={wrapperReview} copy={copy.wrapperReview} />
 
       <form className="mb-5 flex flex-wrap items-end gap-x-4 gap-y-3">
-        <label className="block">
-          <Label as="span" size="micro" className="mb-1.5 flex items-center">
-            {copy.settings.schedulingRule}
-            <HelpPopover align="left">{copy.settings.schedulingRuleInfo} {copy.settings.schedulingHint}</HelpPopover>
-          </Label>
+        <LabeledControl label={copy.settings.schedulingRule} labelStyle="caps-micro" info={<>{copy.settings.schedulingRuleInfo} {copy.settings.schedulingHint}</>}>
           <Select name="master" defaultValue={selectedMasterStrategy}>
             <option value="STAGED">{copy.settings.staged}</option>
             <option value="EARLIEST_LT">{copy.settings.earliestLongTerm}</option>
             <option value="WAIT_US_ONLY">{copy.settings.waitUsOnly}</option>
             <option value="ACCELERATE_LOSSES">{copy.settings.accelerateLosses}</option>
           </Select>
-        </label>
-        <label className="block">
-          <Label as="span" size="micro" className="mb-1.5 flex items-center">
-            {copy.settings.executionWindow}
-            <HelpPopover align="left">{copy.settings.executionWindowInfo} {copy.settings.executionHint}</HelpPopover>
-          </Label>
+        </LabeledControl>
+        <LabeledControl label={copy.settings.executionWindow} labelStyle="caps-micro" info={<>{copy.settings.executionWindowInfo} {copy.settings.executionHint}</>}>
           <Select name="pace" defaultValue={executionMonths}>
             {[12, 18, 24, 36, 48].map((months) => (
               <option key={months} value={months}>{months} {copy.settings.months}</option>
             ))}
           </Select>
-        </label>
-        <label className="block">
-          <Label as="span" size="micro" className="mb-1.5 flex items-center">
-            {copy.settings.taxHorizon}
-            <HelpPopover align="left">{copy.settings.horizonHint}</HelpPopover>
-          </Label>
+        </LabeledControl>
+        <LabeledControl label={copy.settings.taxHorizon} labelStyle="caps-micro" info={copy.settings.horizonHint}>
           <Select name="horizon" defaultValue={horizonYears}>
             {[3, 4, 5, 7, 10].map((yearCount) => (
               <option key={yearCount} value={yearCount}>{yearCount} {copy.settings.years}</option>
             ))}
           </Select>
-        </label>
-        <label className="block">
-          <Label as="span" size="micro" className="mb-1.5 flex items-center">
-            {copy.settings.annualTarget}
-            <HelpPopover align="left">{copy.settings.annualTargetInfo}</HelpPopover>
-          </Label>
+        </LabeledControl>
+        <LabeledControl label={copy.settings.annualTarget} labelStyle="caps-micro" info={copy.settings.annualTargetInfo}>
           <Input
             name="annualTarget"
             type="text"
@@ -212,7 +196,7 @@ export default async function TaxPlanningPage({
             placeholder={copy.settings.annualTargetPlaceholder}
             defaultValue={annualTargetCashKrw > 0 ? fmtNumber(annualTargetCashKrw) : ''}
           />
-        </label>
+        </LabeledControl>
         <Button type="submit" variant="solid" size="md">
           {copy.settings.rebuild}
         </Button>

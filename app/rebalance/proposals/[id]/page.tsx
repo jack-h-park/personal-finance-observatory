@@ -7,7 +7,7 @@ import { Tabs } from '@/components/Tabs'
 import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
-import { Checkbox, Input, Select, Textarea } from '@/components/form'
+import { Checkbox, Input, LabeledControl, Select, Textarea } from '@/components/form'
 import { CardRow, Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { getRebalanceInput } from '@/lib/adapters/rebalance-input'
@@ -853,33 +853,28 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
                     <form action={recordFillAction} className="mt-2 flex flex-wrap items-end gap-2">
                       <input type="hidden" name="proposalId" value={proposal.id} />
                       <input type="hidden" name="instructionId" value={i.id} />
-                      <label className="text-label text-ink-3">
-                        <span className="block">{copy.fills.status}</span>
+                      <LabeledControl label={copy.fills.status} labelStyle="muted">
                         <Select size="sm" name="status" defaultValue={fill?.status ?? 'executed'}>
                           <option value="executed">{copy.fills.executed}</option>
                           <option value="skipped">{copy.fills.skipped}</option>
                         </Select>
-                      </label>
+                      </LabeledControl>
                       {!isTransfer && (
                         <>
-                          <label className="text-label text-ink-3">
-                            <span className="block">{copy.fills.quantity}</span>
+                          <LabeledControl label={copy.fills.quantity} labelStyle="muted">
                             <Input size="sm" type="number" step="any" name="quantity" aria-label={copy.fills.quantity} defaultValue={fill?.quantity ?? ''} className="w-24 text-right" />
-                          </label>
-                          <label className="text-label text-ink-3">
-                            <span className="block">{copy.fills.price} ({i.currency})</span>
+                          </LabeledControl>
+                          <LabeledControl label={<>{copy.fills.price} ({i.currency})</>} labelStyle="muted">
                             <Input size="sm" type="number" step="any" name="price" aria-label={copy.fills.price} defaultValue={fill?.price ?? ''} className="w-28 text-right" />
-                          </label>
+                          </LabeledControl>
                         </>
                       )}
-                      <label className="text-label text-ink-3">
-                        <span className="block">{copy.fills.date}</span>
+                      <LabeledControl label={copy.fills.date} labelStyle="muted">
                         <Input size="sm" type="date" name="date" defaultValue={fill?.date ?? today} className="w-36" />
-                      </label>
-                      <label className="min-w-[12rem] flex-1 text-label text-ink-3">
-                        <span className="block">{copy.fills.note}</span>
+                      </LabeledControl>
+                      <LabeledControl label={copy.fills.note} labelStyle="muted" className="min-w-[12rem] flex-1">
                         <Input size="sm" type="text" name="note" aria-label={copy.fills.note} maxLength={500} defaultValue={fill?.note ?? ''} className="w-full" />
-                      </label>
+                      </LabeledControl>
                       <SubmitButton>{copy.fills.save}</SubmitButton>
                     </form>
                   )}
@@ -1012,10 +1007,9 @@ export default async function RebalanceProposalPage({
               <form action={rejectProposal} className="space-y-2">
                 <input type="hidden" name="proposalId" value={proposal.id} />
                 <input type="hidden" name="tab" value={tab} />
-                <label className="block text-label text-ink-3">
-                  <span className="mb-1 block">{copy.statusCard.rejectLabel}</span>
+                <LabeledControl label={copy.statusCard.rejectLabel} labelStyle="muted">
                   <Input size="sm" type="text" name="reason" required maxLength={500} placeholder={copy.statusCard.rejectPlaceholder} className="w-full" />
-                </label>
+                </LabeledControl>
                 {targetsWritten && <p className="text-label text-warning">{copy.statusCard.rejectKeepsTargets}</p>}
                 <ConfirmSubmitButton>{copy.statusCard.reject}</ConfirmSubmitButton>
               </form>

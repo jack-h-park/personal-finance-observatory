@@ -57,18 +57,6 @@
     "components/ShareSummary.tsx": 1,
     "components/SnapshotTrendCard.tsx": 1
   },
-  "raw-label": {
-    "app/rebalance/proposals/[id]/page.tsx": 6,
-    "app/rebalance/settings/page.tsx": 3,
-    "app/tax-planning/cash-raise/page.tsx": 4,
-    "app/tax-planning/components.tsx": 1,
-    "app/tax-planning/page.tsx": 4,
-    "app/tax-planning/plans/[id]/page.tsx": 1,
-    "app/tax-settings/page.tsx": 2,
-    "components/RangeSelectForm.tsx": 2,
-    "components/SpendingOwnerReview.tsx": 2,
-    "components/TableSearch.tsx": 1
-  },
   "raw-table": {
     "components/AllocationShares.tsx": 1,
     "components/CrossBorderSaleTax.tsx": 1,

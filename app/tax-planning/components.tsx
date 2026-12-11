@@ -12,7 +12,7 @@ import { SCENARIO_TONE, TAX_DUE_SEVERITY, TAX_PLAN_STATUS_SEVERITY, TO_REVIEW_SE
 import type { getPageCopy } from '@/lib/ui-copy'
 
 type TaxPlanningCopy = ReturnType<typeof getPageCopy<'taxPlanning'>>
-import { Input } from '@/components/form'
+import { Input, LabeledControl } from '@/components/form'
 import { SubmitButton } from '@/components/SubmitButton'
 import { displayAccount } from '@/lib/account-label'
 import { ProgressBar } from '@/components/bars'
@@ -322,16 +322,17 @@ export function SavedPlansPanel({
           <input type="hidden" name="strategy" value={selectedStrategy} />
           <input type="hidden" name="executionMonths" value={executionMonths} />
           <input type="hidden" name="horizonYears" value={horizonYears} />
-          <label htmlFor="plan-name" className="mt-3 block text-micro font-medium uppercase tracking-[0.08em] text-ink-3 [&:lang(ko)]:tracking-normal">
-            {copy.savedPlans.planName}
-          </label>
-          <Input
-            id="plan-name"
-            name="name"
-            type="text"
-            maxLength={120}
-            required
-            placeholder={copy.savedPlans.placeholder} className="mt-1 w-full" />
+          <div className="mt-3">
+            <LabeledControl label={copy.savedPlans.planName} labelStyle="caps-micro">
+              <Input
+                id="plan-name"
+                name="name"
+                type="text"
+                maxLength={120}
+                required
+                placeholder={copy.savedPlans.placeholder} className="w-full" />
+            </LabeledControl>
+          </div>
           <SubmitButton variant="solid" size="md" className="mt-2 w-full">
             {copy.savedPlans.saveAsDraft}
           </SubmitButton>

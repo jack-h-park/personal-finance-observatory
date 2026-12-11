@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Input } from '@/components/form'
+import { Input, LabeledControl } from '@/components/form'
 import { withParam } from '@/lib/table-filter'
 
 /**
@@ -55,15 +55,14 @@ export function TableSearch({
   }, [draft, delay, router, basePath, pathname, params, paramKey])
 
   return (
-    <label className="flex min-w-0 flex-1 flex-col gap-1 text-caption font-medium text-ink-2 sm:max-w-sm">
-      {label}
+    <LabeledControl label={label} className="min-w-0 flex-1 sm:max-w-sm">
       <Input
         type="search"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={placeholder}
-        className="min-h-11 font-normal"
+        className="min-h-11 w-full"
       />
-    </label>
+    </LabeledControl>
   )
 }

@@ -1,5 +1,5 @@
 import { Button } from '@/components/controls'
-import { Select } from '@/components/form'
+import { LabeledControl, Select } from '@/components/form'
 
 /**
  * The no-JavaScript way to pick a period: two selects of the plotted dates and
@@ -42,26 +42,24 @@ export function RangeSelectForm({
         .map(([key, value]) => (
           <input key={key} type="hidden" name={key} value={value} />
         ))}
-      <label className="flex flex-col gap-1 text-label text-ink-3">
-        <span>{labels.from}</span>
-        <Select name="from" size="md" defaultValue={from ?? first} aria-describedby={hintId}>
+      <LabeledControl label={labels.from} labelStyle="muted">
+        <Select name="from" size="md" className="w-full" defaultValue={from ?? first} aria-describedby={hintId}>
           {dates.map((date) => (
             <option key={date} value={date}>
               {formatDate(date)}
             </option>
           ))}
         </Select>
-      </label>
-      <label className="flex flex-col gap-1 text-label text-ink-3">
-        <span>{labels.to}</span>
-        <Select name="to" size="md" defaultValue={to ?? last} aria-describedby={hintId}>
+      </LabeledControl>
+      <LabeledControl label={labels.to} labelStyle="muted">
+        <Select name="to" size="md" className="w-full" defaultValue={to ?? last} aria-describedby={hintId}>
           {dates.map((date) => (
             <option key={date} value={date}>
               {formatDate(date)}
             </option>
           ))}
         </Select>
-      </label>
+      </LabeledControl>
       <Button type="submit" size="md">
         {labels.submit}
       </Button>
