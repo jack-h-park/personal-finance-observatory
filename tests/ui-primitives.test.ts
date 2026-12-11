@@ -12,10 +12,12 @@ import { getUiCopy } from '@/lib/ui-copy'
 import { Badge, Callout, Card, EmptyState, Label, MetricHeroCard, FormError, FormSaved, HeroAside, MetricField, Note, Panel, SectionHeading } from '@/components/ui'
 import { LinkChip, LinkChips } from '@/components/LinkChips'
 import { Tabs } from '@/components/Tabs'
+import { Tr } from '@/components/table'
 import { PageSkeleton } from '@/components/PageSkeleton'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { routeName, routeSection } from '@/lib/page-names'
+import { readCustomProperties } from '@/lib/contrast'
 import { AnnualTaxSummary } from '@/components/AnnualTaxSummary'
 import { AssetCoverageNote } from '@/components/AssetCoverageNote'
 import { getAnnualTaxSummary } from '@/lib/application/annual-tax-summary'
@@ -86,7 +88,7 @@ test('HeroAside joins two children with one divider and ends with the note', () 
   assert.ok(a < divider && divider < b, 'divider sits between the two children')
   assert.ok(
     html.includes(
-      '</div><div class="rounded-md bg-surface px-3 py-2 text-label leading-relaxed text-ink-3">N</div></div>'
+      '</div><div class="rounded-md bg-sunken px-3 py-2 text-label leading-relaxed text-ink-3">N</div></div>'
     ),
     html
   )
@@ -168,7 +170,7 @@ test('MiniStat defaults to neutral ink', () => {
   assert.equal(classOfText(html, 'V'), 'font-medium tabular-nums text-ink')
 })
 
-const TOTALS = 'grid gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 text-caption'
+const TOTALS = 'grid gap-3 rounded-md border border-line-subtle bg-sunken px-3 py-2 text-caption'
 
 test('TotalsStrip columns="sm-3"', () => {
   const html = renderToStaticMarkup(h(TotalsStrip, { columns: 'sm-3', children: 'x' }))
@@ -373,7 +375,7 @@ function outer(html: string): { tag: string; attrs: string; className: string | 
   return { tag: match[1], attrs: match[2], className }
 }
 
-const PANEL = 'rounded-md border border-line-subtle bg-surface'
+const PANEL = 'rounded-md border border-line-subtle bg-sunken'
 
 test('Panel defaults to a bordered div with px-3 py-2 and no text classes', () => {
   const el = outer(renderToStaticMarkup(h(Panel, { children: 'x' })))
@@ -443,7 +445,7 @@ test('Panel as="form" pad="md" forwards action', () => {
 })
 
 test('Panel bordered={false} text="label-note" is the borderless soft note', () => {
-  const soft = 'rounded-md bg-surface px-3 py-2 text-label leading-relaxed text-ink-3'
+  const soft = 'rounded-md bg-sunken px-3 py-2 text-label leading-relaxed text-ink-3'
   const cls = (spacing?: 'mt-3' | 'mb-3') =>
     outer(renderToStaticMarkup(h(Panel, { bordered: false, text: 'label-note', spacing, children: 'x' }))).className
   assert.equal(cls(), soft)
@@ -535,7 +537,7 @@ const NOTE_CASES: [string, Record<string, unknown>, string][] = [
   [
     'band bottom relaxed',
     { band: 'bottom', relaxed: true },
-    'border-b border-line-subtle bg-surface px-4 py-3 text-label leading-relaxed text-ink-3',
+    'border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3',
   ],
 ]
 
@@ -610,19 +612,19 @@ test('SectionHeading forwards id to the heading', () => {
 
 // Bars
 
-test('ShareBar defaults: a 12px surface track with full-height segments (overview market bar)', () => {
+test('ShareBar defaults: a 12px sunken track with full-height segments (overview market bar)', () => {
   const html = renderToStaticMarkup(
     h(ShareBar, { segments: [{ key: 'a', pct: 60, title: 'A 60%', style: { backgroundImage: 'g' } }, { key: 'b', pct: 40 }] })
   )
   assert.equal(
     html,
-    '<div class="flex overflow-hidden rounded-pill h-3 bg-surface"><div class="h-full" style="width:60%;background-image:g" title="A 60%"></div><div class="h-full" style="width:40%"></div></div>'
+    '<div class="flex overflow-hidden rounded-pill h-3 bg-sunken"><div class="h-full" style="width:60%;background-image:g" title="A 60%"></div><div class="h-full" style="width:40%"></div></div>'
   )
 })
 
 test('ShareBar md height with mt-5 and token fills (overview term mix)', () => {
   const html = renderToStaticMarkup(h(ShareBar, { height: 'md', spacing: 'mt-5', segments: [{ key: 'l', pct: 70, className: 'bg-success' }] }))
-  assert.equal(html, '<div class="mt-5 flex overflow-hidden rounded-pill h-2 bg-surface"><div class="h-full bg-success" style="width:70%"></div></div>')
+  assert.equal(html, '<div class="mt-5 flex overflow-hidden rounded-pill h-2 bg-sunken"><div class="h-full bg-success" style="width:70%"></div></div>')
 })
 
 test('ShareBar ariaHidden and a subtle sm track', () => {
@@ -645,9 +647,9 @@ test('ProgressBar spacing mt-1 and mt-4', () => {
   assert.match(renderToStaticMarkup(h(ProgressBar, { pct: 1, spacing: 'mt-4' })), /^<div class="mt-4 overflow-hidden rounded-pill h-2 bg-line-subtle">/)
 })
 
-test('ProgressBar roundedFill on a surface track (review concentration)', () => {
-  const html = renderToStaticMarkup(h(ProgressBar, { pct: 55, tone: 'info', track: 'surface', roundedFill: true }))
-  assert.equal(html, '<div class="overflow-hidden rounded-pill h-2 bg-surface"><div class="h-full rounded-pill bg-info" style="width:55%"></div></div>')
+test('ProgressBar roundedFill on a sunken track (review concentration)', () => {
+  const html = renderToStaticMarkup(h(ProgressBar, { pct: 55, tone: 'info', track: 'sunken', roundedFill: true }))
+  assert.equal(html, '<div class="overflow-hidden rounded-pill h-2 bg-sunken"><div class="h-full rounded-pill bg-info" style="width:55%"></div></div>')
 })
 
 test('ProgressBar clamps to [0, 100]', () => {
@@ -1119,4 +1121,39 @@ test('PageSkeleton announces loading without motion by default', () => {
   assert.ok(html.includes('motion-safe:animate-pulse'))
   assert.ok(!/(^|[\s"])animate-pulse/.test(html))
   assert.equal((html.match(/rounded-md/g) ?? []).length, 3)
+})
+
+test('PageSkeleton blocks use bg-hover, never bg-surface', () => {
+  const html = renderToStaticMarkup(h(PageSkeleton, { language: 'ko' }))
+  // The header bar and the three cards: on the body, bg-surface would match the page.
+  assert.equal((html.match(/bg-hover motion-safe:animate-pulse/g) ?? []).length, 4)
+  assert.ok(!html.includes('bg-surface'), html)
+})
+
+test('Tr hovers with the row-hover token', () => {
+  const html = renderToStaticMarkup(h('table', null, h('tbody', null, h(Tr, { children: h('td', null, 'x') }))))
+  assert.match(html, /<tr class="align-top hover:bg-row-hover">/)
+  assert.ok(!html.includes('bg-surface'), html)
+})
+
+test('ProgressBar and ShareBar default to the sunken track', () => {
+  // ShareBar's default track is sunken; ProgressBar defaults to the subtle
+  // track and takes sunken by name. Neither offers a surface track any more.
+  const share = renderToStaticMarkup(h(ShareBar, { segments: [] }))
+  assert.match(share, /^<div class="flex overflow-hidden rounded-pill h-3 bg-sunken">/)
+  const progress = renderToStaticMarkup(h(ProgressBar, { pct: 10, track: 'sunken' }))
+  assert.match(progress, /^<div class="overflow-hidden rounded-pill h-2 bg-sunken">/)
+  assert.ok(!readFileSync('components/bars.tsx', 'utf8').includes('bg-surface'))
+})
+
+test('the app colour tokens alias kit values in all three blocks', () => {
+  const { light, dark, systemDark } = readCustomProperties(readFileSync('styles/jp-theme.css', 'utf8'))
+  const css = readFileSync('styles/jp-theme.css', 'utf8')
+  for (const token of ['--bg-sunken', '--bg-row-hover']) {
+    const declarations = [...css.matchAll(new RegExp(`${token}:\\s*([^;]+);`, 'g'))].map((m) => m[1].trim())
+    assert.equal(declarations.length, 3, `${token} is declared in light, system dark and explicit dark`)
+    for (const value of declarations) assert.match(value, /^var\(--[\w-]+\)$/, `${token}: ${value} is not a var() alias`)
+    assert.ok(light[token] && dark[token] && systemDark[token], `${token} is missing from a block`)
+    assert.equal(systemDark[token], dark[token], `${token}: the two dark blocks differ`)
+  }
 })

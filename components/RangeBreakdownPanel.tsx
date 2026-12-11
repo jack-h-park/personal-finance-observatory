@@ -228,7 +228,7 @@ function BarRow({
 function DivergingBar({ parts, scale }: { parts: { key: string; value: number; color?: string; className?: string }[]; scale: number }) {
   const half = (value: number) => (scale > 0 ? (Math.abs(value) / scale) * 50 : 0)
   return (
-    <div aria-hidden className="relative h-3 rounded-pill bg-surface">
+    <div aria-hidden className="relative h-3 rounded-pill bg-sunken">
       {parts.map((part) =>
         part.value ? (
           <span

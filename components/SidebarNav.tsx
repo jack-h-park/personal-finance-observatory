@@ -74,7 +74,7 @@ export function SidebarNav({
                     className="group"
                   >
                     {/* Styled as an item (item indent, body text), not as a section label: the group sits inside its section. */}
-                    <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-sm py-2 pl-3 pr-2 text-body text-ink-2 hover:bg-surface hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info lg:min-h-0 lg:py-1.5">
+                    <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between rounded-sm py-2 pl-3 pr-2 text-body text-ink-2 hover:bg-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info lg:min-h-0 lg:py-1.5">
                       {entry.group}
                       <span aria-hidden className="transition-transform group-open:rotate-90">›</span>
                     </summary>

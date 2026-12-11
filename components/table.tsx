@@ -73,7 +73,7 @@ export function Tbody({ children }: { children: ReactNode }) {
 }
 
 export function Tr({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={clsx('align-top hover:bg-surface', className)}>{children}</tr>
+  return <tr className={clsx('align-top hover:bg-row-hover', className)}>{children}</tr>
 }
 
 export function Td({

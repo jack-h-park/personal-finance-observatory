@@ -164,7 +164,7 @@ export function TrendBarChart({
           label={yAxisLabel ? { value: yAxisLabel, angle: -90, position: 'insideLeft', style: AXIS } : undefined}
         />
         <Tooltip
-          cursor={{ fill: 'var(--bg-surface)' }}
+          cursor={{ fill: 'var(--bg-hover)' }}
           contentStyle={TOOLTIP_SURFACE}
           formatter={tooltipFormatter(unit, language)}
         />
@@ -609,7 +609,7 @@ export function StackedBarChart({
           label={yAxisLabel ? { value: yAxisLabel, angle: -90, position: 'insideLeft', style: AXIS } : undefined}
         />
         <Tooltip
-          cursor={{ fill: 'var(--bg-surface)' }}
+          cursor={{ fill: 'var(--bg-hover)' }}
           contentStyle={TOOLTIP_SURFACE}
           formatter={tooltipFormatter(unit, language)}
           labelFormatter={
@@ -693,7 +693,7 @@ export function DailyChangeBarChart({
         <YAxis tick={AXIS} tickLine={false} axisLine={false} allowDecimals={integerTicks(unit)} tickFormatter={tickFormatter(unit, language)} />
         <ReferenceLine y={0} stroke="var(--text-tertiary)" />
         <Tooltip
-          cursor={{ fill: 'var(--bg-surface)' }}
+          cursor={{ fill: 'var(--bg-hover)' }}
           content={({ active, payload }) => {
             if (!active || !payload?.length) return null
             const point = payload[0].payload as DailyChangePoint

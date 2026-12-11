@@ -612,7 +612,7 @@ export default async function CashInflowPage({
                     </ul>
                     <details className="mt-2">
                       <summary className="min-h-6 cursor-pointer text-micro font-medium leading-6 text-ink-2">{copy.triage.rule}</summary>
-                      <pre className="mt-1 overflow-x-auto rounded-sm bg-surface px-2 py-1 text-micro text-ink-2">{ruleSnippet(g)}</pre>
+                      <pre className="mt-1 overflow-x-auto rounded-sm bg-sunken px-2 py-1 text-micro text-ink-2">{ruleSnippet(g)}</pre>
                     </details>
                   </details>
                 ))

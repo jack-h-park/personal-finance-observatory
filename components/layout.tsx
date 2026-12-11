@@ -215,7 +215,7 @@ export function TotalsStrip({ columns, children }: { columns: keyof typeof TOTAL
   return (
     <div
       className={clsx(
-        'grid gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 text-caption',
+        'grid gap-3 rounded-md border border-line-subtle bg-sunken px-3 py-2 text-caption',
         TOTALS_COLUMNS[columns]
       )}
     >

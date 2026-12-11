@@ -96,7 +96,7 @@ export default async function AccountsPage() {
         action={<TextLink href="/data-ops#account-coverage">{copy.nextDownloads}</TextLink>}
       >
         {axis ? (
-          <div className="flex flex-col gap-2 border-b border-line-subtle bg-surface px-4 py-3 text-label leading-relaxed text-ink-3">
+          <div className="flex flex-col gap-2 border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
             <TimelineLegend labels={copy.legend} />
           </div>
         ) : null}

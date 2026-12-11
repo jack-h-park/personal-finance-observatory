@@ -442,7 +442,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           />
         </Columns>
         {allocation.marketDefaults.length || allocation.unclassified.length ? (
-          <div className="-mx-4 -mb-4 mt-4 flex flex-col gap-1 border-t border-line-subtle bg-surface px-4 py-3 text-label leading-relaxed text-ink-3">
+          <div className="-mx-4 -mb-4 mt-4 flex flex-col gap-1 border-t border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
             {allocation.marketDefaults.length ? (
               <details>
                 <summary className="cursor-pointer">
@@ -609,7 +609,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
 
         <Card id="deposit-balances" title={copy.balances}>
           {netWorth.unpricedCash.length ? (
-            <div className="border-b border-line-subtle bg-surface px-4 py-3 text-label leading-relaxed text-ink-3">
+            <div className="border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
               <p>{copy.unpriced(netWorth.unpricedCash.map(maskAccountLabel).join(', '))}</p>
             </div>
           ) : null}
