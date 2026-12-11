@@ -141,3 +141,47 @@ test('info renders a help popover after the label, outside it', () => {
 test('LabeledControl takes exactly one control', () => {
   assert.throws(() => renderToStaticMarkup(h(LabeledControl, { label: 'A' } as Props, h(Input, {}), h(Input, {}))))
 })
+
+// --- S3-3: one case per ported label family, with a real call site's props (invented values) ---
+
+test('family plain (calculator field): placement on the root, a sentence-case label above', () => {
+  // SavedSaleComparisons' amount field.
+  const html = render(
+    { label: 'Ordinary income', labelStyle: 'plain', className: 'min-w-0 flex-1 basis-52' },
+    h(Input, { className: 'w-full tabular-nums', size: 'md', maxLength: 18, inputMode: 'decimal', value: '1200', readOnly: true })
+  )
+  const id = forOf(html)
+  assert.ok(html.startsWith(`<div class="block min-w-0 flex-1 basis-52"><label for="${id}" class="mb-1 block text-label">Ordinary income</label><input `), html)
+  assert.equal(attr(controlTag(html, 'input'), 'id'), id)
+})
+
+test('family plain with a labelling span: the span id stays for aria-labelledby', () => {
+  // CrossBorderSaleTax's filing status select.
+  const html = render(
+    { label: h('span', { id: 'sale-tax-filing' }, 'Filing status'), labelStyle: 'plain', className: 'min-w-0 flex-1 basis-56' },
+    h(Select, { className: 'w-full', 'aria-labelledby': 'sale-tax-filing', defaultValue: '' }, h('option', { value: '' }, 'Choose'))
+  )
+  assert.match(labelBody(html), /^<span id="sale-tax-filing">Filing status<\/span>$/)
+  assert.equal(attr(controlTag(html, 'select'), 'aria-labelledby'), 'sale-tax-filing')
+  assert.equal(attr(controlTag(html, 'select'), 'id'), forOf(html))
+})
+
+test('family checkbox align start (scope confirmation): control first, body text, existing describedby kept', () => {
+  // CrossBorderSaleTax's scope confirmation.
+  const html = render(
+    { label: h('span', null, 'I confirm the scope'), layout: 'checkbox', align: 'start', size: 'body' },
+    h(Checkbox, { defaultChecked: false, 'aria-describedby': 'sale-tax-scope' })
+  )
+  assert.match(html, /^<label class="flex gap-2 items-start text-body"><input [^>]*type="checkbox"[^>]*><span>I confirm the scope<\/span><\/label>$/)
+  assert.equal(attr(controlTag(html, 'input'), 'aria-describedby'), 'sale-tax-scope')
+  assert.ok(attr(controlTag(html, 'input'), 'id'))
+})
+
+test('family checkbox row with placement (saved comparison pick)', () => {
+  // SavedSaleComparisons' saved-combination checkbox.
+  const html = render(
+    { label: h('span', { className: 'break-all' }, 'Plan A'), layout: 'checkbox', size: 'body', className: 'min-w-0' },
+    h(Checkbox, { defaultChecked: true })
+  )
+  assert.match(html, /^<label class="flex gap-2 min-h-6 items-center text-body min-w-0"><input [^>]*type="checkbox"[^>]*><span class="break-all">Plan A<\/span><\/label>$/)
+})

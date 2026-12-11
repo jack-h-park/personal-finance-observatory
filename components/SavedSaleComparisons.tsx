@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { Checkbox, Input, Select } from '@/components/form'
+import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
 import { Button, Disclosure, Note, TextLink } from '@/components/ui'
 import { compareHoldingSale, readSavedHoldingSale, SAVED_SALE_PREFIX, type SaleComparisonAssumptions, type SavedHoldingSale, type SavedSaleLine } from '@/lib/application/saved-holding-sales'
 import type { ForeignCreditRecord } from '@/lib/application/foreign-credit-evidence'
@@ -56,11 +56,10 @@ function CreditFields({ amounts, labels, onChange }: {
   return (
     <div className="flex flex-wrap gap-3">
       {creditFields.map(key => (
-        <label key={key} className="block min-w-0 flex-1 basis-52">
-          <span className="mb-1 block text-label">{labels[key]}</span>
+        <LabeledControl key={key} label={labels[key]} labelStyle="plain" className="min-w-0 flex-1 basis-52">
           <Input className="w-full tabular-nums" size="md" maxLength={20} inputMode="decimal" value={amounts[key]} aria-describedby="saved-sale-credit-hint"
             onChange={event => onChange({ ...amounts, [key]: event.target.value })} />
-        </label>
+        </LabeledControl>
       ))}
     </div>
   )
@@ -157,10 +156,9 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
           setMessage(copy.saveFailed)
         }
       }}>
-        <label className="block min-w-0 flex-1 basis-60">
-          <span className="mb-1 block text-label">{copy.name}</span>
+        <LabeledControl label={copy.name} labelStyle="plain" className="min-w-0 flex-1 basis-60">
           <Input className="w-full" size="md" maxLength={120} required value={name} onChange={event => { setName(event.target.value); setMessage('') }} />
-        </label>
+        </LabeledControl>
         <Button type="submit" variant="outline" disabled={storage !== 'ready' || !draft || !name.trim()}>{copy.save}</Button>
       </form>
       <div aria-live="polite" className="text-body text-ink-2">{message}</div>
@@ -172,13 +170,12 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
           <legend className="text-label">{copy.choose}</legend>
           {ordered.map(combo => (
             <div key={combo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle px-3 py-1">
-              <label className="flex min-h-6 min-w-0 items-center gap-2 text-body">
+              <LabeledControl layout="checkbox" size="body" className="min-w-0" label={<span className="break-all">{combo.name}</span>}>
                 <Checkbox checked={selected.includes(combo.id)} onChange={event => {
                   const checked = event.target.checked
                   setSelected(current => checked ? [...current, combo.id] : current.filter(id => id !== combo.id))
                 }} />
-                <span className="break-all">{combo.name}</span>
-              </label>
+              </LabeledControl>
               <Button type="button" variant="ghost" aria-label={copy.loadName(combo.name)} onClick={() => onLoad(combo.lines)}>{copy.load}</Button>
             </div>
           ))}
@@ -249,54 +246,48 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
               <legend className="px-1 text-label">{copy.usInputs}</legend>
               <p className="text-body text-ink-2">{formCopy.saleScope}</p>
               <div className="flex flex-wrap gap-3">
-                <label className="block min-w-0 flex-1 basis-64">
-                  <span className="mb-1 block text-label">{formCopy.profile}</span>
+                <LabeledControl label={formCopy.profile} labelStyle="plain" className="min-w-0 flex-1 basis-64">
                   <Select className="w-full" value={inputs.us.profile} onChange={event => update({ ...inputs, us: { ...inputs.us, profile: event.target.value } })}>
                     <option value="">{formCopy.profileUnknown}</option>
                     <option value="supported">{formCopy.recordedProfile}</option>
                   </Select>
-                </label>
-                <label className="block min-w-0 flex-1 basis-48">
-                  <span className="mb-1 block text-label">{formCopy.filing}</span>
+                </LabeledControl>
+                <LabeledControl label={formCopy.filing} labelStyle="plain" className="min-w-0 flex-1 basis-48">
                   <Select className="w-full" value={inputs.us.filing} onChange={event => update({ ...inputs, us: { ...inputs.us, filing: event.target.value } })}>
                     <option value="">{formCopy.chooseFiling}</option>
                     <option value="single">{formCopy.filings.single}</option>
                     <option value="mfj">{formCopy.filings.mfj}</option>
                   </Select>
-                </label>
+                </LabeledControl>
               </div>
               <div className="flex flex-wrap gap-3">
                 {reserveFields.map(key => (
-                  <label key={key} className="block min-w-0 flex-1 basis-52">
-                    <span className="mb-1 block text-label">{formCopy.fields[key]}</span>
+                  <LabeledControl key={key} label={formCopy.fields[key]} labelStyle="plain" className="min-w-0 flex-1 basis-52">
                     <Input className="w-full tabular-nums" size="md" inputMode="decimal" maxLength={18} value={inputs.us.baseline[key]}
                       onChange={event => update({ ...inputs, us: { ...inputs.us, baseline: { ...inputs.us.baseline, [key]: event.target.value } } })} />
-                  </label>
+                  </LabeledControl>
                 ))}
               </div>
               <p className="text-body text-ink-2">{formCopy.recordedAdjustments}</p>
               <div className="flex flex-wrap gap-3">
                 {(['short', 'long'] as const).map(key => (
-                  <label key={key} className="block min-w-0 flex-1 basis-52">
-                    <span className="mb-1 block text-label">{formCopy.adjustmentFields[key]}</span>
+                  <LabeledControl key={key} label={formCopy.adjustmentFields[key]} labelStyle="plain" className="min-w-0 flex-1 basis-52">
                     <Input className="w-full tabular-nums" size="md" maxLength={18} value={inputs.us.adjustments[key]}
                       onChange={event => update({ ...inputs, us: { ...inputs.us, adjustments: { ...inputs.us.adjustments, [key]: event.target.value } } })} />
-                  </label>
+                  </LabeledControl>
                 ))}
               </div>
             </fieldset>
             <fieldset className="space-y-2 rounded-md border border-line p-3">
               <legend className="px-1 text-label">{copy.krInputs}</legend>
               <p className="text-body text-ink-2">{krOverseasStockTax[language].assumption}</p>
-              <label className="flex min-h-6 items-center gap-2 text-body">
+              <LabeledControl layout="checkbox" size="body" label={copy.confirmKr}>
                 <Checkbox checked={inputs.kr.confirmed} onChange={event => update({ ...inputs, kr: { ...inputs.kr, confirmed: event.target.checked } })} />
-                {copy.confirmKr}
-              </label>
-              <label className="block max-w-sm">
-                <span className="mb-1 block text-label">{copy.adjustKr}</span>
+              </LabeledControl>
+              <LabeledControl label={copy.adjustKr} labelStyle="plain" className="max-w-sm">
                 <Input className="w-full tabular-nums" size="md" maxLength={20} value={inputs.kr.adjustment}
                   onChange={event => update({ ...inputs, kr: { ...inputs.kr, adjustment: event.target.value } })} />
-              </label>
+              </LabeledControl>
             </fieldset>
             <Button type="submit" disabled={!ledger}>{copy.compare}</Button>
           </form>
@@ -304,15 +295,14 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
             <Disclosure variant="boxed" size="body" summary={creditCopy.credit}>
               <div className="mt-3 space-y-3">
                 <p className="text-body text-ink-2" id="saved-sale-credit-hint">{copy.creditHint}</p>
-                <label className="block max-w-xl">
-                  <span className="mb-1 block text-label">{copy.creditDirection}</span>
+                <LabeledControl label={copy.creditDirection} labelStyle="plain" className="max-w-xl">
                   <Select className="w-full" value={review.authority} aria-describedby="saved-sale-credit-hint" onChange={event => {
                     const authority = authorities.find(item => item === event.target.value) ?? 'unknown'
                     setReview({ ...emptyReview, authority })
                   }}>
                     {authorities.map(authority => <option value={authority} key={authority}>{creditCopy.authorities[authority]}</option>)}
                   </Select>
-                </label>
+                </LabeledControl>
                 {(direction === 'us' || direction === 'kr') && (
                   <>
                     <fieldset className="min-w-0 rounded-md border border-line-subtle p-3">
@@ -331,14 +321,13 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
                   </>
                 )}
                 {review.authority === 'none' && chosen.map(combo => (
-                  <label key={combo.id} className="flex min-h-6 items-center gap-2 text-body">
+                  <LabeledControl key={combo.id} layout="checkbox" size="body" label={<span className="break-all">{copy.confirmNone(combo.name)}</span>}>
                     <Checkbox checked={review.noCreditConfirmed.includes(creditKey(combo))} onChange={event => {
                       const noCreditConfirmed = event.target.checked ? [...review.noCreditConfirmed, creditKey(combo)] :
                         review.noCreditConfirmed.filter(key => key !== creditKey(combo))
                       setReview({ ...review, noCreditConfirmed })
                     }} />
-                    <span className="break-all">{copy.confirmNone(combo.name)}</span>
-                  </label>
+                  </LabeledControl>
                 ))}
               </div>
             </Disclosure>

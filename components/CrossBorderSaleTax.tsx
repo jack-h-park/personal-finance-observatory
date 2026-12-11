@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Checkbox, Input, Select } from '@/components/form'
+import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
 import { Button, Card, Disclosure, Note, TextLink } from '@/components/ui'
 import { estimateCrossBorderSaleTax, type CreditAmounts, type CrossBorderSaleInput } from '@/lib/domain/taxes/cross-border-sale-tax'
 import { reserveFields } from '@/lib/domain/taxes/investment-tax-reserve'
@@ -76,28 +76,24 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
         >
           <p id="sale-tax-scope" className="text-body text-ink-2">{copy.scope}</p>
           <Note><span id="sale-tax-exclusions">{copy.exclusions}</span></Note>
-          <label className="flex items-start gap-2 text-body">
+          <LabeledControl layout="checkbox" align="start" size="body" label={<span>{copy.confirm}</span>}>
             <Checkbox checked={supported} onChange={event => setSupported(event.target.checked)} aria-describedby="sale-tax-scope" />
-            <span>{copy.confirm}</span>
-          </label>
+          </LabeledControl>
           <div className="flex flex-wrap gap-4">
-            <label className="block min-w-0 flex-1 basis-56">
-              <span id="sale-tax-filing" className="mb-1 block text-label">{copy.filing}</span>
+            <LabeledControl label={<span id="sale-tax-filing">{copy.filing}</span>} labelStyle="plain" className="min-w-0 flex-1 basis-56">
               <Select className="w-full" aria-labelledby="sale-tax-filing" value={filing} onChange={event => setFiling(event.target.value)}>
                 <option value="">{usCopy.chooseFiling}</option>
                 <option value="single">{usCopy.filings.single}</option>
                 <option value="mfj">{usCopy.filings.mfj}</option>
               </Select>
-            </label>
-            <label className="block min-w-0 flex-1 basis-56">
-              <span className="mb-1 block text-label">{copy.fx}</span>
+            </LabeledControl>
+            <LabeledControl label={copy.fx} labelStyle="plain" className="min-w-0 flex-1 basis-56">
               <Input className="w-full" size="md" inputMode="decimal" aria-describedby="sale-tax-fx" value={krwPerUsd} onChange={event => setKrwPerUsd(event.target.value)} />
-            </label>
+            </LabeledControl>
           </div>
           <p id="sale-tax-fx" className="text-body text-ink-2">{copy.fxHint}</p>
           <p id="sale-tax-us" className="text-body text-ink-2">{copy.usHint} <TextLink href="/tax-planning/reserve">{copy.usWorksheet}</TextLink></p>
-          <label className="block">
-            <span id="sale-tax-authority" className="mb-1 block text-label">{copy.credit}</span>
+          <LabeledControl label={<span id="sale-tax-authority">{copy.credit}</span>} labelStyle="plain">
             <Select
               className="w-full"
               aria-labelledby="sale-tax-authority"
@@ -110,7 +106,7 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
             >
               {authorities.map(value => <option key={value} value={value}>{copy.authorities[value]}</option>)}
             </Select>
-          </label>
+          </LabeledControl>
           <p id="sale-tax-credit" className="text-body text-ink-2">{copy.creditHint}</p>
 
           <div className="flex flex-wrap gap-4">
@@ -118,8 +114,7 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
               <fieldset key={key} className="min-w-0 flex-1 basis-72 space-y-3 rounded-md border border-line p-4">
                 <legend className="px-1 text-body font-medium">{key === 'baseline' ? copy.before : copy.after}</legend>
                 {reserveFields.map(field => (
-                  <label key={field} className="block">
-                    <span className="mb-1 block text-label">{usCopy.fields[field]}</span>
+                  <LabeledControl key={field} label={usCopy.fields[field]} labelStyle="plain">
                     <Input
                       className="w-full tabular-nums"
                       size="md"
@@ -128,20 +123,18 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
                       value={amounts[key].us[field]}
                       onChange={event => setAmounts({ ...amounts, [key]: { ...amounts[key], us: { ...amounts[key].us, [field]: event.target.value } } })}
                     />
-                  </label>
+                  </LabeledControl>
                 ))}
-                <label className="block">
-                  <span className="mb-1 block text-label">{copy.krGain}</span>
+                <LabeledControl label={copy.krGain} labelStyle="plain">
                   <Input
                     className="w-full tabular-nums"
                     size="md"
                     value={amounts[key].krwGain}
                     onChange={event => setAmounts({ ...amounts, [key]: { ...amounts[key], krwGain: event.target.value } })}
                   />
-                </label>
+                </LabeledControl>
                 {(authority === 'us' || authority === 'kr') && (['eligibleTax', 'limit'] as const).map(field => (
-                  <label key={field} className="block">
-                    <span className="mb-1 block text-label">{copy.creditFields[authority][field]}</span>
+                  <LabeledControl key={field} label={copy.creditFields[authority][field]} labelStyle="plain">
                     <Input
                       className="w-full tabular-nums"
                       size="md"
@@ -150,7 +143,7 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
                       value={credits[key][field]}
                       onChange={event => setCredits({ ...credits, [key]: { ...credits[key], [field]: event.target.value } })}
                     />
-                  </label>
+                  </LabeledControl>
                 ))}
               </fieldset>
             ))}

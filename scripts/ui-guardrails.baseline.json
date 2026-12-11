@@ -65,13 +65,7 @@
     "app/tax-planning/page.tsx": 4,
     "app/tax-planning/plans/[id]/page.tsx": 1,
     "app/tax-settings/page.tsx": 2,
-    "components/CrossBorderSaleTax.tsx": 7,
-    "components/HypotheticalTaxPlanning.tsx": 1,
-    "components/InvestmentTaxReserve.tsx": 6,
-    "components/KrOverseasStockTax.tsx": 3,
     "components/RangeSelectForm.tsx": 2,
-    "components/SavedSaleComparisons.tsx": 11,
-    "components/SnapshotTaxEstimates.tsx": 6,
     "components/SpendingOwnerReview.tsx": 2,
     "components/TableSearch.tsx": 1
   },

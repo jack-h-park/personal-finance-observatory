@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Button, Card, Disclosure, Note } from '@/components/ui'
-import { Input, Select } from '@/components/form'
+import { Input, LabeledControl, Select } from '@/components/form'
 import { STANDALONE_ESTIMATE_YEAR, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
 import type { Language } from '@/lib/i18n'
 import { localeFor } from '@/lib/format'
@@ -81,22 +81,20 @@ export function InvestmentTaxReserve({
             }}
           >
             <div className="flex flex-wrap gap-4">
-              <label className="block min-w-0 flex-1 basis-64">
-                <span className="mb-2 block text-label">{copy.profile}</span>
+              <LabeledControl label={copy.profile} labelStyle="plain" className="min-w-0 flex-1 basis-64">
                 <Select className="w-full" value={profile} onChange={event => { setProfile(event.target.value); setResult(null) }}>
                   <option value="">{copy.profileUnknown}</option>
                   <option value="supported">{recorded ? copy.recordedProfile : copy.profileSupported}</option>
                   {hasWorksheet && <option value="special-method">{copy.specialMethodOption}</option>}
                 </Select>
-              </label>
-              <label className="block min-w-0 flex-1 basis-48">
-                <span className="mb-2 block text-label">{copy.filing}</span>
+              </LabeledControl>
+              <LabeledControl label={copy.filing} labelStyle="plain" className="min-w-0 flex-1 basis-48">
                 <Select className="w-full" value={filing} onChange={event => { setFiling(event.target.value); setResult(null) }}>
                   <option value="">{copy.chooseFiling}</option>
                   <option value="single">{copy.filings.single}</option>
                   <option value="mfj">{copy.filings.mfj}</option>
                 </Select>
-              </label>
+              </LabeledControl>
             </div>
             <Note>{hasWorksheet ? copy.worksheetAmountHint : copy.amountHint}</Note>
             <div className="flex flex-wrap gap-4">
@@ -107,8 +105,7 @@ export function InvestmentTaxReserve({
                 <fieldset key={key} className="min-w-0 flex-1 basis-72 space-y-3 rounded-md border border-line p-4">
                   <legend className="px-1 text-body font-medium">{proposed ? copy.beforeCapital : labels[key]}</legend>
                   {hasWorksheet && (
-                    <label className="block">
-                      <span id={`reserve-${key}-source`} className="mb-1 block text-label">{copy.worksheetSource}</span>
+                    <LabeledControl label={<span id={`reserve-${key}-source`}>{copy.worksheetSource}</span>} labelStyle="plain">
                       <Select
                         className="w-full"
                         aria-labelledby={`reserve-${key}-source`}
@@ -121,11 +118,10 @@ export function InvestmentTaxReserve({
                       >
                         {worksheetKinds.map(kind => <option key={kind} value={kind}>{copy.worksheetChoices[kind]}</option>)}
                       </Select>
-                    </label>
+                    </LabeledControl>
                   )}
                   {reserveFields.filter(field => field !== 'preferential' || !hasWorksheet || worksheets[key].kind === 'direct').map(field => (
-                    <label key={field} className="block">
-                      <span className="mb-1 block text-label">{copy.fields[field]}</span>
+                    <LabeledControl key={field} label={copy.fields[field]} labelStyle="plain">
                       <Input
                         className="w-full tabular-nums"
                         inputMode="decimal"
@@ -138,15 +134,14 @@ export function InvestmentTaxReserve({
                           setResult(null)
                         }}
                       />
-                    </label>
+                    </LabeledControl>
                   ))}
                   {hasWorksheet && worksheets[key].kind !== 'direct' && (
                     (worksheets[key].kind === 'schedule-d'
                       ? ['qualifiedDividends', 'netLongTermGain', 'netCapitalGain'] as const
                       : ['qualifiedDividends', 'capitalGainDistributions'] as const
                     ).map(field => (
-                      <label key={field} className="block">
-                        <span className="mb-1 block text-label">{copy.worksheetFields[field]}</span>
+                      <LabeledControl key={field} label={copy.worksheetFields[field]} labelStyle="plain">
                         <Input
                           className="w-full tabular-nums"
                           inputMode={field === 'netLongTermGain' || field === 'netCapitalGain' ? 'text' : 'decimal'}
@@ -158,7 +153,7 @@ export function InvestmentTaxReserve({
                             setResult(null)
                           }}
                         />
-                      </label>
+                      </LabeledControl>
                     ))
                   )}
                 </fieldset>
@@ -170,8 +165,7 @@ export function InvestmentTaxReserve({
                 <p id="reserve-adjustments" className="text-body text-ink-2">{copy.recordedAdjustments}</p>
                 <div className="flex flex-wrap gap-4">
                   {(['short', 'long'] as const).map(key => (
-                    <label key={key} className="block min-w-0 flex-1 basis-48">
-                      <span className="mb-1 block text-label">{copy.adjustmentFields[key]}</span>
+                    <LabeledControl key={key} label={copy.adjustmentFields[key]} labelStyle="plain" className="min-w-0 flex-1 basis-48">
                       <Input
                         className="w-full tabular-nums"
                         maxLength={18}
@@ -180,7 +174,7 @@ export function InvestmentTaxReserve({
                         aria-describedby="reserve-adjustments"
                         onChange={event => { setAdjustments({ ...adjustments, [key]: event.target.value }); setResult(null) }}
                       />
-                    </label>
+                    </LabeledControl>
                   ))}
                 </div>
               </fieldset>
