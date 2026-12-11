@@ -421,8 +421,12 @@ Hangul apart, so `Label` and the table header carry `[&:lang(ko)]:tracking-norma
 
 Colours are tokens (`text-ink-3`, `bg-surface`, `border-line`). The variables
 come from the Studio theme kit's copy, `styles/jhp-app-theme.css` (kit v3,
-read-only here); the app's own additions are `--series-1` to `--series-8` in
-`styles/globals.css`; `styles/jp-theme.css` holds aliases and type classes only.
+read-only here). The app's own colour tokens belong in `styles/jp-theme.css`,
+which also holds the aliases and type classes: the Studio governance conformance
+config lists it as this app's token file, the one app CSS file where a hex value
+is accepted. The chart series (`--series-1` to `--series-8`, 24 hex values across
+the themes) still sit in `styles/globals.css`; that is a known conformance
+finding, and phase S1-4 moves them to `styles/jp-theme.css`.
 `tailwind.config.ts` binds the names through `themeColor()`, which uses
 `color-mix`, so an opacity modifier such as `/10` works on a `var()` colour.
 
@@ -522,7 +526,9 @@ closed union.
 **`styles/jp-theme.css` is this app's own file.** Sibling apps hold diverged
 copies and nothing is shared at runtime, so change it here. Colour tokens belong
 to the kit copy (`styles/jhp-app-theme.css`), which is never edited; put app
-tokens in `styles/globals.css`.
+colour tokens in `styles/jp-theme.css`, the app's token file in the governance
+conformance config. The `--series-*` hex values in `styles/globals.css` are a
+known conformance finding that phase S1-4 moves.
 
 ## The mistake this codebase keeps making
 
@@ -564,12 +570,12 @@ request, so it records how many each file has and stops the count from growing.
 | G15 `data-layer-sentence` | a Korean sentence stored as a property value in `lib/`, or a sentence pushed onto a `warnings` / `notes` array, where a code belongs |
 | G16 `bare-chip-label` | a chip group named by a bare grey `<span>` (or `Label`) instead of `ChipGroup` |
 | G17 `raw-button` | a raw `<button>`: use `Button`, `SubmitButton` or the kit's `IconButton` |
-| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or `Textarea` |
+| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or the coming `Textarea` |
 | G19 `raw-table` | a raw `<table>`: use `Table` or `DataTable` |
 | G20 `raw-details` | a raw `<details>`: use the shared disclosure (the coming `Disclosure`) |
 | G21 `raw-label` | a raw `<label>`: use `Field` |
 | G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token |
-| G23 `faded-state` | `opacity-N` or `text-ink-N/NN` showing a state: use a disabled token (`opacity-0` and `opacity-100` are not counted) |
+| G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted) |
 | G24 `faint-focus-ring` | `ring-info/NN` as a focus ring: use the kit focus ring |
 | G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink` |
 | G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title |
@@ -656,8 +662,9 @@ pnpm ui:snap --base http://127.0.0.1:3143 --out /tmp/after
 pnpm ui:compare /tmp/before /tmp/after
 ```
 
-37 routes × two languages × two widths × two themes, plus one extra Overview
-pass per language, width and theme in the all-assets view (`--all` files): 304
+37 routes × two languages × two widths × two themes in the app's default
+all-assets view, plus one extra Overview pass per language, width and theme in
+the stocks view (`--stocks` files): 304
 files, diffed by content hash. `--theme light|dark|both` picks the themes
 (default both). A refactor that should change nothing must report **0
 changed**; that is the whole claim of most of the phases in this refactor.
@@ -721,8 +728,9 @@ A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
 `flex`: `flex` drops the disclosure marker in Chromium. An inline text link uses
 `inline-flex min-h-6 items-center`.
 
-Expect zero a11y violations and zero mobile routes over, in both themes. `ui:shape` is run in
-both languages.
+The target, which phase S1 reaches, is zero a11y violations and zero mobile
+routes over, in both themes. It is not the state today: dark still has contrast
+failures, which S1 fixes. `ui:shape` is run in both languages.
 
 ## Never point any of this at real data
 

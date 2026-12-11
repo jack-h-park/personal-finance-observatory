@@ -118,6 +118,6 @@ test('snapFileName keeps themes and views apart', () => {
     snapFileName('/taxes/records/us-2025', 'ko', 'mobile', 'dark'),
     'taxes_records_us-2025--ko--mobile--dark.png'
   )
-  assert.equal(snapFileName('/', 'en', 'desktop', 'dark', 'all'), 'overview--en--desktop--dark--all.png')
+  assert.equal(snapFileName('/', 'en', 'desktop', 'dark', 'stocks'), 'overview--en--desktop--dark--stocks.png')
   assert.notEqual(snapFileName('/fx', 'en', 'desktop', 'light'), snapFileName('/fx', 'en', 'desktop', 'dark'))
 })

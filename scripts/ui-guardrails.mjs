@@ -665,7 +665,11 @@ function hasClassToken(value, token) {
 
 /** One hit per class token found anywhere in the comment-stripped source. */
 function findClassTokens(source, file, tokens) {
-  const text = stripComments(source)
+  return classTokenHits(stripComments(source), file, tokens).map((h) => h.hit)
+}
+
+/** findClassTokens over already comment-stripped text, keeping each hit's offset. */
+function classTokenHits(text, file, tokens) {
   const hits = []
   for (const token of tokens) {
     for (const match of text.matchAll(classTokenPattern(token, 'g'))) {
@@ -673,7 +677,7 @@ function findClassTokens(source, file, tokens) {
       hits.push({ index: at, hit: hit(file, text.slice(0, at).split('\n').length, match[1]) })
     }
   }
-  return hits.sort((a, b) => a.index - b.index).map((h) => h.hit)
+  return hits.sort((a, b) => a.index - b.index)
 }
 
 /** The small type steps a footnote is set in. */
@@ -762,7 +766,8 @@ export function findRawButton(source, file = '<source>') {
 
 /**
  * G18. A raw `<input>`, `<select>` or `<textarea>` instead of the form kit's
- * Input, Select and Textarea, which share one border, height and focus ring. A
+ * Input and Select and the coming Textarea, which share one border, height and
+ * focus ring. A
  * hidden input carries a value, not a control, and is not counted. The snippet
  * starts with the element name so the three can be told apart in a count.
  */
@@ -823,17 +828,29 @@ export function findSurfaceFill(source, file = '<source>') {
 
 /**
  * G23. A state shown by fading: `opacity-N` or `opacity-[…]` under any variant
- * (`disabled:opacity-50`, `group-hover:opacity-85`), or an ink colour with an
- * alpha (`text-ink/NN`, `text-ink-2/NN`, `text-ink-3/NN`). A faded element
- * drops below the contrast floor in one theme or the other, and each picks its
- * own amount. `opacity-0` and `opacity-100` show and hide; they do not fade,
- * and are not counted.
+ * (`disabled:opacity-50`, `group-hover:opacity-85`), an ink colour with an
+ * alpha (`text-ink/NN`, `text-ink-2/NN`, `text-ink-3/NN`), or an `opacity:`
+ * key in a style object (`style={{ opacity: 0.5 }}`, `const s = { opacity: x }`).
+ * A faded element drops below the contrast floor in one theme or the other,
+ * and each picks its own amount. `opacity-0` and `opacity-100` show and hide;
+ * they do not fade, and are not counted. The same holds for an inline value
+ * that is a literal 0 or 1 (`'0'`, `'1'`, `'100%'` too); any other value,
+ * an expression such as `dimmed ? 0.4 : 1` included, is counted, so moving a
+ * fade from a class to a style object does not hide it.
  */
 export function findFadedState(source, file = '<source>') {
-  return findClassTokens(source, file, [
+  const text = stripComments(source)
+  const hits = classTokenHits(text, file, [
     'opacity-(?!0(?![\\w-])|100(?![\\w-]))(?:\\d+|\\[[^\\]\\s]+\\])',
     'text-ink(?:-2|-3)?/(?:\\d+|\\[[^\\]\\s]+\\])',
   ])
+  for (const match of text.matchAll(/(?<![\w$.-])opacity\s*:\s*([^,;}\n]+)/g)) {
+    const value = match[1].trim().replace(/^(['"`])(.*)\1$/, '$2').trim()
+    // A literal 0 or 1 shows or hides; `number` is a type annotation.
+    if (/^(?:0|1|1\.0+|0?\.0+|100%|0%|number|string)$/.test(value)) continue
+    hits.push({ index: match.index, hit: hit(file, text.slice(0, match.index).split('\n').length, match[0]) })
+  }
+  return hits.sort((a, b) => a.index - b.index).map((h) => h.hit)
 }
 
 /**

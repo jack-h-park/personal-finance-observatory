@@ -36,13 +36,14 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { UI_ROUTES, parseThemes, snapFileName, themeContextOptions, themeCookie } from './ui-routes.mjs'
 
 
-// The stock view is the default and covers every route. One extra pass puts the
-// overview in the all-assets view, which is where the stacked total-assets chart
-// lives; its files carry an `--all` suffix so a compare keeps the two apart.
+// The all-assets view is the app's default (normalizeAssetView in
+// lib/asset-view.ts), so the first pass sets no cookie and covers every route.
+// One extra pass puts the overview in the stocks view; its files carry a
+// `--stocks` suffix so a compare keeps the two apart.
 const ASSET_VIEW_COOKIE = 'stock-observatory-asset-view'
 const PASSES = [
   { view: null, routes: UI_ROUTES },
-  { view: 'all', routes: ['/'] },
+  { view: 'stocks', routes: ['/'] },
 ]
 
 const LANGUAGES = ['en', 'ko']
