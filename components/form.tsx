@@ -11,15 +11,18 @@ import { Label } from '@/components/ui'
  * was a generic form kit misfiled under one page; it is promoted here.
  *
  * Every control here shows a visible focus ring. That is not a style choice:
- * nine of the controls this replaces set `outline-none` and put nothing in its
+ * nine of the controls this replaced set `outline-none` and put nothing in its
  * place, so tabbing through the tax settings form moved an invisible cursor.
- * The ring renders on :focus-visible, so it appears for keyboard users and
- * stays out of the way of the mouse.
+ * The ring is the kit's `:focus-visible` ring (`--focus-ring`, in
+ * jhp-app-theme.css), so it appears for keyboard users and stays out of the way
+ * of the mouse. No control here may set its own ring or remove the outline:
+ * a Tailwind `ring-*` replaces the kit's box-shadow, and `outline-none` drops
+ * its forced-colors fallback (G24).
  */
 const CONTROL_BASE =
   'rounded-md border border-line-control bg-control text-ink transition-colors placeholder:text-ink-3 hover:border-line-strong ' +
-  'focus:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/30 ' +
-  'disabled:cursor-not-allowed disabled:opacity-60'
+  'focus-visible:border-info ' +
+  'disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3'
 
 /**
  * Three densities, derived from what the app already used rather than imposed.
@@ -73,7 +76,6 @@ export function Checkbox({ className, ...rest }: InputHTMLAttributes<HTMLInputEl
       type="checkbox"
       className={clsx(
         'h-4 w-4 shrink-0 accent-info',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40 focus-visible:ring-offset-1',
         className
       )}
       {...rest}
@@ -109,7 +111,7 @@ export function Field({
       <Label as="span" className="mb-1 block">
         {label}
       </Label>
-      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info focus-within:ring-2 focus-within:ring-info/30">
+      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info has-[:focus-visible]:[box-shadow:var(--focus-ring)]">
         <input
           name={name}
           type={type}
@@ -119,6 +121,7 @@ export function Field({
           // here are cents and rates are decimals, so any value is valid.
           step={type === 'number' ? 'any' : undefined}
           defaultValue={defaultValue ?? ''}
+          // The wrapper's overflow-hidden would clip this input's own kit ring, so the wrapper draws it.
           className="min-w-0 flex-1 bg-transparent px-3 py-2 text-body text-ink outline-none"
         />
         {suffix && <span className="border-l border-line-subtle px-2 text-label text-ink-3">{suffix}</span>}

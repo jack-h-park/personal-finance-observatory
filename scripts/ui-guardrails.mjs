@@ -854,13 +854,31 @@ export function findFadedState(source, file = '<source>') {
 }
 
 /**
- * G24. A focus ring drawn as a faint tint, `ring-info/NN` under any variant
- * (`focus-visible:ring-info/40`, the form kit's `ring-info/30`). It falls below
- * the 3:1 non-text contrast a focus indicator needs; the kit's `--focus-ring`
- * replaces it.
+ * G24. Self-styled focus: a control that draws its own focus indicator instead
+ * of the kit's `:focus-visible` ring (`--focus-ring`, jhp-app-theme.css). Two
+ * shapes, each one class token under any variant prefix:
+ *
+ * - `ring-info/NN`, a faint tint (`focus-visible:ring-info/40`, the old form
+ *   kit's `ring-info/30`) that falls below the 3:1 a focus indicator needs;
+ * - a `focus:`, `focus-visible:` or `focus-within:` variant on `ring`,
+ *   `ring-N`, `ring-<colour>`, `ring-offset-*` or `outline-none`. A Tailwind
+ *   ring sets box-shadow and loads after the kit, so it replaces the kit ring
+ *   even when it passes contrast; `ring-offset-*` paints a white band in dark;
+ *   `outline-none` drops the kit's forced-colors outline.
+ *
+ * Not counted: a bare `outline-none` or `ring-1 ring-inset ring-line-selected`
+ * with no focus variant (a selected edge, not focus), and
+ * `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`, which draws the kit
+ * ring on a wrapper.
  */
 export function findFaintFocusRing(source, file = '<source>') {
-  return findClassTokens(source, file, ['ring-info/(?:\\d+|\\[[^\\]\\s]+\\])'])
+  const hits = classTokenHits(stripComments(source), file, [
+    'ring-info/(?:\\d+|\\[[^\\]\\s]+\\])',
+    '(?:[\\w-]+:)*(?:focus|focus-visible|focus-within):(?:[\\w-]+:)*(?:outline-none|ring(?:-[\\w-]+(?:/(?:\\d+|\\[[^\\]\\s]+\\]))?|-\\[[^\\]\\s]+\\])?)',
+  ])
+  // A token such as `focus-visible:ring-info/40` matches both shapes; count it once.
+  const seen = new Set()
+  return hits.filter((h) => !seen.has(h.index) && seen.add(h.index)).map((h) => h.hit)
 }
 
 const LINK_COLOUR = 'text-(?:info|ink|ink-2|ink-3|success|warning|danger)'
@@ -1528,7 +1546,7 @@ export const CHECKS = [
   {
     code: 'G24',
     id: 'faint-focus-ring',
-    title: 'focus ring drawn as a faint ring-info tint instead of the kit focus ring',
+    title: 'self-styled focus: a Tailwind ring, ring offset or outline-none instead of the kit focus ring',
     exclude: [...KIT_COPIES],
     find: findFaintFocusRing,
   },

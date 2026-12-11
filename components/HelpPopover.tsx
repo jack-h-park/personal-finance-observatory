@@ -9,10 +9,10 @@ import { getUiCopy } from '@/lib/ui-copy'
 
 /** The round "i". */
 const ICON_BUTTON_CLASS =
-  "relative ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-control text-label font-semibold leading-none text-ink-2 transition-colors after:absolute after:-inset-[10px] after:content-[''] hover:border-info hover:text-info focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2"
+  "relative ml-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-control text-label font-semibold leading-none text-ink-2 transition-colors after:absolute after:-inset-[10px] after:content-[''] hover:border-info hover:text-info"
 /** A chip that carries its own summary text. */
 const TRIGGER_BUTTON_CLASS =
-  'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-control bg-sunken px-2.5 py-1 text-left text-caption text-ink-2 transition-colors hover:border-info hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info focus-visible:ring-offset-2'
+  'inline-flex min-h-8 items-center gap-1.5 rounded-md border border-line-control bg-sunken px-2.5 py-1 text-left text-caption text-ink-2 transition-colors hover:border-info hover:text-ink'
 
 export function HelpPopover({
   children,

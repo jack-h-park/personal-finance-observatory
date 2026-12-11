@@ -262,7 +262,7 @@ export default async function CashInflowPage({
         scroll={false}
         aria-label={copy.cellLink(text, p.period, copy.categories[c])}
         aria-current={current ? 'true' : undefined}
-        className={`rounded-sm underline-offset-2 hover:underline focus:outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-info/40 ${current ? 'font-medium text-info underline' : muted ? 'text-ink-3' : 'text-ink'}`}
+        className={`rounded-sm underline-offset-2 hover:underline focus-visible:underline ${current ? 'font-medium text-info underline' : muted ? 'text-ink-3' : 'text-ink'}`}
       >
         {text}
       </Link>

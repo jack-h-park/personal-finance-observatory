@@ -131,10 +131,10 @@ export function DataTable<Row = any>({
                     <Link
                       href={sortHref(nextSort(sort ?? null, col.key, col.sortFirst))}
                       scroll={false}
-                      className="inline-flex items-center gap-1 rounded-sm hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+                      className="inline-flex items-center gap-1 rounded-sm hover:text-ink"
                     >
                       {col.label}
-                      <span aria-hidden className={clsx('text-micro', sort?.key === col.key ? 'text-info' : 'text-ink-3/50')}>
+                      <span aria-hidden className={clsx('text-micro', sort?.key === col.key ? 'text-info' : 'text-ink-3')}>
                         {sort?.key === col.key ? (sort.direction === 'asc' ? '▲' : '▼') : '↕'}
                       </span>
                     </Link>

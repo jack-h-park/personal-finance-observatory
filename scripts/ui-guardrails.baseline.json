@@ -44,29 +44,6 @@
     "components/TaxPlanTimeline.tsx": 1,
     "components/WrapperReviewCard.tsx": 1
   },
-  "faded-state": {
-    "app/daily-briefing/page.tsx": 1,
-    "components/CoverageCalendar.tsx": 2,
-    "components/DataTable.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 2,
-    "components/controls.tsx": 2,
-    "components/form.tsx": 1
-  },
-  "faint-focus-ring": {
-    "app/cash-inflow/page.tsx": 1,
-    "app/rebalance/proposals/[id]/page.tsx": 1,
-    "app/rebalance/settings/page.tsx": 1,
-    "components/CoverageCalendar.tsx": 2,
-    "components/DataTable.tsx": 1,
-    "components/LanguageSwitcher.tsx": 1,
-    "components/LinkChips.tsx": 2,
-    "components/PageHeader.tsx": 2,
-    "components/RangeBreakdownPanel.tsx": 1,
-    "components/charts.tsx": 1,
-    "components/controls.tsx": 3,
-    "components/form.tsx": 3,
-    "components/table.tsx": 1
-  },
   "hand-built-box": {
     "app/error.tsx": 1,
     "app/not-found.tsx": 1,
@@ -201,7 +178,6 @@
     "components/charts.tsx": 1
   },
   "surface-fill": {
-    "app/daily-briefing/page.tsx": 1,
     "app/taxes/records/[id]/page.tsx": 3,
     "app/taxes/view.tsx": 1
   }

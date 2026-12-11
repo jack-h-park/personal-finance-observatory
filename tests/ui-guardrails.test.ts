@@ -1032,9 +1032,26 @@ test('G23 counts an inline style opacity below 1', () => {
 })
 
 test('G24 counts a faint ring-info focus ring', () => {
-  assert.deepEqual(snippets(findFaintFocusRing('<a className="focus-visible:ring-2 focus-visible:ring-info/40">')), ['focus-visible:ring-info/40'])
+  // Since the widening, the `focus-visible:ring-2` beside the tint is a hit too.
+  assert.deepEqual(snippets(findFaintFocusRing('<a className="focus-visible:ring-2 focus-visible:ring-info/40">')), ['focus-visible:ring-2', 'focus-visible:ring-info/40'])
   assert.deepEqual(snippets(findFaintFocusRing("const c = 'focus-within:ring-info/30'")), ['focus-within:ring-info/30'])
   assert.deepEqual(findFaintFocusRing('<a className="ring-info ring-2">'), [])
+})
+
+test('G24 counts any self-styled focus: a focus-variant ring, ring offset or outline-none', () => {
+  assert.deepEqual(
+    snippets(findFaintFocusRing('<button className="focus:outline-none focus-visible:ring-2 focus-visible:ring-info">')),
+    ['focus:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-info'],
+  )
+  assert.deepEqual(snippets(findFaintFocusRing("const c = 'focus-visible:ring-offset-2'")), ['focus-visible:ring-offset-2'])
+  assert.deepEqual(snippets(findFaintFocusRing('<a className="focus:ring-info">')), ['focus:ring-info'])
+  assert.deepEqual(snippets(findFaintFocusRing('<span className="focus-within:ring">')), ['focus-within:ring'])
+  // A tint that is also under a focus variant is one hit, not two.
+  assert.deepEqual(snippets(findFaintFocusRing('<a className="focus-visible:ring-info/40">')), ['focus-visible:ring-info/40'])
+  // The kit ring drawn on a wrapper, a bare outline-none and a selected edge are not focus styling.
+  assert.deepEqual(findFaintFocusRing('<span className="has-[:focus-visible]:[box-shadow:var(--focus-ring)]">'), [])
+  assert.deepEqual(findFaintFocusRing('<input className="bg-transparent outline-none">'), [])
+  assert.deepEqual(findFaintFocusRing('<div className="ring-1 ring-inset ring-line-selected">'), [])
 })
 
 test('G25 counts a link that colours or underlines itself', () => {
