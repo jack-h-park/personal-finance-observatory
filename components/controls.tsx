@@ -28,7 +28,7 @@ export function TextLink({ href, children, className }: { href: string; children
 }
 
 export const TONE_STYLES: Record<Tone, string> = {
-  neutral: 'bg-surface text-ink-2 border-line',
+  neutral: 'bg-sunken text-ink-2 border-line',
   info: 'border-info/30 bg-info/10 text-info',
   success:
     'border-success/30 bg-success/10 text-success',
@@ -116,7 +116,7 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={label}
       className={clsx(
-        'grid gap-0.5 rounded-md border border-line-control bg-surface p-0.5',
+        'grid gap-0.5 rounded-md border border-line-control bg-sunken p-0.5',
         className
       )}
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}

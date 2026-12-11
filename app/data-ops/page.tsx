@@ -267,7 +267,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
               <span>{copy.dividendOverrides}</span>
               <span className="font-medium tabular-nums text-ink">{fmtNumber(ops.manualMappings.overrideCount)}</span>
             </div>
-            <code className="block break-words rounded-sm border border-line-subtle bg-surface px-2 py-1 font-mono text-label text-ink-3">
+            <code className="block break-words rounded-sm border border-line-subtle bg-sunken px-2 py-1 font-mono text-label text-ink-3">
               {ops.manualMappings.path}
             </code>
           </div>

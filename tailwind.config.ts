@@ -37,6 +37,8 @@ const config: Config = {
         control: themeColor('--bg-control'),
         hover: themeColor('--bg-hover'),
         selected: themeColor('--bg-selected'),
+        sunken: themeColor('--bg-sunken'),
+        'row-hover': themeColor('--bg-row-hover'),
         info: themeColor('--accent-info'),
         success: themeColor('--accent-success'),
         warning: themeColor('--accent-warning-text'),

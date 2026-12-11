@@ -231,7 +231,7 @@ export function MasterScenarioComparison({
               key={scenarioRow.strategy}
               // guardrail:allow grid — aligns the strategy, estimated-tax and schedule cells of every scenario row
               className={`grid gap-3 py-3 lg:grid-cols-[minmax(18rem,1.5fr)_minmax(15rem,1fr)_minmax(14rem,0.8fr)] lg:items-center ${
-                selected ? '-mx-2 rounded-md bg-surface px-2' : ''
+                selected ? '-mx-2 rounded-md bg-sunken px-2 ring-1 ring-inset ring-line-selected' : ''
               }`}
             >
               <div>

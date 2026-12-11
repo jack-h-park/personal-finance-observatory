@@ -117,7 +117,7 @@ export default async function ReviewPage() {
             <span className="text-ink-3">{copy.topShare(10)}</span>
             <span className="font-medium tabular-nums text-ink">{fmtPct(review.concentration.top10Share)}</span>
           </div>
-          <ProgressBar pct={review.concentration.top5Share} tone="info" track="surface" roundedFill />
+          <ProgressBar pct={review.concentration.top5Share} tone="info" track="sunken" roundedFill />
         </div>
         <Note spacing="above-2">{copy.concentrationBasis}</Note>
       </Card>
