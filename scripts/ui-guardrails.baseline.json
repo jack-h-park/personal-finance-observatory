@@ -45,11 +45,8 @@
     "components/WrapperReviewCard.tsx": 1
   },
   "hand-built-box": {
-    "app/error.tsx": 1,
-    "app/not-found.tsx": 1,
     "app/rebalance/page.tsx": 1,
     "app/tax-planning/page.tsx": 1,
-    "components/PrivateAccessNotice.tsx": 1,
     "components/SavedSaleComparisons.tsx": 2,
     "components/SnapshotTaxEstimates.tsx": 1,
     "components/TaxPlanTimeline.tsx": 1

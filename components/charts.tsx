@@ -27,7 +27,7 @@ import { EMPTY_VALUE, fmtDateShort, fmtMonth, fmtSigned, localeFor } from '@/lib
 import type { CumulativeEffectPoint, DailyChangePoint } from '@/lib/daily-change'
 import { axisTick, hasPlottablePoint, tooltipValue, type ChartUnit } from '@/lib/chart-format'
 import type { Language } from '@/lib/i18n'
-import { EmptyState } from '@/components/ui'
+import { EmptyState, LegendItem } from '@/components/ui'
 import { orderedDragRange, rangeHref } from '@/lib/range-selection'
 
 const AXIS = { fontSize: 10, fill: 'var(--text-tertiary)' }
@@ -60,16 +60,13 @@ const LINE_CURSOR = { stroke: 'var(--text-tertiary)', strokeDasharray: '3 3' } a
 
 /**
  * A series name in a tooltip or legend: ink-2 text after a dot in the series
- * colour. The dot is SVG, not a styled span, so it is not an inline swatch (G28).
+ * colour. The shared LegendItem, so chart and table legends draw one dot.
  */
 function SeriesName({ color, children }: { color: string; children: ReactNode }) {
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--text-secondary)' }}>
-      <svg aria-hidden width={8} height={8} style={{ flex: 'none' }}>
-        <circle cx={4} cy={4} r={4} fill={color} />
-      </svg>
+    <LegendItem color={color} tone="secondary">
       {children}
-    </span>
+    </LegendItem>
   )
 }
 

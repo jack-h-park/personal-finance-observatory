@@ -94,14 +94,18 @@ a leading substring instead.
 | the metric strip inside a hero card | `<KpiBand>` |
 | a link beside a heading | `<TextLink>` |
 | a submit button | `<SubmitButton>` — shows a pending state |
-| a table | `Table` with `size`, or `DataTable` |
+| a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious; `Tr hover={false}` for rows that are not scanned across |
+| a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
 | a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
 | tabs between a page's sibling views | `<PageTabs page current language>` — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; keep `<Tabs>` for tabs that switch a view inside one page |
 | an inset box inside a card | `<Panel>` — `pad`, `text`, `bordered`, `as="a"` for a link tile |
-| a toned message box | `<Callout>` — `tone`, `emphasis` strong / soft / rule |
+| a toned message box | `<Callout>` — `tone` (including neutral), `emphasis` strong / soft / rule; `layout="page"` for a boundary page's box (error, not found); `as="aside"` with `label` |
+| a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
+| a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
+| a card's distance from the next block | `Card spacing` below / above / none — the same values as `CardRow` |
 | the result of a form post | `status={{ severity: 'ok', label }}` on the header; `<FormSaved>` for a saved notice inside a card; `<FormError>` above the first card |
 | a button that changes policy | `<ConfirmSubmitButton>` instead of `<SubmitButton>` |
 | a muted footnote | `<Note>` — `size`, `spacing`, `row`, `band`; phrasing content only |
@@ -123,11 +127,14 @@ utility.
 
 Import the primitives from `@/components/ui`; it stays the import path and
 re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
-`EmptyState`, `HeroAside`, `Panel`, `Callout`), `components/metric.tsx`
-(`MetricField`, `Signed`, `Label`, `MetaRow`, `MetaItem`, `Note`,
-`SectionHeading`), `components/table.tsx` (`Table`, `Thead`, `Th`, `Tbody`,
-`Tr`, `Td`) and `components/controls.tsx` (`Button`, `SegmentedControl`,
-`TextLink`, `Badge`), plus `Disclosure` (`components/Disclosure.tsx`). The rest
+`HeroFigure`, `EmptyState`, `HeroAside`, `Panel`, `Callout`),
+`components/metric.tsx` (`MetricField`, `Signed`, `Label`, `MetaRow`,
+`MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
+`Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
+(`Button`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
+(`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
+(`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
+internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
 are imported from their own files: `components/form.tsx` (`Input`, `Select`,
 `Textarea`, `Checkbox`, `LabeledControl`, `Field`), which the barrel cannot
 re-export because `form.tsx` imports `Label` from it,
@@ -615,8 +622,8 @@ request, so it records how many each file has and stops the count from growing.
 | G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink` |
 | G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title |
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout` |
-| G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use the coming `Swatch` |
-| G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: let the container own the gap |
+| G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch` |
+| G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -629,8 +636,8 @@ the owning component's own file is excluded: `components/controls.tsx`,
 `components/LinkChips.tsx`, `components/DataTable.tsx` and `app/layout.tsx` for
 G25; `components/metric.tsx`, `components/card.tsx` and
 `components/PageHeader.tsx` for G26; `components/card.tsx` and
-`components/LinkChips.tsx` for G27. G22, G23, G24, G28 and G29 have no file
-exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
+`components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
+G24 and G29 have no file exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
 upstream, and is never scanned by G17 to G29.
 
 The counts live in `scripts/ui-guardrails.baseline.json`, as check id → file →

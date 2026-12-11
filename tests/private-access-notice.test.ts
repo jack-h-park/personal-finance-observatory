@@ -27,3 +27,12 @@ test('explains the intended restriction and ordinary browser access in both lang
   assert.match(korean, /새 기기나 재등록한 기기/)
   assert.match(korean, /SSH 연결 없이/)
 })
+
+test('renders as the neutral soft Callout aside, on the type scale and the box radius', () => {
+  const english = render('private', 'owner-devices')
+  const match = english.match(/^<aside aria-label="Approved owner devices only[^"]*" class="([^"]*)">/)
+  assert.ok(match, english)
+  assert.equal(match[1], 'mb-5 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2')
+  assert.match(english, /<p class="font-medium text-ink">/)
+  assert.match(english, /<p class="mt-1 leading-relaxed">/)
+})
