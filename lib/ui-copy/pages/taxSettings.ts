@@ -100,7 +100,7 @@ export const taxSettings = defineCopy({
       washSaleAfter: 'Wash sale after',
       days: 'days',
       ytdHint: (basis: string, taxYear: string, value: string, lots: number) => `${basis} for ${taxYear}: ${value} USD across ${lots} lot(s)`,
-      note: 'MFJ uses the official 2026 federal brackets and long-term capital-gain thresholds. Later federal years and the 2025 California schedule are inflation projections. Fallback rates apply to unsupported filing statuses or states. FTC foreign-source share must be supported by sourcing or treaty analysis; zero prevents the planner from claiming a US credit automatically.',
+      note: 'MFJ uses the official 2026 and 2027 federal brackets, standard deductions and long-term capital-gain thresholds. Federal years after 2027 and the 2025 California schedule are inflation projections. Fallback rates apply to unsupported filing statuses or states. FTC foreign-source share must be supported by sourcing or treaty analysis; zero prevents the planner from claiming a US credit automatically.',
     },
     kr: {
       title: 'Korea assumptions',
@@ -126,8 +126,8 @@ export const taxSettings = defineCopy({
     calculationBasis: {
       title: 'Calculation basis',
       info: 'Primary sources used by the planner. Later-year inflation and treaty sourcing remain planning assumptions, not filing conclusions.',
-      federalBrackets: '2026 federal brackets',
-      federalBracketsNote: 'IRS Rev. Proc. 2025-32 summary',
+      federalBrackets: '2026 and 2027 federal brackets',
+      federalBracketsNote: 'IRS Rev. Proc. 2025-32 and 2026-35 summary',
       capitalGainNetting: 'Capital gain netting',
       capitalGainNettingNote: 'IRS Topic 409',
       foreignTaxCreditLimit: 'Foreign tax credit limit',
@@ -234,7 +234,7 @@ export const taxSettings = defineCopy({
       washSaleAfter: '워시세일 이후 기간',
       days: '일',
       ytdHint: (basis: string, taxYear: string, value: string, lots: number) => `${taxYear} ${basis}: ${value} USD, 세금 단위 ${lots}개 기준`,
-      note: 'MFJ는 공식 2026년 연방 세율 구간과 장기 양도소득 기준을 사용합니다. 이후 연방 연도와 2025년 캘리포니아 스케줄은 인플레이션 추정입니다. 지원하지 않는 신고 상태나 주에는 대체 세율을 적용합니다. 외국원천 이익 비중은 소득 원천 또는 조세조약 분석으로 뒷받침되어야 하며, 0은 플래너가 미국 세액공제를 자동 청구하지 못하게 합니다.',
+      note: 'MFJ는 공식 2026·2027년 연방 세율 구간, 표준공제, 장기 양도소득 기준을 사용합니다. 2027년 이후 연방 연도와 2025년 캘리포니아 스케줄은 인플레이션 추정입니다. 지원하지 않는 신고 상태나 주에는 대체 세율을 적용합니다. 외국원천 이익 비중은 소득 원천 또는 조세조약 분석으로 뒷받침되어야 하며, 0은 플래너가 미국 세액공제를 자동 청구하지 못하게 합니다.',
     },
     kr: {
       title: '한국 가정',
@@ -260,8 +260,8 @@ export const taxSettings = defineCopy({
     calculationBasis: {
       title: '계산 기준',
       info: '플래너가 사용하는 주요 출처입니다. 이후 연도의 인플레이션과 조세조약상 원천 판단은 신고 결론이 아니라 계획 가정입니다.',
-      federalBrackets: '2026년 연방 세율 구간',
-      federalBracketsNote: 'IRS Rev. Proc. 2025-32 요약',
+      federalBrackets: '2026·2027년 연방 세율 구간',
+      federalBracketsNote: 'IRS Rev. Proc. 2025-32, 2026-35 요약',
       capitalGainNetting: '양도소득 상계',
       capitalGainNettingNote: 'IRS Topic 409',
       foreignTaxCreditLimit: '외국납부세액공제 한도',

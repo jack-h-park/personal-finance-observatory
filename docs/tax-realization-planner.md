@@ -109,7 +109,7 @@ Current implementation is a deterministic planning estimator. It does not yet op
 
 The planner estimates incremental tax above projected wage income instead of multiplying gains by one blended rate:
 
-- 2026 MFJ ordinary brackets and the 0% / 15% / 20% long-term capital-gain thresholds use IRS Revenue Procedure 2025-32.
+- 2026 MFJ ordinary brackets, standard deduction and the 0% / 15% / 20% long-term capital-gain thresholds use IRS Revenue Procedure 2025-32. The 2027 figures use Revenue Procedure 2026-35 (sections 3.01, 3.03 and 3.15). Federal years after 2027 project from the 2027 schedule with the editable inflation assumption.
 - Short- and long-term gains, YTD amounts, and same-character carryovers are netted before cross-netting.
 - NIIT uses the configured rate and statutory MFJ threshold; California capital gains use ordinary-income brackets.
 - The California base is the 2025 FTB Schedule Y. Future brackets are projections using the editable inflation assumption because an official future schedule may not exist yet.
