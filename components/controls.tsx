@@ -18,7 +18,7 @@ export function TextLink({ href, children, className }: { href: string; children
     <Link
       href={href}
       className={clsx(
-        'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40',
+        'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline',
         className
       )}
     >
@@ -78,13 +78,13 @@ const BTN_LINK_TONE: Record<Tone, string> = {
 
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
-  info: 'border-info/30 bg-info/10 text-info hover:border-info',
+  info: 'border-line-control bg-info/10 text-info hover:border-info',
   success:
-    'border-success/30 bg-success/10 text-success hover:border-success',
+    'border-line-control bg-success/10 text-success hover:border-success',
   warning:
-    'border-warning/30 bg-warning/10 text-warning hover:border-warning',
+    'border-line-control bg-warning/10 text-warning hover:border-warning',
   danger:
-    'border-danger/30 bg-danger/10 text-danger hover:border-danger',
+    'border-line-control bg-danger/10 text-danger hover:border-danger',
 }
 
 /**
@@ -131,7 +131,6 @@ export function SegmentedControl<T extends string>({
             aria-pressed={active}
             className={clsx(
               'min-h-8 rounded-[4px] border px-2 text-center text-caption font-medium leading-none transition-colors',
-              'focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40',
               active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
             )}
           >
@@ -159,7 +158,7 @@ export function Button({
   variant?: ButtonVariant
   tone?: Tone
   size?: 'sm' | 'md'
-  /** Show a busy state: disables the control and dims it (caller supplies the label text). */
+  /** Show a busy state: disables the control and marks it aria-busy (caller supplies the label text). */
   loading?: boolean
   /** Render as a Next.js <Link> instead of a <button>. */
   href?: string
@@ -168,14 +167,19 @@ export function Button({
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const isDisabled = disabled || loading
   const cls = clsx(
-    'inline-flex items-center justify-center gap-1.5 font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40 disabled:cursor-not-allowed disabled:opacity-50',
+    // Disabled is the kit's .jhp-btn:disabled recipe (tertiary text, card fill, default edge), never an opacity
+    // fade. Tailwind emits disabled: after hover:, so a hovered disabled button keeps this look. Ghost and link
+    // stay chromeless, as .jhp-btn--ghost:disabled does; the fill and edge are chosen per variant so no element
+    // carries two disabled: background classes.
+    'inline-flex items-center justify-center gap-1.5 font-medium transition-colors',
+    'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
     variant === 'link'
       ? clsx('hover:underline', BTN_LINK_TONE[tone])
       : clsx('rounded-sm border', BTN_SIZE[size]),
-    variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110',
+    (variant === 'solid' || variant === 'outline') && 'disabled:border-line disabled:bg-card',
+    variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110 disabled:filter-none',
     variant === 'outline' && BTN_OUTLINE_TONE[tone],
-    variant === 'ghost' && 'border-transparent text-ink-2 hover:bg-hover hover:text-ink',
-    loading && 'opacity-60',
+    variant === 'ghost' && 'border-transparent text-ink-2 hover:bg-hover hover:text-ink disabled:border-transparent disabled:bg-transparent',
     className
   )
 
@@ -187,7 +191,7 @@ export function Button({
     )
   }
   return (
-    <button type={type} disabled={isDisabled} className={cls} {...rest}>
+    <button type={type} disabled={isDisabled} aria-busy={loading || undefined} className={cls} {...rest}>
       {children}
     </button>
   )

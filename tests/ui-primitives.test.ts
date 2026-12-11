@@ -26,6 +26,10 @@ import { summarizeNetWorth } from '@/lib/net-worth'
 import { validateTaxHistory } from '@/lib/domain/taxes/history'
 import taxExample from '@/examples/tax-history.synthetic.json'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
+import { Button } from '@/components/controls'
+import { Input } from '@/components/form'
+import { squareClass } from '@/components/CoverageCalendar'
+import { COVERAGE_MONTH_STATUSES } from '@/lib/application/coverage-calendar'
 
 // tsx compiles the component's JSX with the classic runtime, which reads a
 // global React; Next supplies it in the app, so the test does here.
@@ -252,7 +256,9 @@ function attr(tag: string, name: string): string | undefined {
 }
 
 const CHIP_INFO = 'rounded-sm border px-2 py-1 text-label font-medium'
-const CHIP_INK = 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40'
+const CHIP_INK = 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors'
+/** A class string that draws its own focus: any ring utility or an outline-none. The kit's :focus-visible ring owns focus. */
+const SELF_FOCUS = /(?:^|\s)(?:[\w-]+:)*(?:ring(?:-[\w/-]+)?|outline-none)(?=\s|$)/
 
 const chipCases: [string, 'info' | 'ink' | undefined, boolean, string][] = [
   ['info (default) active', undefined, true, `${CHIP_INFO} border-line-selected bg-selected text-info`],
@@ -264,6 +270,7 @@ for (const [name, variant, active, expected] of chipCases) {
   test(`LinkChip ${name}`, () => {
     const html = renderToStaticMarkup(h(LinkChip, { href: '/x', active, ...(variant ? { variant } : {}), children: 'C' }))
     assert.equal(attr(anchorTag(html), 'class'), expected)
+    assert.doesNotMatch(expected, SELF_FOCUS)
   })
 }
 
@@ -821,8 +828,8 @@ test('PageHeader status with href is a link around the severity badge', () => {
   const link = html.match(/<a [^>]*href="#a"[^>]*>(.*?)<\/a>/)
   assert.ok(link, html)
   assert.equal(link[1], warning)
-  // The focus ring the repo already uses on a linked badge, shown on keyboard focus only.
-  assert.match(link[0], /focus-visible:ring-2 focus-visible:ring-info\/40/)
+  // Focus is the kit's :focus-visible ring; the link sets no ring and no outline-none of its own.
+  assert.doesNotMatch(attr(link[0], 'class') ?? '', SELF_FOCUS)
 })
 
 test('PageHeader status without href renders the badge and no link', () => {
@@ -1156,4 +1163,31 @@ test('the app colour tokens alias kit values in all three blocks', () => {
     assert.ok(light[token] && dark[token] && systemDark[token], `${token} is missing from a block`)
     assert.equal(systemDark[token], dark[token], `${token}: the two dark blocks differ`)
   }
+})
+
+// --- S1-2: disabled is a recipe, never a fade ---------------------------------
+
+test('Button disabled uses the kit recipe, not opacity', () => {
+  const disabled = outer(renderToStaticMarkup(h(Button, { disabled: true, children: 'B' })))
+  const loading = outer(renderToStaticMarkup(h(Button, { loading: true, children: 'B' })))
+  for (const { className } of [disabled, loading]) {
+    const classes = (className ?? '').split(/\s+/)
+    for (const c of ['disabled:text-ink-3', 'disabled:bg-card', 'disabled:border-line']) assert.ok(classes.includes(c), `${c} in ${className}`)
+    assert.doesNotMatch(className ?? '', /opacity-/)
+  }
+  assert.match(loading.attrs, /\saria-busy="true"/)
+  assert.match(loading.attrs, /\sdisabled=""/)
+  assert.doesNotMatch(disabled.attrs, /aria-busy/)
+})
+
+test('Input disabled has no opacity', () => {
+  const { className } = outer(renderToStaticMarkup(h(Input, { disabled: true })))
+  assert.doesNotMatch(className ?? '', /opacity-/)
+  assert.ok((className ?? '').split(/\s+/).includes('disabled:text-ink-3'), className)
+})
+
+test('CoverageCalendar squares carry no opacity', () => {
+  for (const status of COVERAGE_MONTH_STATUSES) assert.doesNotMatch(squareClass(status), /opacity-/, status)
+  assert.match(squareClass('unavailable'), /\bborder-dashed border-line-control bg-transparent\b/)
+  assert.match(squareClass('outside'), /\bborder border-line-control bg-line\b/)
 })

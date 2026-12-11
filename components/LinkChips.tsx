@@ -21,7 +21,7 @@ const CHIP_CLASSES: Record<ChipVariant, { base: string; active: string; inactive
   // are a LinkSegmentedControl now.
   // FilterBar's chips.
   ink: {
-    base: 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40',
+    base: 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text-label font-medium transition-colors',
     active: 'border-line-selected bg-selected text-ink',
     inactive: 'border-line-control bg-card text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink',
   },
@@ -182,7 +182,7 @@ export function LinkSegmentedControl<K extends string>({
             scroll={false}
             title={item.title}
             aria-current={active ? 'true' : undefined}
-            className={`inline-flex min-h-8 shrink-0 items-center rounded-[4px] border px-2 text-caption font-medium sm:px-2.5 leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40 ${
+            className={`inline-flex min-h-8 shrink-0 items-center rounded-[4px] border px-2 text-caption font-medium sm:px-2.5 leading-none transition-colors ${
               active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
             }`}
           >

@@ -198,7 +198,7 @@ function BarRow({
     <li data-row={kind} className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="flex min-w-0 flex-1 flex-col sm:w-44 sm:flex-none">
         {href ? (
-          <Link href={href} className="flex min-w-0 items-baseline hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40">
+          <Link href={href} className="flex min-w-0 items-baseline hover:underline">
             {name}
           </Link>
         ) : (

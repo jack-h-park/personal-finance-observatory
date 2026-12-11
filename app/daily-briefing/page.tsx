@@ -164,7 +164,8 @@ function DatePicker({ dates, selected, copy }: { dates: string[]; selected: stri
   const newer = i > 0 ? dates[i - 1] : null
   const older = i >= 0 && i < dates.length - 1 ? dates[i + 1] : null
   const link = 'rounded-sm border border-line-control bg-card px-2 py-1 text-caption text-ink-2 transition-colors hover:border-line-strong hover:text-ink'
-  const disabled = 'rounded-sm border border-line-subtle bg-surface px-2 py-1 text-caption text-ink-3/60'
+  // The kit's disabled look (.jhp-btn:disabled): tertiary text on the card fill with the default edge, no fade.
+  const disabled = 'rounded-sm border border-line bg-card px-2 py-1 text-caption text-ink-3'
 
   return (
     // A plain GET form: the page stays a server component and the picker works

@@ -580,7 +580,7 @@ request, so it records how many each file has and stops the count from growing.
 | G21 `raw-label` | a raw `<label>`: use `Field` |
 | G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token |
 | G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted) |
-| G24 `faint-focus-ring` | `ring-info/NN` as a focus ring: use the kit focus ring |
+| G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none`: use the kit focus ring |
 | G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink` |
 | G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title |
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout` |
@@ -727,6 +727,17 @@ P4 was wrong in both directions — it flagged seven selects that were wrapped i
 `ui:mobile` deliberately ignores links inside table rows and sort headers. Those
 are inline targets, which WCAG 2.2 SC 2.5.8 exempts, and giving each a 24px box
 would change the row height of every dense table in the app.
+
+Focus is the kit's `:focus-visible` ring (`--focus-ring` in
+`styles/jhp-app-theme.css`: a page-coloured band inside a brand-blue ring). Never
+write a Tailwind ring, a ring offset or `outline-none` on a focusable element, or
+a `ring-*` or `shadow-*` utility that would mask it: utilities load after the kit
+and replace its box-shadow, a ring offset paints a white band in dark, and
+`outline-none` drops the kit's forced-colors outline (G24). A control clipped by
+an `overflow-hidden` wrapper, such as `Field` with a suffix, draws the ring on
+the wrapper with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`. Disabled
+is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
+recipe, never opacity (G23).
 
 A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
 `flex`: `flex` drops the disclosure marker in Chromium. An inline text link uses

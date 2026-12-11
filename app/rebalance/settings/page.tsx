@@ -183,7 +183,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                   defaultValue={(policy.preferredInstruments[sleeve] ?? [])
                     .map((p) => `${p.market}:${p.ticker}@${p.brokerage ?? ''}::${p.account}`)
                     .join('\n')}
-                  className="w-full rounded-md border border-line-control bg-control px-3 py-2 font-mono text-label text-ink focus:outline-none focus-visible:border-info focus-visible:ring-2 focus-visible:ring-info/30"
+                  className="w-full rounded-md border border-line-control bg-control px-3 py-2 font-mono text-label text-ink focus-visible:border-info"
                 />
               </label>
             ))}

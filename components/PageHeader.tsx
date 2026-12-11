@@ -100,7 +100,7 @@ function Breadcrumb({ parent, language }: { parent: RouteHref; language: Languag
       <span aria-hidden="true">›</span>
       <Link
         href={parent}
-        className="inline-flex min-h-6 items-center whitespace-nowrap rounded-sm text-info hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+        className="inline-flex min-h-6 items-center whitespace-nowrap rounded-sm text-info hover:underline"
       >
         {routeName(parent, language)}
       </Link>
@@ -115,7 +115,7 @@ function StatusPill({ severity, label, href }: PageHeaderStatus) {
   // pill does not move. min-h-6 keeps the target at 24px (WCAG 2.2 SC 2.5.8)
   // when the badge itself renders a pixel shorter.
   return (
-    <Link href={href} className="inline-flex min-h-6 items-center rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-info/40">
+    <Link href={href} className="inline-flex min-h-6 items-center rounded-sm">
       {badge}
     </Link>
   )
