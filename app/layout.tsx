@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import type { Metadata, Viewport } from 'next'
 import type { ReactNode } from 'react'
 import { geistSans, geistMono } from '@/lib/fonts'
 import '@/styles/jhp-app-theme.css'
@@ -17,6 +17,7 @@ import { getLanguage, getThemeAttribute } from '@/lib/i18n-server'
 import { getAssetView } from '@/lib/asset-view-server'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { APP_NAME } from '@/lib/page-names'
+import { themeColorFor } from '@/lib/theme-color'
 import { getUiCopy, UI_COPY_BY_LANG } from '@/lib/ui-copy'
 import { hasSupplementaryAssets } from '@/lib/adapters/portfolio-db'
 import { spendingPilotEnabled } from '@/lib/adapters/spending-view'
@@ -40,6 +41,10 @@ export const metadata: Metadata = {
     ],
     apple: '/apple-touch-icon.png',
   },
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: themeColorFor(await getThemeAttribute()) }
 }
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
