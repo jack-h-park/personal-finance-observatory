@@ -51,8 +51,19 @@ type Backdrop = '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | 
  * element, fg and its layers, over `on`, as CSS `opacity` does. The ratio is
  * the fg composited on the flattened layers against the flattened layers; for
  * a fill with no layers that is the fill on the backdrop against the backdrop.
+ * `against: 'outside'` compares instead with the backdrop around the element,
+ * as WCAG 1.4.11 measures a control's edge against the adjacent colour.
  */
-type Pair = { id: string; spec: string; fg: string; bg: string[]; on: Backdrop; opacity?: number; min: number }
+type Pair = {
+  id: string
+  spec: string
+  fg: string
+  bg: string[]
+  on: Backdrop
+  opacity?: number
+  against?: 'outside'
+  min: number
+}
 
 const PAIRS: Pair[] = [
   // Base text on the body (globals.css body background) and on cards.
@@ -72,10 +83,11 @@ const PAIRS: Pair[] = [
   { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'text-ink', bg: ['bg-card'], on: '--bg-card', opacity: 0.5, min: TEXT },
   // form.tsx:22 disabled:opacity-60
   { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink', bg: ['bg-control'], on: '--bg-card', opacity: 0.6, min: TEXT },
-  // CoverageCalendar.tsx:28-29 opacity-30
-  { id: 'V3-calendar-faded', spec: 'faded coverage cell', fg: 'bg-success', bg: [], on: '--bg-card', opacity: 0.3, min: NON_TEXT },
-  // TaxPlanTimeline.tsx:262 opacity-60
-  { id: 'V3-timeline-bar-faded', spec: 'faded timeline bar', fg: 'bg-success', bg: [], on: '--bg-card', opacity: 0.6, min: NON_TEXT },
+  // CoverageCalendar.tsx:28-29 opacity-30 on outside cells, bg-ink-3 (lib/tone.ts:86, neutral)
+  { id: 'V3-calendar-faded', spec: 'faded outside-range coverage cell', fg: 'bg-ink-3', bg: [], on: '--bg-card', opacity: 0.3, min: NON_TEXT },
+  // TaxPlanTimeline.tsx:260-262 opacity-60; PLAN_ROLE_TONE (lib/tone.ts:492-495) gain -> info, loss -> danger
+  { id: 'V3-timeline-bar-faded', spec: 'faded gain bar on the timeline', fg: 'bg-info', bg: [], on: '--bg-card', opacity: 0.6, min: NON_TEXT },
+  { id: 'V3-timeline-bar-faded-loss', spec: 'faded loss bar on the timeline', fg: 'bg-danger', bg: [], on: '--bg-card', opacity: 0.6, min: NON_TEXT },
   // DataTable.tsx:135 text-ink-3/50
   { id: 'V4-sort-arrow', spec: 'inactive sort arrow', fg: 'text-ink-3/50', bg: [], on: '--bg-card', min: NON_TEXT },
   // app/daily-briefing/page.tsx:167 text-ink-3/60 on bg-surface
@@ -91,11 +103,11 @@ const PAIRS: Pair[] = [
   { id: 'V6-div-none', spec: 'no-country dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.none, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-us', spec: 'US interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.US, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-none', spec: 'no-country interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.none, bg: [], on: '--bg-card', min: NON_TEXT },
-  // controls.tsx:81-87 border-<tone>/30 over bg-<tone>/10
-  { id: 'V7-edge-info', spec: 'info notice edge', fg: 'border-info/30', bg: ['bg-info/10'], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-success', spec: 'success notice edge', fg: 'border-success/30', bg: ['bg-success/10'], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-warning', spec: 'warning notice edge', fg: 'border-warning/30', bg: ['bg-warning/10'], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-danger', spec: 'danger notice edge', fg: 'border-danger/30', bg: ['bg-danger/10'], on: '--bg-card', min: NON_TEXT },
+  // controls.tsx:81-87 border-<tone>/30 over bg-<tone>/10, measured against the card outside the button
+  { id: 'V7-edge-info', spec: 'info notice edge', fg: 'border-info/30', bg: ['bg-info/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  { id: 'V7-edge-success', spec: 'success notice edge', fg: 'border-success/30', bg: ['bg-success/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  { id: 'V7-edge-warning', spec: 'warning notice edge', fg: 'border-warning/30', bg: ['bg-warning/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  { id: 'V7-edge-danger', spec: 'danger notice edge', fg: 'border-danger/30', bg: ['bg-danger/10'], on: '--bg-card', against: 'outside', min: NON_TEXT },
   // PageSkeleton.tsx:10,16
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-surface', bg: [], on: '--bg-surface', min: STEP },
 
@@ -160,14 +172,15 @@ const KNOWN_FAILURES: Record<string, { light?: true; dark?: true }> = {
   'V1-focus-ring': { light: true, dark: true }, // light 1.84, dark 1.93
   'V3-button-disabled': { light: true, dark: true }, // light 2.81, dark 4.47
   'V3-control-disabled': { light: true }, // light 3.65, dark 6.08
-  'V3-calendar-faded': { light: true, dark: true }, // light 1.57, dark 1.91
-  'V3-timeline-bar-faded': { light: true }, // light 2.67, dark 3.66
+  'V3-calendar-faded': { light: true, dark: true }, // light 1.48, dark 1.68
+  'V3-timeline-bar-faded': { light: true, dark: true }, // light 2.62, dark 2.73
+  'V3-timeline-bar-faded-loss': { dark: true }, // light 3.04, dark 2.94
   'V4-sort-arrow': { light: true, dark: true }, // light 1.99, dark 2.42
   'V4-pager-disabled': { light: true, dark: true }, // light 2.25, dark 2.89
-  'V7-edge-info': { light: true, dark: true }, // light 1.52, dark 1.58
-  'V7-edge-success': { light: true, dark: true }, // light 1.53, dark 1.83
-  'V7-edge-warning': { light: true, dark: true }, // light 1.51, dark 1.84
-  'V7-edge-danger': { light: true, dark: true }, // light 1.62, dark 1.64
+  'V7-edge-info': { light: true, dark: true }, // light 1.75, dark 1.83
+  'V7-edge-success': { light: true, dark: true }, // light 1.76, dark 2.23
+  'V7-edge-warning': { light: true, dark: true }, // light 1.73, dark 2.24
+  'V7-edge-danger': { light: true, dark: true }, // light 1.91, dark 1.91
 
   // S1-3, info text and selected state.
   'V2-ink3-selected': { light: true, dark: true }, // light 4.24, dark 3.94
@@ -201,7 +214,7 @@ function measure(pair: Pair, vars: ThemeVars): number {
   const fg = resolvePaint(pair.fg, vars, map)
   if (pair.opacity === undefined) {
     const base = flatten([on, ...layers])
-    return contrastRatio(over(fg, base), base)
+    return contrastRatio(over(fg, base), pair.against === 'outside' ? on : base)
   }
   const transparent: Rgba = { r: 0, g: 0, b: 0, a: 0 }
   const group = layers.reduce((below, layer) => over(layer, below), transparent)
@@ -222,6 +235,12 @@ const results = PAIRS.flatMap((pair) =>
 )
 
 const fmt = (ratio: number) => ratio.toFixed(2)
+
+test('the layout imports both token files the pairs read', () => {
+  assert.equal(cssFiles.length, 5, `expected five stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
+  assert.ok(cssFiles.includes('styles/jhp-app-theme.css'))
+  assert.ok(cssFiles.includes('styles/globals.css'))
+})
 
 test('pair ids are unique', () => {
   const ids = PAIRS.map((p) => p.id)
@@ -254,6 +273,10 @@ test('KNOWN_FAILURES holds only real failures', () => {
   const ids = new Set(PAIRS.map((p) => p.id))
   const unknown = Object.keys(KNOWN_FAILURES).filter((id) => !ids.has(id))
   assert.deepEqual(unknown, [], 'KNOWN_FAILURES names a pair that does not exist')
+  const empty = Object.entries(KNOWN_FAILURES)
+    .filter(([, themes]) => !themes.light && !themes.dark)
+    .map(([id]) => id)
+  assert.deepEqual(empty, [], 'every KNOWN_FAILURES entry names at least one theme')
   const stale = results
     .filter((r) => KNOWN_FAILURES[r.pair.id]?.[r.theme] && r.ratio >= r.pair.min)
     .map((r) => `${r.pair.id} ${r.theme} now passes at ${fmt(r.ratio)}; remove it from KNOWN_FAILURES`)
