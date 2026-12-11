@@ -449,7 +449,9 @@ state on a card must not be `bg-surface`: in dark, `--bg-surface` equals
 Use a role instead: `bg-sunken` for an inset, band, well, neutral badge or bar
 track; `bg-row-hover` for a table row's hover; `bg-hover` for a control's hover
 and a skeleton; `bg-selected` with `line-selected` for a chosen option. App
-tokens live in `styles/jp-theme.css`, as new names that alias kit values.
+tokens live in `styles/jp-theme.css`. They alias kit values where one serves;
+the rest (dark `--accent-info-text`, the series colours, the `--chart-*` shades)
+hold a hex, which is allowed only in that file.
 Text on an info tint or a selected fill takes `text-info-text`, and a selected
 option is marked by its fill plus a `line-selected` edge or outline.
 `tests/token-contrast.test.ts` computes the
@@ -747,12 +749,17 @@ would change the row height of every dense table in the app.
 
 Focus is the kit's `:focus-visible` ring (`--focus-ring` in
 `styles/jhp-app-theme.css`: a page-coloured band inside a brand-blue ring). Never
-write a Tailwind ring, a ring offset or `outline-none` on a focusable element, or
-a `ring-*` or `shadow-*` utility that would mask it: utilities load after the kit
-and replace its box-shadow, a ring offset paints a white band in dark, and
-`outline-none` drops the kit's forced-colors outline (G24). A control clipped by
-an `overflow-hidden` wrapper, such as `Field` with a suffix, draws the ring on
-the wrapper with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`. Disabled
+write a Tailwind ring, a ring offset or `outline-none` on a focusable element:
+utilities load after the kit and replace its box-shadow, a ring offset paints a
+white band in dark, and `outline-none` drops the kit's forced-colors outline.
+G24 catches a `ring`, `ring-N`, `ring-<colour>`, `ring-offset-*` or `outline-none`
+under a `focus:`, `focus-visible:` or `focus-within:` variant, and a faint
+`ring-info/NN`; it does not match `shadow-*`, so keep a `shadow-*` off focus
+states by review. Two controls deliberately use `outline-none`:
+`components/Tabs.tsx` draws an inset focus shadow on the tab, and the input inside
+a suffixed `Field` in `components/form.tsx`, whose `overflow-hidden` wrapper
+draws the kit ring with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`
+(and an outline in forced-colors mode, where box-shadow is dropped). Disabled
 is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).
 
@@ -760,9 +767,9 @@ A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
 `flex`: `flex` drops the disclosure marker in Chromium. An inline text link uses
 `inline-flex min-h-6 items-center`.
 
-The target, which phase S1 reaches, is zero a11y violations and zero mobile
-routes over, in both themes. It is not the state today: dark still has contrast
-failures, which S1 fixes. `ui:shape` is run in both languages.
+The target is zero a11y violations and zero mobile routes over, in both themes.
+The contrast test holds every pair in both themes, with an empty `KNOWN_FAILURES`
+ratchet. `ui:shape` is run in both languages.
 
 ## Never point any of this at real data
 

@@ -111,7 +111,7 @@ export function Field({
       <Label as="span" className="mb-1 block">
         {label}
       </Label>
-      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info has-[:focus-visible]:[box-shadow:var(--focus-ring)]">
+      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info has-[:focus-visible]:[box-shadow:var(--focus-ring)] forced-colors:has-[:focus-visible]:outline forced-colors:has-[:focus-visible]:outline-2">
         <input
           name={name}
           type={type}
