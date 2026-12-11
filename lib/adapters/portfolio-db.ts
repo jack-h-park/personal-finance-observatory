@@ -3899,6 +3899,14 @@ function quoteNames(filePath: string): Map<string, string> {
   return names
 }
 
+// Broker money market sweep funds are not quoted, and their records carry only the code.
+const SWEEP_FUND_NAMES: ReadonlyArray<readonly [string, string]> = [
+  ['SPAXX', 'Fidelity Government Money Market Fund'],
+  ['FDRXX', 'Fidelity Government Cash Reserves'],
+  ['FZFXX', 'Fidelity Treasury Money Market Fund'],
+  ['SPRXX', 'Fidelity Money Market Fund'],
+]
+
 /**
  * One name per security code. A US security takes the name its price quote
  * carries, since broker exports spell it in capitals, cut it short or repeat the
@@ -3923,7 +3931,7 @@ export function getSecurityNames(): Map<string, string> {
         if (!names.has(ticker)) names.set(ticker, name)
       }
     }
-    for (const [ticker, name] of quoteNames(config.stockUsPricesPath)) names.set(ticker, name)
+    for (const [ticker, name] of [...SWEEP_FUND_NAMES, ...quoteNames(config.stockUsPricesPath)]) names.set(ticker, name)
     return names
   } finally {
     conn.close()

@@ -19,6 +19,7 @@ hold.run('BBB', 'BBB', 800)
 hold.run('CCC', 'INVENTED CCC TRUST', 700)
 hold.run('DDD', 'DDD', 600)
 hold.run('005930', '발명전자', 500)
+hold.run('SPAXX', 'HELD IN MONEY MARKET', 400)
 db.prepare('insert into realized_lots_all values (?,?)').run('BBB', 'Invented BBB Fund')
 db.close()
 writeFileSync(pricesPath, JSON.stringify({
@@ -40,4 +41,5 @@ test('a US security takes the quote name; a record name that only repeats the co
   assert.equal(names.get('BBB'), 'Invented BBB Fund')
   assert.equal(names.get('DDD'), undefined)
   assert.equal(names.get('005930'), '발명전자')
+  assert.equal(names.get('SPAXX'), 'Fidelity Government Money Market Fund')
 })
