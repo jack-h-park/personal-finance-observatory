@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "years": [
+    {
+      "year": 2025,
+      "koreaReturnBrokerages": ["Invented Broker KR"],
+      "korea": {
+        "status": "filed",
+        "filedOn": "2026-05-01",
+        "reportedGainKrw": 1000000,
+        "basicDeductionKrw": 250000,
+        "taxBaseKrw": 750000,
+        "nationalTaxKrw": 150000,
+        "localTaxKrw": 15000,
+        "evidence": [
+          { "label": "Capital gains return (invented)", "sha256": null }
+        ]
+      },
+      "us": {
+        "status": "estimated",
+        "rates": { "federalShortTerm": 0.24, "federalLongTerm": 0.15, "niit": 0.038, "state": 0.093 },
+        "stateCode": "CA",
+        "rateSource": "Marginal rates from an invented return summary",
+        "originalReturn": { "filedOn": "2026-10-01", "foreignTaxCreditUsd": 100 },
+        "amended": null
+      },
+      "koreaRefundClaim": { "status": "planned", "amountKrw": null }
+    }
+  ]
+}
