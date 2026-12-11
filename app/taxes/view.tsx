@@ -1,9 +1,9 @@
 import { AnnualTaxSummary } from '@/components/AnnualTaxSummary'
 import { EmptyCashHistory, RecordedSettlementPrincipal } from '@/components/TaxHistoryDisplay'
 import { getAnnualTaxSummary } from '@/lib/application/annual-tax-summary'
-import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
-import { Card, TextLink } from '@/components/ui'
+import { LabeledControl, Input, Select } from '@/components/form'
+import { Button, Card, EmptyState, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { config } from '@/config'
 import { readTaxHistory } from '@/lib/adapters/tax-history-store'
 import { getTaxHistoryView } from '@/lib/application/tax-history-query'
@@ -68,67 +68,47 @@ export async function TaxHistoryScreen({
       {!config.finance.stateWritable && <p className="mb-4 text-body text-ink-2">{copy.readOnly}</p>}
       {units.length === 0 ? (
         <Card>
-          <p className="p-4">{copy.empty}</p>
-          <p className="px-4 pb-4 text-body text-ink-2">{copy.importHint}</p>
+          <EmptyState hint={copy.importHint}>{copy.empty}</EmptyState>
         </Card>
       ) : (
         <>
           <form method="get" className="mb-5 flex flex-wrap items-end gap-3">
-            <label className="grid gap-1 text-body">
-              {copy.taxUnit}
-              <select name="unit" defaultValue={unitId} className="rounded-sm border border-line-control bg-control p-2">
+            <LabeledControl label={copy.taxUnit}>
+              <Select name="unit" defaultValue={unitId}>
                 <option value="__all__">{copy.allUnits}</option>
                 {units.map((unit) => (
                   <option key={unit.id} value={unit.id}>
                     {unit.id} · {unit.year}
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="grid gap-1 text-body">
-              {copy.taxYear}
-              <input
+              </Select>
+            </LabeledControl>
+            <LabeledControl label={copy.taxYear}>
+              <Input
                 name="year"
                 type="number"
                 min="1900"
                 max="2200"
                 defaultValue={value('year') ?? (cash ? '' : (selected?.year ?? units[0]?.year))}
-                className="w-28 rounded-sm border border-line-control bg-control p-2"
+                className="w-28"
               />
-            </label>
-            <label className="grid gap-1 text-body">
-              {copy.authority}
-              <input
-                name="authority"
-                defaultValue={value('authority')}
-                className="w-40 rounded-sm border border-line-control bg-control p-2"
-              />
-            </label>
+            </LabeledControl>
+            <LabeledControl label={copy.authority}>
+              <Input name="authority" defaultValue={value('authority')} className="w-40" />
+            </LabeledControl>
             {cash && (
               <>
-                <label className="grid gap-1 text-body">
-                  {copy.from}
-                  <input
-                    type="date"
-                    name="from"
-                    defaultValue={value('from')}
-                    className="rounded-sm border border-line-control bg-control p-2"
-                  />
-                </label>
-                <label className="grid gap-1 text-body">
-                  {copy.to}
-                  <input
-                    type="date"
-                    name="to"
-                    defaultValue={value('to')}
-                    className="rounded-sm border border-line-control bg-control p-2"
-                  />
-                </label>
+                <LabeledControl label={copy.from}>
+                  <Input type="date" name="from" defaultValue={value('from')} />
+                </LabeledControl>
+                <LabeledControl label={copy.to}>
+                  <Input type="date" name="to" defaultValue={value('to')} />
+                </LabeledControl>
               </>
             )}
-            <button className="rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong" type="submit">
+            <Button type="submit" size="md">
               {copy.apply}
-            </button>
+            </Button>
           </form>
           {error && (
             <p role="alert" className="mb-4 text-body text-ink">
@@ -140,124 +120,112 @@ export async function TaxHistoryScreen({
               {cash && view.cashEvents.length === 0 ? (
                 <EmptyCashHistory language={language} unitId={unitId} year={value('year')} authority={value('authority')} />
               ) : (
-                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={cash ? copy.cashView : copy.yearView}>
-                  {cash ? (
-                    <table className="w-full min-w-[42rem] text-left text-body">
-                      <caption className="sr-only">{copy.cashView}</caption>
-                      <thead>
-                        <tr>
-                          {[copy.date, copy.posted, copy.kind, copy.principal, copy.interest, copy.penalty].map(
-                            (label) => (
-                              <th key={label} scope="col" className="border-b border-line p-3">
-                                {label}
-                              </th>
-                            ),
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {view.cashEvents.map((event) => (
-                          <tr key={event.id}>
-                            <td className="p-3">{event.date ?? copy.none}</td>
-                            <td className="p-3">{event.postingDate ?? EMPTY_VALUE}</td>
-                            <td className="p-3">
-                              {labelFor(copy.eventKinds, event.kind)}
-                              <div className="text-caption text-ink-2">{event.taxUnitIds.join(' · ')}</div>
-                            </td>
-                            {(['principal', 'interest', 'penalty'] as const).map((field) => (
-                              <td key={field} className="whitespace-nowrap p-3 tabular-nums">
-                                {formatMoney({ currency: event.currency, minor: event[field] })}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  ) : (
-                    <table className="w-full min-w-[46rem] text-left text-body">
-                      <caption className="sr-only">{copy.yearView}</caption>
-                      <thead>
-                        <tr>
-                          {[copy.authority, copy.reported, copy.settled, copy.outstanding, copy.status].map((label) => (
-                            <th key={label} scope="col" className="border-b border-line p-3">
-                              {label}
-                            </th>
+                cash ? (
+                  <Table scroll minWidth="42rem">
+                    <caption className="sr-only">{copy.cashView}</caption>
+                    <Thead>
+                      {[copy.date, copy.posted, copy.kind, copy.principal, copy.interest, copy.penalty].map((label) => (
+                        <Th key={label} scope="col" density="spacious">
+                          {label}
+                        </Th>
+                      ))}
+                    </Thead>
+                    <Tbody>
+                      {view.cashEvents.map((event) => (
+                        <Tr key={event.id} hover={false}>
+                          <Td density="spacious">{event.date ?? copy.none}</Td>
+                          <Td density="spacious">{event.postingDate ?? EMPTY_VALUE}</Td>
+                          <Td density="spacious">
+                            {labelFor(copy.eventKinds, event.kind)}
+                            <div className="text-caption text-ink-2">{event.taxUnitIds.join(' · ')}</div>
+                          </Td>
+                          {(['principal', 'interest', 'penalty'] as const).map((field) => (
+                            <Td key={field} density="spacious" className="whitespace-nowrap tabular-nums">
+                              {formatMoney({ currency: event.currency, minor: event[field] })}
+                            </Td>
                           ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {view.obligations.map((row) => (
-                          <tr key={row.id}>
-                            <td className="p-3">
-                              <Link className="underline" href={`/taxes/records/${encodeURIComponent(row.id)}`}>
-                                {labelFor(copy.authorities, row.authority)} · {row.taxYear}
-                              </Link>
-                              <div className="text-caption text-ink-2">{row.taxUnitId}</div>
-                            </td>
-                            <td className="whitespace-nowrap p-3 tabular-nums">
-                              {row.liabilityMinor == null
-                                ? copy.none
-                                : formatMoney({ currency: row.currency, minor: row.liabilityMinor })}
-                            </td>
-                            <td className="p-3">
-                              <RecordedSettlementPrincipal language={language} currency={row.currency} minor={row.principalSettledMinor} />
-                            </td>
-                            <td className="whitespace-nowrap p-3 tabular-nums">
-                              {row.outstandingMinor == null
-                                ? copy.none
-                                : formatMoney({ currency: row.currency, minor: row.outstandingMinor })}
-                            </td>
-                            <td className="p-3">{row.status === 'confirmed' ? copy.confirmed : copy.provisional}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
+                        </Tr>
+                      ))}
+                    </Tbody>
+                  </Table>
+                ) : (
+                  <Table scroll minWidth="46rem">
+                    <caption className="sr-only">{copy.yearView}</caption>
+                    <Thead>
+                      {[copy.authority, copy.reported, copy.settled, copy.outstanding, copy.status].map((label) => (
+                        <Th key={label} scope="col" density="spacious">
+                          {label}
+                        </Th>
+                      ))}
+                    </Thead>
+                    <Tbody>
+                      {view.obligations.map((row) => (
+                        <Tr key={row.id} hover={false}>
+                          <Td density="spacious">
+                            <TextLink variant="inline" href={`/taxes/records/${encodeURIComponent(row.id)}`}>
+                              {labelFor(copy.authorities, row.authority)} · {row.taxYear}
+                            </TextLink>
+                            <div className="text-caption text-ink-2">{row.taxUnitId}</div>
+                          </Td>
+                          <Td density="spacious" className="whitespace-nowrap tabular-nums">
+                            {row.liabilityMinor == null
+                              ? copy.none
+                              : formatMoney({ currency: row.currency, minor: row.liabilityMinor })}
+                          </Td>
+                          <Td density="spacious">
+                            <RecordedSettlementPrincipal language={language} currency={row.currency} minor={row.principalSettledMinor} />
+                          </Td>
+                          <Td density="spacious" className="whitespace-nowrap tabular-nums">
+                            {row.outstandingMinor == null
+                              ? copy.none
+                              : formatMoney({ currency: row.currency, minor: row.outstandingMinor })}
+                          </Td>
+                          <Td density="spacious">{row.status === 'confirmed' ? copy.confirmed : copy.provisional}</Td>
+                        </Tr>
+                      ))}
+                    </Tbody>
+                  </Table>
+                )
               )}
               {view.missingOccurrenceDates.length > 0 && <p className="p-4 text-body text-ink-2">{copy.missingDate}</p>}
             </Card>
           )}
         </>
       )}
-      {!cash && view && annual ? <Card title={getPageCopy('annualTaxSummary', language).title} className="mt-5">
+      {!cash && view && annual ? <Card title={getPageCopy('annualTaxSummary', language).title} spacing="above">
         <div className="p-4"><AnnualTaxSummary language={language} summary={{
           ...annual, unallocatedEventCount: 0,
           years: annual.years.map(year => ({ ...year, rows: year.rows.filter(row => view!.obligations.some(item => item.id === row.id)) })).filter(year => year.rows.length > 0),
         }} /></div>
       </Card> : null}
       {view && view.unallocated.length > 0 && (
-        <Card title={copy.unallocated} className="mt-5">
+        <Card title={copy.unallocated} spacing="above">
           <p className="p-4 text-body text-ink-2">{copy.unallocatedNote}</p>
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.unallocated}>
-            <table className="w-full min-w-[38rem] text-left text-body">
-              <caption className="sr-only">{copy.unallocated}</caption>
-              <thead>
-                <tr>
-                  {[copy.date, copy.kind, copy.principal, copy.interest, copy.penalty].map((label) => (
-                    <th key={label} scope="col" className="p-3">
-                      {label}
-                    </th>
+          <Table scroll minWidth="38rem">
+            <caption className="sr-only">{copy.unallocated}</caption>
+            <Thead>
+              {[copy.date, copy.kind, copy.principal, copy.interest, copy.penalty].map((label) => (
+                <Th key={label} scope="col" density="spacious">
+                  {label}
+                </Th>
+              ))}
+            </Thead>
+            <Tbody>
+              {view.unallocated.map((event) => (
+                <Tr key={event.eventId} hover={false}>
+                  <Td density="spacious">{event.date ?? copy.none}</Td>
+                  <Td density="spacious">
+                    {labelFor(copy.eventKinds, event.kind)} · {event.eventId}
+                  </Td>
+                  {(['principal', 'interest', 'penalty'] as const).map((component) => (
+                    <Td key={component} density="spacious" className="whitespace-nowrap tabular-nums">
+                      {formatMoney({ currency: event.currency, minor: event[component] })}
+                    </Td>
                   ))}
-                </tr>
-              </thead>
-              <tbody>
-                {view.unallocated.map((event) => (
-                  <tr key={event.eventId}>
-                    <td className="p-3">{event.date ?? copy.none}</td>
-                    <td className="p-3">
-                      {labelFor(copy.eventKinds, event.kind)} · {event.eventId}
-                    </td>
-                    {(['principal', 'interest', 'penalty'] as const).map((component) => (
-                      <td key={component} className="whitespace-nowrap p-3 tabular-nums">
-                        {formatMoney({ currency: event.currency, minor: event[component] })}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </Tr>
+              ))}
+            </Tbody>
+          </Table>
         </Card>
       )}
       <p className="mt-5 text-body text-ink-2">{copy.compare}</p>

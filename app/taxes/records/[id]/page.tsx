@@ -1,10 +1,11 @@
 import { ReturnReportedAmounts } from '@/components/ReturnReportedAmounts'
 import { RecordedSettlementPrincipal, TaxEvidenceLink } from '@/components/TaxHistoryDisplay'
 import { getReturnReportedAmounts } from '@/lib/application/return-reported-amounts'
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/PageHeader'
-import { Card, FormError } from '@/components/ui'
+import { LabeledControl, Input, Select } from '@/components/form'
+import { SubmitButton } from '@/components/SubmitButton'
+import { Card, FormError, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { Columns } from '@/components/layout'
 import { config } from '@/config'
 import { readTaxHistory } from '@/lib/adapters/tax-history-store'
@@ -51,10 +52,9 @@ export default async function TaxRecordPage({
     </>
   )
   const reason = () => (
-    <label className="grid gap-1 text-body">
-      {copy.reason}
-      <input required name="reason" maxLength={2000} className="rounded-sm border border-line-control bg-control p-2" />
-    </label>
+    <LabeledControl label={copy.reason}>
+      <Input required name="reason" maxLength={2000} />
+    </LabeledControl>
   )
   return (
     <>
@@ -105,12 +105,10 @@ export default async function TaxRecordPage({
         {config.finance.stateWritable && row.candidates.length > 0 && (
           <form action={reviewTaxHistory} className="grid gap-3 border-t border-line p-4">
             {fields('select-basis', id)}
-            <label className="grid gap-1 text-body">
-              {copy.versions}
-              <select
+            <LabeledControl label={copy.versions}>
+              <Select
                 name="basis"
                 required
-                className="rounded-sm border border-line-control bg-control p-2"
                 defaultValue={
                   obligation.effectiveBasis
                     ? `${obligation.effectiveBasis.kind}:${obligation.effectiveBasis.id}`
@@ -122,66 +120,64 @@ export default async function TaxRecordPage({
                     {recordKind(candidate.kind)} · {candidate.id} · {formatMoney(candidate.liability)}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </LabeledControl>
             {reason()}
-            <button type="submit" className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong">
+            <SubmitButton size="md" className="justify-self-start">
               {copy.selectBasis}
-            </button>
+            </SubmitButton>
           </form>
         )}
       </Card>
       <ReturnReportedAmounts rows={getReturnReportedAmounts(store, id, true)} obligationId={id} currency={row.currency} language={language} />
-      <Card title={copy.versions} className="mt-5">
+      <Card title={copy.versions} spacing="above">
         <p className="p-4 text-body">
           {copy.basis}:{' '}
           {obligation.effectiveBasis
             ? `${recordKind(obligation.effectiveBasis.kind)} · ${obligation.effectiveBasis.id} · ${copy.version} ${obligation.effectiveBasis.recordRevision}`
             : copy.none}
         </p>
-        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={copy.versions}>
-          <table className="w-full min-w-[48rem] text-left text-body">
-            <caption className="sr-only">{copy.versions}</caption>
-            <thead>
-              <tr>
-                {[
-                  copy.kind,
-                  copy.version,
-                  copy.filingStatus,
-                  copy.supersedes,
-                  copy.date,
-                  copy.reported,
-                  copy.evidence,
-                ].map((label) => (
-                  <th key={label} scope="col" className="p-3">
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {versions.map((version) => (
-                <tr key={`${version.kind}:${version.id}`} id={`version-${version.id}`}>
-                  <td className="p-3">
-                    {recordKind(version.kind)} · {version.id}
-                    {version.deleted ? ` · ${copy.archived}` : ''}
-                  </td>
-                  <td className="p-3">{version.recordRevision}</td>
-                  <td className="p-3">
-                    {labelFor(filingStates, version.status)}
-                    {version.statusDate ? ` · ${version.statusDate}` : ''}
-                  </td>
-                  <td className="p-3">{version.supersedesId ?? EMPTY_VALUE}</td>
-                  <td className="p-3">{version.date ?? copy.none}</td>
-                  <td className="whitespace-nowrap p-3 tabular-nums">{formatMoney(version.liability)}</td>
-                  <td className="p-3">{version.evidenceIds.join(' · ') || copy.none}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table scroll minWidth="48rem">
+          <caption className="sr-only">{copy.versions}</caption>
+          <Thead>
+            {[
+              copy.kind,
+              copy.version,
+              copy.filingStatus,
+              copy.supersedes,
+              copy.date,
+              copy.reported,
+              copy.evidence,
+            ].map((label) => (
+              <Th key={label} scope="col" density="spacious">
+                {label}
+              </Th>
+            ))}
+          </Thead>
+          <Tbody>
+            {versions.map((version) => (
+              <Tr key={`${version.kind}:${version.id}`} id={`version-${version.id}`} hover={false}>
+                <Td density="spacious">
+                  {recordKind(version.kind)} · {version.id}
+                  {version.deleted ? ` · ${copy.archived}` : ''}
+                </Td>
+                <Td density="spacious">{version.recordRevision}</Td>
+                <Td density="spacious">
+                  {labelFor(filingStates, version.status)}
+                  {version.statusDate ? ` · ${version.statusDate}` : ''}
+                </Td>
+                <Td density="spacious">{version.supersedesId ?? EMPTY_VALUE}</Td>
+                <Td density="spacious">{version.date ?? copy.none}</Td>
+                <Td density="spacious" className="whitespace-nowrap tabular-nums">
+                  {formatMoney(version.liability)}
+                </Td>
+                <Td density="spacious">{version.evidenceIds.join(' · ') || copy.none}</Td>
+              </Tr>
+            ))}
+          </Tbody>
+        </Table>
       </Card>
-      <Card title={copy.adjustments} className="mt-5">
+      <Card title={copy.adjustments} spacing="above">
         <p className="p-4 text-body">
           {copy.adjustments}: {formatMoney({ currency: row.currency, minor: row.adjustmentMinor })}
         </p>
@@ -197,7 +193,7 @@ export default async function TaxRecordPage({
           ))}
         </ul>
       </Card>
-      <Card title={copy.events} className="mt-5">
+      <Card title={copy.events} spacing="above">
         <ul className="divide-y divide-line">
           {allocations.map((allocation) => {
             const event = events.find((item) => item.id === allocation.eventId)!
@@ -219,24 +215,16 @@ export default async function TaxRecordPage({
                 {config.finance.stateWritable && (
                   <form action={reviewTaxHistory} className="mt-3 grid gap-3">
                     {fields('review-event', event.id)}
-                    <label className="grid gap-1 text-body">
-                      {copy.review}
-                      <select
-                        name="review"
-                        defaultValue="evidenced"
-                        className="rounded-sm border border-line-control bg-control p-2"
-                      >
+                    <LabeledControl label={copy.review}>
+                      <Select name="review" defaultValue="evidenced">
                         <option value="evidenced">{copy.evidenced}</option>
                         <option value="unreviewed">{copy.unreviewed}</option>
-                      </select>
-                    </label>
+                      </Select>
+                    </LabeledControl>
                     {reason()}
-                    <button
-                      type="submit"
-                      className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong"
-                    >
+                    <SubmitButton size="md" className="justify-self-start">
                       {copy.save}
-                    </button>
+                    </SubmitButton>
                   </form>
                 )}
               </li>
@@ -244,7 +232,7 @@ export default async function TaxRecordPage({
           })}
         </ul>
       </Card>
-      <Card title={copy.evidence} className="mt-5">
+      <Card title={copy.evidence} spacing="above">
         <p className="p-4 text-body text-ink-2">{copy.evidenceNote}</p>
         <ul className="divide-y divide-line">
           {[...evidenceIds].map((evidenceId) => {
@@ -280,12 +268,11 @@ export default async function TaxRecordPage({
                   <p className="mt-2 text-body text-ink-2">{status}</p>
                 )}
                 {!available && config.finance.mode === 'private' && (
-                  <Link
-                    className="mt-2 inline-block text-body underline"
-                    href={`?findEvidence=${encodeURIComponent(evidenceId)}`}
-                  >
-                    {copy.findMoved}
-                  </Link>
+                  <div className="mt-2">
+                    <TextLink variant="inline" href={`?findEvidence=${encodeURIComponent(evidenceId)}`}>
+                      {copy.findMoved}
+                    </TextLink>
+                  </div>
                 )}
                 {index && !index.complete && <p className="mt-2 text-body">{copy.partialIndex}</p>}
                 {config.finance.stateWritable &&
@@ -295,12 +282,9 @@ export default async function TaxRecordPage({
                       <input type="hidden" name="relativePath" value={candidate} />
                       <p className="break-all text-body">{candidate}</p>
                       {reason()}
-                      <button
-                        type="submit"
-                        className="justify-self-start rounded-sm border border-line-control bg-surface px-4 py-2 hover:border-line-strong"
-                      >
+                      <SubmitButton size="md" className="justify-self-start">
                         {copy.relink}
-                      </button>
+                      </SubmitButton>
                     </form>
                   ))}
               </li>
@@ -308,7 +292,7 @@ export default async function TaxRecordPage({
           })}
         </ul>
       </Card>
-      <Card title={copy.changes} className="mt-5">
+      <Card title={copy.changes} spacing="above">
         <ul className="divide-y divide-line">
           {auditChanges.map((change) => (
             <li key={change.id} className="p-4 text-body">

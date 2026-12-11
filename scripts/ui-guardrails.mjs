@@ -1379,12 +1379,34 @@ export function isExcluded(rel, exclude) {
 }
 
 /**
+ * `guardrail:allow <id>: <reason>` on a hit's line or the line above drops that hit; a marker without a reason does not.
+ * Read from the raw source, because stripComments blanks the comment that carries the marker (as G4's GRID_ALLOW).
+ * Returns the hits still counted and the ones the markers allowed.
+ */
+export function withoutAllowed(hits, source, id) {
+  const raw = source.split('\n')
+  // The reason is at least three characters before any `*/`, so `{/* guardrail:allow raw-details: */}` has none.
+  const marker = new RegExp(`guardrail:allow ${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*(?!\\*/)\\S(?:(?!\\*/).){2,}`)
+  const marked = (line) => marker.test(raw[line - 1] ?? '') || marker.test(raw[line - 2] ?? '')
+  const kept = []
+  const allowed = []
+  for (const h of hits) (marked(h.line) ? allowed : kept).push(h)
+  return { kept, allowed }
+}
+
+/**
  * The counted checks. A counted check may have hits; the baseline records how
  * many each file had when the check arrived, and a run fails only when a file
  * gets worse. `roots` defaults to app and components; `exclude` lists paths
  * relative to the repo root, exact or, ending in `/`, a whole folder
  * (isExcluded); `include`, when set, is a pattern a path must
  * match to be read at all. Add a check by appending to this list.
+ *
+ * `allow: true` lets a hit be allowed on its own line: a `guardrail:allow <id>:
+ * <reason>` comment on the hit's line or the line above drops it from the count
+ * (withoutAllowed), and the summary reports how many were allowed. Only the
+ * bypass-markup checks (G11, G17-G29) take it; G4's `grid` and G15's
+ * `data-text` markers are their own.
  *
  * `group: 'route'` changes what `find` receives: instead of one file's source,
  * it gets `[{ file, source }]` for every file in one folder (groupByRoute), and
@@ -1453,6 +1475,7 @@ export const CHECKS = [
   },
   {
     code: 'G11',
+    allow: true,
     id: 'bare-footnote',
     title: 'footnote written as a bare text-ink-3 paragraph',
     roots: ['app', 'components'],
@@ -1497,6 +1520,7 @@ export const CHECKS = [
   },
   {
     code: 'G17',
+    allow: true,
     id: 'raw-button',
     title: 'raw <button> instead of Button, SubmitButton or IconButton',
     exclude: ['components/controls.tsx', 'components/HelpPopover.tsx', 'app/global-error.tsx', ...KIT_COPIES],
@@ -1504,6 +1528,7 @@ export const CHECKS = [
   },
   {
     code: 'G18',
+    allow: true,
     id: 'raw-form-control',
     title: 'raw <input>, <select> or <textarea> instead of the form kit',
     exclude: ['components/form.tsx', 'app/global-error.tsx', ...KIT_COPIES],
@@ -1511,6 +1536,7 @@ export const CHECKS = [
   },
   {
     code: 'G19',
+    allow: true,
     id: 'raw-table',
     title: 'raw <table> instead of Table or DataTable',
     exclude: ['components/table.tsx', ...KIT_COPIES],
@@ -1518,6 +1544,7 @@ export const CHECKS = [
   },
   {
     code: 'G20',
+    allow: true,
     id: 'raw-details',
     title: 'raw <details> instead of the shared disclosure',
     exclude: ['components/Disclosure.tsx', ...KIT_COPIES],
@@ -1525,6 +1552,7 @@ export const CHECKS = [
   },
   {
     code: 'G21',
+    allow: true,
     id: 'raw-label',
     title: 'raw <label> instead of the form kit label',
     exclude: ['components/form.tsx', ...KIT_COPIES],
@@ -1532,6 +1560,7 @@ export const CHECKS = [
   },
   {
     code: 'G22',
+    allow: true,
     id: 'surface-fill',
     title: 'fill painted with the page surface colour, invisible on a dark card',
     // The error page paints its own <body>: it is the page itself, with no card under it.
@@ -1540,6 +1569,7 @@ export const CHECKS = [
   },
   {
     code: 'G23',
+    allow: true,
     id: 'faded-state',
     title: 'state shown by opacity or a faded ink colour',
     exclude: [...KIT_COPIES],
@@ -1547,6 +1577,7 @@ export const CHECKS = [
   },
   {
     code: 'G24',
+    allow: true,
     id: 'faint-focus-ring',
     title: 'self-styled focus: a Tailwind ring, ring offset or outline-none instead of the kit focus ring',
     exclude: [...KIT_COPIES],
@@ -1554,14 +1585,24 @@ export const CHECKS = [
   },
   {
     code: 'G25',
+    allow: true,
     id: 'self-styled-link',
     title: 'link coloured or underlined by hand instead of TextLink',
     // DataTable's sort-header Link is the table's own control, not a text link.
-    exclude: ['components/controls.tsx', 'components/LinkChips.tsx', 'components/DataTable.tsx', 'app/layout.tsx', ...KIT_COPIES],
+    // PageHeader's breadcrumb link is the header's own control, as G26 already excludes the file.
+    exclude: [
+      'components/controls.tsx',
+      'components/LinkChips.tsx',
+      'components/DataTable.tsx',
+      'components/PageHeader.tsx',
+      'app/layout.tsx',
+      ...KIT_COPIES,
+    ],
     find: findSelfStyledLink,
   },
   {
     code: 'G26',
+    allow: true,
     id: 'self-sized-heading',
     title: 'h2 or h3 sized by hand instead of SectionHeading or a Card title',
     exclude: ['components/metric.tsx', 'components/card.tsx', 'components/PageHeader.tsx', ...KIT_COPIES],
@@ -1569,6 +1610,7 @@ export const CHECKS = [
   },
   {
     code: 'G27',
+    allow: true,
     id: 'hand-built-box',
     title: 'rounded, bordered, padded box built by hand instead of Card, Panel or Callout',
     // LinkChips' segmented-control container is a control frame, not a card.
@@ -1577,6 +1619,7 @@ export const CHECKS = [
   },
   {
     code: 'G28',
+    allow: true,
     id: 'inline-swatch',
     title: 'colour swatch dot built with an inline background style',
     // Swatch is the one sanctioned inline-background dot.
@@ -1585,6 +1628,7 @@ export const CHECKS = [
   },
   {
     code: 'G29',
+    allow: true,
     id: 'card-margin',
     title: 'Card spaced by a bare mb-5 or mt-5 class instead of its container',
     exclude: [...KIT_COPIES],
@@ -1652,6 +1696,7 @@ function scanTree() {
 /** Every counted check over its own roots. Test files are never read. */
 function scanCounted() {
   const results = {}
+  const allowedHits = {}
   for (const check of CHECKS) {
     const files = []
     for (const root of check.roots) {
@@ -1670,15 +1715,25 @@ function scanCounted() {
         hits.push(...check.find(members.map((rel) => ({ file: rel, source: read(rel) }))))
       }
     } else {
-      for (const rel of files) hits.push(...check.find(read(rel), rel))
+      for (const rel of files) {
+        const source = read(rel)
+        const found = check.find(source, rel)
+        if (!check.allow) {
+          hits.push(...found)
+          continue
+        }
+        const { kept, allowed } = withoutAllowed(found, source, check.id)
+        hits.push(...kept)
+        ;(allowedHits[check.id] ??= []).push(...allowed)
+      }
     }
     results[check.id] = hits
   }
-  return results
+  return { results, allowedHits }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const counted = scanCounted()
+  const { results: counted, allowedHits } = scanCounted()
   const current = {}
   for (const check of CHECKS) {
     const counts = countByFile(counted[check.id])
@@ -1722,8 +1777,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const check of CHECKS) {
     const counts = current[check.id] ?? {}
     const total = Object.values(counts).reduce((a, b) => a + b, 0)
-    const allowed = Object.values(baseline[check.id] ?? {}).reduce((a, b) => a + b, 0)
-    console.log(`${check.code} ${check.id}: ${total} hit(s) in ${Object.keys(counts).length} file(s), baseline ${allowed}`)
+    const was = Object.values(baseline[check.id] ?? {}).reduce((a, b) => a + b, 0)
+    const allowed = allowedHits[check.id]?.length ?? 0
+    console.log(
+      `${check.code} ${check.id}: ${total} hit(s) in ${Object.keys(counts).length} file(s), baseline ${was}${allowed > 0 ? `, ${allowed} allowed` : ''}`
+    )
   }
   process.exit(findings.length + deadOpacity.length === 0 && comparison.ok ? 0 : 1)
 }

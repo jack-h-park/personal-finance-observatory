@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import fs from 'node:fs'
+import path from 'node:path'
 import { test } from 'node:test'
 
 import {
@@ -38,6 +39,7 @@ import {
   groupByRoute,
   isExcluded,
   stripComments,
+  withoutAllowed,
 } from '../scripts/ui-guardrails.mjs'
 
 type Conflict = { group: string; variant: string; classes: string[] }
@@ -1101,7 +1103,7 @@ test('G29 counts a Card spaced by a bare mb-5 or mt-5', () => {
   assert.deepEqual(findCardMargin('<Card className="mb-50">'), [])
 })
 
-test('G25 skips DataTable and G27 skips LinkChips, which own those controls', () => {
+test('G25 skips DataTable and PageHeader and G27 skips LinkChips, which own those controls', () => {
   type Check = { code: string; exclude: string[]; find: (source: string, file: string) => Hit[] }
   const byCode = Object.fromEntries((CHECKS as Check[]).map((c) => [c.code, c]))
   // The runner's own filter: an excluded file is never read.
@@ -1109,7 +1111,64 @@ test('G25 skips DataTable and G27 skips LinkChips, which own those controls', ()
   const sortLink = '<Link href={sortHref(next)} scroll={false} className="inline-flex items-center gap-1 text-ink-2 hover:underline">'
   assert.deepEqual(scan(byCode.G25, sortLink, 'components/DataTable.tsx'), [])
   assert.equal(scan(byCode.G25, sortLink, 'components/Planted.tsx').length, 1)
+  // PageHeader's breadcrumb link is the header's own control (G26 already skips the file).
+  const crumb = '<Link href={parent} className="text-caption text-ink-2 hover:underline">'
+  assert.deepEqual(scan(byCode.G25, crumb, 'components/PageHeader.tsx'), [])
+  assert.equal(scan(byCode.G25, crumb, 'components/Planted.tsx').length, 1)
   const segmented = '<div className="inline-flex rounded-md border border-line-control bg-surface p-0.5">'
   assert.deepEqual(scan(byCode.G27, segmented, 'components/LinkChips.tsx'), [])
   assert.equal(scan(byCode.G27, segmented, 'components/Planted.tsx').length, 1)
+})
+
+test('withoutAllowed drops a hit marked on its line or the line above, with a reason', () => {
+  const allowedOn = (source: string, id = 'raw-details') => {
+    const hits = findRawDetails(source) as Hit[]
+    assert.equal(hits.length, 1)
+    return withoutAllowed(hits, source, id) as { kept: Hit[]; allowed: Hit[] }
+  }
+  const sameLine = allowedOn('<details>{/* guardrail:allow raw-details: a list row with its own chevron */}')
+  assert.equal(sameLine.kept.length, 0)
+  assert.equal(sameLine.allowed.length, 1)
+  const lineAbove = allowedOn('{/* guardrail:allow raw-details: a list row with its own chevron */}\n<details>')
+  assert.deepEqual(lineAbove.kept, [])
+  assert.equal(lineAbove.allowed.length, 1)
+  // Two lines above is too far.
+  assert.equal(allowedOn('{/* guardrail:allow raw-details: a list row */}\n\n<details>').kept.length, 1)
+  // Another check's id does not allow this one.
+  assert.equal(allowedOn('{/* guardrail:allow raw-button: a timeline tile */}\n<details>').kept.length, 1)
+  // A marker without a reason does not allow anything.
+  assert.equal(allowedOn('{/* guardrail:allow raw-details: */}\n<details>').kept.length, 1)
+  assert.equal(allowedOn('<details> {/* guardrail:allow raw-details:*/}').kept.length, 1)
+  // The id is matched whole, not as a prefix of a longer id.
+  assert.equal(allowedOn('{/* guardrail:allow raw-details-x: a reason here */}\n<details>').kept.length, 1)
+})
+
+test('every guardrail:allow marker names a check and a reason', () => {
+  const allowable = new Set((CHECKS as Array<{ id: string; allow?: boolean }>).filter((c) => c.allow).map((c) => c.id))
+  const own = new Set(['grid', 'data-text'])
+  const files: string[] = []
+  const walkDir = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walkDir(full)
+      else if (/\.tsx?$/.test(entry.name)) files.push(full)
+    }
+  }
+  walkDir('app')
+  walkDir('components')
+  const bad: string[] = []
+  for (const file of files) {
+    fs.readFileSync(file, 'utf8')
+      .split('\n')
+      .forEach((line, index) => {
+        for (const match of line.matchAll(/guardrail:allow (\S+)/g)) {
+          const id = match[1].replace(/:$/, '')
+          if (own.has(id)) continue
+          const rest = line.slice(match.index! + match[0].length)
+          const named = allowable.has(id) && match[1].endsWith(':')
+          if (!named || !/^\s*(?!\*\/)\S(?:(?!\*\/).){2,}/.test(rest)) bad.push(`${file}:${index + 1}`)
+        }
+      })
+  }
+  assert.deepEqual(bad, [])
 })
