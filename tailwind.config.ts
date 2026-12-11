@@ -41,6 +41,7 @@ const config: Config = {
         'row-hover': themeColor('--bg-row-hover'),
         scrim: themeColor('--dialog-scrim'),
         info: themeColor('--accent-info'),
+        'info-text': themeColor('--accent-info-text'),
         success: themeColor('--accent-success'),
         warning: themeColor('--accent-warning-text'),
         danger: themeColor('--accent-danger'),

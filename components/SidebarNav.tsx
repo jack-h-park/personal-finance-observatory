@@ -41,7 +41,7 @@ export function SidebarNav({
           aria-current={current ? 'page' : undefined}
           className={clsx(
             'relative block min-h-10 rounded-sm py-2 pl-3 pr-2 text-body transition-colors lg:min-h-0 lg:py-1.5',
-            current ? 'bg-selected font-medium' : 'text-ink-2 hover:bg-hover hover:text-ink'
+            current ? 'bg-selected font-medium outline outline-1 -outline-offset-1 outline-line-selected' : 'text-ink-2 hover:bg-hover hover:text-ink'
           )}
         >
           {current ? (

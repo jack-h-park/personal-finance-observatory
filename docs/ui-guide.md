@@ -439,6 +439,8 @@ Use a role instead: `bg-sunken` for an inset, band, well, neutral badge or bar
 track; `bg-row-hover` for a table row's hover; `bg-hover` for a control's hover
 and a skeleton; `bg-selected` with `line-selected` for a chosen option. App
 tokens live in `styles/jp-theme.css`, as new names that alias kit values.
+Text on an info tint or a selected fill takes `text-info-text`, and a selected
+option is marked by its fill plus a `line-selected` edge or outline.
 `tests/token-contrast.test.ts` computes the
 WCAG contrast of the token pairs the app combines, in both themes, compositing
 `/NN` tints onto their real backdrop. Its `KNOWN_FAILURES` list is a ratchet: a

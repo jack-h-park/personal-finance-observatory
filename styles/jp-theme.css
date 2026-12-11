@@ -124,16 +124,23 @@
    --bg-row-hover  a table row's hover. The kit's --bg-hover drops tertiary
                    text below 4.5:1 in light, so light rows keep the surface
                    fill. Controls keep --bg-hover, because their text turns ink on
-                   hover. */
+                   hover.
+   --accent-info-text  info text on an info tint (bg-info/10) or a selected
+                   fill. The info analogue of the kit's --accent-warning-text
+                   and a kit candidate. Light keeps --accent-info; the dark
+                   kit value falls under 4.5:1 on those fills, so dark uses
+                   #529CCA lightened in HSL, which clears 5:1 on each. */
 :root {
   --bg-sunken: var(--bg-surface);
   --bg-row-hover: var(--bg-surface);
+  --accent-info-text: var(--accent-info);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg-sunken: var(--bg-page);
     --bg-row-hover: var(--bg-hover);
+    --accent-info-text: #74B6DE;
   }
 }
 
@@ -141,4 +148,5 @@
 :root.dark {
   --bg-sunken: var(--bg-page);
   --bg-row-hover: var(--bg-hover);
+  --accent-info-text: #74B6DE;
 }
