@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect } from 'react'
-import { Button, Note } from '@/components/ui'
+import { Button, Callout, Note } from '@/components/ui'
 import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
 
@@ -27,7 +27,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
   }, [error])
 
   return (
-    <div className="mx-auto max-w-xl rounded-md border border-line bg-card px-5 py-6 shadow-card">
+    <Callout tone="neutral" emphasis="soft" layout="page">
       <h1 className="text-title font-medium text-ink">{copy.title}</h1>
       <p className="mt-2 text-caption leading-relaxed text-ink-2">{copy.body}</p>
       {error.digest ? (
@@ -41,6 +41,6 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
         </Button>
         <Button href="/">{copy.home}</Button>
       </div>
-    </div>
+    </Callout>
   )
 }

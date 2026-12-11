@@ -1,11 +1,20 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
+import { EMPTY_VALUE } from '@/lib/format'
 
 // — Table ————————————————————————————————————————————————————————————————
 // A thin shell over the raw <table>/<thead>/<tbody> markup that every data page
 // re-typed by hand. Sorting lives in the pages that need it; DataTable grows a
 // sortable header in P2.
 const CELL_ALIGN = { left: '', right: 'text-right', center: 'text-center' } as const
+
+// Cell padding. `flush` is the data tables' rhythm (no left padding, a gap on
+// the right); `padded` and `spacious` pad all four sides, for the bordered
+// tables that set p-2 or p-3 by hand. One padding source per cell, so a `p-*`
+// never meets a `py-*` on the same element.
+const TH_DENSITY = { flush: 'pb-2 pr-3', padded: 'p-2', spacious: 'p-3' } as const
+const TD_DENSITY = { flush: 'py-2 pr-3', padded: 'p-2', spacious: 'p-3' } as const
+export type TableDensity = keyof typeof TH_DENSITY
 
 export function Table({
   children,
@@ -59,31 +68,45 @@ export function Thead({ children }: { children: ReactNode }) {
 export function Th({
   children,
   align = 'left',
+  density = 'flush',
   className,
 }: {
   children?: ReactNode
   align?: 'left' | 'right' | 'center'
+  density?: TableDensity
   className?: string
 }) {
-  return <th className={clsx('pb-2 pr-3 font-medium', CELL_ALIGN[align], className)}>{children}</th>
+  return <th className={clsx(TH_DENSITY[density], 'font-medium', CELL_ALIGN[align], className)}>{children}</th>
 }
 
 export function Tbody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-[color:var(--border-subtle)]">{children}</tbody>
 }
 
-export function Tr({ children, className }: { children: ReactNode; className?: string }) {
-  return <tr className={clsx('align-top hover:bg-row-hover', className)}>{children}</tr>
+/** `hover={false}` drops the row hover, for tables whose rows are not scanned across. */
+export function Tr({ children, hover = true, className }: { children: ReactNode; hover?: boolean; className?: string }) {
+  return <tr className={clsx('align-top', hover && 'hover:bg-row-hover', className)}>{children}</tr>
 }
 
 export function Td({
   children,
   align = 'left',
+  density = 'flush',
   className,
 }: {
   children?: ReactNode
   align?: 'left' | 'right' | 'center'
+  density?: TableDensity
   className?: string
 }) {
-  return <td className={clsx('py-2 pr-3', CELL_ALIGN[align], className)}>{children}</td>
+  return <td className={clsx(TD_DENSITY[density], CELL_ALIGN[align], className)}>{children}</td>
+}
+
+/**
+ * A missing value in a cell, in muted ink. The default is `EMPTY_VALUE`, a
+ * dash in every language, so it picks no language; a word such as
+ * `copy.none` is passed as children.
+ */
+export function EmptyCell({ children = EMPTY_VALUE }: { children?: ReactNode }) {
+  return <span className="text-ink-3">{children}</span>
 }

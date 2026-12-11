@@ -2,6 +2,7 @@ import { clsx } from 'clsx'
 import React, { type ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { Label, type Tone } from '@/components/ui'
+import { BLOCK_SPACING } from '@/components/spacing'
 
 /**
  * The two grids every page builds by hand.
@@ -34,10 +35,8 @@ const COLUMNS = {
   'side-main': 'xl:grid-cols-[minmax(18rem,24rem)_minmax(0,1fr)]',
 } as const
 
-// Rows carry their own separation from the next block. Most sit below the
-// header and push the following row away; a few close a page and pull away from
-// what came before instead.
-const SPACING = { below: 'mb-5', above: 'mt-5', none: '' } as const
+// Rows carry their own separation from the next block (BLOCK_SPACING, shared
+// with Card).
 
 export function CardRow({
   columns = 2,
@@ -46,11 +45,11 @@ export function CardRow({
   children,
 }: {
   columns?: keyof typeof COLUMNS
-  spacing?: keyof typeof SPACING
+  spacing?: keyof typeof BLOCK_SPACING
   className?: string
   children: ReactNode
 }) {
-  return <div className={clsx(SPACING[spacing], 'grid grid-cols-1 gap-5', COLUMNS[columns], className)}>{children}</div>
+  return <div className={clsx(BLOCK_SPACING[spacing], 'grid grid-cols-1 gap-5', COLUMNS[columns], className)}>{children}</div>
 }
 
 // The two-column splits inside a card body, one entry per template in use. A

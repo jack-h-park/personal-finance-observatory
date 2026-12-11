@@ -932,6 +932,7 @@ export function findHandBuiltBox(source, file = '<source>') {
  * or `style={{ backgroundColor: … }}` (not `backgroundImage`) whose className
  * literal holds `rounded-pill` or `rounded-full`. Chart legends and table
  * legends each draw their own dot; a shared swatch keeps them one shape.
+ * Use `Swatch` (or `LegendItem` for a dot and its name).
  */
 export function findInlineSwatch(source, file = '<source>') {
   return findTags(
@@ -1578,7 +1579,8 @@ export const CHECKS = [
     code: 'G28',
     id: 'inline-swatch',
     title: 'colour swatch dot built with an inline background style',
-    exclude: [...KIT_COPIES],
+    // Swatch is the one sanctioned inline-background dot.
+    exclude: ['components/Swatch.tsx', ...KIT_COPIES],
     find: findInlineSwatch,
   },
   {
