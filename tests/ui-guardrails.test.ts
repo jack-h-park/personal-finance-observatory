@@ -1066,3 +1066,16 @@ test('G29 counts a Card spaced by a bare mb-5 or mt-5', () => {
   assert.deepEqual(findCardMargin('<CardRow className="mb-5">'), [])
   assert.deepEqual(findCardMargin('<Card className="mb-50">'), [])
 })
+
+test('G25 skips DataTable and G27 skips LinkChips, which own those controls', () => {
+  type Check = { code: string; exclude: string[]; find: (source: string, file: string) => Hit[] }
+  const byCode = Object.fromEntries((CHECKS as Check[]).map((c) => [c.code, c]))
+  // The runner's own filter: an excluded file is never read.
+  const scan = (check: Check, source: string, file: string) => (isExcluded(file, check.exclude) ? [] : check.find(source, file))
+  const sortLink = '<Link href={sortHref(next)} scroll={false} className="inline-flex items-center gap-1 text-ink-2 hover:underline">'
+  assert.deepEqual(scan(byCode.G25, sortLink, 'components/DataTable.tsx'), [])
+  assert.equal(scan(byCode.G25, sortLink, 'components/Planted.tsx').length, 1)
+  const segmented = '<div className="inline-flex rounded-md border border-line-control bg-surface p-0.5">'
+  assert.deepEqual(scan(byCode.G27, segmented, 'components/LinkChips.tsx'), [])
+  assert.equal(scan(byCode.G27, segmented, 'components/Planted.tsx').length, 1)
+})

@@ -1519,7 +1519,8 @@ export const CHECKS = [
     code: 'G25',
     id: 'self-styled-link',
     title: 'link coloured or underlined by hand instead of TextLink',
-    exclude: ['components/controls.tsx', 'components/LinkChips.tsx', 'app/layout.tsx', ...KIT_COPIES],
+    // DataTable's sort-header Link is the table's own control, not a text link.
+    exclude: ['components/controls.tsx', 'components/LinkChips.tsx', 'components/DataTable.tsx', 'app/layout.tsx', ...KIT_COPIES],
     find: findSelfStyledLink,
   },
   {
@@ -1533,7 +1534,8 @@ export const CHECKS = [
     code: 'G27',
     id: 'hand-built-box',
     title: 'rounded, bordered, padded box built by hand instead of Card, Panel or Callout',
-    exclude: ['components/card.tsx', ...KIT_COPIES],
+    // LinkChips' segmented-control container is a control frame, not a card.
+    exclude: ['components/card.tsx', 'components/LinkChips.tsx', ...KIT_COPIES],
     find: findHandBuiltBox,
   },
   {
