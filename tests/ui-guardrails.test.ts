@@ -4,6 +4,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import {
+  ALLOW_MARKER,
+  allowMarker,
   CHECKS,
   compareToBaseline,
   findAccentProp,
@@ -1057,6 +1059,18 @@ test('G24 counts any self-styled focus: a focus-variant ring, ring offset or out
   assert.deepEqual(findFaintFocusRing('<div className="ring-1 ring-inset ring-line-selected">'), [])
 })
 
+test('G24 counts self-styled focus drawn from a group or peer focus variant', () => {
+  for (const variant of ['group-focus', 'group-focus-visible', 'group-focus-within', 'peer-focus', 'peer-focus-visible', 'peer-focus-within']) {
+    assert.deepEqual(snippets(findFaintFocusRing(`<span className="${variant}:ring-2">`)), [`${variant}:ring-2`], variant)
+    assert.deepEqual(snippets(findFaintFocusRing(`<span className="${variant}:outline-none">`)), [`${variant}:outline-none`], variant)
+  }
+  // A named group and a variant stacked after another one are the same thing.
+  assert.deepEqual(snippets(findFaintFocusRing('<span className="group-focus-visible/row:ring-info">')), ['group-focus-visible/row:ring-info'])
+  assert.deepEqual(snippets(findFaintFocusRing('<span className="dark:peer-focus:ring-offset-2">')), ['dark:peer-focus:ring-offset-2'])
+  // A group or peer state that is not focus, and a group-focus colour change with no ring, are not focus rings.
+  assert.deepEqual(findFaintFocusRing('<span className="group-hover:ring-2 peer-checked:ring-info group-focus-visible:text-info">'), [])
+})
+
 test('G25 counts a link that colours or underlines itself', () => {
   assert.equal(findSelfStyledLink('<Link href="/x" className="text-info hover:underline">').length, 1)
   assert.equal(findSelfStyledLink('<a className="underline" href={url}>').length, 1)
@@ -1158,6 +1172,15 @@ test('withoutAllowed drops a hit marked on its line or the line above, with a re
   assert.equal(allowedOn('{/* guardrail:allow raw-details-x: a reason here */}\n<details>').kept.length, 1)
 })
 
+test('ALLOW_MARKER finds each marker and its id; allowMarker(id) also needs a reason', () => {
+  const ids = (line: string) => [...line.matchAll(ALLOW_MARKER as RegExp)].map((m) => m[1])
+  assert.deepEqual(ids('{/* guardrail:allow raw-details: a row */} // guardrail:allow grid'), ['raw-details', 'grid'])
+  assert.deepEqual(ids('<details> {/* guardrail:allow raw-details:*/}'), ['raw-details'])
+  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details: a row with a chevron */}'), true)
+  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details: */}'), false)
+  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details-x: a reason here */}'), false)
+})
+
 test('every guardrail:allow marker names a check and a reason', () => {
   const allowable = new Set((CHECKS as Array<{ id: string; allow?: boolean }>).filter((c) => c.allow).map((c) => c.id))
   const own = new Set(['grid', 'data-text'])
@@ -1176,12 +1199,12 @@ test('every guardrail:allow marker names a check and a reason', () => {
     fs.readFileSync(file, 'utf8')
       .split('\n')
       .forEach((line, index) => {
-        for (const match of line.matchAll(/guardrail:allow (\S+)/g)) {
-          const id = match[1].replace(/:$/, '')
+        for (const match of line.matchAll(ALLOW_MARKER)) {
+          const id = match[1]
           if (own.has(id)) continue
-          const rest = line.slice(match.index! + match[0].length)
-          const named = allowable.has(id) && match[1].endsWith(':')
-          if (!named || !/^\s*(?!\*\/)\S(?:(?!\*\/).){2,}/.test(rest)) bad.push(`${file}:${index + 1}`)
+          // The marker the scanner honours must start exactly where this one does.
+          const honoured = allowable.has(id) && (allowMarker(id) as RegExp).exec(line.slice(match.index))?.index === 0
+          if (!honoured) bad.push(`${file}:${index + 1}`)
         }
       })
   }

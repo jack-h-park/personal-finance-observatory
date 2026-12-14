@@ -880,7 +880,8 @@ export function findFadedState(source, file = '<source>') {
  *
  * - `ring-info/NN`, a faint tint (`focus-visible:ring-info/40`, the old form
  *   kit's `ring-info/30`) that falls below the 3:1 a focus indicator needs;
- * - a `focus:`, `focus-visible:` or `focus-within:` variant on `ring`,
+ * - a `focus:`, `focus-visible:` or `focus-within:` variant, or its `group-`
+ *   or `peer-` form (`group-focus-visible:`, `peer-focus/name:`), on `ring`,
  *   `ring-N`, `ring-<colour>`, `ring-offset-*` or `outline-none`. A Tailwind
  *   ring sets box-shadow and loads after the kit, so it replaces the kit ring
  *   even when it passes contrast; `ring-offset-*` paints a white band in dark;
@@ -894,7 +895,7 @@ export function findFadedState(source, file = '<source>') {
 export function findFaintFocusRing(source, file = '<source>') {
   const hits = classTokenHits(stripComments(source), file, [
     'ring-info/(?:\\d+|\\[[^\\]\\s]+\\])',
-    '(?:[\\w-]+:)*(?:focus|focus-visible|focus-within):(?:[\\w-]+:)*(?:outline-none|ring(?:-[\\w-]+(?:/(?:\\d+|\\[[^\\]\\s]+\\]))?|-\\[[^\\]\\s]+\\])?)',
+    '(?:[\\w-]+:)*(?:(?:group|peer)-)?(?:focus|focus-visible|focus-within)(?:/[\\w-]+)?:(?:[\\w-]+:)*(?:outline-none|ring(?:-[\\w-]+(?:/(?:\\d+|\\[[^\\]\\s]+\\]))?|-\\[[^\\]\\s]+\\])?)',
   ])
   // A token such as `focus-visible:ring-info/40` matches both shapes; count it once.
   const seen = new Set()
@@ -1399,14 +1400,30 @@ export function isExcluded(rel, exclude) {
 }
 
 /**
- * `guardrail:allow <id>: <reason>` on a hit's line or the line above drops that hit; a marker without a reason does not.
+ * Every `guardrail:allow` marker in a line, whatever its id and whether or not
+ * it has a reason; group 1 is the id. Use with matchAll. The bare `grid` and
+ * `data-text` markers match too: their own checks read them.
+ */
+export const ALLOW_MARKER = /guardrail:allow ([^\s:]+)/g
+
+/**
+ * The marker that allows a hit of check `id`: `guardrail:allow <id>: <reason>`.
+ * The id is matched whole, and the reason is at least three characters before
+ * any comment close, so a JSX comment holding only `guardrail:allow raw-details:`
+ * has none.
+ */
+export function allowMarker(id) {
+  return new RegExp(`guardrail:allow ${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*(?!\\*/)\\S(?:(?!\\*/).){2,}`)
+}
+
+/**
+ * `guardrail:allow <id>: <reason>` (allowMarker) on a hit's line or the line above drops that hit; a marker without a reason does not.
  * Read from the raw source, because stripComments blanks the comment that carries the marker (as G4's GRID_ALLOW).
  * Returns the hits still counted and the ones the markers allowed.
  */
 export function withoutAllowed(hits, source, id) {
   const raw = source.split('\n')
-  // The reason is at least three characters before any `*/`, so `{/* guardrail:allow raw-details: */}` has none.
-  const marker = new RegExp(`guardrail:allow ${id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:\\s*(?!\\*/)\\S(?:(?!\\*/).){2,}`)
+  const marker = allowMarker(id)
   const marked = (line) => marker.test(raw[line - 1] ?? '') || marker.test(raw[line - 2] ?? '')
   const kept = []
   const allowed = []
