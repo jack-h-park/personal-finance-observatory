@@ -156,7 +156,7 @@ four. The language, currency and asset-view controls sit in the sidebar's
 footer rather than the header. `KpiBand is two across on a phone` in
 `tests/ui-primitives.test.ts` pins the band.
 
-Touch targets are 24 px, with two recipes. A `<summary>` gets `min-h-6
+Touch targets are at least 24 px. A `<summary>` gets `min-h-6
 leading-6` (never `flex`, which drops the disclosure marker in Chromium);
 `Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
 list row that opens takes `variant="row"`: a full-width `flex` summary with a
@@ -684,7 +684,7 @@ takes one and gives a reason.
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
-or allowed on its own line with a reason; it is never re-baselined. Eleven hits
+or allowed on its own line with a reason; it is never re-baselined. Seven hits
 are allowed, each waiting on a later phase or a missing component variant:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
