@@ -4,8 +4,8 @@ import path from 'node:path'
 import { test } from 'node:test'
 
 import {
-  ALLOW_MARKER,
   allowMarker,
+  allowMarkersIn,
   CHECKS,
   compareToBaseline,
   findAccentProp,
@@ -1172,13 +1172,14 @@ test('withoutAllowed drops a hit marked on its line or the line above, with a re
   assert.equal(allowedOn('{/* guardrail:allow raw-details-x: a reason here */}\n<details>').kept.length, 1)
 })
 
-test('ALLOW_MARKER finds each marker and its id; allowMarker(id) also needs a reason', () => {
-  const ids = (line: string) => [...line.matchAll(ALLOW_MARKER as RegExp)].map((m) => m[1])
+test('allowMarkersIn finds each marker and its id; allowMarker(id) also needs a reason', () => {
+  const ids = (line: string) => allowMarkersIn(line).map((m) => m.id)
   assert.deepEqual(ids('{/* guardrail:allow raw-details: a row */} // guardrail:allow grid'), ['raw-details', 'grid'])
   assert.deepEqual(ids('<details> {/* guardrail:allow raw-details:*/}'), ['raw-details'])
-  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details: a row with a chevron */}'), true)
-  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details: */}'), false)
-  assert.equal((allowMarker('raw-details') as RegExp).test('{/* guardrail:allow raw-details-x: a reason here */}'), false)
+  assert.deepEqual(allowMarkersIn('x // guardrail:allow grid'), [{ id: 'grid', index: 5 }])
+  assert.equal(allowMarker('raw-details').test('{/* guardrail:allow raw-details: a row with a chevron */}'), true)
+  assert.equal(allowMarker('raw-details').test('{/* guardrail:allow raw-details: */}'), false)
+  assert.equal(allowMarker('raw-details').test('{/* guardrail:allow raw-details-x: a reason here */}'), false)
 })
 
 test('every guardrail:allow marker names a check and a reason', () => {
@@ -1199,11 +1200,10 @@ test('every guardrail:allow marker names a check and a reason', () => {
     fs.readFileSync(file, 'utf8')
       .split('\n')
       .forEach((line, index) => {
-        for (const match of line.matchAll(ALLOW_MARKER)) {
-          const id = match[1]
+        for (const { id, index: at } of allowMarkersIn(line)) {
           if (own.has(id)) continue
           // The marker the scanner honours must start exactly where this one does.
-          const honoured = allowable.has(id) && (allowMarker(id) as RegExp).exec(line.slice(match.index))?.index === 0
+          const honoured = allowable.has(id) && allowMarker(id).exec(line.slice(at))?.index === 0
           if (!honoured) bad.push(`${file}:${index + 1}`)
         }
       })

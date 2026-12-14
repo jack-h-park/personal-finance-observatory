@@ -890,7 +890,9 @@ export function findFadedState(source, file = '<source>') {
  * Not counted: a bare `outline-none` or `ring-1 ring-inset ring-line-selected`
  * with no focus variant (a selected edge, not focus), and
  * `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`, which draws the kit
- * ring on a wrapper.
+ * ring on a wrapper. Also not read, so not counted: a bracketed group or peer
+ * name (`group-focus/[name]:`) and arbitrary variants (`[&:focus]:`,
+ * `group-[:focus]:`).
  */
 export function findFaintFocusRing(source, file = '<source>') {
   const hits = classTokenHits(stripComments(source), file, [
@@ -1401,10 +1403,12 @@ export function isExcluded(rel, exclude) {
 
 /**
  * Every `guardrail:allow` marker in a line, whatever its id and whether or not
- * it has a reason; group 1 is the id. Use with matchAll. The bare `grid` and
- * `data-text` markers match too: their own checks read them.
+ * it has a reason, as `{ id, index }` with the marker's offset in the line. The
+ * bare `grid` and `data-text` markers are listed too: their own checks read them.
  */
-export const ALLOW_MARKER = /guardrail:allow ([^\s:]+)/g
+export function allowMarkersIn(line) {
+  return [...line.matchAll(/guardrail:allow ([^\s:]+)/g)].map((m) => ({ id: m[1], index: m.index }))
+}
 
 /**
  * The marker that allows a hit of check `id`: `guardrail:allow <id>: <reason>`.
