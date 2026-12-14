@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ShareBar } from '@/components/bars'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Note, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
+import { Note, SectionHeading, Swatch, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
 import type { AllocationShare } from '@/lib/asset-allocation'
 import { fmtPct } from '@/lib/format'
 
@@ -37,7 +37,7 @@ export function AllocationShares<K extends string>({
 }) {
   return (
     <section className="flex flex-col gap-3 p-4">
-      <h3 className="text-label font-semibold text-ink-2">{title}</h3>
+      <SectionHeading level={3} size="minor" tone="muted">{title}</SectionHeading>
       <ShareBar
         ariaHidden
         segments={shares.map((share) => ({ key: share.key, pct: Math.max(share.pct, 0), style: { background: colors[share.key] } }))}
@@ -54,7 +54,7 @@ export function AllocationShares<K extends string>({
           {shares.map((share) => (
             <Tr key={share.key} hover={false}>
               <Th scope="row" className="text-ink">
-                <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colors[share.key] }} aria-hidden="true" />
+                <Swatch color={colors[share.key]} size="md" placement="text" />
                 {labels[share.key]}
                 {details?.[share.key] ? (
                   <HelpPopover label={detailLabel?.(labels[share.key])} align="left">

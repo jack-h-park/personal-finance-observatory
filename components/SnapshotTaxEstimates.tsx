@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
-import { Button, Note, TextLink } from '@/components/ui'
+import { Button, Note, Panel, SectionHeading, TextLink } from '@/components/ui'
 import { INVESTMENT_TAX_YEARS, readInvestmentTaxYear, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
 import { estimateHoldingSales, positionQuantity, type HoldingsForSale, type SaleLine } from '@/lib/domain/taxes/holding-sale'
 import { InvestmentTaxReserve } from '@/components/InvestmentTaxReserve'
@@ -76,7 +76,7 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
 
   return (
     <div className="space-y-3">
-      <h3 className="text-body font-medium">{copy.estimateTitle}</h3>
+      <SectionHeading level={3} size="sub" tone="inherit">{copy.estimateTitle}</SectionHeading>
       <p className="text-caption text-ink-2">{copy.estimateScope}</p>
       <div className="flex flex-wrap gap-3">
         <LabeledControl label={copy.taxYear} labelStyle="plain" className="min-w-0 max-w-full">
@@ -122,7 +122,7 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
         </div>
       )}
       {sale && !manual && jurisdiction && (
-        <div className="space-y-3 rounded-md border border-line-subtle p-4">
+        <Panel fill="none" pad="lg" layout="stack-3">
           <p className="text-body text-ink-2" id="snapshot-sale-scope">
             {sales ? copy.saleScope(sales.date) : copy.saleUnavailable}
           </p>
@@ -201,7 +201,7 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
               )}
             </>
           )}
-        </div>
+        </Panel>
       )}
       {sale && sales && <SavedSaleComparisons language={language} book={sales} ledger={saleRecorded} year={year} draft={draft} onLoad={loadSale} creditRecords={creditRecords} payments={payments} />}
       {!!jurisdiction && (

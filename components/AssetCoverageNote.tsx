@@ -1,5 +1,5 @@
 import React from 'react'
-import { Disclosure, Note, TextLink } from '@/components/ui'
+import { Disclosure, Note, SectionHeading, TextLink } from '@/components/ui'
 import { CardRow } from '@/components/layout'
 import type { NetWorth } from '@/lib/net-worth'
 import type { Language } from '@/lib/i18n'
@@ -31,14 +31,14 @@ export function AssetCoverageNote({ summary, language, review, open = false }: {
       <Disclosure variant="boxed" tone="ink" defaultOpen={open} summary={copy.title}>
         <CardRow columns={2} spacing="none" className="mt-3">
           <div className="space-y-2">
-            <h3 className="text-caption font-medium">{copy.balances}</h3>
+            <SectionHeading level={3} size="caption" tone="inherit">{copy.balances}</SectionHeading>
             <dl className="space-y-2">
               {fields.map(([label, value]) => <div key={label}><dt className="text-label text-ink-3">{label}</dt><dd className="tabular-nums">{value}</dd></div>)}
             </dl>
             {review ? <Note>{copy.cashCounts(review.cash.nonzero, review.cash.zero)}</Note> : null}
           </div>
           <div className="space-y-2">
-            <h3 className="text-caption font-medium">{copy.source}</h3>
+            <SectionHeading level={3} size="caption" tone="inherit">{copy.source}</SectionHeading>
             <Note>{copy.scope}</Note>
             <dl className="space-y-2">
               <div><dt className="text-label text-ink-3">{copy.accounts}</dt><dd>{statuses(review?.accounts ?? null)}</dd></div>

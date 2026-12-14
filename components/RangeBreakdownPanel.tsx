@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { TotalAssetsChangeField, type TotalAssetsChangeLabels } from '@/components/TotalAssetsChangeField'
-import { Note, TextLink } from '@/components/ui'
+import { Note, SectionHeading, TextLink } from '@/components/ui'
 import { fmtDate, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { positionHref } from '@/lib/position-url'
@@ -106,7 +106,7 @@ export function RangeBreakdownPanel({
 }
 
 function SectionTitle({ children }: { children: ReactNode }) {
-  return <h3 className="text-caption font-medium text-ink-2">{children}</h3>
+  return <SectionHeading level={3} size="caption" tone="muted">{children}</SectionHeading>
 }
 
 function maxAbs(values: number[]) {

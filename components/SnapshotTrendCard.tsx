@@ -1,5 +1,5 @@
 import { SnapshotTaxContext } from '@/components/SnapshotTaxContext'
-import { Card, EmptyState, Panel, TextLink } from '@/components/ui'
+import { Card, EmptyState, Panel, Swatch, TextLink } from '@/components/ui'
 import { PortfolioMultiTrendChart, PortfolioTrendChart } from '@/components/charts'
 import { ChipGroup, LinkSegmentedControl } from '@/components/LinkChips'
 import { TrendRangeLinks } from '@/components/TrendRangeLinks'
@@ -126,7 +126,7 @@ export function SnapshotTrendCard({
                   const latest = combinedTrendData[combinedTrendData.length - 1]?.[metric.key]
                   return (
                     <div key={metric.key}>
-                      <div className="flex items-center gap-1.5 text-label text-ink-3"><span className="h-2 w-2 rounded-full" style={{ backgroundColor: metric.color }} />{copy.metricLabels[metric.key]}</div>
+                      <div className="flex items-center gap-1.5 text-label text-ink-3"><Swatch color={metric.color} />{copy.metricLabels[metric.key]}</div>
                       <div className="mt-0.5 text-title font-medium tabular-nums text-ink">{typeof latest === 'number' ? money(latest, currencyPreferences.displayCurrency) : EMPTY_VALUE}</div>
                     </div>
                   )

@@ -97,10 +97,15 @@ export function Card({ children, id, className, spacing = 'none', title, info, a
   )
 }
 
-const PANEL_PAD = { sm: 'px-3 py-2', md: 'p-3', tall: 'px-3 py-3' } as const
+const PANEL_PAD = { sm: 'px-3 py-2', md: 'p-3', tall: 'px-3 py-3', lg: 'p-4', row: 'px-3 py-1', responsive: 'p-3 sm:p-4' } as const
+
+const PANEL_FILL = { sunken: 'bg-sunken', faint: 'bg-sunken/60', none: '' } as const
+
+const PANEL_EDGE = { subtle: 'border-line-subtle', default: 'border-line' } as const
 
 const PANEL_TEXT = {
   none: '',
+  label: 'text-label',
   caption: 'text-caption',
   'caption-2': 'text-caption text-ink-2',
   'caption-3': 'text-caption text-ink-3',
@@ -112,6 +117,8 @@ const PANEL_LAYOUT = {
   'stack-2': 'space-y-2',
   tall: 'flex min-h-[15rem] flex-col',
   'span-2': 'sm:col-span-2',
+  'stack-3': 'space-y-3',
+  row: 'flex flex-wrap items-center justify-between gap-2',
 } as const
 
 /**
@@ -119,13 +126,18 @@ const PANEL_LAYOUT = {
  * wrote the same `rounded-md border border-line-subtle bg-surface px-3 py-2`
  * with a handful of padding and text variants; `bordered={false}` is the soft
  * note the same pages used for a muted explanation. A link tile (`as="a"`)
- * also borders in the info colour on hover.
+ * also borders in the info colour on hover. `fill="none"` is the outlined box
+ * with no tint, `fill="faint"` the lighter tint; `edge="default"` draws the
+ * card's edge instead of the subtle one. `label` names a `section` for
+ * assistive technology; `live` announces its changes.
  */
 export function Panel({
   as = 'div',
   pad = 'sm',
   text = 'none',
   bordered = true,
+  fill = 'sunken',
+  edge = 'subtle',
   spacing,
   layout,
   children,
@@ -135,11 +147,15 @@ export function Panel({
   action,
   role,
   id,
+  label,
+  live,
 }: {
-  as?: 'div' | 'p' | 'form' | 'a' | 'li'
+  as?: 'div' | 'p' | 'form' | 'a' | 'li' | 'section'
   pad?: keyof typeof PANEL_PAD
   text?: keyof typeof PANEL_TEXT
   bordered?: boolean
+  fill?: keyof typeof PANEL_FILL
+  edge?: keyof typeof PANEL_EDGE
   spacing?: 'mt-3' | 'mt-4' | 'mb-3' | 'mb-4' | 'mb-5'
   layout?: keyof typeof PANEL_LAYOUT
   children: ReactNode
@@ -150,18 +166,21 @@ export function Panel({
   action?: ComponentProps<'form'>['action']
   role?: string
   id?: string
+  /** The accessible name of a `section`. */
+  label?: string
+  live?: 'polite'
 }) {
   const className = clsx(
     spacing,
     'rounded-md',
-    bordered && 'border border-line-subtle',
-    'bg-sunken',
+    bordered && clsx('border', PANEL_EDGE[edge]),
+    PANEL_FILL[fill],
     PANEL_PAD[pad],
     PANEL_TEXT[text],
     layout && PANEL_LAYOUT[layout],
     as === 'a' && 'hover:border-info'
   )
-  return createElement(as, { className, href, target, rel, action, role, id }, children)
+  return createElement(as, { className, href, target, rel, action, role, id, 'aria-label': label, 'aria-live': live }, children)
 }
 
 const CALLOUT_SOFT = {

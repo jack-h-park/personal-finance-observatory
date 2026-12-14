@@ -1,6 +1,6 @@
 import { getPositionTrendRows, getRealizedGains, portfolioToday, type HoldingWithCostStatus } from '@/lib/adapters/portfolio-db'
 import { holdingsChartDates } from '@/lib/snapshot-density'
-import { Card } from '@/components/ui'
+import { Card, LegendItem } from '@/components/ui'
 import { DailyChangeBarChart, StackedSeriesChart } from '@/components/charts'
 import { TrendRangeLinks } from '@/components/TrendRangeLinks'
 import { ChipGroup, LinkSegmentedControl } from '@/components/LinkChips'
@@ -109,8 +109,7 @@ export async function MarketMixView({ params, rows, language }: { params: Record
               />
               <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-caption text-ink-2" aria-label={mixCopy.shareNow}>
                 {mixNow.map((share) => (
-                  <li key={share.market} className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-2 w-2 rounded-pill" style={{ backgroundColor: marketColor(share.market) }} />
+                  <LegendItem key={share.market} as="li" color={marketColor(share.market)}>
                     <span>{mixCopy.markets[share.market]}</span>
                     <span className="font-medium tabular-nums text-ink">{fmtPct(share.pct, { digits: 1 })}</span>
                     {share.changePp != null && (
@@ -119,7 +118,7 @@ export async function MarketMixView({ params, rows, language }: { params: Record
                         {mixCopy.shareChange(fmtPct(share.changePp, { digits: 1, signed: true, unit: 'pp' }), mixRangeLabel)}
                       </span>
                     )}
-                  </li>
+                  </LegendItem>
                 ))}
               </ul>
             </div>

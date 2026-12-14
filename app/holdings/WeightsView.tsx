@@ -1,6 +1,6 @@
 import { getPositionTrendRows, type HoldingWithCostStatus } from '@/lib/adapters/portfolio-db'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { Badge, Card, Note, Signed, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, LegendItem, Note, Signed, TextLink, marketTone } from '@/components/ui'
 import { PortfolioMultiTrendChart, StackedSeriesChart } from '@/components/charts'
 import { RangeSelectForm } from '@/components/RangeSelectForm'
 import { TrendRangeLinks } from '@/components/TrendRangeLinks'
@@ -196,22 +196,20 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
               {weights.series.map((s, i) => {
                 const move = weightMoves[i]
                 return (
-                  <li key={s.key} className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-2 w-2 rounded-pill" style={{ backgroundColor: weightColor(i) }} />
+                  <LegendItem key={s.key} as="li" color={weightColor(i)}>
                     <span>{s.name}</span>
                     <span className="font-medium tabular-nums text-ink">{fmtPct(move.pct, { digits: 1 })}</span>
                     {move.changePp != null && (
                       <span className="tabular-nums text-ink-3">{mixCopy.shareChange(fmtPct(move.changePp, { digits: 1, signed: true, unit: 'pp' }), mixRangeLabel)}</span>
                     )}
-                  </li>
+                  </LegendItem>
                 )
               })}
               {otherNow != null && otherNow > 0 && (
-                <li className="inline-flex items-center gap-1.5">
-                  <span aria-hidden className="h-2 w-2 rounded-pill" style={{ backgroundColor: OTHER_SERIES_COLOR }} />
+                <LegendItem as="li" color={OTHER_SERIES_COLOR}>
                   <span>{weightCopy.other}</span>
                   <span className="font-medium tabular-nums text-ink">{fmtPct(otherNow, { digits: 1 })}</span>
-                </li>
+                </LegendItem>
               )}
             </ul>
           )}

@@ -14,32 +14,5 @@
     "components/AssetEventList.tsx": 1,
     "components/Sidebar.tsx": 1,
     "components/TaxPlanTimeline.tsx": 1
-  },
-  "hand-built-box": {
-    "app/rebalance/page.tsx": 1,
-    "app/tax-planning/page.tsx": 1,
-    "components/SavedSaleComparisons.tsx": 2,
-    "components/SnapshotTaxEstimates.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 1
-  },
-  "inline-swatch": {
-    "app/cash-inflow/page.tsx": 1,
-    "app/holdings/MarketMixView.tsx": 1,
-    "app/holdings/WeightsView.tsx": 2,
-    "components/AllocationShares.tsx": 1,
-    "components/ShareSummary.tsx": 1,
-    "components/SnapshotTrendCard.tsx": 1
-  },
-  "self-sized-heading": {
-    "app/cash-inflow/page.tsx": 2,
-    "components/AllocationShares.tsx": 1,
-    "components/AnnualTaxSummary.tsx": 1,
-    "components/AssetCoverageNote.tsx": 2,
-    "components/PeriodChangeCard.tsx": 3,
-    "components/RangeBreakdownPanel.tsx": 1,
-    "components/ShareSummary.tsx": 1,
-    "components/SnapshotTaxContext.tsx": 1,
-    "components/SnapshotTaxEstimates.tsx": 1,
-    "components/WashSaleBanner.tsx": 1
   }
 }

@@ -526,6 +526,31 @@ test('Panel bordered={false} text="label-note" is the borderless soft note', () 
   assert.equal(p.className, `mb-5 ${soft}`)
 })
 
+test('Panel fill and edge: an unfilled box, the faint tint and the default edge (S3-5)', () => {
+  assert.equal(outer(renderToStaticMarkup(h(Panel, { fill: 'none', children: 'x' }))).className, 'rounded-md border border-line-subtle px-3 py-2')
+  assert.equal(outer(renderToStaticMarkup(h(Panel, { fill: 'faint', children: 'x' }))).className, 'rounded-md border border-line-subtle bg-sunken/60 px-3 py-2')
+  assert.equal(outer(renderToStaticMarkup(h(Panel, { edge: 'default', children: 'x' }))).className, 'rounded-md border border-line bg-sunken px-3 py-2')
+  assert.equal(outer(renderToStaticMarkup(h(Panel, { fill: 'sunken', edge: 'subtle', children: 'x' }))).className, `${PANEL} px-3 py-2`)
+})
+
+test('Panel S3-5 pads, text and layouts', () => {
+  const cls = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(Panel, { ...props, children: 'x' } as never))).className
+  assert.equal(cls({ pad: 'lg' }), `${PANEL} p-4`)
+  assert.equal(cls({ pad: 'row' }), `${PANEL} px-3 py-1`)
+  assert.equal(cls({ pad: 'responsive' }), `${PANEL} p-3 sm:p-4`)
+  assert.equal(cls({ text: 'label' }), `${PANEL} px-3 py-2 text-label`)
+  assert.equal(cls({ layout: 'stack-3' }), `${PANEL} px-3 py-2 space-y-3`)
+  assert.equal(cls({ layout: 'row' }), `${PANEL} px-3 py-2 flex flex-wrap items-center justify-between gap-2`)
+})
+
+test('Panel as="section" forwards label as aria-label and live as aria-live', () => {
+  const el = outer(renderToStaticMarkup(h(Panel, { as: 'section', label: 'Saved', live: 'polite', children: 'x' })))
+  assert.equal(el.tag, 'section')
+  assert.match(el.attrs, / aria-label="Saved"/)
+  assert.match(el.attrs, / aria-live="polite"/)
+  assert.doesNotMatch(renderToStaticMarkup(h(Panel, { children: 'x' })), /aria-/)
+})
+
 test('Callout strong caption is the proposal banner, toned by the Badge triplet', () => {
   const props = { emphasis: 'strong', size: 'caption', role: 'status', spacing: 'mb-4' } as const
   const success = outer(renderToStaticMarkup(h(Callout, { ...props, tone: 'success', children: 'x' })))
@@ -673,6 +698,19 @@ test('SectionHeading minor h3 (proposal sub-headings)', () => {
 test('SectionHeading muted sub h3 with mb-2 (FBAR sub-section)', () => {
   const html = renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'sub', tone: 'muted', spacing: 'mb-2', children: 'T' }))
   assert.equal(html, '<h3 class="mb-2 text-body font-medium text-ink-2">T</h3>')
+})
+
+test('SectionHeading caption size and the faint, inherit and danger tones (S3-5)', () => {
+  assert.equal(renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'caption', children: 'T' })), '<h3 class="text-caption font-medium text-ink">T</h3>')
+  assert.equal(
+    renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'minor', tone: 'faint', spacing: 'mb-2', children: 'T' })),
+    '<h3 class="mb-2 text-label font-medium text-ink-3">T</h3>'
+  )
+  assert.equal(renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'caption', tone: 'inherit', children: 'T' })), '<h3 class="text-caption font-medium">T</h3>')
+  assert.equal(
+    renderToStaticMarkup(h(SectionHeading, { size: 'section', tracking: true, tone: 'danger', id: 'w', children: 'T' })),
+    '<h2 id="w" class="text-body-lg font-medium tracking-tight text-danger">T</h2>'
+  )
 })
 
 test('SectionHeading forwards id to the heading', () => {

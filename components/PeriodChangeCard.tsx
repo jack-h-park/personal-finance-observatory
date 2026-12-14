@@ -5,7 +5,7 @@ import { ChipGroup, LinkChip } from '@/components/LinkChips'
 import { DivergingBarList, type RankedBarItem } from '@/components/RankedBars'
 import { CumulativeEffectChart } from '@/components/charts'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Card, Disclosure, Note, Signed } from '@/components/ui'
+import { Card, Disclosure, Note, SectionHeading, Signed } from '@/components/ui'
 import { convertMoney, type CurrencyPreferences } from '@/lib/currency'
 import type { CumulativeEffectPoint } from '@/lib/daily-change'
 import type { DayChange } from '@/lib/day-change'
@@ -204,7 +204,7 @@ function Body({
         />
         <div>
           <div className="mb-1 flex items-center gap-1">
-            <h3 className="text-caption font-medium text-ink-2">{cumulativeTitle}</h3>
+            <SectionHeading level={3} size="caption" tone="muted">{cumulativeTitle}</SectionHeading>
             <HelpPopover label={copy.cumulativeHelpLabel} language={language} align="left">
               {copy.cumulativeHelp}
               {view.requestedStart && <span className="mt-2 block">{copy.monthlyCumulativeHelp}</span>}
@@ -327,7 +327,7 @@ function Markets({ heading, items, note }: { heading: string; items: RankedBarIt
   if (items.length === 0) return null
   return (
     <div>
-      <h3 className="mb-1 text-label font-medium text-ink-2">{heading}</h3>
+      <SectionHeading level={3} size="minor" tone="muted" spacing="mb-1">{heading}</SectionHeading>
       <DivergingBarList items={items} />
       {note && <Note spacing="above-0.5">{note}</Note>}
     </div>
@@ -343,7 +343,7 @@ function Movers({ copy, up, down }: { copy: PeriodChangeCopy; up: RankedBarItem[
         { heading: copy.down, items: down },
       ].map((list) => (
         <div key={list.heading}>
-          <h3 className="mb-1 text-label font-medium text-ink-2">{list.heading}</h3>
+          <SectionHeading level={3} size="minor" tone="muted" spacing="mb-1">{list.heading}</SectionHeading>
           {list.items.length === 0 ? <Note size="caption">{copy.none}</Note> : <DivergingBarList items={list.items} />}
         </div>
       ))}

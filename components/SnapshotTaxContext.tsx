@@ -1,4 +1,4 @@
-import { Disclosure, Note, TextLink } from '@/components/ui'
+import { Disclosure, Note, SectionHeading, TextLink } from '@/components/ui'
 import { SnapshotTaxEstimates } from '@/components/SnapshotTaxEstimates'
 import { todayLosAngeles } from '@/lib/cli/common'
 import type { HoldingsForSale } from '@/lib/domain/taxes/holding-sale'
@@ -56,7 +56,7 @@ export function SnapshotTaxContext({ language }: { language: Language }) {
     <Disclosure variant="boxed" spacing="mt-3" size="body" summary={copy.title}>
       <div className="mt-3 space-y-4">
         <div className="space-y-2">
-          <h3 className="text-body font-medium">{copy.payment}</h3>
+          <SectionHeading level={3} size="sub" tone="inherit">{copy.payment}</SectionHeading>
           {payments?.length ? (
             <>
               <Note>{copy.paymentScope}</Note>

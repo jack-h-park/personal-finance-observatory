@@ -1,6 +1,6 @@
 import { ReturnReportedAmounts } from '@/components/ReturnReportedAmounts'
 import React from 'react'
-import { Note, TextLink } from '@/components/ui'
+import { Note, SectionHeading, TextLink } from '@/components/ui'
 import type { AnnualTaxSummaryData } from '@/lib/application/annual-tax-summary'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import type { Language } from '@/lib/i18n'
@@ -16,7 +16,7 @@ export function AnnualTaxSummary({ summary, language }: { summary: AnnualTaxSumm
     <p className="text-body text-ink-2">{copy.subtitle}</p>
     <Note>{copy.revision(summary.stateRevision)}</Note>
     {summary.years.map(year => <section key={year.year} aria-label={copy.year(year.year)} className="space-y-3">
-      <h3 className="text-caption font-medium text-ink">{copy.year(year.year)}</h3>
+      <SectionHeading level={3} size="caption">{copy.year(year.year)}</SectionHeading>
       {year.rows.map(row => {
         const amount = (minor: string | null) => minor == null ? copy.none : formatMoney({ currency: row.currency, minor })
         const filter = `unit=${encodeURIComponent(row.taxUnitId)}&year=${row.taxYear}&authority=${encodeURIComponent(row.authority)}`

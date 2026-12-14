@@ -64,7 +64,9 @@ export function Note({
   )
 }
 
-const HEADING_SIZE = { page: 'text-title', section: 'text-body-lg', sub: 'text-body', minor: 'text-label' } as const
+const HEADING_SIZE = { page: 'text-title', section: 'text-body-lg', sub: 'text-body', minor: 'text-label', caption: 'text-caption' } as const
+
+const HEADING_TONE = { default: 'text-ink', muted: 'text-ink-2', faint: 'text-ink-3', danger: 'text-danger', inherit: '' } as const
 
 /**
  * A heading inside a page or a card body, outside `Card title`. `eyebrow`
@@ -91,7 +93,8 @@ export function SectionHeading({
   size?: keyof typeof HEADING_SIZE
   tight?: boolean
   tracking?: boolean
-  tone?: 'default' | 'muted'
+  /** `inherit` takes the parent's ink. */
+  tone?: keyof typeof HEADING_TONE
   eyebrow?: ReactNode
   subtitle?: ReactNode
   action?: ReactNode
@@ -110,7 +113,7 @@ export function SectionHeading({
         'font-medium',
         tight && 'leading-tight',
         tracking && 'tracking-tight',
-        tone === 'muted' ? 'text-ink-2' : 'text-ink'
+        HEADING_TONE[tone]
       ),
     },
     children

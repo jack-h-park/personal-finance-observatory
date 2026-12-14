@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { updateSavedInstructionExecutionAction } from '@/app/tax-planning/actions'
 import { getPageCopy } from '@/lib/ui-copy'
-import { Badge, Button, Card, Disclosure, EmptyState, Label, Note, SectionHeading, Signed, TextLink, marketTone, type Tone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, Note, Panel, SectionHeading, Signed, TextLink, marketTone, type Tone } from '@/components/ui'
 import { Stat, StatStrip } from '@/components/layout'
 import { fmtDateShort, fmtMonth, fmtNumber, fmtSigned, localeFor } from '@/lib/format'
 import { useMoneyFormatter } from '@/components/LanguageProvider'
@@ -283,137 +283,139 @@ export function TaxPlanTimeline({
             </div>
           </div>
 
-          <section className="mt-1 rounded-md border border-line bg-sunken/60 p-3 sm:p-4" aria-live="polite">
-            <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <SectionHeading level={3} size="page" action={<Badge>{copy.instructions(fmtNumber(activeMonth.instructionCount))}</Badge>}>
-                  {fmtMonth(activeMonth.yearMonth, language, { year: true })}
-                </SectionHeading>
-                <Note spacing="above-1">
-                  {copy.monthDetailHint}
-                </Note>
-              </div>
-              <div className="text-label text-ink-3">
-                {copy.page} <span className="font-medium text-ink">{activePage}</span> {copy.of} {pageCount}
-              </div>
-            </div>
-
-            <MonthSummary month={activeMonth} copy={copy} money={money} />
-
-            {/* One table. The card list that stood beside it below sm was a
-                second rendering of the same rows, kept in step by hand;
-                DataTable's column priorities hide the same columns instead. */}
-            <div className="mt-3">
-              <DataTable
-                caption={copy.saleDate}
-                rows={visibleInstructions}
-                getRowKey={(row: any) => row.id}
-                columns={[
-                  {
-                    key: 'plannedDate',
-                    label: copy.saleDate,
-                    nowrap: true,
-                    render: (row: any) => (
-                      <>
-                        <span className="font-mono text-ink">{fmtDateShort(row.plannedDate, language)}</span>
-                        <div className="mt-1 text-micro text-ink-3">{copy.longTermFrom(fmtDateShort(row.longTermEligibleDate, language))}</div>
-                      </>
-                    ),
-                  },
-                  {
-                    key: 'position',
-                    label: copy.position,
-                    render: (row: any) => (
-                      <div className="min-w-[16rem]">
-                        <div className="flex items-center gap-2">
-                          <Badge tone={marketTone(row.market)}>{row.market}</Badge>
-                          <TextLink variant="cell" mono href={positionHref(row.market, row.ticker)}>
-                            {row.ticker}
-                          </TextLink>
-                          <span className="max-w-[16rem] truncate font-medium text-ink">{row.name}</span>
-                        </div>
-                        <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-ink-3">{instructionReasonText(row, pageCopy)}</div>
-                        {row.washSaleRisk && (
-                          <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-warning">
-                            {copy.washSaleReviewDetail(row.washSaleMatches)}
-                          </div>
-                        )}
-                      </div>
-                    ),
-                  },
-                  {
-                    key: 'account',
-                    label: copy.account,
-                    priority: 'secondary',
-                    render: (row: any) => (
-                      <>
-                        {row.brokerage}
-                        <div className="mt-1 text-micro text-ink-3">{maskAccountLabel(row.account)}</div>
-                      </>
-                    ),
-                  },
-                  { key: 'quantity', label: copy.quantity, align: 'right', render: (row: any) => fmtNumber(row.quantity, 4) },
-                  {
-                    key: 'purpose',
-                    label: copy.purpose,
-                    priority: 'secondary',
-                    render: (row: any) => (
-                      <div className="flex flex-col items-start gap-1">
-                        <Badge tone={bucketTone(row.holdingBucket)}>{pageCopy.enums.holdingBucket[row.holdingBucket as keyof typeof pageCopy.enums.holdingBucket] ?? row.holdingBucket}</Badge>
-                        <Badge tone={categoryTone(PLAN_ROLE_TONE, row.role)}>
-                          {row.role === 'loss' ? copy.lossOffset : row.role === 'gain' ? copy.gainSale : row.role === 'mixed' ? copy.mixedByReturn : copy.neutral}
-                        </Badge>
-                      </div>
-                    ),
-                  },
-                  { key: 'proceeds', label: copy.estimatedProceeds, align: 'right', render: (row: any) => money(row.proceedsKrw, 'KRW') },
-                  { key: 'gain', label: copy.estimatedGainLoss, align: 'right', render: (row: any) => <Signed value={row.gainKrw} format={(m) => money(m, 'KRW')} /> },
-                  ...(savedPlanId
-                    ? [
-                        {
-                          key: 'execution',
-                          label: copy.execution,
-                          render: (row: any) => (
-                            <>
-                              <div className="mb-1.5">
-                                <Badge tone={EXECUTION_TONE[execution[row.id]?.status ?? 'planned']}>
-                                  {instructionStatusLabel(execution[row.id]?.status ?? 'planned', copy)}
-                                </Badge>
-                              </div>
-                              <ExecutionStatusControl planId={savedPlanId} instructionId={row.id} execution={execution[row.id]} copy={copy} />
-                            </>
-                          ),
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-            </div>
-
-            {pageCount > 1 && (
-              <div className="mt-3 flex items-center justify-between border-t border-line-subtle pt-3">
-                <span className="text-micro text-ink-3">
-                  {copy.showing} {(activePage - 1) * PAGE_SIZE + 1}-
-                  {Math.min(activePage * PAGE_SIZE, activeMonth.instructionCount)} {copy.of}{' '}
-                  {activeMonth.instructionCount}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    onClick={() => choosePage(activePage - 1)}
-                    disabled={activePage === 1}
-                  >
-                    {copy.previous}
-                  </Button>
-                  <Button
-                    onClick={() => choosePage(activePage + 1)}
-                    disabled={activePage === pageCount}
-                  >
-                    {copy.next}
-                  </Button>
+          <div className="mt-1">
+            <Panel as="section" fill="faint" edge="default" pad="responsive" live="polite">
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <SectionHeading level={3} size="page" action={<Badge>{copy.instructions(fmtNumber(activeMonth.instructionCount))}</Badge>}>
+                    {fmtMonth(activeMonth.yearMonth, language, { year: true })}
+                  </SectionHeading>
+                  <Note spacing="above-1">
+                    {copy.monthDetailHint}
+                  </Note>
+                </div>
+                <div className="text-label text-ink-3">
+                  {copy.page} <span className="font-medium text-ink">{activePage}</span> {copy.of} {pageCount}
                 </div>
               </div>
-            )}
-          </section>
+
+              <MonthSummary month={activeMonth} copy={copy} money={money} />
+
+              {/* One table. The card list that stood beside it below sm was a
+                  second rendering of the same rows, kept in step by hand;
+                  DataTable's column priorities hide the same columns instead. */}
+              <div className="mt-3">
+                <DataTable
+                  caption={copy.saleDate}
+                  rows={visibleInstructions}
+                  getRowKey={(row: any) => row.id}
+                  columns={[
+                    {
+                      key: 'plannedDate',
+                      label: copy.saleDate,
+                      nowrap: true,
+                      render: (row: any) => (
+                        <>
+                          <span className="font-mono text-ink">{fmtDateShort(row.plannedDate, language)}</span>
+                          <div className="mt-1 text-micro text-ink-3">{copy.longTermFrom(fmtDateShort(row.longTermEligibleDate, language))}</div>
+                        </>
+                      ),
+                    },
+                    {
+                      key: 'position',
+                      label: copy.position,
+                      render: (row: any) => (
+                        <div className="min-w-[16rem]">
+                          <div className="flex items-center gap-2">
+                            <Badge tone={marketTone(row.market)}>{row.market}</Badge>
+                            <TextLink variant="cell" mono href={positionHref(row.market, row.ticker)}>
+                              {row.ticker}
+                            </TextLink>
+                            <span className="max-w-[16rem] truncate font-medium text-ink">{row.name}</span>
+                          </div>
+                          <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-ink-3">{instructionReasonText(row, pageCopy)}</div>
+                          {row.washSaleRisk && (
+                            <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-warning">
+                              {copy.washSaleReviewDetail(row.washSaleMatches)}
+                            </div>
+                          )}
+                        </div>
+                      ),
+                    },
+                    {
+                      key: 'account',
+                      label: copy.account,
+                      priority: 'secondary',
+                      render: (row: any) => (
+                        <>
+                          {row.brokerage}
+                          <div className="mt-1 text-micro text-ink-3">{maskAccountLabel(row.account)}</div>
+                        </>
+                      ),
+                    },
+                    { key: 'quantity', label: copy.quantity, align: 'right', render: (row: any) => fmtNumber(row.quantity, 4) },
+                    {
+                      key: 'purpose',
+                      label: copy.purpose,
+                      priority: 'secondary',
+                      render: (row: any) => (
+                        <div className="flex flex-col items-start gap-1">
+                          <Badge tone={bucketTone(row.holdingBucket)}>{pageCopy.enums.holdingBucket[row.holdingBucket as keyof typeof pageCopy.enums.holdingBucket] ?? row.holdingBucket}</Badge>
+                          <Badge tone={categoryTone(PLAN_ROLE_TONE, row.role)}>
+                            {row.role === 'loss' ? copy.lossOffset : row.role === 'gain' ? copy.gainSale : row.role === 'mixed' ? copy.mixedByReturn : copy.neutral}
+                          </Badge>
+                        </div>
+                      ),
+                    },
+                    { key: 'proceeds', label: copy.estimatedProceeds, align: 'right', render: (row: any) => money(row.proceedsKrw, 'KRW') },
+                    { key: 'gain', label: copy.estimatedGainLoss, align: 'right', render: (row: any) => <Signed value={row.gainKrw} format={(m) => money(m, 'KRW')} /> },
+                    ...(savedPlanId
+                      ? [
+                          {
+                            key: 'execution',
+                            label: copy.execution,
+                            render: (row: any) => (
+                              <>
+                                <div className="mb-1.5">
+                                  <Badge tone={EXECUTION_TONE[execution[row.id]?.status ?? 'planned']}>
+                                    {instructionStatusLabel(execution[row.id]?.status ?? 'planned', copy)}
+                                  </Badge>
+                                </div>
+                                <ExecutionStatusControl planId={savedPlanId} instructionId={row.id} execution={execution[row.id]} copy={copy} />
+                              </>
+                            ),
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
+              </div>
+
+              {pageCount > 1 && (
+                <div className="mt-3 flex items-center justify-between border-t border-line-subtle pt-3">
+                  <span className="text-micro text-ink-3">
+                    {copy.showing} {(activePage - 1) * PAGE_SIZE + 1}-
+                    {Math.min(activePage * PAGE_SIZE, activeMonth.instructionCount)} {copy.of}{' '}
+                    {activeMonth.instructionCount}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      onClick={() => choosePage(activePage - 1)}
+                      disabled={activePage === 1}
+                    >
+                      {copy.previous}
+                    </Button>
+                    <Button
+                      onClick={() => choosePage(activePage + 1)}
+                      disabled={activePage === pageCount}
+                    >
+                      {copy.next}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </Panel>
+          </div>
         </>
       ) : (
         <EmptyState>{copy.noScheduledSaleInstructions}</EmptyState>

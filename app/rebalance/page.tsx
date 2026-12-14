@@ -335,7 +335,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             {proposals === null ? (
               <EmptyState>{pc.unreadable}</EmptyState>
             ) : openProposal ? (
-              <div className="rounded-md border border-line-subtle px-3 py-3">
+              <Panel fill="none" pad="tall">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-label text-ink-3">{pc.open}</span>
@@ -350,7 +350,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
                   <div><dt className="text-ink-3">{pc.created}</dt><dd className="tabular-nums text-ink">{fmtDateShort(openProposal.createdAt, language)}</dd></div>
                   <div><dt className="text-ink-3">{pc.expires}</dt><dd className="tabular-nums text-ink">{fmtDateShort(openProposal.expiresAt, language)}</dd></div>
                 </Columns>
-              </div>
+              </Panel>
             ) : (
               <div className="space-y-2">
                 <Note size="caption">{pc.none}</Note>

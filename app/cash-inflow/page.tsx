@@ -7,7 +7,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
-import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, TextLink } from '@/components/ui'
+import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Swatch, TextLink } from '@/components/ui'
 import {
   CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
@@ -365,7 +365,7 @@ export default async function CashInflowPage({
         </div>
         {groups.length > 1 ? (
           <section className="max-w-[48rem]">
-            <h3 className="mb-2 text-label font-medium text-ink-3">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</h3>
+            <SectionHeading level={3} size="minor" tone="faint" spacing="mb-2">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</SectionHeading>
             <RankedBarList items={groups.slice(0, SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
             {groups.length > SUMMARY_GROUPS ? (
               <Disclosure variant="link" spacing="mt-2" size="label" summary={copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}>
@@ -377,7 +377,7 @@ export default async function CashInflowPage({
           </section>
         ) : null}
         <section>
-          <h3 className="mb-1 text-label font-medium text-ink-3">{copy.drill.list}</h3>
+          <SectionHeading level={3} size="minor" tone="faint" spacing="mb-1">{copy.drill.list}</SectionHeading>
           <DataTable
             rows={sortRows(detailRows, detailSort, sortValue)}
             minWidth="0"
@@ -517,7 +517,7 @@ export default async function CashInflowPage({
                     {data.totals.byCategory.reimbursement.amount > 0 ? (
                       <li className="flex items-baseline justify-between gap-3">
                         <span className="flex min-w-0 items-center gap-1.5 text-ink-3">
-                          <span className="h-2 w-2 shrink-0 rounded-pill" style={{ backgroundColor: CASH_INFLOW_CATEGORY_COLOR.reimbursement }} aria-hidden="true" />
+                          <Swatch color={CASH_INFLOW_CATEGORY_COLOR.reimbursement} />
                           <span className="truncate">{copy.categories.reimbursement}</span>
                         </span>
                         <span className="shrink-0 tabular-nums text-ink-3">

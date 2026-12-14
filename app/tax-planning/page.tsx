@@ -376,15 +376,18 @@ function ScenarioTimeline({ scenario, copy }: { scenario: MultiYearTaxScenario; 
                 <div className="text-label text-ink-3">{copy.opportunity.noAllocatedSaleLots}</div>
               ) : (
                 year.markets.map((market) => (
-                  <div key={market.market} className="rounded-sm border border-line bg-card px-2.5 py-2 text-label">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge tone={marketTone(market.market)}>{market.market}</Badge>
-                      <span className="tabular-nums text-ink">{fmtKrw(market.proceedsKrw)}</span>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-ink-3">
-                      <span>{copy.opportunity.tax}</span>
-                      <span className="tabular-nums">{fmtKrw(market.taxKrw)}</span>
-                    </div>
+                  // The tile keeps its card fill inside the sunken scenario panel.
+                  <div key={market.market} className="rounded-md bg-card">
+                    <Panel fill="none" edge="default" pad="sm" text="label">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge tone={marketTone(market.market)}>{market.market}</Badge>
+                        <span className="tabular-nums text-ink">{fmtKrw(market.proceedsKrw)}</span>
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-ink-3">
+                        <span>{copy.opportunity.tax}</span>
+                        <span className="tabular-nums">{fmtKrw(market.taxKrw)}</span>
+                      </div>
+                    </Panel>
                   </div>
                 ))
               )}
