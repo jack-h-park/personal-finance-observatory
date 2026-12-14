@@ -85,7 +85,7 @@ const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan =
   taxKrw: 10, netGainKrw: 0, netGainUsd: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
-  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, unmetKrw: 0, incomplete: false, blocked,
+  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, unmetKrw: 0, incomplete: false, blocked,
 })
 const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',

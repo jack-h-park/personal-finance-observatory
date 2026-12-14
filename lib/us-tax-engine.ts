@@ -115,6 +115,60 @@ function incrementalProgressiveTax(baseIncome: number, additionalIncome: number,
   return progressiveTax(baseIncome + additionalIncome, brackets) - progressiveTax(baseIncome, brackets)
 }
 
+/**
+ * The federal and state tax that deducting a net capital loss from ordinary income takes off.
+ * The capital-gain estimate does not include it, so it is reported on its own. The filing status
+ * and state fallbacks are those of estimateUsCapitalGainTax; NIIT is not affected.
+ */
+export function lossDeductionSavingUsd({
+  year,
+  filingStatus,
+  stateCode,
+  ordinaryIncomeUsd,
+  deductionUsd,
+  federalBracketInflationPct = 2.5,
+  californiaBracketInflationPct = 2.5,
+  fallbackFederalShortRatePct = 24,
+  fallbackStateRatePct = 9.3,
+}: {
+  year: number
+  filingStatus: string
+  stateCode: string
+  ordinaryIncomeUsd: number
+  deductionUsd: number
+  federalBracketInflationPct?: number
+  californiaBracketInflationPct?: number
+  fallbackFederalShortRatePct?: number
+  fallbackStateRatePct?: number
+}) {
+  // With no ordinary income there is nothing for the loss to come off.
+  const deducted = Math.min(nonNegative(deductionUsd), nonNegative(ordinaryIncomeUsd))
+  if (deducted === 0) return 0
+  const status = filingStatus.toUpperCase()
+  const isMfj = status === 'MFJ' || status === 'MARRIED_FILING_JOINTLY'
+  const savedOn = (standardDeductionUsd: number, brackets: ProgressiveBracket[]) => {
+    const taxable = Math.max(ordinaryIncomeUsd - standardDeductionUsd, 0)
+    return progressiveTax(taxable, brackets) - progressiveTax(Math.max(taxable - deducted, 0), brackets)
+  }
+
+  let federal = deducted * (fallbackFederalShortRatePct / 100)
+  let state = deducted * (fallbackStateRatePct / 100)
+  if (isMfj) {
+    const { baseYear, schedule } = federalScheduleFor(year)
+    const factor = inflationFactor(year, baseYear, federalBracketInflationPct)
+    federal = savedOn(schedule.standardDeductionUsd * factor, inflateBrackets(schedule.brackets, factor))
+    if (stateCode.toUpperCase() === 'CA') {
+      const californiaFactor = inflationFactor(year, 2025, californiaBracketInflationPct)
+      const californiaDeduction = 11_412 * californiaFactor
+      const taxable = Math.max(ordinaryIncomeUsd - californiaDeduction, 0)
+      // California's extra 1% above one million.
+      state = savedOn(californiaDeduction, inflateBrackets(CALIFORNIA_2025_MFJ, californiaFactor)) +
+        (Math.max(taxable - 1_000_000, 0) - Math.max(taxable - deducted - 1_000_000, 0)) * 0.01
+    }
+  }
+  return federal + state
+}
+
 export function netUsCapitalGains({
   shortGainUsd,
   longGainUsd,

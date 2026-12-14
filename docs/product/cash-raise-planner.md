@@ -41,7 +41,13 @@ form offers **Clear these choices**.
    is measured at the same year-end for every plan: the end of next year, with
    nothing sold next year in the this-year plan, so next year's ordinary-income
    deduction is taken in all of them alike. With only the first plan offered it is
-   the one at the end of this year.
+   the one at the end of this year. A row for the loss deduction appears when a
+   plan's sales change it: what deducting a net US loss from ordinary income
+   (federal and state, from the wage projection in the tax settings) saves with
+   the sales over what it saves with none, through the same year-end. It is
+   negative when gains use up a loss that would have been deducted. The result
+   card says the same for the plan shown. It is not part of the tax change, does
+   not rank the plans, and is zero when no wages are set.
 4. **Recommended sales** of the plan shown, by year and then by account, one line
    per holding: quantity, when it can be sold, estimated proceeds, gain or loss, and **Exclude** and
    **Sell first** links.
@@ -57,7 +63,8 @@ form offers **Clear these choices**.
    behind a blocked lot. An excluded holding, and a holding put first that the
    selected plan does not sell, are listed here with their undo link.
 7. **Before you act** (folded): transaction taxes and fees are not modeled, the
-   ordinary-income deduction of a net US loss is not counted, this year's trades
+   ordinary-income deduction of a net US loss is estimated on its own and not
+   added to the tax change, this year's trades
    must be placed before year end (Korea dates an overseas-stock sale by
    settlement), do not buy back a stock sold at a loss for 30 days, and, with ISA
    included, ISA withdrawal limits are not checked.

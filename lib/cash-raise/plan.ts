@@ -3,8 +3,8 @@ import { selectForYear, type Blocked, type SalePick } from '@/lib/cash-raise/sel
 import { withDerivedYtd, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
 import { compactSaleSet, estimateSaleSet, usGainUsd } from '@/lib/tax-planning'
-import { annualProfileForYear, assumptionNumber, scenarioFromTaxYearProfile, type FilingScenario, type TaxPolicy } from '@/lib/tax-policy'
-import { netUsCapitalGains, type CapitalGainNetting } from '@/lib/us-tax-engine'
+import { annualProfileForYear, assumptionNumber, assumptionString, projectedWagesUsd, scenarioFromTaxYearProfile, type FilingScenario, type TaxPolicy } from '@/lib/tax-policy'
+import { lossDeductionSavingUsd, netUsCapitalGains, type CapitalGainNetting } from '@/lib/us-tax-engine'
 
 export type PlanKind = 'this_year' | 'next_year' | 'split'
 /** A US capital loss left unused at the end of a year, by character, in dollars. */
@@ -32,7 +32,10 @@ export type YearPlan = {
  * than one plan is offered, every plan is measured at the end of next year (the `this_year` plan with
  * nothing sold next year), so the figures compare; with only `this_year` offered, at the end of this
  * year. `blocked` includes holdings put first that a recent buy washes. `incomplete` means a tax in `taxKrw` could not be measured: a forced holding the
- * planner has no rules for, or no stored exchange rate.
+ * planner has no rules for, or no stored exchange rate. `deductionSavingKrw` is what the deduction of
+ * a net loss against ordinary income saves with the plan's sales over what it saves with none, through
+ * the same year-end as `lossCarried`; negative when the sales use up a loss that would have been
+ * deducted. It is not part of `taxKrw`.
  */
 export type CashRaisePlan = {
   kind: PlanKind
@@ -41,6 +44,7 @@ export type CashRaisePlan = {
   netGainKrw: number
   lossCarried: Carry
   lossCarriedInto: number
+  deductionSavingKrw: number
   unmetKrw: number
   incomplete: boolean
   blocked: Blocked[]
@@ -183,8 +187,7 @@ export function buildCashRaisePlans(args: {
     )
 
   /** The policy's US netting for these sales in this year, as summarizeTaxCandidates nets them. */
-  const carryOut = (year: Year, picks: SalePick[]): Carry => {
-    if (year.scenario === 'KR_ONLY') return NO_CARRY
+  const nettingOf = (year: Year, picks: SalePick[]): CapitalGainNetting => {
     const own = assumptionNumber(year.policy, 'US', 'taxInputYear', Number.NaN) === year.year
     const ownValue = (key: string) => (own ? assumptionNumber(year.policy, 'US', key, 0) : 0)
     // With no stored rate no dollar gain can be had from a won one (the plan is marked incomplete).
@@ -192,18 +195,37 @@ export function buildCashRaisePlans(args: {
       hasRate
         ? picks.filter((p) => p.candidate.holdingBucket === bucket).reduce((n, p) => n + usGainUsd(p.candidate, rate), 0)
         : 0
-    return carryoverByCharacter(
-      netUsCapitalGains({
-        shortGainUsd: gain('short'),
-        longGainUsd: gain('long'),
-        ytdShortGainUsd: ownValue('ytdRealizedShortGainLossUsd'),
-        ytdLongGainUsd: ownValue('ytdRealizedLongGainLossUsd'),
-        shortLossCarryoverUsd: ownValue('shortTermCapitalLossCarryoverUsd'),
-        longLossCarryoverUsd: ownValue('longTermCapitalLossCarryoverUsd'),
-        ordinaryLossDeductionLimitUsd: assumptionNumber(year.policy, 'US', 'lossDeductionLimitUsd', 3_000),
-      })
-    )
+    return netUsCapitalGains({
+      shortGainUsd: gain('short'),
+      longGainUsd: gain('long'),
+      ytdShortGainUsd: ownValue('ytdRealizedShortGainLossUsd'),
+      ytdLongGainUsd: ownValue('ytdRealizedLongGainLossUsd'),
+      shortLossCarryoverUsd: ownValue('shortTermCapitalLossCarryoverUsd'),
+      longLossCarryoverUsd: ownValue('longTermCapitalLossCarryoverUsd'),
+      ordinaryLossDeductionLimitUsd: assumptionNumber(year.policy, 'US', 'lossDeductionLimitUsd', 3_000),
+    })
   }
+  const carryOut = (year: Year, picks: SalePick[]): Carry =>
+    year.scenario === 'KR_ONLY' ? NO_CARRY : carryoverByCharacter(nettingOf(year, picks))
+
+  const deductionSaving = (year: Year, picks: SalePick[]) =>
+    year.scenario === 'KR_ONLY'
+      ? 0
+      : lossDeductionSavingUsd({
+          year: year.year,
+          filingStatus: assumptionString(year.policy, 'US', 'filingStatus', 'MFJ'),
+          stateCode: assumptionString(year.policy, 'US', 'stateCode', 'CA'),
+          ordinaryIncomeUsd: projectedWagesUsd(year.policy, year.year),
+          deductionUsd: nettingOf(year, picks).ordinaryLossDeductionUsd,
+          federalBracketInflationPct: assumptionNumber(year.policy, 'US', 'federalBracketInflationPct', 2.5),
+          californiaBracketInflationPct: assumptionNumber(year.policy, 'US', 'californiaBracketInflationPct', 2.5),
+          fallbackFederalShortRatePct: assumptionNumber(year.policy, 'US', 'federalShortTermRatePct', 24),
+          fallbackStateRatePct: assumptionNumber(year.policy, 'US', 'stateRatePct', 9.3),
+        })
+  /** Both measured years with these sales, or the first alone when a sale next year cannot settle. */
+  const savingOver = (first: SalePick[], second: SalePick[]) =>
+    deductionSaving(yearOne, first) +
+    (lastSettling < nextStart ? 0 : deductionSaving(yearTwo(carryOut(yearOne, first)), second))
 
   const allLots = new Map(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot.open_quantity] as [number, number])))
 
@@ -255,6 +277,7 @@ export function buildCashRaisePlans(args: {
     const blocked = [...latest.values()].flat()
     const years = runs.map((r) => r.plan)
     const last = runs[runs.length - 1]
+    const picksIn = (year: number) => years.find((y) => y.year === year)?.picks ?? []
     return {
       kind,
       years,
@@ -262,6 +285,7 @@ export function buildCashRaisePlans(args: {
       netGainKrw: years.reduce((n, y) => n + y.netGainKrw, 0),
       lossCarried: last.plan.carry,
       lossCarriedInto: last.plan.year + 1,
+      deductionSavingKrw: (savingOver(picksIn(firstYear), picksIn(firstYear + 1)) - savingOver([], [])) * rate,
       unmetKrw: last.unmetKrw,
       incomplete: years.some((y) => y.forced.length > 0) || (!hasRate && years.some((y) => y.picks.length > 0)),
       blocked,
