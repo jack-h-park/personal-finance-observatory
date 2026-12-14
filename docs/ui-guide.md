@@ -159,7 +159,8 @@ footer rather than the header. `KpiBand is two across on a phone` in
 Touch targets are 24 px, with two recipes. A `<summary>` gets `min-h-6
 leading-6` (never `flex`, which drops the disclosure marker in Chromium);
 `Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
-text link gets `inline-flex min-h-6 items-center`; `TextLink`'s cell and quiet
+text link that stands on its own gets `inline-flex min-h-6 items-center` (the
+inline variant, inside a sentence, takes no minimum height); `TextLink`'s cell and quiet
 links take a `layout` of block or flex instead when they stack or line up their
 own children. `pnpm ui:mobile` checks
 the routes, and the unit tests pin the primitives (`Disclosure summary has a

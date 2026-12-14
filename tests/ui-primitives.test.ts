@@ -12,6 +12,7 @@ import { getUiCopy } from '@/lib/ui-copy'
 import { Badge, Callout, Card, EmptyState, Label, LabeledValue, MetaItem, MetricHeroCard, FormError, HeroAside, MetricField, Note, Panel, SectionHeading } from '@/components/ui'
 import { LinkChip, LinkChips } from '@/components/LinkChips'
 import { Tabs } from '@/components/Tabs'
+import { RankedBarList } from '@/components/RankedBars'
 import { Table, Tr } from '@/components/table'
 import { EmptyCell, HeroFigure, LegendItem, Swatch, Td, Th } from '@/components/ui'
 import type { TableDensity } from '@/components/table'
@@ -1820,6 +1821,9 @@ test('Cell and quiet links have a 24px rounded target in one display per layout 
     for (const entry of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
       if (!entry.endsWith('.tsx')) continue
       const source = readFileSync(`${dir}/${entry}`, 'utf8')
+      // A source scan, not a parser: the match ends at the first `>`, so a prop
+      // holding an arrow function cuts it short, and it reads only a literal
+      // variant="…" and className="…". A className={…} or variant={…} goes unchecked.
       for (const match of source.matchAll(/<TextLink\b([^>]*?)>/g)) {
         if (!/variant="(?:cell|quiet)"/.test(match[1])) continue
         const className = match[1].match(/className="([^"]*)"/)?.[1] ?? ''
@@ -1828,4 +1832,11 @@ test('Cell and quiet links have a 24px rounded target in one display per layout 
     }
   }
   assert.deepEqual(offenders, [])
+})
+
+test('A RankedBars link centres its one line in the 24px target (F3)', () => {
+  const html = renderToStaticMarkup(h(RankedBarList, { items: [{ key: 'a', label: 'A', href: '/a', value: 1, valueText: '1' }] }))
+  const link = html.match(/<a class="([^"]*)"/)?.[1]
+  // One display utility, the target, the ellipsis, and a line height equal to the target.
+  assert.equal(link, 'block min-h-6 rounded-sm underline-offset-4 hover:underline text-caption min-w-0 truncate leading-6')
 })

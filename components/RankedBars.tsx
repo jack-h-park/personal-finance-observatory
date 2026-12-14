@@ -17,7 +17,9 @@ export type RankedBarItem = {
 
 function ItemLabel({ item }: { item: RankedBarItem }) {
   return item.href ? (
-    <TextLink variant="quiet" layout="block" size="caption" href={item.href} className="min-w-0 truncate" title={item.label}>
+    // leading-6 fills the 24px target with the one line, so the text stays centred
+    // and the baseline row does not grow below it.
+    <TextLink variant="quiet" layout="block" size="caption" href={item.href} className="min-w-0 truncate leading-6" title={item.label}>
       {item.label}
     </TextLink>
   ) : (
