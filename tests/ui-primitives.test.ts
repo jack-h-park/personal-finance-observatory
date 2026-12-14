@@ -1771,6 +1771,11 @@ test('Table scroll with a label is a named, focusable region', () => {
     html,
     '<div tabindex="0" role="region" aria-label="Versions" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>'
   )
+  // An empty label names nothing, so it drops both the role and the aria-label.
+  assert.equal(
+    renderToStaticMarkup(h(Table, { scroll: true, label: '', children: h('tbody') })),
+    '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>'
+  )
   // Without scroll there is no wrapper to name.
   assert.equal(renderToStaticMarkup(h(Table, { label: 'Versions', children: h('tbody') })), '<table class="w-full text-body"><tbody></tbody></table>')
 })

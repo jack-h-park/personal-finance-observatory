@@ -158,6 +158,10 @@ const BTN_SIZE: Record<'sm' | 'md', string> = {
   md: 'px-4 py-2 text-body',
 }
 
+// The Button link variant's ink per tone: danger is the danger ink, every
+// other tone keeps the info blue.
+const BUTTON_LINK_INK: Partial<Record<Tone, keyof typeof LINK_INK>> = { danger: 'danger' }
+
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
   info: 'border-line-control bg-info/10 text-info-text hover:border-info',
@@ -262,7 +266,7 @@ export function Button({
     // link agree. tone="danger" swaps the info blue for the danger ink (one
     // colour class, never two); every other tone keeps the info blue.
     variant === 'link'
-      ? clsx(TEXT_LINK_LAYOUT, linkText(tone === 'danger' ? tone : 'info'), TEXT_LINK_SIZE[linkSize])
+      ? clsx(TEXT_LINK_LAYOUT, linkText(BUTTON_LINK_INK[tone] ?? 'info'), TEXT_LINK_SIZE[linkSize])
       : clsx('rounded-sm border', BTN_SIZE[size]),
     (variant === 'solid' || variant === 'outline') && 'disabled:border-line disabled:bg-card',
     variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110 disabled:filter-none',

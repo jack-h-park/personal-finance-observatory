@@ -58,7 +58,7 @@ export function Table({
   // role="region" only with a label: a region has to be named, so an unnamed
   // scroller stays a plain focusable div.
   return scroll ? (
-    <div tabIndex={0} role={label ? 'region' : undefined} aria-label={label} className="-mx-4 overflow-x-auto px-4">
+    <div tabIndex={0} role={label ? 'region' : undefined} aria-label={label || undefined} className="-mx-4 overflow-x-auto px-4">
       {table}
     </div>
   ) : table
