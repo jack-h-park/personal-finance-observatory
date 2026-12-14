@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Card, Label, Note, Panel, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, Label, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
 import { Total, TotalsStrip } from '@/components/layout'
 import { getRealizedLots } from '@/lib/adapters/portfolio-db'
 import { todayLosAngeles } from '@/lib/cli/common'
@@ -146,6 +146,7 @@ export default async function RealizedLotsPage({
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}
+        actions={<TextLink href={`/realized/cross-border${year && year !== ALL_YEARS ? `?year=${encodeURIComponent(year)}` : ''}`}>{getPageCopy('realizedCrossBorder', language).link}</TextLink>}
       />
       <Card title={copy.card}>
         <div className="space-y-3">
