@@ -262,6 +262,8 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
   // A plan that sells nothing is not called the best way to do anything.
   const lowest = result.plans.length > 1 && (hasPicks(plan) || hasForced(plan)) && bestMark(result.plans, hasRate).mark && plan.kind === result.best
   const effect = taxEffect(plan.taxKrw)
+  // A saving lowers tax, so it reads as 'less'.
+  const deduction = taxEffect(-plan.deductionSavingKrw)
   const total = parts.cashKrw + parts.years.reduce((n, year) => n + year.krw, 0)
   const keptBack = Math.min(params.keepBackKrw, result.countedCashKrw)
   // Needed and cash, then one per year sold, what is short and what is kept: the band is as wide as they are.
@@ -282,6 +284,9 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
           {parts.unmetKrw > 0 && <MetricField label={v.unmet} value={<span className="text-warning">{fmtKrw(parts.unmetKrw)}</span>} />}
           {!selling && keptBack > 0 && <MetricField label={v.keepBack} value={fmtKrw(keptBack)} />}
         </KpiBand>
+        {selling && hasRate && deduction.kind !== 'none' && (
+          <Note spacing="above-2">{v[deduction.kind === 'less' ? 'deductionSaves' : 'deductionGivesUp'](fmtKrw(deduction.krw), plan.lossCarriedInto - 1)}</Note>
+        )}
         {selling && total > params.targetKrw + 1 && <Note spacing="above-2">{v.wholeShares(fmtKrw(total - params.targetKrw))}</Note>}
       </MetricHeroCard>
       <Note spacing="above-2">{copy.notes.notAdvice}</Note>
@@ -323,6 +328,16 @@ function PlanChoice({ copy, params, result, selected, hasRate }: {
           </Measured>
         ),
     },
+    ...(hasRate && result.plans.some((plan) => taxEffect(plan.deductionSavingKrw).kind !== 'none')
+      ? [{
+          key: 'deduction',
+          label: c.rows.deduction,
+          cell: (plan: CashRaisePlan) => {
+            const saving = taxEffect(-plan.deductionSavingKrw)
+            return saving.kind === 'none' ? c.none : c[saving.kind === 'less' ? 'deductionSaves' : 'deductionGivesUp'](fmtKrw(saving.krw))
+          },
+        }]
+      : []),
     { key: 'unmet', label: c.rows.unmet, cell: (plan) => (plan.unmetKrw > 0 ? <span className="text-warning">{fmtKrw(plan.unmetKrw)}</span> : c.none) },
   ]
   const columns: DataTableColumn<Row>[] = [
