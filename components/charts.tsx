@@ -34,7 +34,8 @@ const AXIS = { fontSize: 10, fill: 'var(--text-tertiary)' }
 // Brand 4-color cycle for `multicolor` bars — one solid color per bar (no
 // per-bar gradient). Used on time-series trends to carry the brand identity
 // without sacrificing readability. Categorical charts keep a single `color`.
-const BRAND_BARS = ['var(--brand-pink)', 'var(--brand-purple)', 'var(--brand-blue)', 'var(--chart-cyan)']
+// Exported for tests/chart-colors.test.ts only.
+export const BRAND_BARS = ['var(--brand-pink)', 'var(--brand-purple)', 'var(--brand-blue)', 'var(--chart-cyan)']
 /**
  * The tooltip's surface. Four charts declared this object inline, so a change
  * to the chrome meant finding all four.
@@ -143,9 +144,26 @@ export function SeriesTooltip({
 // from '@/lib/palette'.
 export { marketColor }
 
-const MARKET_BARS: Record<string, string> = Object.fromEntries(
+/** TrendBarChart's default `barColorMap`. Exported for tests/chart-colors.test.ts only. */
+export const MARKET_BARS: Record<string, string> = Object.fromEntries(
   ['KR', 'US', 'CRYPTO', 'KRW', 'USD'].map((key) => [key, marketColor(key)])
 )
+
+/**
+ * How a TrendBarChart bar is painted while one bar is selected, or with no
+ * selection (`plain`). The selected bar keeps its full fill and takes an ink
+ * outline. The others fade their fill and keep a 1px edge in their own colour,
+ * at full strength: the edge holds the 3:1 a chart mark needs on the card. No
+ * single fill opacity could, because the palette sits just above 3:1 at full
+ * strength (brand pink needs 0.99 in the light theme, brand blue 0.95), so any
+ * fade that reads as a fade drops below it. Exported for
+ * tests/chart-colors.test.ts only.
+ */
+export function barCellPaint(fill: string, state: 'plain' | 'selected' | 'dimmed') {
+  if (state === 'selected') return { fill, fillOpacity: 1, stroke: 'var(--text-primary)', strokeWidth: 1.5 }
+  if (state === 'dimmed') return { fill, fillOpacity: 0.25, stroke: fill, strokeWidth: 1 }
+  return { fill, fillOpacity: 1, stroke: undefined, strokeWidth: 0 }
+}
 
 export function TrendBarChart({
   data,
@@ -180,8 +198,9 @@ export function TrendBarChart({
   multicolor?: boolean
   height?: number
   // Cross-filter affordance: when set, the bar whose xKey value === selectedKey is
-  // drawn at full opacity and the rest are dimmed; clicking any bar calls onBarSelect
-  // with that bar's xKey value. Omitting both keeps the chart a plain read-only trend.
+  // drawn at full opacity with an ink outline and the rest are dimmed (barCellPaint);
+  // clicking any bar calls onBarSelect with that bar's xKey value. Omitting both
+  // keeps the chart a plain read-only trend.
   selectedKey?: string
   onBarSelect?: (key: string) => void
   xTickFormatter?: (value: string) => string
@@ -253,16 +272,8 @@ export function TrendBarChart({
             const isSelected = hasSelection && String(d[xKey]) === selectedKey
             const dimmed = hasSelection && !isSelected
             const mappedColor = barColorKey ? barColorMap[String(d[barColorKey])] : undefined
-            // Selected bar: full opacity + a dark outline so it pops; others fade hard.
-            return (
-              <Cell
-                key={i}
-                fill={mappedColor ?? (multicolor ? BRAND_BARS[i % BRAND_BARS.length] : color)}
-                fillOpacity={dimmed ? 0.25 : 1}
-                stroke={isSelected ? 'var(--text-primary)' : undefined}
-                strokeWidth={isSelected ? 1.5 : 0}
-              />
-            )
+            const fill = mappedColor ?? (multicolor ? BRAND_BARS[i % BRAND_BARS.length] : color)
+            return <Cell key={i} {...barCellPaint(fill, isSelected ? 'selected' : dimmed ? 'dimmed' : 'plain')} />
           })}
         </Bar>
       </BarChart>
