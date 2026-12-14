@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
 import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { SubmitButton } from '@/components/SubmitButton'
-import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Callout, Card, Disclosure, EmptyCell, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { Checkbox, Input, LabeledControl, Select, Textarea } from '@/components/form'
 import { CardRow, Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
@@ -478,7 +478,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
                   label: copy.drift.status,
                   render: (r) => {
                     const status = bandStatus(r)
-                    if (!status) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+                    if (!status) return <EmptyCell />
                     return <Badge tone={statusTone(DRIFT_BAND_SEVERITY, status)}>{copy.drift.statuses[status]}</Badge>
                   },
                 },
@@ -622,11 +622,11 @@ function MovesTable({ moves, copy }: { moves: SleeveMove[]; copy: Copy }) {
           label: copy.plan.gap,
           align: 'right',
           render: (r: SleeveMove) => {
-            if (r.intendedAmountKrw == null) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+            if (r.intendedAmountKrw == null) return <EmptyCell />
             // What the plan does minus what the band asked: positive is more bought (or less sold)
             // than the band needed, negative is less.
             const gap = r.amountKrw - r.intendedAmountKrw
-            if (Math.abs(gap) < 1) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+            if (Math.abs(gap) < 1) return <EmptyCell />
             return <Badge tone="warning">{fmtSigned(gap, fmtKrw)}</Badge>
           },
         },
@@ -691,7 +691,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
       label: copy.plan.lots,
       render: (r: Instruction) =>
         r.lots.length === 0 ? (
-          <span className="text-ink-3">{EMPTY_VALUE}</span>
+          <EmptyCell />
         ) : (
           <Disclosure text="label-2" summary={copy.plan.lotCount(r.lots.length)}>
             <ul className="mt-1 space-y-0.5 tabular-nums text-ink-3">
@@ -713,7 +713,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
       align: 'right' as const,
       render: (r: Instruction) =>
         r.gainKrw == null && r.usGainUsd == null ? (
-          <span className="text-ink-3">{EMPTY_VALUE}</span>
+          <EmptyCell />
         ) : (
           <div className="tabular-nums">
             {r.gainKrw != null && <Signed value={r.gainKrw} format={(m) => fmtKrw(m)} />}
@@ -725,7 +725,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
           </div>
         ),
     },
-    { key: 'tier', label: copy.plan.tier, render: (r: Instruction) => (r.tier ? <Badge tone={categoryTone(SELL_TIER_TONE, r.tier)}>{copy.tiers[r.tier]}</Badge> : <span className="text-ink-3">{EMPTY_VALUE}</span>) },
+    { key: 'tier', label: copy.plan.tier, render: (r: Instruction) => (r.tier ? <Badge tone={categoryTone(SELL_TIER_TONE, r.tier)}>{copy.tiers[r.tier]}</Badge> : <EmptyCell />) },
     { key: 'notes', label: copy.plan.notes, render: (r: Instruction) => <span className="text-label text-ink-3">{r.notes.join(' · ')}</span> },
   ]
 

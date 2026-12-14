@@ -3,7 +3,7 @@ import { investmentTaxReserve } from '@/lib/ui-copy/pages/investmentTaxReserve'
 import { krOverseasStockTax } from '@/lib/ui-copy/pages/krOverseasStockTax'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Button, Card, Disclosure, FormError, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, FormError, Note, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
 import { getOperationalHealth, getOverview, getTaxPlanningLots, getWashSaleReview, getWrapperReview } from '@/lib/adapters/portfolio-db'
 import { WrapperEstimateNote } from '@/components/WrapperReviewCard'
 import { WashSaleBanner } from '@/components/WashSaleBanner'
@@ -251,7 +251,7 @@ export default async function TaxPlanningPage({
           <div className="flex items-center justify-between gap-3"><span>{copy.page.krCreditUsed}</span><span className="tabular-nums text-success">{fmtSigned(-plan.summary.krForeignTaxCreditKrw, fmtKrw)}</span></div>
           <div className="flex items-center justify-between gap-3"><span>{copy.page.combinedAfterCredit}</span><span className="tabular-nums text-ink">{fmtKrw(plan.summary.estimatedTaxKrw)}</span></div>
           <div className="flex items-center justify-between gap-3"><span>{copy.page.afterTaxProceeds}</span><span className="tabular-nums text-ink">{fmtKrw(plan.summary.estimatedAfterTaxKrw)}</span></div>
-          <div className="text-label leading-relaxed text-ink-3">{copy.page.methodNote(copy.page.methodLabels[plan.summary.taxCalculationMethod] ?? plan.summary.taxCalculationMethod)}</div>
+          <Note relaxed>{copy.page.methodNote(copy.page.methodLabels[plan.summary.taxCalculationMethod] ?? plan.summary.taxCalculationMethod)}</Note>
         </div>
       </Card>
 

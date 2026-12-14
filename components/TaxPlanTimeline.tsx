@@ -333,7 +333,9 @@ export function TaxPlanTimeline({
                             </TextLink>
                             <span className="max-w-[16rem] truncate font-medium text-ink">{row.name}</span>
                           </div>
-                          <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-ink-3">{instructionReasonText(row, pageCopy)}</div>
+                          <div className="max-w-[28rem]">
+                            <Note size="micro" spacing="above-1" relaxed>{instructionReasonText(row, pageCopy)}</Note>
+                          </div>
                           {row.washSaleRisk && (
                             <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-warning">
                               {copy.washSaleReviewDetail(row.washSaleMatches)}

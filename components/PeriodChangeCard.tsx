@@ -5,7 +5,7 @@ import { ChipGroup, LinkChip } from '@/components/LinkChips'
 import { DivergingBarList, type RankedBarItem } from '@/components/RankedBars'
 import { CumulativeEffectChart } from '@/components/charts'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Card, Disclosure, Note, SectionHeading, Signed } from '@/components/ui'
+import { Card, Disclosure, EmptyState, Note, SectionHeading, Signed } from '@/components/ui'
 import { convertMoney, type CurrencyPreferences } from '@/lib/currency'
 import type { CumulativeEffectPoint } from '@/lib/daily-change'
 import type { DayChange } from '@/lib/day-change'
@@ -227,7 +227,7 @@ function Body({
   }
 
   const change = view.change
-  if (change.markets.length === 0 || !change.total) return <p className="text-body text-ink-2">{copy.empty}</p>
+  if (change.markets.length === 0 || !change.total) return <EmptyState>{copy.empty}</EmptyState>
   const start = change.markets.reduce((sum, m) => sum + m.prevValueKrw, 0)
   const end = start + change.total.changeKrw
   const newestSession = change.markets.reduce((newest, m) => (m.session > newest ? m.session : newest), change.markets[0].session)

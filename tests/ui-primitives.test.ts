@@ -613,6 +613,7 @@ const NOTE_CASES: [string, Record<string, unknown>, string][] = [
   ['label above-1', { spacing: 'above-1' }, 'mt-1 text-label text-ink-3'],
   ['label above-0.5', { spacing: 'above-0.5' }, 'mt-0.5 text-label text-ink-3'],
   ['label below-3', { spacing: 'below-3' }, 'mb-3 text-label text-ink-3'],
+  ['label relaxed below-2 (S3-5)', { relaxed: true, spacing: 'below-2' }, 'mb-2 text-label leading-relaxed text-ink-3'],
   ['label below-5', { spacing: 'below-5' }, 'mb-5 text-label text-ink-3'],
   ['label relaxed', { relaxed: true }, 'text-label leading-relaxed text-ink-3'],
   ['label relaxed above-3', { relaxed: true, spacing: 'above-3' }, 'mt-3 text-label leading-relaxed text-ink-3'],

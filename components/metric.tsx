@@ -12,6 +12,7 @@ const NOTE_SPACING = {
   'above-1': 'mt-1',
   'above-2': 'mt-2',
   'above-3': 'mt-3',
+  'below-2': 'mb-2',
   'below-3': 'mb-3',
   'below-4': 'mb-4',
   'below-5': 'mb-5',

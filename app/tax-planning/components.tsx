@@ -241,8 +241,10 @@ export function MasterScenarioComparison({
                   {selected && <Badge tone="success">{copy.comparison.selected}</Badge>}
                   {scenarioRow.summary.estimatedTaxKrw === minTax && <Badge tone="success">{copy.comparison.lowestTax}</Badge>}
                 </div>
-                <div className="mt-1 max-w-[34rem] text-label leading-relaxed text-ink-3">
-                  {masterPlanDescription(scenarioRow, copy)}
+                <div className="max-w-[34rem]">
+                  <Note spacing="above-1" relaxed>
+                    {masterPlanDescription(scenarioRow, copy)}
+                  </Note>
                 </div>
               </div>
 
@@ -332,9 +334,9 @@ export function SavedPlansPanel({
           <SubmitButton variant="solid" size="md" className="mt-2 w-full">
             {copy.savedPlans.saveAsDraft}
           </SubmitButton>
-          <div className="mt-2 text-micro leading-relaxed text-ink-3">
+          <Note size="micro" spacing="above-2" relaxed>
             {copy.savedPlans.storageNote}
-          </div>
+          </Note>
         </Panel>
 
         <div>

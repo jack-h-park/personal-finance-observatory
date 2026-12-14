@@ -7,7 +7,7 @@ import { DEFAULT_COVERAGE_WINDOW, buildCoverageCalendar } from '@/lib/applicatio
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, MetricField, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyCell, EmptyState, MetricField, TextLink, marketTone } from '@/components/ui'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { CardRow } from '@/components/layout'
@@ -57,7 +57,7 @@ export default async function AccountsPage() {
         <div className="text-label tabular-nums text-ink-3">{range.count === 0 ? copy.noHoldings : copy.rows(range.count, fmtNumber(range.count))}</div>
       </>
     ) : (
-      <span className="text-ink-3">{copy.none}</span>
+      <EmptyCell>{copy.none}</EmptyCell>
     )
 
   return (
@@ -158,7 +158,7 @@ export default async function AccountsPage() {
                     <div className="text-label tabular-nums text-ink-3">{copy.rows(row.ranges.lots.count, fmtNumber(row.ranges.lots.count))}</div>
                   </>
                 ) : (
-                  <span className="text-ink-3">{copy.none}</span>
+                  <EmptyCell>{copy.none}</EmptyCell>
                 ),
             },
             { key: 'realized', label: copy.columns.realized, priority: 'tertiary', render: (row: AccountDataRange) => span(row.ranges.realized) },

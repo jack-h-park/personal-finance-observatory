@@ -383,9 +383,9 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
                   </ul>
                 )}
                 {review.fractional.length > 0 && (
-                  <p className={`text-label text-ink-3 ${review.activity.length > 0 ? 'mt-3' : ''}`}>
+                  <Note spacing={review.activity.length > 0 ? 'above-3' : 'none'}>
                     {copy.fractionalFolded(review.fractional.length, review.fractional.map((a) => a.ticker).join(', '))}
-                  </p>
+                  </Note>
                 )}
                 <Note spacing="above-3" relaxed>
                   {copy.activityNote}

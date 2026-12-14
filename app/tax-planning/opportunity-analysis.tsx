@@ -1,4 +1,4 @@
-import { Badge, Card, EmptyState, Label, MetricField, Panel, SectionHeading, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, marketTone } from '@/components/ui'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
 import {
   buildTaxPlan,
@@ -441,7 +441,9 @@ function OpportunityTable({
                 <Label size="micro">{copy.opportunity.whatToConsider}</Label>
                 <div className="mt-1 text-label leading-relaxed text-ink">{takeaway.action}</div>
               </div>
-              <div className="mt-auto pt-3 text-micro leading-relaxed text-ink-3">{takeaway.caveat}</div>
+              <div className="mt-auto pt-3">
+                <Note size="micro" relaxed>{takeaway.caveat}</Note>
+              </div>
             </Panel>
           ))}
         </Columns>

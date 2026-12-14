@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation'
 import { getTaxPlanningLots } from '@/lib/adapters/portfolio-db'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Card, Panel, TextLink } from '@/components/ui'
+import { Badge, Card, Note, Panel, TextLink } from '@/components/ui'
 import { Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { ProgressBar } from '@/components/bars'
 import { fmtDateShort, fmtDateTime, fmtKrw, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
@@ -124,9 +124,11 @@ export default async function SavedTaxPlanPage({
             <SubmitButton variant="solid" size="md" className="mt-2 w-full">
               {copy.updateStatus}
             </SubmitButton>
-            <div className="mt-3 border-t border-line-subtle pt-2 text-micro leading-relaxed text-ink-3">
-              {copy.created} {fmtDateTime(saved.createdAt, language)}<br />
-              {copy.updated} {fmtDateTime(saved.updatedAt, language)}
+            <div className="mt-3 border-t border-line-subtle pt-2">
+              <Note size="micro" relaxed>
+                {copy.created} {fmtDateTime(saved.createdAt, language)}<br />
+                {copy.updated} {fmtDateTime(saved.updatedAt, language)}
+              </Note>
             </div>
           </Panel>
         </Split>

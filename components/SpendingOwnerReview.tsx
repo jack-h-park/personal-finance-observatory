@@ -1,4 +1,4 @@
-import { Card, Note } from '@/components/ui'
+import { Card, EmptyState, Note } from '@/components/ui'
 import { Button } from '@/components/controls'
 import { LabeledControl, Select, Textarea } from '@/components/form'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
@@ -16,7 +16,7 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
   return (
     <Card id="spending-owner-review" title={copy.title} spacing="below">
       <Note size="caption" spacing="below-3">{copy.hint}</Note>
-      {!spending.snapshot.holds.length ? <p>{copy.none}</p> : null}
+      {!spending.snapshot.holds.length ? <EmptyState>{copy.none}</EmptyState> : null}
       {spending.snapshot.holds.map(hold => {
         const key = ownerReviewKey(hold)
         const label = spending.accounts[language].get(hold.accountId)?.label ?? hold.accountId

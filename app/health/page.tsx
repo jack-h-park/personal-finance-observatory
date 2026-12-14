@@ -2,7 +2,7 @@ import { AssetCoverageNote } from '@/components/AssetCoverageNote'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { FreshnessRows } from '@/components/Freshness'
-import { Badge, Callout, Card, EmptyState, Label, Panel, TextLink, marketTone, type Tone } from '@/components/ui'
+import { Badge, Callout, Card, EmptyState, Label, Note, Panel, TextLink, marketTone, type Tone } from '@/components/ui'
 import { getAccountCoverage, getAssetCoverageReview, getEvidenceReports, getMeta, getNetWorth, getOperationalHealth, getOverview, getReconciliationReview, getRefreshRuns, getValidationChecks, type ReconciliationReview } from '@/lib/adapters/portfolio-db'
 import { fmtDateTime, fmtDuration, fmtNumber } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
@@ -115,7 +115,7 @@ export default async function HealthPage() {
             <MiniStat label={copy.dueSoon} value={fmtNumber(accountCoverage.dueSoon)} tone="warning" />
             <MiniStat label={copy.current} value={fmtNumber(accountCoverage.current)} tone="success" />
           </MiniStatGrid>
-          <div className="mt-3 text-label leading-relaxed text-ink-3">{copy.accountCoverageNote}</div>
+          <Note spacing="above-3" relaxed>{copy.accountCoverageNote}</Note>
         </Card>
         <Card id="health-operational-status" title={copy.operationalStatus} info={copy.operationalStatusInfo} issues={operationalIssues.issues}>
           <MiniStatGrid columns={2}>
@@ -124,7 +124,7 @@ export default async function HealthPage() {
             <MiniStat label={freshnessLabels.drift} value={fmtNumber(operational.summary.drift)} tone="warning" />
             <MiniStat label={freshnessLabels.missing} value={fmtNumber(operational.summary.missing)} tone="danger" />
           </MiniStatGrid>
-          <div className="mt-3 text-label leading-relaxed text-ink-3">{copy.stalenessNote}</div>
+          <Note spacing="above-3" relaxed>{copy.stalenessNote}</Note>
         </Card>
 
         <Card title={copy.priceFxFreshness}>
@@ -235,7 +235,7 @@ export default async function HealthPage() {
                 <span>{copy.asOf}</span>
                 <span className="tabular-nums text-ink-3">{fx.as_of_date}</span>
               </div>
-              <div className="text-label leading-relaxed text-ink-3">{fx.source}</div>
+              <Note relaxed>{fx.source}</Note>
             </div>
           ) : (
             <EmptyState>{copy.noFxRate}</EmptyState>

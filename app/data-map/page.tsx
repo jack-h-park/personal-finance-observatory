@@ -2,7 +2,7 @@ import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard } from '@/components/ui'
+import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note } from '@/components/ui'
 import { getMeta, getOperationalHealth, getSourceInventory } from '@/lib/adapters/portfolio-db'
 import { EMPTY_VALUE, fmtBytes, fmtDateTime, fmtNumber, shortHash } from '@/lib/format'
 import { freshnessDetailText } from '@/lib/freshness-text'
@@ -96,9 +96,9 @@ export default async function DataMapPage({
       </CardRow>
 
       <Card id="data-map-review-queue" title={copy.reviewQueue} issues={reviewQueue.issues}>
-        <div className="border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
+        <Note band="bottom" relaxed>
           {copy.retentionGuide}
-        </div>
+        </Note>
         {actionItems.length === 0 ? (
           <EmptyState ok>{copy.noQueue}</EmptyState>
         ) : (
@@ -143,7 +143,7 @@ export default async function DataMapPage({
             { key: 'bytes', sortable: true, sortFirst: 'desc', label: copy.columns.size, align: 'right', render: (r) => fmtBytes(r.bytes) },
             { key: 'mtimeMs', sortable: true, sortFirst: 'desc', label: copy.columns.modified, render: (r) => (r.mtimeMs ? fmtDateTime(new Date(r.mtimeMs).toISOString(), language) : EMPTY_VALUE) },
             { key: 'sha256', label: copy.columns.sha, render: (r) => (r.sha256 ? <code className="font-mono text-label">{shortHash(r.sha256)}</code> : EMPTY_VALUE) },
-            { key: 'retention', label: copy.columns.retention, render: (r) => <div className="min-w-[16rem]"><Badge tone={categoryTone(RETENTION_TONE, r.retention, 'warning')}>{copy.retentionLabels[r.retention as keyof typeof copy.retentionLabels]}</Badge><div className="mt-1 text-label leading-relaxed text-ink-3">{copy.retentionReasons[r.retentionReason] ?? r.retentionReason}</div></div> },
+            { key: 'retention', label: copy.columns.retention, render: (r) => <div className="min-w-[16rem]"><Badge tone={categoryTone(RETENTION_TONE, r.retention, 'warning')}>{copy.retentionLabels[r.retention as keyof typeof copy.retentionLabels]}</Badge><Note spacing="above-1" relaxed>{copy.retentionReasons[r.retentionReason] ?? r.retentionReason}</Note></div> },
           ]}
         />
       </Card>

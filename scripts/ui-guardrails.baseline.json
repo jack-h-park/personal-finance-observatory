@@ -1,18 +1,1 @@
-{
-  "bare-footnote": {
-    "app/daily-briefing/page.tsx": 1,
-    "app/data-map/page.tsx": 2,
-    "app/data-ops/page.tsx": 1,
-    "app/health/page.tsx": 3,
-    "app/income/page.tsx": 1,
-    "app/net-worth/page.tsx": 1,
-    "app/tax-planning/components.tsx": 2,
-    "app/tax-planning/opportunity-analysis.tsx": 1,
-    "app/tax-planning/page.tsx": 1,
-    "app/tax-planning/plans/[id]/page.tsx": 1,
-    "app/tax-settings/page.tsx": 1,
-    "components/AssetEventList.tsx": 1,
-    "components/Sidebar.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 1
-  }
-}
+{}

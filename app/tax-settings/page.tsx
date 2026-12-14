@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
-import { Card, HeroAside, Label, MetricField, MetricHeroCard, Panel, TextLink } from '@/components/ui'
+import { Card, HeroAside, Label, MetricField, MetricHeroCard, Note, Panel, TextLink } from '@/components/ui'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { dbAvailable, getMeta, getWrapperReview } from '@/lib/adapters/portfolio-db'
 import { WrapperEstimateNote } from '@/components/WrapperReviewCard'
@@ -257,9 +257,9 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
               },
             ]}
           />
-          <div className="mt-3 text-label leading-relaxed text-ink-3">
+          <Note spacing="above-3" relaxed>
             {copy.annualTimeline.note}
-          </div>
+          </Note>
         </Card>
 
         <CardRow spacing="none">

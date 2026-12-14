@@ -1,6 +1,6 @@
 import { ReturnReportedAmounts } from '@/components/ReturnReportedAmounts'
 import React from 'react'
-import { Note, SectionHeading, TextLink } from '@/components/ui'
+import { EmptyState, Note, SectionHeading, TextLink } from '@/components/ui'
 import type { AnnualTaxSummaryData } from '@/lib/application/annual-tax-summary'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import type { Language } from '@/lib/i18n'
@@ -12,7 +12,7 @@ export function AnnualTaxSummary({ summary, language }: { summary: AnnualTaxSumm
   const historyCopy = getPageCopy('taxHistory', language)
   if (!summary) return <p className="mb-3 text-body text-ink-2" role="status">{copy.unavailable}</p>
   return <div className="mb-4 space-y-4">
-    {!summary.years.length ? <p className="text-body text-ink-2">{copy.empty}</p> : null}
+    {!summary.years.length ? <EmptyState>{copy.empty}</EmptyState> : null}
     <p className="text-body text-ink-2">{copy.subtitle}</p>
     <Note>{copy.revision(summary.stateRevision)}</Note>
     {summary.years.map(year => <section key={year.year} aria-label={copy.year(year.year)} className="space-y-3">

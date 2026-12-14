@@ -10,7 +10,7 @@ import { buildCoverageCalendar, coverageDetailAnchor, resolveCoverageWindow } fr
 import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note, TextLink, marketTone } from '@/components/ui'
 import {
   getAccountCoverage,
   getCoveragePeriods,
@@ -152,11 +152,10 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
                   <>
                     <code className="text-label text-ink-3">{row.sources.length > 1 ? row.sources.filter(source => ['action_needed','missing'].includes(source.status)).map(source => source.destination).join(' · ') : row.destination}</code>
                     {row.sources.length <= 1 ? (
-                      <div
-                        className="mt-1 max-w-[15rem] text-label leading-relaxed text-ink-3"
-                        title={'checkDetail' in row.detail ? row.detail.checkDetail : undefined}
-                      >
-                        {coverageDetailLabel(row.detail, coverageCopy, language)}
+                      <div className="max-w-[15rem]">
+                        <Note spacing="above-1" relaxed title={'checkDetail' in row.detail ? row.detail.checkDetail : undefined}>
+                          {coverageDetailLabel(row.detail, coverageCopy, language)}
+                        </Note>
                       </div>
                     ) : null}
                   </>
