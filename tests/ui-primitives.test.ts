@@ -1711,10 +1711,10 @@ test('TextLink: the default call is unchanged and each variant has one exact loo
   assert.equal(cls({ variant: 'underlined' }), 'inline-flex min-h-6 items-center underline underline-offset-4')
   assert.equal(cls({ variant: 'underlined', size: 'caption' }), 'inline-flex min-h-6 items-center text-caption underline underline-offset-4')
   assert.equal(cls({ variant: 'inline' }), 'text-info underline decoration-1 underline-offset-2 hover:decoration-2')
-  assert.equal(cls({ variant: 'cell' }), 'font-medium text-info hover:underline')
-  assert.equal(cls({ variant: 'cell', mono: true }), 'font-medium text-info hover:underline font-mono')
-  assert.equal(cls({ variant: 'quiet' }), 'underline-offset-4 hover:underline')
-  assert.equal(cls({ variant: 'quiet', tone: 'ink-3' }), 'underline-offset-4 hover:underline text-ink-3')
+  assert.equal(cls({ variant: 'cell' }), 'inline-flex min-h-6 items-center rounded-sm font-medium text-info hover:underline')
+  assert.equal(cls({ variant: 'cell', mono: true }), 'inline-flex min-h-6 items-center rounded-sm font-medium text-info hover:underline font-mono')
+  assert.equal(cls({ variant: 'quiet' }), 'inline-flex min-h-6 items-center rounded-sm underline-offset-4 hover:underline')
+  assert.equal(cls({ variant: 'quiet', tone: 'ink-3' }), 'inline-flex min-h-6 items-center rounded-sm underline-offset-4 hover:underline text-ink-3')
   assert.equal(cls({ className: 'whitespace-nowrap' }), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline whitespace-nowrap')
   // mono is a cell-only key.
   assert.ok(!cls({ variant: 'quiet', mono: true })!.includes('font-mono'))
@@ -1724,11 +1724,11 @@ test('TextLink current marks quiet and cell links and drops the ink-3 tone', () 
   const link = (props: Record<string, unknown>) => renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))
   const quiet = link({ variant: 'quiet', current: true, tone: 'ink-3' })
   assert.match(quiet, /aria-current="true"/)
-  assert.match(quiet, /class="underline-offset-4 font-medium text-info underline"/)
+  assert.match(quiet, /class="inline-flex min-h-6 items-center rounded-sm underline-offset-4 font-medium text-info underline"/)
   assert.ok(!quiet.includes('text-ink-3'))
   const cell = link({ variant: 'cell', current: true })
   assert.match(cell, /aria-current="true"/)
-  assert.match(cell, /class="font-medium text-info underline"/)
+  assert.match(cell, /class="inline-flex min-h-6 items-center rounded-sm font-medium text-info underline"/)
   // Not a key of the other variants.
   assert.ok(!link({ variant: 'action', current: true }).includes('aria-current'))
   assert.ok(!link({ variant: 'quiet' }).includes('aria-current'))
@@ -1782,7 +1782,8 @@ test('Table scroll with a label is a named, focusable region', () => {
 
 test('Link looks render the same class lists after the shared parts refactor (F2)', () => {
   // Literal pins, taken before the class constants were rebuilt from shared
-  // parts, so the refactor is provably invisible.
+  // parts, so the refactor is provably invisible. F3 then gave the cell and
+  // quiet looks a 24px target and rounded focus corners, on purpose.
   const button = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(Button, { variant: 'link', children: 'B', ...props }))).className
   const link = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))).className
   const base = 'inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline'
@@ -1792,8 +1793,39 @@ test('Link looks render the same class lists after the shared parts refactor (F2
   assert.equal(button({ tone: 'danger' }), `${base} inline-flex min-h-6 items-center font-medium text-danger hover:underline text-caption`)
   assert.equal(button({ tone: 'danger', linkSize: 'label' }), `${base} inline-flex min-h-6 items-center font-medium text-danger hover:underline text-label`)
   assert.equal(link({}), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline')
-  assert.equal(link({ variant: 'cell' }), 'font-medium text-info hover:underline')
-  assert.equal(link({ variant: 'cell', current: true, mono: true }), 'font-medium text-info underline font-mono')
-  assert.equal(link({ variant: 'quiet', current: true }), 'underline-offset-4 font-medium text-info underline')
-  assert.equal(link({ variant: 'quiet', current: true, size: 'caption' }), 'underline-offset-4 font-medium text-info underline text-caption')
+  assert.equal(link({ variant: 'cell' }), 'inline-flex min-h-6 items-center rounded-sm font-medium text-info hover:underline')
+  assert.equal(link({ variant: 'cell', current: true, mono: true }), 'inline-flex min-h-6 items-center rounded-sm font-medium text-info underline font-mono')
+  assert.equal(link({ variant: 'quiet', current: true }), 'inline-flex min-h-6 items-center rounded-sm underline-offset-4 font-medium text-info underline')
+  assert.equal(link({ variant: 'quiet', current: true, size: 'caption' }), 'inline-flex min-h-6 items-center rounded-sm underline-offset-4 font-medium text-info underline text-caption')
+})
+
+test('Cell and quiet links have a 24px rounded target in one display per layout (F3)', () => {
+  const cls = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))).className ?? ''
+  const DISPLAY = /^(?:block|inline-block|inline|flex|inline-flex|grid|inline-grid|table|contents|hidden)$/
+  for (const variant of ['cell', 'quiet']) {
+    assert.equal(cls({ variant, layout: 'block' }).split(' ').filter((c: string) => DISPLAY.test(c)).join(' '), 'block')
+    assert.equal(cls({ variant, layout: 'flex' }).split(' ').filter((c: string) => DISPLAY.test(c)).join(' '), 'flex')
+    for (const layout of ['inline', 'block', 'flex']) {
+      const classes = cls({ variant, layout }).split(' ')
+      assert.ok(classes.includes('min-h-6') && classes.includes('rounded-sm'), `${variant} ${layout}`)
+      assert.equal(classes.filter((c: string) => DISPLAY.test(c)).length, 1, `${variant} ${layout}`)
+    }
+  }
+  // Block and flex leave alignment to the caller, so a caller's items-baseline never meets items-center.
+  assert.ok(!cls({ variant: 'quiet', layout: 'flex' }).includes('items-'))
+  // A caller picks the display with layout, never with className: a second
+  // display utility on the same element is a silent cascade-order fight.
+  const offenders: string[] = []
+  for (const dir of ['app', 'components']) {
+    for (const entry of readdirSync(dir, { recursive: true, encoding: 'utf8' })) {
+      if (!entry.endsWith('.tsx')) continue
+      const source = readFileSync(`${dir}/${entry}`, 'utf8')
+      for (const match of source.matchAll(/<TextLink\b([^>]*?)>/g)) {
+        if (!/variant="(?:cell|quiet)"/.test(match[1])) continue
+        const className = match[1].match(/className="([^"]*)"/)?.[1] ?? ''
+        if (className.split(/\s+/).some((c) => DISPLAY.test(c) || c === 'min-h-6')) offenders.push(`${dir}/${entry}: ${className}`)
+      }
+    }
+  }
+  assert.deepEqual(offenders, [])
 })

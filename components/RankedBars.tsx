@@ -17,7 +17,7 @@ export type RankedBarItem = {
 
 function ItemLabel({ item }: { item: RankedBarItem }) {
   return item.href ? (
-    <TextLink variant="quiet" size="caption" href={item.href} className="min-w-0 truncate" title={item.label}>
+    <TextLink variant="quiet" layout="block" size="caption" href={item.href} className="min-w-0 truncate" title={item.label}>
       {item.label}
     </TextLink>
   ) : (

@@ -62,7 +62,7 @@ export default async function RealizedLotsPage({
       sortFirst: 'asc',
       sortValue: (r: RealizedLotView) => r.name ?? r.ticker,
       render: (r: RealizedLotView) => (
-        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[10rem]">
+        <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[10rem]">
           <span className="font-mono text-caption text-info">{r.ticker}</span>
           <span className="mt-1 block max-w-[16rem] truncate text-caption font-medium text-ink">{r.name}</span>
         </TextLink>

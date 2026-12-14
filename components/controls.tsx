@@ -6,6 +6,16 @@ import type { Tone } from '@/lib/tone'
 const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
 
 const TEXT_LINK_LAYOUT = 'inline-flex min-h-6 items-center'
+
+/**
+ * The 24px target of a cell or quiet link, laid out the way its caller needs.
+ * `inline` is the action link's layout; `block` and `flex` are for a link that
+ * stacks or lines up its own children, so the caller never adds a second
+ * display utility next to this one. `rounded-sm` rounds the focus ring.
+ */
+const TEXT_LINK_TARGET_LAYOUT = { inline: TEXT_LINK_LAYOUT, block: 'block min-h-6', flex: 'flex min-h-6' } as const
+const TEXT_LINK_TARGET_SHAPE = 'rounded-sm'
+
 const LINK_INK = { info: 'text-info', danger: 'text-danger' } as const
 
 /**
@@ -42,8 +52,11 @@ export type TextLinkVariant = 'action' | 'underlined' | 'inline' | 'cell' | 'qui
  * is the point of collecting them: at 375px every one of these measured about
  * 20px tall, under the 24 that WCAG 2.2 asks of a standalone target. They are
  * not inline links inside a sentence, so the exception for those does not
- * apply: they are controls sitting on their own in a header. `inline`, `cell`
- * and `quiet` sit in text or a cell and take no minimum height.
+ * apply: they are controls sitting on their own in a header. `cell` and
+ * `quiet` links stand alone in a table cell or a list row, so they take the
+ * same 24px target, with rounded corners for the focus ring; `layout` says how
+ * the link lays out its own children. Only `inline` sits inside a sentence and
+ * takes no minimum height.
  *
  * `current` marks the selected item of a quiet or cell link list; `tone` is
  * dropped when it is set, so the element never carries two colours.
@@ -58,6 +71,7 @@ export function TextLink({
   mono = false,
   current = false,
   tone,
+  layout = 'inline',
   scroll,
   target,
   rel,
@@ -77,6 +91,13 @@ export function TextLink({
   current?: boolean
   /** `quiet` only, ignored when `current`. */
   tone?: 'ink-3'
+  /**
+   * `quiet` and `cell` only: `inline` (default) centres one line of text;
+   * `block` stacks children such as a ticker over a name, and keeps a
+   * truncated label's ellipsis; `flex` lines children up, with the alignment
+   * in `className`.
+   */
+  layout?: keyof typeof TEXT_LINK_TARGET_LAYOUT
   scroll?: boolean
   target?: string
   rel?: string
@@ -86,6 +107,7 @@ export function TextLink({
 }) {
   const sized = TEXT_LINK_SIZE[size ?? (variant === 'action' ? 'caption' : 'inherit')]
   const isCurrent = current && (variant === 'quiet' || variant === 'cell')
+  const targetBox = clsx(TEXT_LINK_TARGET_LAYOUT[layout], TEXT_LINK_TARGET_SHAPE)
   const look =
     variant === 'action'
       ? clsx(TEXT_LINK_LAYOUT, sized, TEXT_LINK_ACTION_TEXT)
@@ -94,8 +116,9 @@ export function TextLink({
         : variant === 'inline'
           ? clsx('text-info underline decoration-1 underline-offset-2 hover:decoration-2', sized)
           : variant === 'cell'
-            ? clsx(isCurrent ? TEXT_LINK_CURRENT : TEXT_LINK_ACTION_TEXT, mono && 'font-mono', sized)
+            ? clsx(targetBox, isCurrent ? TEXT_LINK_CURRENT : TEXT_LINK_ACTION_TEXT, mono && 'font-mono', sized)
             : clsx(
+                targetBox,
                 'underline-offset-4',
                 isCurrent ? TEXT_LINK_CURRENT : clsx('hover:underline', tone === 'ink-3' && 'text-ink-3'),
                 sized

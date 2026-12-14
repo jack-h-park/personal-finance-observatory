@@ -107,7 +107,7 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
       key: 'name',
       label: changeCopy.instrument,
       render: (c) => (
-        <TextLink variant="quiet" href={positionHref(c.market, c.ticker)} className="flex min-w-[10rem] items-center gap-1.5">
+        <TextLink variant="quiet" layout="flex" href={positionHref(c.market, c.ticker)} className="min-w-[10rem] items-center gap-1.5">
           <Badge tone={marketTone(c.market)}>{c.market}</Badge>
           <span className="max-w-[14rem] truncate text-caption font-medium text-ink">{c.name}</span>
         </TextLink>
