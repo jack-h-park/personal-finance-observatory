@@ -65,7 +65,7 @@ export function TextLink({
   /** `quiet` and `cell` only: the current item, with `aria-current`. */
   current?: boolean
   /** `quiet` only, ignored when `current`. */
-  tone?: 'muted'
+  tone?: 'ink-3'
   scroll?: boolean
   target?: string
   rel?: string
@@ -86,7 +86,7 @@ export function TextLink({
             ? clsx(isCurrent ? TEXT_LINK_CURRENT : 'font-medium text-info hover:underline', mono && 'font-mono', sized)
             : clsx(
                 'underline-offset-4',
-                isCurrent ? TEXT_LINK_CURRENT : clsx('hover:underline', tone === 'muted' && 'text-ink-3'),
+                isCurrent ? TEXT_LINK_CURRENT : clsx('hover:underline', tone === 'ink-3' && 'text-ink-3'),
                 sized
               )
   return (

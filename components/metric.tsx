@@ -67,7 +67,7 @@ export function Note({
 
 const HEADING_SIZE = { page: 'text-title', section: 'text-body-lg', sub: 'text-body', minor: 'text-label', caption: 'text-caption' } as const
 
-const HEADING_TONE = { default: 'text-ink', muted: 'text-ink-2', faint: 'text-ink-3', danger: 'text-danger', inherit: '' } as const
+const HEADING_TONE = { default: 'text-ink', muted: 'text-ink-2', 'ink-3': 'text-ink-3', danger: 'text-danger', inherit: '' } as const
 
 /**
  * A heading inside a page or a card body, outside `Card title`. `eyebrow`

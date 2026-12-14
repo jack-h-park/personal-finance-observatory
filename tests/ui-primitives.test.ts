@@ -701,10 +701,10 @@ test('SectionHeading muted sub h3 with mb-2 (FBAR sub-section)', () => {
   assert.equal(html, '<h3 class="mb-2 text-body font-medium text-ink-2">T</h3>')
 })
 
-test('SectionHeading caption size and the faint, inherit and danger tones (S3-5)', () => {
+test('SectionHeading caption size and the ink-3, inherit and danger tones (S3-5)', () => {
   assert.equal(renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'caption', children: 'T' })), '<h3 class="text-caption font-medium text-ink">T</h3>')
   assert.equal(
-    renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'minor', tone: 'faint', spacing: 'mb-2', children: 'T' })),
+    renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'minor', tone: 'ink-3', spacing: 'mb-2', children: 'T' })),
     '<h3 class="mb-2 text-label font-medium text-ink-3">T</h3>'
   )
   assert.equal(renderToStaticMarkup(h(SectionHeading, { level: 3, size: 'caption', tone: 'inherit', children: 'T' })), '<h3 class="text-caption font-medium">T</h3>')
@@ -1703,15 +1703,15 @@ test('TextLink: the default call is unchanged and each variant has one exact loo
   assert.equal(cls({ variant: 'cell' }), 'font-medium text-info hover:underline')
   assert.equal(cls({ variant: 'cell', mono: true }), 'font-medium text-info hover:underline font-mono')
   assert.equal(cls({ variant: 'quiet' }), 'underline-offset-4 hover:underline')
-  assert.equal(cls({ variant: 'quiet', tone: 'muted' }), 'underline-offset-4 hover:underline text-ink-3')
+  assert.equal(cls({ variant: 'quiet', tone: 'ink-3' }), 'underline-offset-4 hover:underline text-ink-3')
   assert.equal(cls({ className: 'whitespace-nowrap' }), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline whitespace-nowrap')
   // mono is a cell-only key.
   assert.ok(!cls({ variant: 'quiet', mono: true })!.includes('font-mono'))
 })
 
-test('TextLink current marks quiet and cell links and drops the muted tone', () => {
+test('TextLink current marks quiet and cell links and drops the ink-3 tone', () => {
   const link = (props: Record<string, unknown>) => renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))
-  const quiet = link({ variant: 'quiet', current: true, tone: 'muted' })
+  const quiet = link({ variant: 'quiet', current: true, tone: 'ink-3' })
   assert.match(quiet, /aria-current="true"/)
   assert.match(quiet, /class="underline-offset-4 font-medium text-info underline"/)
   assert.ok(!quiet.includes('text-ink-3'))

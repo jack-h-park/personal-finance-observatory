@@ -1694,7 +1694,7 @@ function scanTree() {
 }
 
 /** Every counted check over its own roots. Test files are never read. */
-function scanCounted() {
+export function scanCounted() {
   const results = {}
   const allowedHits = {}
   for (const check of CHECKS) {

@@ -264,7 +264,7 @@ export default async function CashInflowPage({
           scroll={false}
           aria-label={copy.cellLink(text, p.period, copy.categories[c])}
           current={current}
-          tone={muted ? 'muted' : undefined}
+          tone={muted ? 'ink-3' : undefined}
         >
           {text}
         </TextLink>
@@ -365,7 +365,7 @@ export default async function CashInflowPage({
         </div>
         {groups.length > 1 ? (
           <section className="max-w-[48rem]">
-            <SectionHeading level={3} size="minor" tone="faint" spacing="mb-2">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</SectionHeading>
+            <SectionHeading level={3} size="minor" tone="ink-3" spacing="mb-2">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</SectionHeading>
             <RankedBarList items={groups.slice(0, SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
             {groups.length > SUMMARY_GROUPS ? (
               <Disclosure variant="link" spacing="mt-2" size="label" summary={copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}>
@@ -377,7 +377,7 @@ export default async function CashInflowPage({
           </section>
         ) : null}
         <section>
-          <SectionHeading level={3} size="minor" tone="faint" spacing="mb-1">{copy.drill.list}</SectionHeading>
+          <SectionHeading level={3} size="minor" tone="ink-3" spacing="mb-1">{copy.drill.list}</SectionHeading>
           <DataTable
             rows={sortRows(detailRows, detailSort, sortValue)}
             minWidth="0"

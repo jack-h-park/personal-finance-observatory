@@ -38,6 +38,7 @@ import {
   findSurfaceFill,
   groupByRoute,
   isExcluded,
+  scanCounted,
   stripComments,
   withoutAllowed,
 } from '../scripts/ui-guardrails.mjs'
@@ -1197,4 +1198,10 @@ test('the S0 bypass checks carry no baseline', () => {
   const ids = new Set((CHECKS as Array<{ id: string }>).map((c) => c.id))
   for (const id of pinned) assert.ok(ids.has(id), `${id} is not a check id`)
   assert.deepEqual(pinned.filter((id) => id in baseline), [])
+
+  // What stays allowed on its own line is pinned per check, read the way the
+  // summary line reads it. A changed count fails here, up or down.
+  const { allowedHits } = scanCounted() as unknown as { allowedHits: Record<string, unknown[]> }
+  const allowedCounts = Object.fromEntries(Object.entries(allowedHits).filter(([, hits]) => hits.length > 0).map(([id, hits]) => [id, hits.length]))
+  assert.deepEqual(allowedCounts, { 'bare-footnote': 1, 'raw-button': 4, 'raw-details': 5, 'self-styled-link': 1 })
 })

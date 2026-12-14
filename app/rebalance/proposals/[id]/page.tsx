@@ -862,10 +862,10 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
                       {!isTransfer && (
                         <>
                           <LabeledControl label={copy.fills.quantity} labelStyle="muted">
-                            <Input size="sm" type="number" step="any" name="quantity" aria-label={copy.fills.quantity} defaultValue={fill?.quantity ?? ''} className="w-24 text-right" />
+                            <Input size="sm" type="number" step="any" name="quantity" defaultValue={fill?.quantity ?? ''} className="w-24 text-right" />
                           </LabeledControl>
                           <LabeledControl label={<>{copy.fills.price} ({i.currency})</>} labelStyle="muted">
-                            <Input size="sm" type="number" step="any" name="price" aria-label={copy.fills.price} defaultValue={fill?.price ?? ''} className="w-28 text-right" />
+                            <Input size="sm" type="number" step="any" name="price" defaultValue={fill?.price ?? ''} className="w-28 text-right" />
                           </LabeledControl>
                         </>
                       )}
@@ -873,7 +873,7 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
                         <Input size="sm" type="date" name="date" defaultValue={fill?.date ?? today} className="w-36" />
                       </LabeledControl>
                       <LabeledControl label={copy.fills.note} labelStyle="muted" className="min-w-[12rem] flex-1">
-                        <Input size="sm" type="text" name="note" aria-label={copy.fills.note} maxLength={500} defaultValue={fill?.note ?? ''} className="w-full" />
+                        <Input size="sm" type="text" name="note" maxLength={500} defaultValue={fill?.note ?? ''} className="w-full" />
                       </LabeledControl>
                       <SubmitButton>{copy.fills.save}</SubmitButton>
                     </form>

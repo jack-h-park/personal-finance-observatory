@@ -92,7 +92,7 @@ a leading substring instead.
 |---|---|
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
-| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="muted"` for a faint one); `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
+| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
 | a submit button | `<SubmitButton>` — shows a pending state |
 | a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Tr hover={false}` for rows that are not scanned across |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
@@ -109,7 +109,7 @@ a leading substring instead.
 | the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` above the first card |
 | a button that changes policy | `<ConfirmSubmitButton>` instead of `<SubmitButton>` |
 | a muted footnote | `<Note>` — `size`, `spacing` (above-0.5 to above-3, below-2 to below-5), `relaxed`, `title`, `row`, `band`; phrasing content only; a width or a footnote's own rule goes on a wrapper `<div>` |
-| a heading inside a page or card body | `<SectionHeading>` — `level`, `size` page / section / sub / minor / caption, `tone` default / muted / faint / danger / inherit, `spacing`, `tracking`, `eyebrow`, `subtitle`, `layout`, `id` |
+| a heading inside a page or card body | `<SectionHeading>` — `level`, `size` page / section / sub / minor / caption, `tone` default / muted (ink-2) / ink-3 / danger / inherit, `spacing`, `tracking`, `eyebrow`, `subtitle`, `layout`, `id` |
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
 | a broker and account in a table cell | `<AccountCell>` (`components/PositionCell.tsx`) — broker over `maskAccountLabel(account)`, each line truncated |
 | a help note beside a label or figure | `<HelpPopover>`; `<Stat info>` renders one for you (`Stat renders an info popover when given info`) |
