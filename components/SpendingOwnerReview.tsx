@@ -14,7 +14,7 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
   if (!directory || spending.status !== 'available') return null
   const copy = spendingOwnerReviewCopy[language]
   return (
-    <Card id="spending-owner-review" title={copy.title} className="mb-5">
+    <Card id="spending-owner-review" title={copy.title} spacing="below">
       <Note size="caption" spacing="below-3">{copy.hint}</Note>
       {!spending.snapshot.holds.length ? <p>{copy.none}</p> : null}
       {spending.snapshot.holds.map(hold => {

@@ -248,7 +248,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           </span>
         }
         accent
-        className="mb-5"
+        spacing="below"
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -392,7 +392,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
       </Card>
 
       {selection && breakdown ? (
-        <Card id="net-worth-breakdown" title={breakdownCopy.title} action={<TextLink href={clearHref}>{breakdownCopy.clear}</TextLink>} className="mb-5">
+        <Card id="net-worth-breakdown" title={breakdownCopy.title} action={<TextLink href={clearHref}>{breakdownCopy.clear}</TextLink>} spacing="below">
           <RangeBreakdownPanel
             from={selection.from}
             to={selection.to}
@@ -405,7 +405,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         </Card>
       ) : null}
 
-      <Card id="net-worth-composition" title={copy.composition} info={allocationCopy.note} className="mb-5">
+      <Card id="net-worth-composition" title={copy.composition} info={allocationCopy.note} spacing="below">
         <Columns columns="lg-3" className="-m-4 divide-y divide-line-subtle lg:divide-x lg:divide-y-0">
           <div>
             <AllocationShares
@@ -461,7 +461,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
 
 
       {includeChildren ? (
-        <Card title={childCopy.title} className="mb-5">
+        <Card title={childCopy.title} spacing="below">
           <Note band="bottom" relaxed>
             {childCopy.note}
             {(childAssets?.owners ?? [])

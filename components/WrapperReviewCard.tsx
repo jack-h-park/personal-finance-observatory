@@ -30,7 +30,7 @@ export function WrapperEstimateNote({ rows, copy }: { rows: WrapperReviewRow[]; 
 export function WrapperReviewCard({ rows, copy }: { rows: WrapperReviewRow[]; copy: WrapperReviewCopy }) {
   if (!rows.length) return null
   return (
-    <Card title={copy.title} info={copy.info} className="mb-5">
+    <Card title={copy.title} info={copy.info} spacing="below">
       {rows.some((row) => row.usTreatment === 'undecided') && (
         <Note spacing="below-3">{copy.undecidedNote}</Note>
       )}

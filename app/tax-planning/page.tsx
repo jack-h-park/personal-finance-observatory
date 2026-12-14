@@ -153,7 +153,7 @@ export default async function TaxPlanningPage({
 
       {/* Renders only when it lists something, the same condition that links the header pill here. */}
       {warnings.issues.count > 0 && (
-        <Card id="tax-planning-warnings" title={copy.page.warnings} issues={warnings.issues} className="mb-5">
+        <Card id="tax-planning-warnings" title={copy.page.warnings} issues={warnings.issues} spacing="below">
           <ul className="space-y-2 text-caption text-ink-2">
             {operational.staleItems.length > 0 && <li><Badge tone="warning">{copy.page.inputs}</Badge> {copy.page.resolveFreshness(fmtNumber(operational.staleItems.length))}</li>}
             {plan.summary.warnings.map((warning) => (
@@ -239,7 +239,7 @@ export default async function TaxPlanningPage({
         {copy.sections.lotEstimate}
       </SectionHeading>
 
-      <Card title={copy.page.selectedSingleYearTaxSplit} info={copy.page.singleYearTaxSplitInfo} className="mb-5">
+      <Card title={copy.page.selectedSingleYearTaxSplit} info={copy.page.singleYearTaxSplitInfo} spacing="below">
         <div className="space-y-2 text-caption text-ink-2">
           <div className="flex items-center justify-between gap-3"><span>{copy.page.federalShortTerm}</span><span className="tabular-nums text-ink">{fmtKrw(plan.summary.usFederalShortTermTaxKrw)}</span></div>
           <div className="flex items-center justify-between gap-3"><span>{copy.page.federalLongTerm}</span><span className="tabular-nums text-ink">{fmtKrw(plan.summary.usFederalLongTermTaxKrw)}</span></div>
@@ -255,7 +255,7 @@ export default async function TaxPlanningPage({
         </div>
       </Card>
 
-      <Card title={copy.page.recommendedSaleLotSequence} className="mb-5">
+      <Card title={copy.page.recommendedSaleLotSequence} spacing="below">
         <CandidateTable rows={plan.recommended} copy={copy} money={money} />
         <div className="mt-4 border-t border-line-subtle pt-3">
           <Disclosure size="body" tone="ink" weight="medium" summary={copy.page.allOpenLotCandidates}>
@@ -270,7 +270,7 @@ export default async function TaxPlanningPage({
         <Card
           title={copy.page.annualTargetScenarioComparison}
           info={copy.page.annualTargetInfo}
-          className="mb-5"
+          spacing="below"
         >
           <Panel text="caption-note" spacing="mb-3">
             {copy.page.annualTargetNote}
@@ -312,7 +312,7 @@ export default async function TaxPlanningPage({
           </CardRow>
         </Card>
       ) : (
-        <Card title={copy.page.annualTargetScenarioComparison} className="mb-5">
+        <Card title={copy.page.annualTargetScenarioComparison} spacing="below">
           <Split side="18rem" at="md" gap={3}>
             <div className="text-body leading-relaxed text-ink-2">
               {copy.page.annualTargetHidden}

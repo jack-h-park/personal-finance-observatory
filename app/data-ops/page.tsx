@@ -89,7 +89,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
 
       <AccountCoverageSummary freshness={summarizeSupplementaryFreshness(supplementary.rows)} language={language} summary={summarizeAccountCoverage({ investmentRows: coverage.rows, supplementaryRows: supplementary.rows })} />
 
-      <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} className="mb-5"
+      <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} spacing="below"
         action={<CoverageWindowChips months={months} language={language} hrefFor={(m) => `/data-ops?months=${m}#coverage-calendar`} />}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['investments', 'bankCma', 'crypto']}
           actionHref={coverageDetailAnchor} />
@@ -98,7 +98,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
       <SpendingAccountPanel mode="review" language={language} />
       <SpendingOwnerReview language={language} />
 
-      <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} className="mb-5" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
+      <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} spacing="below" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
         <Columns columns="3" gap={3} className="mb-4">
           <MetricField label={coverageCopy.actionNeeded} value={fmtNumber(coverage.actionNeeded)} tone={countTone(FAULT_SEVERITY, coverage.actionNeeded)} />
           <MetricField label={coverageCopy.dueSoon} value={fmtNumber(coverage.dueSoon)} tone={countTone(TO_REVIEW_SEVERITY, coverage.dueSoon)} />
@@ -226,7 +226,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
         </HeroAside>
       </CardRow>
 
-      <Card id="data-ops-priority-work" title={copy.priorityWork} info={copy.priorityWorkInfo} className="mb-5" issues={priorityWork.issues}>
+      <Card id="data-ops-priority-work" title={copy.priorityWork} info={copy.priorityWorkInfo} spacing="below" issues={priorityWork.issues}>
         {ops.actionQueue.length === 0 ? (
           <EmptyState ok>{copy.noPriorityWork}</EmptyState>
         ) : (

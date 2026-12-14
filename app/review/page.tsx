@@ -103,7 +103,7 @@ export default async function ReviewPage() {
 
       <Panel as="p" bordered={false} text="label-note" spacing="mb-5">{copy.readOrder}</Panel>
 
-      <Card title={copy.concentration} className="mb-5">
+      <Card title={copy.concentration} spacing="below">
         <div className="grid gap-3 text-caption">
           <div className="flex items-center justify-between">
             <span className="text-ink-3">{copy.topShare(1)}</span>

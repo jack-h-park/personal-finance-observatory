@@ -82,7 +82,7 @@ export default async function SavedTaxPlanPage({
       <Card
         title={copy.executionOverview}
         info={copy.executionOverviewInfo}
-        className="mb-5"
+        spacing="below"
         accent
         action={<Badge tone={statusTone(TAX_PLAN_STATUS_SEVERITY, saved.status)}>{copy.statusLabels[saved.status]}</Badge>}
       >
@@ -136,7 +136,7 @@ export default async function SavedTaxPlanPage({
       <Card
         title={copy.currentDataDrift}
         info={copy.currentDataDriftInfo}
-        className="mb-5"
+        spacing="below"
         action={<Badge tone={statusTone(REVIEW_SEVERITY, changed ? 'needs_review' : 'clear')}>{changed ? copy.reviewChanges : copy.noMaterialChange}</Badge>}
       >
         <StatStrip columns="lg-4">
@@ -177,7 +177,7 @@ export default async function SavedTaxPlanPage({
         language={language}
       />
 
-      <Card title={copy.snapshotProvenance} className="mb-5">
+      <Card title={copy.snapshotProvenance} spacing="below">
         <Columns columns="sm-2-lg-4" gap="x-8-y-3" as="dl" className="text-caption">
           <div><dt className="text-ink-3">{copy.strategy}</dt><dd className="mt-1 text-ink">{masterPlanName(saved.plan, pageCopy)}</dd></div>
           <div><dt className="text-ink-3">{copy.executionWindow}</dt><dd className="mt-1 tabular-nums text-ink">{saved.executionMonths} {copy.months}</dd></div>

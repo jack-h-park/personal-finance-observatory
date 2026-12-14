@@ -86,7 +86,7 @@ export default async function FxPage() {
         </Card>
       </CardRow>
 
-      <Card title={copy.exchangeSource.title} className="mb-5" info={copy.exchangeSource.info}>
+      <Card title={copy.exchangeSource.title} spacing="below" info={copy.exchangeSource.info}>
         <DataTable rows={exchangeRows} getRowKey={(row: ExchangeSourceRow) => `${row.rowId ?? row.institution}-${row.rateStatus}`} columns={[
           { key: 'institution', label: copy.exchangeSource.columns.source, render: (r: ExchangeSourceRow) => r.rowId ? copy.exchangeSource.rows[exchangeSourceRowLabel[r.rowId]] : r.institution ? institutionName(r.institution) : EMPTY_VALUE },
           { key: 'rateStatus', label: copy.exchangeSource.columns.rateBasis, render: (r: ExchangeSourceRow) => r.rowType === 'inbound' ? <Badge tone="warning">{copy.exchangeSource.inboundEstimated}</Badge> : rateBadge(r.rateStatus) },
@@ -99,7 +99,7 @@ export default async function FxPage() {
         <Note spacing="above-3" relaxed>{copy.exchangeSource.separateNote}</Note>
       </Card>
 
-      <Card title={copy.hanaOutbound} className="mb-5" info={copy.hanaOutboundHint}>
+      <Card title={copy.hanaOutbound} spacing="below" info={copy.hanaOutboundHint}>
         <Columns columns="sm-2-xl-4" gap={4}>
           <MetricField label={copy.outbound.total} value={formatUsd(data.summary.hanaOutboundUsd)} hint={copy.outbound.rowCount(fmtNumber(data.summary.hanaOutboundTransferCount))} size="metric" />
           <MetricField label={copy.knownMirae} value={formatUsd(data.summary.hanaKnownMiraeUsd)} hint={copy.outbound.knownMiraeHint} />
@@ -131,7 +131,7 @@ export default async function FxPage() {
         </Card>
       </CardRow>
 
-      <Card title={copy.transferReview} className="mb-5" info={copy.realizedHint}>
+      <Card title={copy.transferReview} spacing="below" info={copy.realizedHint}>
         <DataTable rows={missingTransfers} emptyMessage={copy.noUnmatchedTransfers} columns={[
           { key: 'date', label: copy.date },
           { key: 'institution', label: copy.institution, render: (r) => institutionName(r.institution) },

@@ -165,14 +165,14 @@ export default async function AccountsPage() {
           ]}
         />
       </Card>
-      <Card className="mt-5" title={copy.banksTitle} info={copy.banksInfo} action={<TextLink href="/data-ops#supplementary-coverage">{copy.nextDownloads}</TextLink>}>
+      <Card spacing="above" title={copy.banksTitle} info={copy.banksInfo} action={<TextLink href="/data-ops#supplementary-coverage">{copy.nextDownloads}</TextLink>}>
         <SupplementaryCoverageTable language={language} accounts={bankAccounts} rows={supplementary.rows.filter(row => row.kind === 'deposit' || row.kind === 'cma')} />
       </Card>
-      <Card className="mt-5" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
+      <Card spacing="above" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['bankCma']}
           actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops#coverage-calendar" />
       </Card>
-      <Card className="mt-5" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
+      <Card spacing="above" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
         {holdingsByAccount.length === 0 ? (
           <EmptyState>{copy.noAccountData}</EmptyState>
         ) : (

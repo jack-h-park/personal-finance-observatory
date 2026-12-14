@@ -100,7 +100,7 @@ export function MasterPlanOverview({
       id="tax-plan-overview"
       title={copy.overview.title}
       info={copy.overview.info}
-      className="mb-5"
+      spacing="below"
       accent
       action={<Badge tone="success">{masterPlanName(plan, copy)}</Badge>}
     >
@@ -212,7 +212,7 @@ export function MasterScenarioComparison({
     <Card
       title={copy.comparison.title}
       info={copy.comparison.info}
-      className="mb-5"
+      spacing="below"
     >
       <div className="mb-3 flex flex-col gap-1 border-b border-line-subtle pb-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -310,7 +310,7 @@ export function SavedPlansPanel({
     <Card
       title={copy.savedPlans.title}
       info={copy.savedPlans.info}
-      className="mb-5"
+      spacing="below"
       action={<Badge>{copy.savedPlans.recent(fmtNumber(visiblePlans.length))}</Badge>}
     >
       <Split side="20rem" at="xl" gap={5} sideFirst>
@@ -396,7 +396,7 @@ export function MasterPlanAnnualTax({ plan, copy, money }: { plan: MonthlySaleMa
     <Card
       title={copy.annualTax.title}
       info={copy.annualTax.info}
-      className="mb-5"
+      spacing="below"
     >
       {/* One table, not a card list and a table side by side. The pair had to be
           kept in step by hand and the mobile copy quietly dropped two of the tax

@@ -280,7 +280,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
 
       {/* What the edition asks of the reader comes first; the figures below are the evidence. */}
       {doc.narrative.actions.length > 0 && (
-        <Card title={copy.suggestedActions} className="mb-5">
+        <Card title={copy.suggestedActions} spacing="below">
           <ul className="space-y-2.5">
             {doc.narrative.actions.map((a, i) => {
               const priority = priorityOf(a)
@@ -304,7 +304,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
       )}
 
       {markets.length === 0 && (
-        <Card className="mb-5">
+        <Card spacing="below">
           <EmptyState hint={copy.narrativeOnlyHint}>
             {copy.narrativeOnly(doc.date)}
           </EmptyState>
@@ -367,13 +367,13 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
               </StatStrip>
             </div>
 
-            <Card title={copy.notesTitle} info={copy.notesInfo(amount(m.moverMinCost, m))} className="mb-5">
+            <Card title={copy.notesTitle} info={copy.notesInfo(amount(m.moverMinCost, m))} spacing="below">
               <NotedMovers review={review} notes={doc.narrative.moverNotes} market={m} copy={copy} />
               <QuietMovers review={review} market={m} copy={copy} />
             </Card>
 
             {(review.activity.length > 0 || review.fractional.length > 0) && (
-              <Card title={copy.activitySince(session?.previousDate ?? null)} className="mb-5">
+              <Card title={copy.activitySince(session?.previousDate ?? null)} spacing="below">
                 {review.activity.length > 0 && (
                   <ul className="divide-y divide-[color:var(--border-subtle)]">
                     {review.activity.map((a) => (

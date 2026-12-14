@@ -157,7 +157,7 @@ export default async function HealthPage() {
       </CardRow>
 
       {/* The full coverage review the total-asset pages link to from their one-line data status. */}
-      <Card id="health-asset-coverage" title={coverageCopy.title} className="mb-5">
+      <Card id="health-asset-coverage" title={coverageCopy.title} spacing="below">
         <AssetCoverageNote summary={netWorth} language={language} review={getAssetCoverageReview(netWorth)} open />
       </Card>
 
@@ -252,7 +252,7 @@ export default async function HealthPage() {
         )}
       </Card>
 
-      <Card title={copy.validationChecks} info={copy.validationChecksInfo} className="mt-5" issues={{ count: failed.length, severity: ISSUE_SEVERITY[errors.length > 0 ? 'error' : 'warning'] }}>
+      <Card title={copy.validationChecks} info={copy.validationChecksInfo} spacing="above" issues={{ count: failed.length, severity: ISSUE_SEVERITY[errors.length > 0 ? 'error' : 'warning'] }}>
         {checks.length === 0 ? (
           <EmptyState>{copy.noChecks}</EmptyState>
         ) : (
@@ -275,7 +275,7 @@ export default async function HealthPage() {
         )}
       </Card>
 
-      <Card title={copy.pdfEvidence} className="mt-5">
+      <Card title={copy.pdfEvidence} spacing="above">
         {evidence.length === 0 ? (
           <EmptyState>{copy.noPdfEvidence}</EmptyState>
         ) : (

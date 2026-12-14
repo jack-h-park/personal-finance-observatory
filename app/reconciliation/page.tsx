@@ -114,7 +114,7 @@ export default async function ReconciliationPage({
         />
       </Card>
 
-      <Card id="reconciliation-breaks" title={copy.positionBreaks} className="mt-5" issues={breaks.issues}>
+      <Card id="reconciliation-breaks" title={copy.positionBreaks} spacing="above" issues={breaks.issues}>
         {review.positionBreaks.length === 0 ? (
           <EmptyState ok>{copy.noPositionBreaks}</EmptyState>
         ) : (

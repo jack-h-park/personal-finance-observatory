@@ -109,7 +109,7 @@ export function SnapshotTrendCard({
       id={detailsHref ? undefined : SNAPSHOT_TREND_ID}
       title={copy.snapshotTrend(selectedScopeLabel)}
       info={trendInfo}
-      className="mb-5"
+      spacing="below"
       action={
         <div className="flex flex-wrap items-center justify-end gap-1">
           <TrendRangeLinks selected={selectedRange} hrefFor={(key) => hrefFor('trend', key)} />

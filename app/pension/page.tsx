@@ -58,7 +58,7 @@ export default async function PensionPage() {
         ))}
       </CardRow>
 
-      <Card title={holdingsTitle} className="mb-5">
+      <Card title={holdingsTitle} spacing="below">
         <Note spacing="below-3" relaxed>{copy.snapshotNote}</Note>
         <DataTable
           caption={holdingsTitle}
@@ -106,7 +106,7 @@ export default async function PensionPage() {
       />
 
       {accounts.length === 0 ? (
-        <Card className="mb-5">
+        <Card spacing="below">
           <EmptyState>{copy.empty}</EmptyState>
         </Card>
       ) : (
@@ -127,7 +127,7 @@ export default async function PensionPage() {
         </section>
       ) : null}
 
-      <Card title={copy.contributions} info={copy.contributionsInfo} className="mb-5">
+      <Card title={copy.contributions} info={copy.contributionsInfo} spacing="below">
         {years.length === 0 ? (
           <EmptyState>{copy.noContributions}</EmptyState>
         ) : (

@@ -270,7 +270,7 @@ export function DecisionSummary({
       : copy.opportunity.recommendationBody
 
   return (
-    <Card title={copy.opportunity.currentDecision} className="mb-5">
+    <Card title={copy.opportunity.currentDecision} spacing="below">
       <Split side="26rem" at="xl" gap={4}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -353,7 +353,7 @@ export function PlanningMap({
     <Card
       title={hasPlanningTarget ? copy.opportunity.actionPlanTitle : copy.opportunity.opportunityMapTitle}
       info={hasPlanningTarget ? copy.opportunity.actionPlanInfo : copy.opportunity.opportunityMapInfo}
-      className="mb-5"
+      spacing="below"
       action={hasPlanningTarget && scenario ? <Badge tone="info">{multiYearScenarioName(scenario, copy)}</Badge> : undefined}
     >
       {!hasPlanningTarget || !scenario ? (

@@ -103,7 +103,7 @@ export function PeriodChangeCard({
   const date = (value: string) => fmtDateShort(value, language)
 
   return (
-    <Card title={copy.title} info={copy.info} className="mb-5">
+    <Card title={copy.title} info={copy.info} spacing="below">
       <div className="space-y-4 px-4 py-3">
         <div className="space-y-2">
           <ChipGroup label={copy.periodFilter}>

@@ -139,7 +139,7 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
       <Card
         title={weightCopy.title}
         info={weightCopy.info}
-        className="mb-5"
+        spacing="below"
         action={<TrendRangeLinks selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
       >
         <div className="space-y-3">

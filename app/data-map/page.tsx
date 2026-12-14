@@ -123,13 +123,13 @@ export default async function DataMapPage({
       <Card
         title={copy.driftMonitor}
         info={copy.driftMonitorInfo}
-        className="mt-5"
+        spacing="above"
         issues={{ count: operational.sourceDrift.filter((item) => item.status !== 'fresh').length, severity: 'problem' }}
       >
         <FreshnessRows items={operational.sourceDrift} language={language} />
       </Card>
 
-      <Card title={copy.fullInventory} className="mt-5">
+      <Card title={copy.fullInventory} spacing="above">
         <DataTable
           sort={sort}
           sortHref={sortHref}
