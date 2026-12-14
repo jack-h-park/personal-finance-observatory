@@ -463,7 +463,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
                   key: 'band',
                   label: copy.drift.band,
                   align: 'right',
-                  render: (r) => <span className="text-ink-3">{r.lower == null || r.upper == null ? EMPTY_VALUE : fmtPctRange(r.lower, r.upper, 1)}</span>,
+                  render: (r) => (r.lower == null || r.upper == null ? <EmptyCell /> : <span className="text-ink-3">{fmtPctRange(r.lower, r.upper, 1)}</span>),
                 },
                 { key: 'then', label: copy.drift.snapshot, align: 'right', render: (r) => fmtPct(r.then) },
                 { key: 'now', label: copy.drift.now, align: 'right', render: (r) => fmtPct(r.now) },
@@ -614,7 +614,7 @@ function MovesTable({ moves, copy }: { moves: SleeveMove[]; copy: Copy }) {
           label: copy.plan.wanted,
           align: 'right',
           render: (r: SleeveMove) =>
-            r.intendedAmountKrw == null ? <span className="text-ink-3">{copy.plan.noBandMove}</span> : <Signed value={r.intendedAmountKrw} format={krw} />,
+            r.intendedAmountKrw == null ? <EmptyCell>{copy.plan.noBandMove}</EmptyCell> : <Signed value={r.intendedAmountKrw} format={krw} />,
         },
         { key: 'amountKrw', label: copy.plan.planDoes, align: 'right', render: (r: SleeveMove) => <Signed value={r.amountKrw} format={krw} /> },
         {

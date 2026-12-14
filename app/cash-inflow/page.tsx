@@ -7,7 +7,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
-import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Swatch, TextLink } from '@/components/ui'
+import { Card, Disclosure, EmptyCell, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Swatch, TextLink } from '@/components/ui'
 import {
   CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
@@ -253,7 +253,7 @@ export default async function CashInflowPage({
     const text = money(p[c], data.currency)
     const muted = c === 'unclassified' && filter === 'All'
     // Zero is an empty value, not a link: nothing to open.
-    if (!p[c]) return <span className="text-ink-3">{copy.notAvailable}</span>
+    if (!p[c]) return <EmptyCell>{copy.notAvailable}</EmptyCell>
     const current = detail === p.period && detailCategory === c
     // The table cell is ink-2; a plain amount reads in full ink, as it did before TextLink.
     return (
@@ -567,7 +567,7 @@ export default async function CashInflowPage({
                 align: 'right' as const,
                 render: (r: CashInflowPeriod) => amountCell(r, c),
               })),
-              ...(showTotal ? [{ key: 'total', label: copy.columns.total, align: 'right' as const, render: (r: CashInflowPeriod) => (r.total ? <span className="font-medium text-ink">{money(r.total, data.currency)}</span> : <span className="text-ink-3">{copy.notAvailable}</span>) }] : []),
+              ...(showTotal ? [{ key: 'total', label: copy.columns.total, align: 'right' as const, render: (r: CashInflowPeriod) => (r.total ? <span className="font-medium text-ink">{money(r.total, data.currency)}</span> : <EmptyCell>{copy.notAvailable}</EmptyCell>) }] : []),
               // Yearly only: this year's total against the year before's, under the same filter and scope.
               ...(view === 'year' && filter !== 'unclassified'
                 ? [{

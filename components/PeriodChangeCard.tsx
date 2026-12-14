@@ -154,7 +154,7 @@ function Body({
   language: Language
   currencyPreferences: CurrencyPreferences
 }) {
-  if (view.kind === 'empty') return <p className="text-body text-ink-2">{copy.periodEmpty}</p>
+  if (view.kind === 'empty') return <EmptyState>{copy.periodEmpty}</EmptyState>
 
   const startNote = (from: string, clamped: boolean, requested?: string) => {
     if (requested && requested !== from) return copy.monthEndFallback(date(requested), date(from))
