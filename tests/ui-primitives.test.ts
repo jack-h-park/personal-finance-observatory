@@ -12,7 +12,7 @@ import { getUiCopy } from '@/lib/ui-copy'
 import { Badge, Callout, Card, EmptyState, Label, LabeledValue, MetaItem, MetricHeroCard, FormError, HeroAside, MetricField, Note, Panel, SectionHeading } from '@/components/ui'
 import { LinkChip, LinkChips } from '@/components/LinkChips'
 import { Tabs } from '@/components/Tabs'
-import { Tr } from '@/components/table'
+import { Table, Tr } from '@/components/table'
 import { EmptyCell, HeroFigure, LegendItem, Swatch, Td, Th } from '@/components/ui'
 import type { TableDensity } from '@/components/table'
 import { TEXT_LINK_ACTION, TONE_STYLES, TextLink } from '@/components/controls'
@@ -549,6 +549,17 @@ test('Panel as="section" forwards label as aria-label and live as aria-live', ()
   assert.match(el.attrs, / aria-label="Saved"/)
   assert.match(el.attrs, / aria-live="polite"/)
   assert.doesNotMatch(renderToStaticMarkup(h(Panel, { children: 'x' })), /aria-/)
+})
+
+test('Panel takes label and live only as a section', () => {
+  // @ts-expect-error an aria-label on a role-less div is prohibited, so label needs as="section"
+  const labelled: React.ComponentProps<typeof Panel> = { label: 'Saved', children: 'x' }
+  // @ts-expect-error a live region is announced as a named section, so live needs as="section"
+  const live: React.ComponentProps<typeof Panel> = { as: 'div', live: 'polite', children: 'x' }
+  // @ts-expect-error a link tile is not a section either
+  const tile: React.ComponentProps<typeof Panel> = { as: 'a', href: '/x', label: 'Saved', children: 'x' }
+  const section: React.ComponentProps<typeof Panel> = { as: 'section', label: 'Saved', live: 'polite', children: 'x' }
+  assert.ok(labelled && live && tile && section)
 })
 
 test('Callout strong caption is the proposal banner, toned by the Badge triplet', () => {
@@ -1747,4 +1758,37 @@ test('EmptyCell renders the dash by default and its children otherwise', () => {
   assert.equal(renderToStaticMarkup(h(EmptyCell)), `<span class="text-ink-3">${EMPTY_VALUE}</span>`)
   assert.equal(renderToStaticMarkup(h(EmptyCell)), '<span class="text-ink-3">—</span>')
   assert.equal(renderToStaticMarkup(h(EmptyCell, { children: 'None' })), '<span class="text-ink-3">None</span>')
+})
+
+test('Table scroll without a label is the bare focusable scroller', () => {
+  const html = renderToStaticMarkup(h(Table, { scroll: true, children: h('tbody') }))
+  assert.equal(html, '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>')
+})
+
+test('Table scroll with a label is a named, focusable region', () => {
+  const html = renderToStaticMarkup(h(Table, { scroll: true, label: 'Versions', children: h('tbody') }))
+  assert.equal(
+    html,
+    '<div tabindex="0" role="region" aria-label="Versions" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>'
+  )
+  // Without scroll there is no wrapper to name.
+  assert.equal(renderToStaticMarkup(h(Table, { label: 'Versions', children: h('tbody') })), '<table class="w-full text-body"><tbody></tbody></table>')
+})
+
+test('Link looks render the same class lists after the shared parts refactor (F2)', () => {
+  // Literal pins, taken before the class constants were rebuilt from shared
+  // parts, so the refactor is provably invisible.
+  const button = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(Button, { variant: 'link', children: 'B', ...props }))).className
+  const link = (props: Record<string, unknown>) => outer(renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))).className
+  const base = 'inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline'
+  assert.equal(TEXT_LINK_ACTION, 'inline-flex min-h-6 items-center font-medium text-info hover:underline')
+  assert.equal(button({}), `${base} inline-flex min-h-6 items-center font-medium text-info hover:underline text-caption`)
+  assert.equal(button({ tone: 'info', linkSize: 'body' }), `${base} inline-flex min-h-6 items-center font-medium text-info hover:underline text-body`)
+  assert.equal(button({ tone: 'danger' }), `${base} inline-flex min-h-6 items-center font-medium text-danger hover:underline text-caption`)
+  assert.equal(button({ tone: 'danger', linkSize: 'label' }), `${base} inline-flex min-h-6 items-center font-medium text-danger hover:underline text-label`)
+  assert.equal(link({}), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline')
+  assert.equal(link({ variant: 'cell' }), 'font-medium text-info hover:underline')
+  assert.equal(link({ variant: 'cell', current: true, mono: true }), 'font-medium text-info underline font-mono')
+  assert.equal(link({ variant: 'quiet', current: true }), 'underline-offset-4 font-medium text-info underline')
+  assert.equal(link({ variant: 'quiet', current: true, size: 'caption' }), 'underline-offset-4 font-medium text-info underline text-caption')
 })

@@ -24,6 +24,7 @@ export function Table({
   children,
   minWidth,
   scroll,
+  label,
   size = 'body',
   className,
 }: {
@@ -39,6 +40,10 @@ export function Table({
   minWidth?: string
   /** Wrap in a horizontally-scrollable container that bleeds to the card edges. */
   scroll?: boolean
+  /** `scroll` only: names the scroller as a region, so a keyboard user who
+   *  tabs onto it hears what it holds. Pass the visible heading text of the
+   *  card or section the table sits in; never write new copy for it. */
+  label?: string
   className?: string
 }) {
   const mw = minWidth ?? (scroll ? '48rem' : undefined)
@@ -50,10 +55,10 @@ export function Table({
   // tabIndex makes the scroller reachable: a table wider than its card can only
   // be scrolled sideways with a pointer otherwise, so a keyboard user cannot
   // read the right-hand columns at all. axe reports this on six pages.
-  // No role="region" — a region has to be named, and the surrounding Card
-  // already carries the heading that would name it.
+  // role="region" only with a label: a region has to be named, so an unnamed
+  // scroller stays a plain focusable div.
   return scroll ? (
-    <div tabIndex={0} className="-mx-4 overflow-x-auto px-4">
+    <div tabIndex={0} role={label ? 'region' : undefined} aria-label={label} className="-mx-4 overflow-x-auto px-4">
       {table}
     </div>
   ) : table

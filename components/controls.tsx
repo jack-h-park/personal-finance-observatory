@@ -6,13 +6,24 @@ import type { Tone } from '@/lib/tone'
 const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
 
 const TEXT_LINK_LAYOUT = 'inline-flex min-h-6 items-center'
-const TEXT_LINK_ACTION_TEXT = 'font-medium text-info hover:underline'
+const LINK_INK = { info: 'text-info', danger: 'text-danger' } as const
+
+/**
+ * Medium-weight link text in one ink: underlined on hover, or always for the
+ * current item of a list. Every medium link look is built from this, so the
+ * weight and underline rule live in one place.
+ */
+function linkText(ink: keyof typeof LINK_INK, underline: 'hover:underline' | 'underline' = 'hover:underline') {
+  return `font-medium ${LINK_INK[ink]} ${underline}`
+}
+
+const TEXT_LINK_ACTION_TEXT = linkText('info')
 
 /** The action link's look without its size, for a `Button` that should read as one. */
 export const TEXT_LINK_ACTION = `${TEXT_LINK_LAYOUT} ${TEXT_LINK_ACTION_TEXT}`
 
 /** The look of a current item in a quiet or cell link list. */
-const TEXT_LINK_CURRENT = 'font-medium text-info underline'
+const TEXT_LINK_CURRENT = linkText('info', 'underline')
 
 export type TextLinkVariant = 'action' | 'underlined' | 'inline' | 'cell' | 'quiet'
 
@@ -83,7 +94,7 @@ export function TextLink({
         : variant === 'inline'
           ? clsx('text-info underline decoration-1 underline-offset-2 hover:decoration-2', sized)
           : variant === 'cell'
-            ? clsx(isCurrent ? TEXT_LINK_CURRENT : 'font-medium text-info hover:underline', mono && 'font-mono', sized)
+            ? clsx(isCurrent ? TEXT_LINK_CURRENT : TEXT_LINK_ACTION_TEXT, mono && 'font-mono', sized)
             : clsx(
                 'underline-offset-4',
                 isCurrent ? TEXT_LINK_CURRENT : clsx('hover:underline', tone === 'ink-3' && 'text-ink-3'),
@@ -146,11 +157,6 @@ const BTN_SIZE: Record<'sm' | 'md', string> = {
   sm: 'px-2.5 py-1 text-label',
   md: 'px-4 py-2 text-body',
 }
-
-// The link variant is TextLink's action link, so a link-looking button and a
-// link agree. tone="danger" swaps the info blue for the danger ink (one colour
-// class, never two); every other tone keeps the info blue.
-const BTN_LINK_DANGER = `${TEXT_LINK_LAYOUT} font-medium text-danger hover:underline`
 
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
@@ -252,8 +258,11 @@ export function Button({
     // carries two disabled: background classes.
     'inline-flex items-center justify-center gap-1.5 font-medium transition-colors',
     'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
+    // The link variant is TextLink's action link, so a link-looking button and a
+    // link agree. tone="danger" swaps the info blue for the danger ink (one
+    // colour class, never two); every other tone keeps the info blue.
     variant === 'link'
-      ? clsx(tone === 'danger' ? BTN_LINK_DANGER : TEXT_LINK_ACTION, TEXT_LINK_SIZE[linkSize])
+      ? clsx(TEXT_LINK_LAYOUT, linkText(tone === 'danger' ? tone : 'info'), TEXT_LINK_SIZE[linkSize])
       : clsx('rounded-sm border', BTN_SIZE[size]),
     (variant === 'solid' || variant === 'outline') && 'disabled:border-line disabled:bg-card',
     variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110 disabled:filter-none',
