@@ -1172,3 +1172,29 @@ test('every guardrail:allow marker names a check and a reason', () => {
   }
   assert.deepEqual(bad, [])
 })
+
+// S3 ported every hit the S0 bypass checks counted. A new hit is fixed, or
+// allowed on its own line with a guardrail:allow marker and a reason; it is
+// never re-baselined.
+test('the S0 bypass checks carry no baseline', () => {
+  const baseline = JSON.parse(fs.readFileSync('scripts/ui-guardrails.baseline.json', 'utf8')) as Record<string, unknown>
+  const pinned = [
+    'bare-footnote',
+    'raw-button',
+    'raw-form-control',
+    'raw-table',
+    'raw-details',
+    'raw-label',
+    'surface-fill',
+    'faded-state',
+    'faint-focus-ring',
+    'self-styled-link',
+    'self-sized-heading',
+    'hand-built-box',
+    'inline-swatch',
+    'card-margin',
+  ]
+  const ids = new Set((CHECKS as Array<{ id: string }>).map((c) => c.id))
+  for (const id of pinned) assert.ok(ids.has(id), `${id} is not a check id`)
+  assert.deepEqual(pinned.filter((id) => id in baseline), [])
+})
