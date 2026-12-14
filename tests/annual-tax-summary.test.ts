@@ -7,6 +7,9 @@ import { validateTaxHistory } from '../lib/domain/taxes/history'
 import { getAnnualTaxSummary } from '../lib/application/annual-tax-summary'
 import { AnnualTaxSummary } from '../components/AnnualTaxSummary'
 
+// TextLink's module carries no React import; the classic JSX runtime here needs it global.
+;(globalThis as { React?: typeof React }).React = React
+
 const fixture = () => validateTaxHistory(structuredClone(example))
 const row = (s = fixture(), id = 'us-2025') => getAnnualTaxSummary(s).years.flatMap(year => year.rows).find(item => item.id === id)!
 

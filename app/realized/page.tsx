@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
@@ -63,10 +62,10 @@ export default async function RealizedLotsPage({
       sortFirst: 'asc',
       sortValue: (r: RealizedLotView) => r.name ?? r.ticker,
       render: (r: RealizedLotView) => (
-        <Link href={positionHref(r.market, r.ticker)} className="block min-w-[10rem] hover:underline">
+        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[10rem]">
           <span className="font-mono text-caption text-info">{r.ticker}</span>
           <span className="mt-1 block max-w-[16rem] truncate text-caption font-medium text-ink">{r.name}</span>
-        </Link>
+        </TextLink>
       ),
     },
     { key: 'acquired_date', label: copy.columns.acquired, sortable: true, nowrap: true },

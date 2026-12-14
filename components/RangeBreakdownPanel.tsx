@@ -1,8 +1,7 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { TotalAssetsChangeField, type TotalAssetsChangeLabels } from '@/components/TotalAssetsChangeField'
-import { Note } from '@/components/ui'
+import { Note, TextLink } from '@/components/ui'
 import { fmtDate, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { positionHref } from '@/lib/position-url'
@@ -198,9 +197,9 @@ function BarRow({
     <li data-row={kind} className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="flex min-w-0 flex-1 flex-col sm:w-44 sm:flex-none">
         {href ? (
-          <Link href={href} className="flex min-w-0 items-baseline hover:underline">
+          <TextLink variant="quiet" href={href} className="flex min-w-0 items-baseline">
             {name}
-          </Link>
+          </TextLink>
         ) : (
           <span className="flex min-w-0 items-baseline">{name}</span>
         )}

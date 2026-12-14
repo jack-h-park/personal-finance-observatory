@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { getPositionTrendRows, type HoldingWithCostStatus } from '@/lib/adapters/portfolio-db'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { Badge, Card, Note, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, Note, Signed, TextLink, marketTone } from '@/components/ui'
 import { PortfolioMultiTrendChart, StackedSeriesChart } from '@/components/charts'
 import { RangeSelectForm } from '@/components/RangeSelectForm'
 import { TrendRangeLinks } from '@/components/TrendRangeLinks'
@@ -108,10 +107,10 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
       key: 'name',
       label: changeCopy.instrument,
       render: (c) => (
-        <Link href={positionHref(c.market, c.ticker)} className="flex min-w-[10rem] items-center gap-1.5 hover:underline">
+        <TextLink variant="quiet" href={positionHref(c.market, c.ticker)} className="flex min-w-[10rem] items-center gap-1.5">
           <Badge tone={marketTone(c.market)}>{c.market}</Badge>
           <span className="max-w-[14rem] truncate text-caption font-medium text-ink">{c.name}</span>
-        </Link>
+        </TextLink>
       ),
     },
     { key: 'startPct', label: changeCopy.startPct, align: 'right', priority: 'secondary', nowrap: true, render: (c) => fmtPct(c.startPct, { digits: 1 }) },

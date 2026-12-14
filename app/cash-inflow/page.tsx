@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { RankedBarList } from '@/components/RankedBars'
 import { cashInflowCountrySplit, cashInflowSecurityName, groupCashInflowRows, type CashInflowGroup } from '@/lib/cash-inflow-detail'
@@ -8,7 +7,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
-import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel } from '@/components/ui'
+import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, TextLink } from '@/components/ui'
 import {
   CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
@@ -256,16 +255,20 @@ export default async function CashInflowPage({
     // Zero is an empty value, not a link: nothing to open.
     if (!p[c]) return <span className="text-ink-3">{copy.notAvailable}</span>
     const current = detail === p.period && detailCategory === c
+    // The table cell is ink-2; a plain amount reads in full ink, as it did before TextLink.
     return (
-      <Link
-        href={current ? href({}) : href({ detail: p.period, detailCategory: c })}
-        scroll={false}
-        aria-label={copy.cellLink(text, p.period, copy.categories[c])}
-        aria-current={current ? 'true' : undefined}
-        className={`rounded-sm underline-offset-2 hover:underline focus-visible:underline ${current ? 'font-medium text-info underline' : muted ? 'text-ink-3' : 'text-ink'}`}
-      >
-        {text}
-      </Link>
+      <span className="text-ink">
+        <TextLink
+          variant="quiet"
+          href={current ? href({}) : href({ detail: p.period, detailCategory: c })}
+          scroll={false}
+          aria-label={copy.cellLink(text, p.period, copy.categories[c])}
+          current={current}
+          tone={muted ? 'muted' : undefined}
+        >
+          {text}
+        </TextLink>
+      </span>
     )
   }
 
@@ -356,9 +359,9 @@ export default async function CashInflowPage({
             <p className="text-body font-medium text-ink">{copy.detailTitle(detail!, detailLabel, fmtNumber(detailRows.length), money(subtotal, data.currency))}</p>
             {split.KR && split.US ? <Note>{copy.drill.countries(money(split.KR, data.currency), money(split.US, data.currency))}</Note> : null}
           </div>
-          <Link href={href({})} scroll={false} className="text-label font-medium text-info hover:underline">
+          <TextLink href={href({})} scroll={false} size="label">
             {copy.close}
-          </Link>
+          </TextLink>
         </div>
         {groups.length > 1 ? (
           <section className="max-w-[48rem]">
@@ -547,13 +550,15 @@ export default async function CashInflowPage({
                 key: 'period',
                 label: copy.columns.period,
                 render: (r: CashInflowPeriod) => (
-                  <Link
+                  <TextLink
+                    variant="cell"
+                    mono
+                    size="caption"
                     href={detail === r.period && !detailCategory ? href({}) : href({ detail: r.period })}
                     scroll={false}
-                    className="font-mono text-caption font-medium text-info hover:underline"
                   >
                     {r.period}
-                  </Link>
+                  </TextLink>
                 ),
               },
               ...tableCategories.map((c) => ({

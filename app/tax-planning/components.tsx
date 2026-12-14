@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { createSavedTaxPlanAction } from '@/app/tax-planning/actions'
 import { DataTable } from '@/components/DataTable'
-import { Badge, Callout, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, type Tone } from '@/components/ui'
+import { Badge, Callout, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, TextLink, type Tone } from '@/components/ui'
 import { formatMoneyIn, type createMoneyFormatter } from '@/lib/currency'
 import { fmtDateShort, fmtDateTime, fmtDurationDays, fmtNumber, fmtPct, fmtQuantity, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -236,12 +235,9 @@ export function MasterScenarioComparison({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={strategyHref(scenarioRow.strategy, planSet.executionMonths, horizonYears, annualTargetCashKrw)}
-                    className="inline-flex min-h-6 items-center text-body font-medium text-info hover:underline"
-                  >
+                  <TextLink href={strategyHref(scenarioRow.strategy, planSet.executionMonths, horizonYears, annualTargetCashKrw)} size="body">
                     {masterPlanName(scenarioRow, copy)}
-                  </Link>
+                  </TextLink>
                   {selected && <Badge tone="success">{copy.comparison.selected}</Badge>}
                   {scenarioRow.summary.estimatedTaxKrw === minTax && <Badge tone="success">{copy.comparison.lowestTax}</Badge>}
                 </div>
@@ -354,9 +350,9 @@ export function SavedPlansPanel({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link href={`/tax-planning/plans/${saved.id}`} className="inline-flex min-h-6 items-center text-body font-medium text-info hover:underline">
+                        <TextLink href={`/tax-planning/plans/${saved.id}`} size="body">
                           {saved.name}
-                        </Link>
+                        </TextLink>
                         <Badge tone={statusTone(TAX_PLAN_STATUS_SEVERITY, saved.status)}>
                           {copy.savedPlanDetail.statusLabels[saved.status] ?? saved.status}
                         </Badge>

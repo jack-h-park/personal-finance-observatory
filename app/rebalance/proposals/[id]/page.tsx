@@ -202,9 +202,9 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
                   return (
                     <li key={i}>
                       {href ? (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline hover:no-underline">
+                        <TextLink variant="inline" href={href} target="_blank" rel="noopener noreferrer">
                           {source.title}
-                        </a>
+                        </TextLink>
                       ) : (
                         <span>
                           {source.title} <span className="break-all text-ink-3">({source.url})</span>

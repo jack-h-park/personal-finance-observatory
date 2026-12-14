@@ -1,10 +1,9 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { updateSavedInstructionExecutionAction } from '@/app/tax-planning/actions'
 import { getPageCopy } from '@/lib/ui-copy'
-import { Badge, Button, Card, Disclosure, EmptyState, Label, Note, SectionHeading, Signed, marketTone, type Tone } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, Note, SectionHeading, Signed, TextLink, marketTone, type Tone } from '@/components/ui'
 import { Stat, StatStrip } from '@/components/layout'
 import { fmtDateShort, fmtMonth, fmtNumber, fmtSigned, localeFor } from '@/lib/format'
 import { useMoneyFormatter } from '@/components/LanguageProvider'
@@ -328,9 +327,9 @@ export function TaxPlanTimeline({
                       <div className="min-w-[16rem]">
                         <div className="flex items-center gap-2">
                           <Badge tone={marketTone(row.market)}>{row.market}</Badge>
-                          <Link href={positionHref(row.market, row.ticker)} className="font-mono font-medium text-info hover:underline">
+                          <TextLink variant="cell" mono href={positionHref(row.market, row.ticker)}>
                             {row.ticker}
-                          </Link>
+                          </TextLink>
                           <span className="max-w-[16rem] truncate font-medium text-ink">{row.name}</span>
                         </div>
                         <div className="mt-1 max-w-[28rem] text-micro leading-relaxed text-ink-3">{instructionReasonText(row, pageCopy)}</div>

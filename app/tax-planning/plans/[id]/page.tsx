@@ -1,9 +1,8 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTaxPlanningLots } from '@/lib/adapters/portfolio-db'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Card, Panel } from '@/components/ui'
+import { Badge, Card, Panel, TextLink } from '@/components/ui'
 import { Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { ProgressBar } from '@/components/bars'
 import { fmtDateShort, fmtDateTime, fmtKrw, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
@@ -158,12 +157,13 @@ export default async function SavedTaxPlanPage({
           <span>
             {copy.driftSummary(saved.asOfDate, livePlanSet.asOfDate, saved.policyVersion, policyState.policy.version)}
           </span>
-          <Link
+          <TextLink
+            variant="cell"
             href={`/tax-planning?master=${saved.strategy}&pace=${saved.executionMonths}&horizon=${saved.horizonYears}`}
-            className="shrink-0 font-medium text-info hover:underline"
+            className="shrink-0"
           >
             {copy.openFreshCalculation}
-          </Link>
+          </TextLink>
         </div>
       </Card>
 

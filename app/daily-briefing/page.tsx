@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr, TextLink } from '@/components/ui'
 import {
   getArchiveStatus,
   getBriefing,
@@ -44,9 +44,9 @@ function priceOf(value: number, market: BriefingMarket) {
 function TickerLink({ ticker, name, market }: { ticker: string; name?: string | null; market: BriefingMarket }) {
   return (
     <>
-      <Link href={positionHref(market.id, ticker)} className="font-mono text-caption font-medium text-info hover:underline">
+      <TextLink variant="cell" mono size="caption" href={positionHref(market.id, ticker)}>
         {ticker}
-      </Link>
+      </TextLink>
       {name && <div className="mt-0.5 text-micro leading-tight text-ink-3">{name}</div>}
     </>
   )
@@ -127,9 +127,9 @@ function QuietLine({ label, items, market }: { label: string; items: { ticker: s
       {items.map((it, i) => (
         <span key={it.ticker} className="whitespace-nowrap">
           {/* Korean codes are opaque alone, so the company name stands in where the sheet has one. */}
-          <Link href={positionHref(market.id, it.ticker)} className="text-info underline decoration-1 underline-offset-2 hover:decoration-2">
+          <TextLink variant="inline" href={positionHref(market.id, it.ticker)}>
             {it.name || it.ticker}
-          </Link>{' '}
+          </TextLink>{' '}
           <Signed value={it.pct} format={(v) => fmtPct(v)} className="tabular-nums" />
           {i < items.length - 1 ? ', ' : ''}
         </span>
@@ -265,14 +265,9 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
         subtitle={copy.docSubtitle(fmtDateShort(doc.date, language), fmtDate(doc.generatedAt, language))}
         status={isLatest ? { severity: 'ok', label: copy.latest } : { severity: 'quiet', label: copy.archived }}
         actions={
-          <a
-            href={publicBriefingUrl(doc.date, isLatest)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-6 items-center text-caption text-info hover:underline"
-          >
+          <TextLink href={publicBriefingUrl(doc.date, isLatest)} target="_blank" rel="noreferrer">
             {copy.openPublished}
-          </a>
+          </TextLink>
         }
       />
 

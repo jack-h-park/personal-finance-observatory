@@ -1,7 +1,6 @@
 'use client'
 
 import { FINANCE_ASSET_CLASSES, type FinanceAssetClass } from '@/lib/domain/assets/overview'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -27,7 +26,7 @@ import { EMPTY_VALUE, fmtDateShort, fmtMonth, fmtSigned, localeFor } from '@/lib
 import type { CumulativeEffectPoint, DailyChangePoint } from '@/lib/daily-change'
 import { axisTick, hasPlottablePoint, tooltipValue, type ChartUnit } from '@/lib/chart-format'
 import type { Language } from '@/lib/i18n'
-import { EmptyState, LegendItem } from '@/components/ui'
+import { EmptyState, LegendItem, TextLink } from '@/components/ui'
 import { orderedDragRange, rangeHref } from '@/lib/range-selection'
 
 const AXIS = { fontSize: 10, fill: 'var(--text-tertiary)' }
@@ -608,12 +607,9 @@ export function StackedSeriesChart({
     <div>
       {selectedBand ? (
         <div className="mb-1 flex justify-end">
-          <Link
-            href={rangeSelect.clearHref}
-            className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline"
-          >
+          <TextLink href={rangeSelect.clearHref}>
             {rangeSelect.clearLabel}
-          </Link>
+          </TextLink>
         </div>
       ) : null}
       {chart}

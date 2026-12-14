@@ -1,6 +1,5 @@
 import React from 'react'
-import { Disclosure, Note } from '@/components/ui'
-import Link from 'next/link'
+import { Disclosure, Note, TextLink } from '@/components/ui'
 import { CardRow } from '@/components/layout'
 import type { NetWorth } from '@/lib/net-worth'
 import type { Language } from '@/lib/i18n'
@@ -65,7 +64,7 @@ export function AssetCoverageNote({ summary, language, review, open = false }: {
         <Note spacing="above-3">{copy.freshnessHint}</Note>
         <Note spacing="above-2">{copy.history}</Note>
         <nav aria-label={copy.title} className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-label">
-          {([['/health', copy.healthLink], ['/accounts', copy.accountsLink], ['/data-ops', copy.dataLink], ['/reconciliation', copy.reconciliationLink]] as const).map(([href, label]) => <Link key={href} href={href} className="inline-flex min-h-6 items-center underline underline-offset-4">{label}</Link>)}
+          {([['/health', copy.healthLink], ['/accounts', copy.accountsLink], ['/data-ops', copy.dataLink], ['/reconciliation', copy.reconciliationLink]] as const).map(([href, label]) => <TextLink key={href} variant="underlined" href={href}>{label}</TextLink>)}
         </nav>
       </Disclosure>
     </section>

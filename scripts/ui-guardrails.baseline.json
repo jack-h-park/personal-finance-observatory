@@ -41,32 +41,5 @@
     "components/SnapshotTaxContext.tsx": 1,
     "components/SnapshotTaxEstimates.tsx": 1,
     "components/WashSaleBanner.tsx": 1
-  },
-  "self-styled-link": {
-    "app/cash-inflow/page.tsx": 3,
-    "app/daily-briefing/page.tsx": 3,
-    "app/holdings/WeightsView.tsx": 1,
-    "app/holdings/page.tsx": 1,
-    "app/lots/page.tsx": 1,
-    "app/realized/page.tsx": 1,
-    "app/rebalance/page.tsx": 3,
-    "app/rebalance/proposals/[id]/page.tsx": 1,
-    "app/reconciliation/page.tsx": 2,
-    "app/tax-planning/components.tsx": 2,
-    "app/tax-planning/plans/[id]/page.tsx": 1,
-    "components/AnnualTaxSummary.tsx": 4,
-    "components/AssetCoverageNote.tsx": 1,
-    "components/CoverageLine.tsx": 1,
-    "components/CrossBorderSaleTax.tsx": 3,
-    "components/HypotheticalTaxPlanning.tsx": 1,
-    "components/InvestmentTaxReserve.tsx": 2,
-    "components/KrOverseasStockTax.tsx": 1,
-    "components/RangeBreakdownPanel.tsx": 1,
-    "components/RankedBars.tsx": 1,
-    "components/ReturnReportedAmounts.tsx": 2,
-    "components/SpendingAnalytics.tsx": 1,
-    "components/TaxPlanTimeline.tsx": 1,
-    "components/ValuationBasisStrip.tsx": 1,
-    "components/charts.tsx": 1
   }
 }
