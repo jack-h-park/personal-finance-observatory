@@ -1240,5 +1240,5 @@ test('the S0 bypass checks carry no baseline', () => {
   // summary line reads it. A changed count fails here, up or down.
   const { allowedHits } = scanCounted() as unknown as { allowedHits: Record<string, unknown[]> }
   const allowedCounts = Object.fromEntries(Object.entries(allowedHits).filter(([, hits]) => hits.length > 0).map(([id, hits]) => [id, hits.length]))
-  assert.deepEqual(allowedCounts, { 'bare-footnote': 1, 'raw-button': 4, 'raw-details': 5, 'self-styled-link': 1 })
+  assert.deepEqual(allowedCounts, { 'bare-footnote': 1, 'raw-button': 4, 'raw-details': 1, 'self-styled-link': 1 })
 })

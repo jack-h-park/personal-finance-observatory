@@ -117,7 +117,7 @@ a leading substring instead.
 | a route's loading state | `app/loading.tsx` renders `<PageSkeleton>` |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
-| a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary |
+| a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary, and `row`'s full-width 44px one |
 | a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby`; a stacked label's `labelStyle` is caps (default: the uppercase ink-3 field label) / caps-micro (the same at micro size) / plain (label size, as written, in body ink) / muted (label size, as written, in ink-3) |
 | a multi-line text field | `<Textarea>` |
 | equal columns of fields, panels or cards inside a card | `<Columns>` — `columns` (a recipe key such as `sm-2`, `2-md-4`), `gap`, `as` div / dl; `className` never carries `grid-cols-*` or `gap-*` |
@@ -159,6 +159,8 @@ footer rather than the header. `KpiBand is two across on a phone` in
 Touch targets are 24 px, with two recipes. A `<summary>` gets `min-h-6
 leading-6` (never `flex`, which drops the disclosure marker in Chromium);
 `Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
+list row that opens takes `variant="row"`: a full-width `flex` summary with a
+44px minimum height, no native marker and its own chevron at the end. A
 text link that stands on its own gets `inline-flex min-h-6 items-center` (the
 inline variant, inside a sentence, takes no minimum height); `TextLink`'s cell and quiet
 links take a `layout` of block or flex instead when they stack or line up their
@@ -691,10 +693,8 @@ are allowed, each waiting on a later phase or a missing component variant:
   to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
   no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
   column, a chart bar tile with `aria-pressed`, not a button look.
-- G20, 5: the sidebar nav group (S4 removes the collapsible group); list rows
-  with a two-sided summary and their own chevron, or a 44px target, on
-  `/cash-inflow`, `/spending` and in the spending rankings (two), which
-  `Disclosure`'s 24px summary line does not draw (no row variant yet).
+- G20, 1: the sidebar nav group (S4 removes the collapsible group). List rows
+  with a 44px target use `<Disclosure variant="row">`.
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 

@@ -14,14 +14,22 @@ import type { ReactNode } from 'react'
  * `card` variant is the collapsible card the daily briefing and the tax pages
  * draw. Children render as-is after the summary, with no wrapper: the caller
  * owns the body's spacing. Hook-free, so it renders in a server component.
+ *
+ * The `row` variant is the one exception to the never-flex rule: a list row
+ * whose whole width is a 44px press target. Its summary is `flex`, hides the
+ * native marker and draws its own chevron at the end, turned when the row
+ * opens. The summary node fills the space before the chevron, laid out as the
+ * caller passes it (one side or two). Focus is the kit's `:focus-visible` ring
+ * on `summary`, so the variant sets no ring or outline of its own.
  */
-export type DisclosureVariant = 'plain' | 'boxed' | 'link' | 'card'
+export type DisclosureVariant = 'plain' | 'boxed' | 'link' | 'card' | 'row'
 
 const DISCLOSURE_BOX = {
   plain: '',
   boxed: 'rounded-md border border-line-subtle p-3',
   link: '',
   card: 'rounded-md border border-line bg-card',
+  row: '',
 } as const
 
 const DISCLOSURE_TEXT = {
@@ -60,7 +68,7 @@ export function Disclosure({
   variant = 'plain',
   size,
   tone,
-  weight = variant === 'plain' ? 'regular' : 'medium',
+  weight = variant === 'plain' || variant === 'row' ? 'regular' : 'medium',
   text = 'none',
   spacing,
   defaultOpen,
@@ -74,7 +82,7 @@ export function Disclosure({
   size?: keyof typeof SUMMARY_SIZE
   /** Summary ink; ignored by `link`, which is always info. Omitted inherits. */
   tone?: keyof typeof SUMMARY_TONE
-  /** Defaults to medium for boxed, link and card, regular for plain. */
+  /** Defaults to medium for boxed, link and card, regular for plain and row. */
   weight?: 'regular' | 'medium'
   /** Body text on the `<details>`. */
   text?: keyof typeof DISCLOSURE_TEXT
@@ -92,15 +100,27 @@ export function Disclosure({
     >
       <summary
         className={clsx(
-          'min-h-6 cursor-pointer',
+          variant === 'row'
+            ? 'flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden'
+            : 'min-h-6 cursor-pointer',
           variant === 'card' && 'px-4 py-2.5',
           size && SUMMARY_SIZE[size],
           weight === 'medium' && 'font-medium',
-          'leading-6',
+          variant !== 'row' && 'leading-6',
           variant === 'link' ? 'text-info' : tone && SUMMARY_TONE[tone]
         )}
       >
-        {summary}
+        {variant === 'row' ? (
+          <>
+            <span className="min-w-0 flex-1">{summary}</span>
+            {/* Scoped to this row's own details, so a nested disclosure that opens does not turn it. */}
+            <span aria-hidden className="shrink-0 text-ink-3 transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-90">
+              ›
+            </span>
+          </>
+        ) : (
+          summary
+        )}
       </summary>
       {children}
     </details>
