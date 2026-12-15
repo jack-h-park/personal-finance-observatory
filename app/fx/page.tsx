@@ -87,7 +87,7 @@ export default async function FxPage() {
       </CardRow>
 
       <Card title={copy.exchangeSource.title} spacing="below" info={copy.exchangeSource.info}>
-        <DataTable rows={exchangeRows} getRowKey={(row: ExchangeSourceRow) => `${row.rowId ?? row.institution}-${row.rateStatus}`} columns={[
+        <DataTable caption={copy.exchangeSource.title} rows={exchangeRows} getRowKey={(row: ExchangeSourceRow) => `${row.rowId ?? row.institution}-${row.rateStatus}`} columns={[
           { key: 'institution', label: copy.exchangeSource.columns.source, render: (r: ExchangeSourceRow) => r.rowId ? copy.exchangeSource.rows[exchangeSourceRowLabel[r.rowId]] : r.institution ? institutionName(r.institution) : EMPTY_VALUE },
           { key: 'rateStatus', label: copy.exchangeSource.columns.rateBasis, render: (r: ExchangeSourceRow) => r.rowType === 'inbound' ? <Badge tone="warning">{copy.exchangeSource.inboundEstimated}</Badge> : rateBadge(r.rateStatus) },
           { key: 'exchangeCount', label: copy.exchangeSource.columns.rows, align: 'right', render: (r: ExchangeSourceRow) => r.exchangeCount == null ? EMPTY_VALUE : fmtNumber(r.exchangeCount) },
@@ -116,7 +116,7 @@ export default async function FxPage() {
 
       <CardRow>
         <Card title={copy.institutions}>
-          <DataTable rows={data.institutions} columns={[
+          <DataTable caption={copy.institutions} rows={data.institutions} columns={[
             { key: 'institution', label: copy.institution, render: (r) => institutionName(r.institution) },
             { key: 'exchangeCount', label: copy.count, align: 'right', render: (r) => fmtNumber(r.exchangeCount) },
             { key: 'usdBought', label: copy.usd, align: 'right', render: (r) => money(r.usdBought, 'USD') },
@@ -132,7 +132,7 @@ export default async function FxPage() {
       </CardRow>
 
       <Card title={copy.transferReview} spacing="below" info={copy.realizedHint}>
-        <DataTable rows={missingTransfers} emptyMessage={copy.noUnmatchedTransfers} columns={[
+        <DataTable caption={copy.transferReview} rows={missingTransfers} emptyMessage={copy.noUnmatchedTransfers} columns={[
           { key: 'date', label: copy.date },
           { key: 'institution', label: copy.institution, render: (r) => institutionName(r.institution) },
           { key: 'direction', label: copy.type, render: eventLabel },
@@ -144,7 +144,7 @@ export default async function FxPage() {
       </Card>
 
       <Card title={copy.recent}>
-        <DataTable rows={data.recent} getRowKey={(row) => row.id} columns={[
+        <DataTable caption={copy.recent} rows={data.recent} getRowKey={(row) => row.id} columns={[
           { key: 'date', label: copy.date, nowrap: true, render: (r) => `${r.date}${r.time ? ` ${r.time}` : ''}` },
           { key: 'institution', label: copy.institution, render: (r) => institutionName(r.institution) },
           { key: 'event_type', label: copy.type, render: eventLabel },

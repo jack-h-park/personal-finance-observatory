@@ -168,6 +168,7 @@ export default async function IncomePage() {
 
         <Card title={copy.yearlyNativeTotals}>
           <DataTable
+            caption={copy.yearlyNativeTotals}
             rows={income.byYear}
             columns={[
               { key: 'year', label: copy.columns.year },
@@ -183,6 +184,7 @@ export default async function IncomePage() {
       <CardRow columns={1}>
         <Card title={copy.topIncomePositions}>
           <DataTable
+            caption={copy.topIncomePositions}
             rows={income.byPosition}
             columns={[
               {
@@ -205,6 +207,7 @@ export default async function IncomePage() {
             <EmptyState ok>{copy.allIncomeMapped}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.tickerlessIncomeRows}
               rows={income.tickerless}
               columns={[
                 { key: 'market', priority: 'secondary', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },

@@ -116,6 +116,7 @@ export default async function CryptoPremiumPage() {
           <CardRow columns="main">
             <Card title={copy.byCoin}>
               <DataTable
+                caption={copy.byCoin}
                 rows={premium.spot}
                 columns={[
                   {

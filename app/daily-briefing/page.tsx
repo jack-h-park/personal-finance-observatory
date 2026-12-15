@@ -397,7 +397,8 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
             <Disclosure variant="card" spacing="mb-5" size="body" tone="ink-2" summary={copy.largestToggle(m.aggregates!.largest.length)}>
               <div className="border-t border-line-subtle p-4">
                 <Note spacing="none" relaxed>{copy.largestInfo}</Note>
-                <Table scroll label={copy.largestToggle(m.aggregates!.largest.length)}>
+                <Table scroll>
+                  <caption className="sr-only">{copy.largestToggle(m.aggregates!.largest.length)}</caption>
                   <Thead>
                     <Th>{copy.columns.ticker}</Th>
                     <Th align="right">{copy.costShort}</Th>

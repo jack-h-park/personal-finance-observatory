@@ -103,6 +103,7 @@ export default async function DataMapPage({
           <EmptyState ok>{copy.noQueue}</EmptyState>
         ) : (
           <DataTable
+            caption={copy.reviewQueue}
             rows={actionItems}
             columns={[
               { key: 'status', label: copy.columns.status, render: (r) => <Badge tone={categoryTone(INVENTORY_STATUS_TONE, r.status, 'danger')}>{copy.statusLabels[r.status] ?? r.status}</Badge> },
@@ -131,6 +132,7 @@ export default async function DataMapPage({
 
       <Card title={copy.fullInventory} spacing="above">
         <DataTable
+          caption={copy.fullInventory}
           sort={sort}
           sortHref={sortHref}
           rows={sortRows(inventory.items, sort, (row, key) => (row as Record<string, any>)[key])}

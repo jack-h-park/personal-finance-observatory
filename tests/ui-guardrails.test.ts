@@ -42,6 +42,7 @@ import {
   isExcluded,
   scanCounted,
   stripComments,
+  tagsOf,
   withoutAllowed,
 } from '../scripts/ui-guardrails.mjs'
 
@@ -1182,9 +1183,63 @@ test('allowMarkersIn finds each marker and its id; allowMarker(id) also needs a 
   assert.equal(allowMarker('raw-details').test('{/* guardrail:allow raw-details-x: a reason here */}'), false)
 })
 
+// F6: a scroll table is named once, by its caption. DataTable always scrolls,
+// so every call site passes `caption` (the visible heading's copy, sr-only), or
+// says why it cannot with `guardrail:allow uncaptioned-table: <reason>` on the
+// tag's line or the line above. Read by this test, not by the scanner.
+const UNCAPTIONED_TABLE = 'uncaptioned-table'
+
+/** The line of every `<DataTable` tag in `source` with no `caption` prop and no allow marker. */
+function uncaptionedDataTables(source: string): number[] {
+  const raw = source.split('\n')
+  const marker = allowMarker(UNCAPTIONED_TABLE)
+  const allowed = (line: number) => marker.test(raw[line - 1] ?? '') || marker.test(raw[line - 2] ?? '')
+  const lines: number[] = []
+  for (const { line, tag } of tagsOf(stripComments(source), /<DataTable(?=[\s>/])/g) as Iterable<{ line: number; tag: string }>) {
+    if (/\scaption=/.test(tag) || allowed(line)) continue
+    lines.push(line)
+  }
+  return lines
+}
+
+test('uncaptionedDataTables reads whole tags and needs a reason to allow one', () => {
+  // A multi-line tag whose caption comes after a prop holding an arrow function.
+  assert.deepEqual(uncaptionedDataTables('<DataTable\n  rows={rows}\n  getRowKey={(r) => r.id}\n  caption={copy.title}\n/>'), [])
+  assert.deepEqual(uncaptionedDataTables('<DataTable rows={rows} columns={[{ key: "a", render: (r) => <b>{r.a}</b> }]} />'), [1])
+  assert.deepEqual(uncaptionedDataTables('<div>\n  <DataTable\n    rows={rows}\n  />\n</div>'), [2])
+  // A commented-out tag is not a call site.
+  assert.deepEqual(uncaptionedDataTables('{/* <DataTable rows={rows} /> */}'), [])
+  assert.deepEqual(uncaptionedDataTables('{/* guardrail:allow uncaptioned-table: the page h1 names it */}\n<DataTable rows={rows} />'), [])
+  assert.deepEqual(uncaptionedDataTables('<DataTable rows={rows} /> {/* guardrail:allow uncaptioned-table: the page h1 names it */}'), [])
+  // A marker without a reason allows nothing.
+  assert.deepEqual(uncaptionedDataTables('{/* guardrail:allow uncaptioned-table: */}\n<DataTable rows={rows} />'), [2])
+  assert.deepEqual(uncaptionedDataTables('{/* guardrail:allow uncaptioned-table: x */}\n<DataTable rows={rows} />'), [2])
+})
+
+test('every DataTable call site passes caption or says why not (F6)', () => {
+  const missing: string[] = []
+  let sites = 0
+  const walkDir = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walkDir(full)
+      else if (entry.name.endsWith('.tsx')) {
+        const source = fs.readFileSync(full, 'utf8')
+        sites += (stripComments(source).match(/<DataTable(?=[\s>/])/g) ?? []).length
+        for (const line of uncaptionedDataTables(source)) missing.push(`${full}:${line}`)
+      }
+    }
+  }
+  walkDir('app')
+  walkDir('components')
+  // Guards the scan itself: a pattern that matched nothing would pass vacuously.
+  assert.ok(sites >= 80, `found only ${sites} DataTable call sites`)
+  assert.deepEqual(missing, [])
+})
+
 test('every guardrail:allow marker names a check and a reason', () => {
   const allowable = new Set((CHECKS as Array<{ id: string; allow?: boolean }>).filter((c) => c.allow).map((c) => c.id))
-  const own = new Set(['grid', 'data-text'])
+  const own = new Set(['grid', 'data-text', UNCAPTIONED_TABLE])
   const files: string[] = []
   const walkDir = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

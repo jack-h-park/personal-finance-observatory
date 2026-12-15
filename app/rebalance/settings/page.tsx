@@ -128,6 +128,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
       <Card title={copy.bounds.title} info={copy.bounds.info}>
         <form action={saveBoundsAndTargets} className="space-y-4">
           <DataTable
+            caption={copy.bounds.title}
             minWidth="32rem"
             rows={sleeveRows}
             columns={[
@@ -210,6 +211,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
         ) : (
           <form action={saveAccountRules} className="space-y-4">
             <DataTable
+              caption={copy.accounts.title}
               minWidth="40rem"
               rows={accounts.map((row, index) => ({ ...row, index }))}
               columns={[
@@ -271,6 +273,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
         ) : (
           <form action={saveInstrumentClassesAction} className="space-y-4">
             <DataTable
+              caption={copy.classes.title}
               minWidth="32rem"
               rows={securityRows}
               columns={[

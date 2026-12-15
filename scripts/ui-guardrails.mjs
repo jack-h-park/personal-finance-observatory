@@ -653,7 +653,7 @@ function ownClassName(tag) {
  * Yields `{ index, line, tag, className }`, `className` being the tag's own
  * className literal (see ownClassName) or null.
  */
-function* tagsOf(text, tagPattern) {
+export function* tagsOf(text, tagPattern) {
   for (const match of text.matchAll(tagPattern)) {
     const start = match.index + match[0].length
     const end = scanStructure(text, start, (ch, i, depth) => ch === '>' && depth === 0 && text[i - 1] !== '=')

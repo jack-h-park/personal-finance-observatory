@@ -125,6 +125,7 @@ export default async function LotsPage({
             <Total label={copy.baseCost} value={money(totals.cost, 'KRW')} />
           </TotalsStrip>
           <DataTable
+            caption={copy.card}
             rows={filtered}
             sort={sort}
             sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))}

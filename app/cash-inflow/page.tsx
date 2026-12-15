@@ -379,6 +379,7 @@ export default async function CashInflowPage({
         <section>
           <SectionHeading level={3} size="minor" tone="ink-3" spacing="mb-1">{copy.drill.list}</SectionHeading>
           <DataTable
+            caption={copy.drill.list}
             rows={sortRows(detailRows, detailSort, sortValue)}
             minWidth="0"
             getRowKey={(r) => `${r.date}:${detailRows.indexOf(r)}`}
@@ -537,6 +538,7 @@ export default async function CashInflowPage({
       <CardRow columns={1}>
         <Card title={copy.tableCard}>
           <DataTable
+            caption={copy.tableCard}
             rows={[...data.periods].reverse()}
             // One or two amount columns need no 48rem floor; they would only scroll sideways.
             minWidth={tableCategories.length <= 2 ? '28rem' : undefined}

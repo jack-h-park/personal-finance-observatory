@@ -22,11 +22,14 @@ type ReviewCopy = ReturnType<typeof getPageCopy<'review'>>
 
 function PositionTable({
   rows,
+  caption,
   mode,
   copy,
   money,
 }: {
   rows: ReviewPosition[]
+  /** The title of the card the table sits in, as its sr-only caption. */
+  caption: string
   mode: 'gain' | 'loss' | 'term' | 'missing'
   copy: ReviewCopy
   money: (value: number | null | undefined, currency?: string | null | undefined) => string
@@ -34,6 +37,7 @@ function PositionTable({
   if (rows.length === 0) return <EmptyState ok>{copy.noRows}</EmptyState>
   return (
     <DataTable
+      caption={caption}
       rows={rows}
       columns={[
         { key: 'ticker', label: copy.columns.position, render: (r) => <PositionCell market={r.market} ticker={r.ticker} name={r.name} /> },
@@ -124,19 +128,19 @@ export default async function ReviewPage() {
 
       <CardRow>
         <Card title={copy.topGains}>
-          <PositionTable rows={review.topGainers} mode="gain" copy={copy} money={money} />
+          <PositionTable rows={review.topGainers} caption={copy.topGains} mode="gain" copy={copy} money={money} />
         </Card>
         <Card title={copy.topLosses}>
-          <PositionTable rows={review.topLosers} mode="loss" copy={copy} money={money} />
+          <PositionTable rows={review.topLosers} caption={copy.topLosses} mode="loss" copy={copy} money={money} />
         </Card>
       </CardRow>
 
       <CardRow spacing="none">
         <Card title={copy.shortTermHeavy}>
-          <PositionTable rows={review.shortTermHeavy} mode="term" copy={copy} money={money} />
+          <PositionTable rows={review.shortTermHeavy} caption={copy.shortTermHeavy} mode="term" copy={copy} money={money} />
         </Card>
         <Card title={copy.missingMarketValue} issues={{ count: review.noMarketValue.length }}>
-          <PositionTable rows={review.noMarketValue} mode="missing" copy={copy} money={money} />
+          <PositionTable rows={review.noMarketValue} caption={copy.missingMarketValue} mode="missing" copy={copy} money={money} />
         </Card>
       </CardRow>
     </>

@@ -173,6 +173,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             )}
             {rebalance.watchCandidates.length > 0 && (
               <DataTable
+                caption={copy.holdWatch}
                 rows={rebalance.watchCandidates}
                 columns={[
                   { key: 'ticker', label: copy.columns.position, render: (r) => <PositionCell market={r.market} ticker={r.ticker} name={r.name} /> },
@@ -189,6 +190,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
       <CardRow>
         <Card title={copy.marketTargetGaps}>
           <DataTable
+            caption={copy.marketTargetGaps}
             minWidth="30rem"
             rows={rebalance.marketGaps}
             columns={[
@@ -236,6 +238,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
         >
           {allocationState.state === 'ok' ? (
             <DataTable
+              caption={ac.title}
               minWidth="28rem"
               rows={allocationState.allocation.sleeves}
               getRowKey={(r: SleeveRow) => r.sleeve}
@@ -274,6 +277,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             <EmptyState ok>{copy.noPositionAboveCap}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.reduceCandidates}
               rows={rebalance.reduceCandidates}
               columns={[
                 { key: 'ticker', label: copy.columns.position, render: (r) => <PositionCell market={r.market} ticker={r.ticker} name={r.name} /> },
@@ -292,6 +296,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             <EmptyState ok>{copy.noHighShortTerm}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.taxSensitiveWatchlist}
               rows={rebalance.taxSensitive}
               columns={[
                 { key: 'ticker', label: copy.columns.position, render: (r) => <PositionCell market={r.market} ticker={r.ticker} name={r.name} /> },

@@ -311,6 +311,7 @@ function HarvestCard({ scenario, live, copy, language }: { scenario: HarvestScen
       </StatStrip>
       <div className="mt-4">
         <DataTable
+          caption={h.title}
           minWidth="44rem"
           rows={rows}
           getRowKey={(r: Row) => `${r.market}:${r.ticker}`}
@@ -425,6 +426,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
             <EmptyState>{copy.dataAsOf.empty}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.dataAsOf.title}
               minWidth="20rem"
               rows={accountRows}
               getRowKey={(r) => r.key}
@@ -453,6 +455,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
         ) : (
           <>
             <DataTable
+              caption={copy.drift.title}
               minWidth="36rem"
               rows={drift}
               getRowKey={(r) => r.sleeve}
@@ -517,6 +520,7 @@ function TargetsTab({ proposal, copy }: { proposal: Proposal; copy: Copy }) {
 
   const table = (
     <DataTable
+      caption={copy.targets.title}
       minWidth="40rem"
       rows={rows}
       getRowKey={(r: Row) => r.sleeve}
@@ -602,6 +606,7 @@ function MovesTable({ moves, copy }: { moves: SleeveMove[]; copy: Copy }) {
   const krw = (m: number) => fmtKrw(m)
   return (
     <DataTable
+      caption={copy.plan.movesTitle}
       minWidth="40rem"
       rows={moves}
       getRowKey={(r: SleeveMove) => r.sleeve}
@@ -738,7 +743,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
           {groups.map(([key, group]) => (
             <div key={key}>
               <div className="mb-1 text-caption font-medium text-ink">{group.label}</div>
-              <DataTable minWidth="52rem" rows={group.rows} getRowKey={(r: Instruction) => r.id} columns={columns} />
+              <DataTable caption={group.label} minWidth="52rem" rows={group.rows} getRowKey={(r: Instruction) => r.id} columns={columns} />
             </div>
           ))}
         </div>
