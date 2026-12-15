@@ -10,6 +10,7 @@ import { saveTaxSettings } from './actions'
 import { scenarioLabel } from './copy'
 import { CheckField, CompactCheck, Field, Select } from '@/components/form'
 import { DataTable } from '@/components/DataTable'
+import { DEFAULT_KR_COMMISSION_PCT, DEFAULT_KR_TRANSACTION_TAX_PCT, DEFAULT_US_COMMISSION_PCT } from '@/lib/cash-raise/cost-defaults'
 import { getPageCopy } from '@/lib/ui-copy'
 import { routeMetadata, routeSection } from '@/lib/page-names'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
@@ -287,6 +288,7 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
               <Field label={copy.us.longLossCarryover} name="usLongTermCapitalLossCarryoverUsd" defaultValue={assumptionNumber(policy, 'US', 'longTermCapitalLossCarryoverUsd', 0)} suffix="USD" />
               <Field label={copy.us.ftcCarryover} name="usForeignTaxCreditCarryoverUsd" defaultValue={assumptionNumber(policy, 'US', 'foreignTaxCreditCarryoverUsd', 0)} suffix="USD" />
               <Field label={copy.us.ftcForeignSourceShare} name="usFtcForeignSourceGainPct" defaultValue={assumptionNumber(policy, 'US', 'ftcForeignSourceGainPct', 0)} suffix="%" />
+              <Field label={copy.us.brokerCommission} name="usBrokerCommissionPct" defaultValue={assumptionNumber(policy, 'US', 'brokerCommissionPct', DEFAULT_US_COMMISSION_PCT)} suffix="%" />
               <Field label={copy.us.washSaleBefore} name="usWashSaleBefore" defaultValue={assumptionNumber(policy, 'US', 'washSaleWindowDaysBefore', 30)} suffix={copy.us.days} hint={glossary.washSale.description} />
               <Field label={copy.us.washSaleAfter} name="usWashSaleAfter" defaultValue={assumptionNumber(policy, 'US', 'washSaleWindowDaysAfter', 30)} suffix={copy.us.days} hint={glossary.washSale.description} />
               <Panel text="label-note" layout="span-2">
@@ -306,6 +308,8 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
                 hint={krYtdComputed ? copy.kr.ytdHint(krYtdComputed.taxYear, fmtNumber(krYtdComputed.gainKrw, 0), krYtdComputed.lots) : undefined}
               />
               <Field label={copy.kr.foreignStockRate} name="krForeignStockFlatRatePct" defaultValue={assumptionNumber(policy, 'KR', 'foreignStockFlatRatePct', 22)} suffix="%" />
+              <Field label={copy.kr.securitiesTransactionTax} name="krSecuritiesTransactionTaxPct" defaultValue={assumptionNumber(policy, 'KR', 'securitiesTransactionTaxPct', DEFAULT_KR_TRANSACTION_TAX_PCT)} suffix="%" />
+              <Field label={copy.kr.brokerCommission} name="krBrokerCommissionPct" defaultValue={assumptionNumber(policy, 'KR', 'brokerCommissionPct', DEFAULT_KR_COMMISSION_PCT)} suffix="%" />
               <Field label={copy.kr.foreignTaxableResidenceThreshold} name="krForeignStockTaxableResidenceYearsThreshold" defaultValue={assumptionNumber(policy, 'KR', 'foreignStockTaxableResidenceYearsThreshold', 5)} suffix={copy.readOrder.years} />
               <Field label={copy.kr.residentThroughYear} name="krResidentThroughYear" defaultValue={assumptionNumber(policy, 'KR', 'residentThroughYear', 2027)} />
               <label className="block">

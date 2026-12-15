@@ -82,10 +82,10 @@ const sellable = (id: string): SellablePosition => ({
 const held = (id: string, valueKrw: number | null, reason: HeldBack['reason'] = 'fund_or_unknown'): HeldBack => ({ ...sellable(id), valueKrw, reason, atGain: false })
 const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan => ({
   year: y, windowStart: `${y}-12-06`, saleDate: `${y}-12-30`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
-  taxKrw: 10, netGainKrw: 0, netGainUsd: 0, carry: { shortUsd: 0, longUsd: 0 },
+  taxKrw: 10, netGainKrw: 0, netGainUsd: 0, costsKrw: 0, costsTaxEffectKrw: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
-  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, unmetKrw: 0, incomplete: false, blocked,
+  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, costsKrw: 0, costsTaxEffectKrw: 0, unmetKrw: 0, incomplete: false, blocked,
 })
 const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
