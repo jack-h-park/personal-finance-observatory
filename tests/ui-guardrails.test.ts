@@ -43,6 +43,7 @@ import {
   scanCounted,
   stripComments,
   tagsOf,
+  ownPropIndex,
   withoutAllowed,
 } from '../scripts/ui-guardrails.mjs'
 
@@ -1189,30 +1190,6 @@ test('allowMarkersIn finds each marker and its id; allowMarker(id) also needs a 
 // tag's line or the line above. Read by this test, not by the scanner.
 const UNCAPTIONED_TABLE = 'uncaptioned-table'
 
-/**
- * Whether the tag has its own `caption` prop: a `caption=` outside braces,
- * brackets, parentheses and quotes, read the way the scanner's ownClassName
- * reads `className`. A `caption=` inside a column's render function belongs to
- * nested JSX, not to the DataTable.
- */
-function hasOwnCaption(tag: string): boolean {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = 0; i < tag.length; i++) {
-    const ch = tag[i]
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === "'" || ch === '"' || ch === '`') quote = ch
-    else if (ch === '(' || ch === '[' || ch === '{') depth++
-    else if (ch === ')' || ch === ']' || ch === '}') depth--
-    else if (depth === 0 && /\s/.test(tag[i - 1] ?? '') && tag.startsWith('caption=', i)) return true
-  }
-  return false
-}
-
 /** The line of every `<DataTable` tag in `source` with no `caption` prop and no allow marker. */
 function uncaptionedDataTables(source: string): number[] {
   const raw = source.split('\n')
@@ -1220,7 +1197,7 @@ function uncaptionedDataTables(source: string): number[] {
   const allowed = (line: number) => marker.test(raw[line - 1] ?? '') || marker.test(raw[line - 2] ?? '')
   const lines: number[] = []
   for (const { line, tag } of tagsOf(stripComments(source), /<DataTable(?=[\s>/])/g) as Iterable<{ line: number; tag: string }>) {
-    if (hasOwnCaption(tag) || allowed(line)) continue
+    if (ownPropIndex(tag, 'caption') >= 0 || allowed(line)) continue
     lines.push(line)
   }
   return lines
@@ -1322,4 +1299,13 @@ test('the S0 bypass checks carry no baseline', () => {
   const { allowedHits } = scanCounted() as unknown as { allowedHits: Record<string, unknown[]> }
   const allowedCounts = Object.fromEntries(Object.entries(allowedHits).filter(([, hits]) => hits.length > 0).map(([id, hits]) => [id, hits.length]))
   assert.deepEqual(allowedCounts, { 'bare-footnote': 1, 'raw-button': 4, 'raw-details': 1, 'self-styled-link': 1 })
+})
+
+test('ownPropIndex finds only a tag\'s own attribute, never one in nested JSX', () => {
+  assert.equal(ownPropIndex(' caption={copy.title} rows={rows}', 'caption'), 1)
+  assert.equal(ownPropIndex(' columns={[{ render: () => <Table caption="x" /> }]}', 'caption'), -1)
+  assert.equal(ownPropIndex(' title="a caption=b"', 'caption'), -1)
+  assert.equal(ownPropIndex(' bodyClassName="x"', 'className'), -1)
+  const tag = ' info={<b className="a" />} className="b"'
+  assert.equal(ownPropIndex(tag, 'className'), tag.lastIndexOf('className'))
 })
