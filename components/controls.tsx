@@ -82,7 +82,6 @@ export function TextLink({
   href: string
   children: ReactNode
   className?: string
-  variant?: TextLinkVariant
   /** Default `caption` for `action`, `inherit` for the rest. */
   size?: keyof typeof TEXT_LINK_SIZE
   /** `cell` only: a monospaced code or ticker. */
@@ -91,20 +90,23 @@ export function TextLink({
   current?: boolean
   /** `quiet` only, ignored when `current`. */
   tone?: 'ink-3'
-  /**
-   * `quiet` and `cell` only: `inline` (default) centres one line of text;
-   * `block` stacks children such as a ticker over a name, and keeps a
-   * truncated label's ellipsis; `flex` lines children up, with the alignment
-   * in `className`.
-   */
-  layout?: keyof typeof TEXT_LINK_TARGET_LAYOUT
   scroll?: boolean
   target?: string
   rel?: string
   title?: string
   id?: string
   'aria-label'?: string
-}) {
+} & (
+  | { variant?: Exclude<TextLinkVariant, 'cell' | 'quiet'>; layout?: never }
+  /**
+   * `layout`: `inline` (default) centres one line of text; `block` stacks
+   * children such as a ticker over a name, and keeps a truncated label's
+   * ellipsis; `flex` lines children up, with the alignment in `className`.
+   * Only cell and quiet links have a 24px target box to lay out, so the
+   * type rejects `layout` on any other variant.
+   */
+  | { variant: 'cell' | 'quiet'; layout?: keyof typeof TEXT_LINK_TARGET_LAYOUT }
+)) {
   const sized = TEXT_LINK_SIZE[size ?? (variant === 'action' ? 'caption' : 'inherit')]
   const isCurrent = current && (variant === 'quiet' || variant === 'cell')
   const targetBox = clsx(TEXT_LINK_TARGET_LAYOUT[layout], TEXT_LINK_TARGET_SHAPE)
