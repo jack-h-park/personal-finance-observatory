@@ -8,6 +8,7 @@ import {
   estimateUsTax,
   groupSales,
   readCrossBorderRecord,
+  saleScope,
   summarizeCrossBorder,
   termGains,
   usTaxFigures,
@@ -109,6 +110,14 @@ test('splits the year by return scope and reconciles the won gain with the Korea
   assert.equal(summary.koreaTaxKrw, 165_000)
   assert.equal(summary.us?.source, 'estimated')
   assert.equal(summary.us?.netLongTermUsd, 600)
+})
+
+test('crypto sales stay US-only even at a brokerage on the Korean return', () => {
+  const entry = record().years[0]
+  assert.equal(saleScope(sale(), entry), 'both')
+  assert.equal(saleScope(sale({ market: 'CRYPTO', ticker: 'BTC' }), entry), 'us-only')
+  assert.equal(saleScope(sale({ brokerage: 'Invented US Broker' }), entry), 'us-only')
+  assert.equal(saleScope(sale(), null), 'us-only')
 })
 
 test('recorded amended figures replace the estimate', () => {

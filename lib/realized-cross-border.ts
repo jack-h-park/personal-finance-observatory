@@ -207,8 +207,15 @@ export function readCrossBorderRecord(data: unknown): CrossBorderRecord {
 /** Which country's return a sale is on: both, or the US alone. */
 export type SaleScope = 'both' | 'us-only'
 
-export function saleScope(row: Pick<RealizedLotView, 'brokerage'>, year: CrossBorderYear | null): SaleScope {
-  return year && row.brokerage != null && year.koreaReturnBrokerages.includes(row.brokerage) ? 'both' : 'us-only'
+/**
+ * A brokerage listed in `koreaReturnBrokerages` puts its stock sales on the
+ * Korean return. Crypto sales never are: the Korean foreign-stock return
+ * covers securities only, so a listed US brokerage that also sells crypto
+ * keeps those sales US-only.
+ */
+export function saleScope(row: Pick<RealizedLotView, 'brokerage' | 'market'>, year: CrossBorderYear | null): SaleScope {
+  if (!year || row.brokerage == null || row.market === 'CRYPTO') return 'us-only'
+  return year.koreaReturnBrokerages.includes(row.brokerage) ? 'both' : 'us-only'
 }
 
 export type TermGains = {

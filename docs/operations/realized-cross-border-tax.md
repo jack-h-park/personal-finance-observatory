@@ -17,6 +17,10 @@ US each charged on them. It is reached from **Realized Lots → Tax by country**
 
 A sale counts as taxed by both countries when its `brokerage` value is listed in
 the year's `koreaReturnBrokerages`; every other sale of the year is US-only.
+A Korean resident reports foreign stock sold through any broker, so list every
+brokerage whose stock sales appear on the Korean return's per-sale statement,
+US brokerages included. Crypto sales are always US-only, even at a listed
+brokerage: the Korean foreign-stock return covers securities only.
 
 ## The record, per year
 
