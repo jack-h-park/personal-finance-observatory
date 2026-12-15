@@ -122,6 +122,8 @@ sale date, and listed with the other wash-sale blocks, unless every open lot is
 priced, the lots cover the holding and each is at a gain. The split plan sells it
 in whichever year it may be sold, this year first.
 
+Gold already sold this year is not left out of the estimate: the year-to-date realized figures include it, and its long-term gain is taxed at the collectible rate (the ordinary rates it falls in, up to 28%) rather than at the stock rates, and a plan's own long-term gains are stacked above it.
+
 Also left out, with the reason shown: a holding whose open lots do not add up to
 the quantity held (including open lots with no holding row at all), a holding
 with no price (or a dollar holding with no stored exchange rate), and a loss sale

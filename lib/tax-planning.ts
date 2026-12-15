@@ -11,6 +11,7 @@ import {
   type TaxPolicy,
   type TaxYearProfile,
 } from '@/lib/tax-policy'
+import { isCollectible } from '@/lib/collectibles'
 import { estimateUsCapitalGainTax } from '@/lib/us-tax-engine'
 import { MASTER_PLAN_REASONS, type MasterPlanReasonCode } from '@/lib/tax-plan-reasons'
 
@@ -576,6 +577,8 @@ export function summarizeTaxCandidates({
     ordinaryIncomeUsd,
     shortGainUsd: sumUsGainUsd(shortRows),
     longGainUsd: sumUsGainUsd(longRows),
+    collectibleLongGainUsd: sumUsGainUsd(longRows.filter(isCollectible)),
+    ytdCollectibleLongGainUsd: yearInput ? assumptionNumber(policy, 'US', 'ytdRealizedCollectibleLongGainLossUsd', 0) : 0,
     ytdShortGainUsd: yearInput ? assumptionNumber(policy, 'US', 'ytdRealizedShortGainLossUsd', 0) : 0,
     ytdLongGainUsd: yearInput ? assumptionNumber(policy, 'US', 'ytdRealizedLongGainLossUsd', 0) : 0,
     shortLossCarryoverUsd: yearInput ? assumptionNumber(policy, 'US', 'shortTermCapitalLossCarryoverUsd', 0) : 0,
@@ -611,6 +614,8 @@ export function summarizeTaxCandidates({
     longGainUsd: usMarketTaxable.taxableLong,
     ytdShortGainUsd: 0,
     ytdLongGainUsd: 0,
+    collectibleLongGainUsd: sumUsGainUsd(usMarketRows.filter((row) => row.holdingBucket === 'long' && isCollectible(row))),
+    ytdCollectibleLongGainUsd: 0,
     shortLossCarryoverUsd: 0,
     longLossCarryoverUsd: 0,
   })
@@ -1705,6 +1710,7 @@ export function compactSaleSet(candidates: TaxPlanCandidate[]): TaxPlanCandidate
       row.holdingBucket,
       row.market,
       row.currency,
+      isCollectible(row),
       row.gainNative != null,
       row.acquisition_cost_usd != null,
       row.proceedsNative != null,

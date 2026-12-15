@@ -3,6 +3,8 @@ export type CapitalGainNetting = {
   netLongGainUsd: number
   taxableShortGainUsd: number
   taxableLongGainUsd: number
+  /** The part of taxableLongGainUsd that is collectible gain (gold): taxed at up to 28%. */
+  taxableCollectibleGainUsd: number
   netCapitalLossUsd: number
   ordinaryLossDeductionUsd: number
   projectedLossCarryforwardUsd: number
@@ -44,6 +46,9 @@ type FederalMfjSchedule = {
   zeroRateCeilingUsd: number
   fifteenRateCeilingUsd: number
 }
+
+/** The most federal tax takes of a collectible's long-term gain. */
+const COLLECTIBLE_RATE_CAP = 0.28
 
 const bracketRates = [0.1, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37]
 
@@ -177,6 +182,8 @@ export function netUsCapitalGains({
   shortLossCarryoverUsd = 0,
   longLossCarryoverUsd = 0,
   ordinaryLossDeductionLimitUsd = 3_000,
+  collectibleLongGainUsd = 0,
+  ytdCollectibleLongGainUsd = 0,
 }: {
   shortGainUsd: number
   longGainUsd: number
@@ -185,6 +192,10 @@ export function netUsCapitalGains({
   shortLossCarryoverUsd?: number
   longLossCarryoverUsd?: number
   ordinaryLossDeductionLimitUsd?: number
+  /** The part of longGainUsd (planned) that is collectible gain; the rest is stock. */
+  collectibleLongGainUsd?: number
+  /** The part of ytdLongGainUsd that is collectible gain. */
+  ytdCollectibleLongGainUsd?: number
 }): CapitalGainNetting {
   const netShortGainUsd = shortGainUsd + ytdShortGainUsd - Math.abs(shortLossCarryoverUsd)
   const netLongGainUsd = longGainUsd + ytdLongGainUsd - Math.abs(longLossCarryoverUsd)
@@ -199,6 +210,12 @@ export function netUsCapitalGains({
     taxableLongGainUsd = Math.max(netShortGainUsd + netLongGainUsd, 0)
   }
 
+  // Schedule D order: a long-term loss carryover and a net short-term loss reduce the collectible
+  // (28%) gain first; what is left cannot exceed the long-term gain that is taxed at all.
+  const collectibleNetUsd =
+    collectibleLongGainUsd + ytdCollectibleLongGainUsd - Math.abs(longLossCarryoverUsd) - Math.max(-netShortGainUsd, 0)
+  const taxableCollectibleGainUsd = Math.min(Math.max(collectibleNetUsd, 0), taxableLongGainUsd)
+
   const netCapitalLossUsd = Math.max(-(netShortGainUsd + netLongGainUsd), 0)
   const ordinaryLossDeductionUsd = Math.min(netCapitalLossUsd, nonNegative(ordinaryLossDeductionLimitUsd))
   return {
@@ -206,6 +223,7 @@ export function netUsCapitalGains({
     netLongGainUsd,
     taxableShortGainUsd,
     taxableLongGainUsd,
+    taxableCollectibleGainUsd,
     netCapitalLossUsd,
     ordinaryLossDeductionUsd,
     projectedLossCarryforwardUsd: Math.max(netCapitalLossUsd - ordinaryLossDeductionUsd, 0),
@@ -240,6 +258,8 @@ export function estimateUsCapitalGainTax({
   shortLossCarryoverUsd = 0,
   longLossCarryoverUsd = 0,
   ordinaryLossDeductionLimitUsd = 3_000,
+  collectibleLongGainUsd = 0,
+  ytdCollectibleLongGainUsd = 0,
   federalBracketInflationPct = 2.5,
   californiaBracketInflationPct = 2.5,
   fallbackFederalShortRatePct = 24,
@@ -261,6 +281,10 @@ export function estimateUsCapitalGainTax({
   shortLossCarryoverUsd?: number
   longLossCarryoverUsd?: number
   ordinaryLossDeductionLimitUsd?: number
+  /** The part of longGainUsd that is collectible gain (physical gold and gold funds). */
+  collectibleLongGainUsd?: number
+  /** The part of ytdLongGainUsd that is collectible gain. */
+  ytdCollectibleLongGainUsd?: number
   federalBracketInflationPct?: number
   californiaBracketInflationPct?: number
   fallbackFederalShortRatePct?: number
@@ -287,6 +311,8 @@ export function estimateUsCapitalGainTax({
     shortLossCarryoverUsd,
     longLossCarryoverUsd,
     ordinaryLossDeductionLimitUsd,
+    collectibleLongGainUsd,
+    ytdCollectibleLongGainUsd,
   })
 
   const federalBrackets = inflateBrackets(federalSchedule.brackets, federalFactor)
@@ -297,14 +323,24 @@ export function estimateUsCapitalGainTax({
         federalBrackets
       )
     : netting.taxableShortGainUsd * (fallbackFederalShortRatePct / 100)
+  // The collectible part is taxed at the ordinary rates it falls in, none above 28%, stacked on the
+  // ordinary income and short-term gain; the stock part of the long-term gain sits above it.
+  const collectibleGainUsd = netting.taxableCollectibleGainUsd
+  const stockLongGainUsd = netting.taxableLongGainUsd - collectibleGainUsd
   const federalLongTermTaxUsd = isMfj
-    ? federalLongTermTax(
+    ? incrementalProgressiveTax(
         federalTaxableIncomeBeforeGainsUsd + netting.taxableShortGainUsd,
-        netting.taxableLongGainUsd,
+        collectibleGainUsd,
+        federalBrackets.map((bracket) => ({ ...bracket, rate: Math.min(bracket.rate, COLLECTIBLE_RATE_CAP) }))
+      ) +
+      federalLongTermTax(
+        federalTaxableIncomeBeforeGainsUsd + netting.taxableShortGainUsd + collectibleGainUsd,
+        stockLongGainUsd,
         year,
         federalBracketInflationPct
       )
-    : netting.taxableLongGainUsd * (fallbackFederalLongRatePct / 100)
+    : collectibleGainUsd * (Math.min(fallbackFederalShortRatePct / 100, COLLECTIBLE_RATE_CAP)) +
+      stockLongGainUsd * (fallbackFederalLongRatePct / 100)
   const federalRegularTaxUsd = federalShortTermTaxUsd + federalLongTermTaxUsd
   const totalFederalRegularTaxLiabilityUsd =
     (isMfj

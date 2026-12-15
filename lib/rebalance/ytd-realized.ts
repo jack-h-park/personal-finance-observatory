@@ -1,3 +1,4 @@
+import { isCollectible } from '@/lib/collectibles'
 import { krTaxable } from '@/lib/tax-planning'
 import type { TaxPolicy } from '@/lib/tax-policy'
 
@@ -18,6 +19,9 @@ export type RealizedLotRow = {
   cost_basis_krw?: number | null
   /** USD/KRW of the sale date; absent where the database keeps no rate history that far back. */
   sold_usd_krw_rate?: number | null
+  /** With asset_class, tells a collectible (physical gold, a gold fund) from a stock; absent in older callers. */
+  ticker?: string | null
+  asset_class?: string | null
 }
 
 export type YtdRealized = {
@@ -28,6 +32,8 @@ export type YtdRealized = {
   /** The US-market part of usShortUsd/usLongUsd: the US-source share Korea's credit is measured on. */
   usSourceShortUsd: number
   usSourceLongUsd: number
+  /** The part of usLongUsd that is collectible gain (physical gold, gold funds): taxed at up to 28%. Absent counts as none. */
+  usCollectibleLongUsd?: number
   lotCount: number
 }
 
@@ -65,6 +71,7 @@ export function deriveYtdRealized(rows: RealizedLotRow[], year: number, usdKrwRa
   let usLongUsd = 0
   let usSourceShortUsd = 0
   let usSourceLongUsd = 0
+  let usCollectibleLongUsd = 0
   let lotCount = 0
   for (const row of rows) {
     if (row.superseded_by != null) continue
@@ -87,12 +94,13 @@ export function deriveYtdRealized(rows: RealizedLotRow[], year: number, usdKrwRa
     const long = /long/i.test(row.tax_term ?? '')
     if (long) usLongUsd += usd
     else usShortUsd += usd
+    if (long && isCollectible({ ticker: row.ticker ?? '', currency: row.currency, asset_class: row.asset_class })) usCollectibleLongUsd += usd
     if (row.market === 'US') {
       if (long) usSourceLongUsd += usd
       else usSourceShortUsd += usd
     }
   }
-  return { year, krTaxableGainKrw, usShortUsd, usLongUsd, usSourceShortUsd, usSourceLongUsd, lotCount }
+  return { year, krTaxableGainKrw, usShortUsd, usLongUsd, usSourceShortUsd, usSourceLongUsd, usCollectibleLongUsd, lotCount }
 }
 
 function manualValue(policy: TaxPolicy, jurisdiction: string, key: string): number | null {
@@ -130,6 +138,7 @@ export function withDerivedYtd(policy: TaxPolicy, derived: YtdRealized): TaxPoli
   set('US', 'ytdRealizedLongGainLossUsd', derived.usLongUsd)
   set('US', 'ytdRealizedUsSourceShortGainLossUsd', derived.usSourceShortUsd)
   set('US', 'ytdRealizedUsSourceLongGainLossUsd', derived.usSourceLongUsd)
+  set('US', 'ytdRealizedCollectibleLongGainLossUsd', derived.usCollectibleLongUsd ?? 0)
   set('US', 'taxInputYear', derived.year)
   return copy
 }
