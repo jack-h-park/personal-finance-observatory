@@ -3,6 +3,7 @@ import { config } from '@/config'
 import { accountKey } from '@/lib/rebalance/allocation-policy'
 import type { RebalanceCash, RebalancePosition } from '@/lib/rebalance/allocation'
 import { rateOnOrBefore } from '@/lib/realized-lots'
+import { US_MARKET_SQL, usMarket } from '@/lib/rebalance/us-market'
 import { deriveYtdRealized, type RealizedLotRow, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { allAssetsTable, getTaxPlanningLots, getWashSaleReview, selfOnlyAnd } from '@/lib/adapters/portfolio-db'
 import { getTaxPolicyState, usTaxableWrappers } from '@/lib/tax-policy'
@@ -59,14 +60,14 @@ function readPositions(conn: Database.Database, wrappers: string[]): RebalancePo
   const table = allAssetsTable(conn, 'holdings')
   return conn
     .prepare(
-      `select brokerage, account, market, max(currency) as currency, ticker, max(name) as name,
+      `select brokerage, account, ${US_MARKET_SQL} as market, max(currency) as currency, ticker, max(name) as name,
               max(asset_class) as asset_class, sum(quantity) as quantity,
               case when count(base_market_value) = 0 then null else sum(base_market_value) end as valueKrw,
               sum(coalesce(base_cost, total_cost_krw)) as costKrw, max(as_of_date) as dataAsOf
          from ${table}
         where 1 = 1${scope(conn, table, wrappers)}
-        group by brokerage, account, market, ticker
-        order by brokerage, account, market, ticker`
+        group by brokerage, account, ${US_MARKET_SQL}, ticker
+        order by brokerage, account, ${US_MARKET_SQL}, ticker`
     )
     .all() as RebalancePosition[]
 }
@@ -121,7 +122,7 @@ function readRecentBuys(conn: Database.Database, today: string): RecentBuy[] {
   // Every wrapper of the maintainer's own accounts: a buy anywhere re-enters a position.
   return conn
     .prepare(
-      `select market, ticker, brokerage, account, date from ${table}
+      `select ${US_MARKET_SQL} as market, ticker, brokerage, account, date from ${table}
         where type in ('BUY', 'REINVEST') and coalesce(quantity, 0) > 0 and market in ('US', 'KR')
           and ticker is not null and date >= ? and date <= ?${selfOnlyAnd(conn, table)}
         order by date, account, ticker`
@@ -225,9 +226,9 @@ export function getRebalanceInput(today: string, dbPath: string = config.stockDb
   }
   const { realized, ...rest } = snapshot
   const taxPolicy = getTaxPolicyState().policy
-  const lots = getTaxPlanningLots(5000, taxPolicy, { dbPath, selfOnly: true }).filter((lot) =>
-    wrappers.includes(lot.account_wrapper ?? 'taxable')
-  )
+  const lots = getTaxPlanningLots(5000, taxPolicy, { dbPath, selfOnly: true })
+    .filter((lot) => wrappers.includes(lot.account_wrapper ?? 'taxable'))
+    .map(usMarket)
   const washSaleBlockedBuys = getWashSaleReview(today, dbPath).windows.map((w) => ({
     ticker: w.ticker,
     blockedThrough: w.blockedThrough,
@@ -236,6 +237,6 @@ export function getRebalanceInput(today: string, dbPath: string = config.stockDb
     ...rest,
     lots,
     washSaleBlockedBuys,
-    ytd: deriveYtdRealized(realized, Number(today.slice(0, 4)), rest.usdKrwRate, usTaxableWrappers(taxPolicy)),
+    ytd: deriveYtdRealized(realized.map(usMarket), Number(today.slice(0, 4)), rest.usdKrwRate, usTaxableWrappers(taxPolicy)),
   }
 }
