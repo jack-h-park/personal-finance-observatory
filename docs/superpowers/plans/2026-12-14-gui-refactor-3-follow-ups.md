@@ -102,6 +102,21 @@ The net-worth events toggle was ported in S3-2. Its hit area shrank from a 44 px
 
    Unit-test the pure update function. Mounting needs no browser test.
 
+## F6: one name per table, and a typed link layout
+
+Added after F1–F5 landed as PRs. Clears three items that those reviews left open.
+
+1. **One name per table.** F2 named five scroll regions with `Table` `label`. On the four taxes tables, the region name repeats the table's sr-only caption, so a screen reader announces it twice. `DataTable`, about 80 call sites that always scroll, names nothing unless the caller passes `caption`. Ruling: a scroll table is named once, by its caption, not by its region.
+   - A table that has a caption takes no `label`. Remove `label` from the four taxes sites.
+   - The daily-briefing largest-moves table gets an sr-only caption with the same text in place of its `label`.
+   - Every `DataTable` call site without `caption` that sits under a visible heading (a Card or Panel `title`, a `SectionHeading`, a Disclosure `summary`) passes that heading's existing copy as `caption`. Reuse the exact expression the heading renders; add no new copy.
+   - List the call sites left without a caption, and why, in the report. An example is a table that is the only content of a page whose `<h1>` already names it.
+   - Keep `Table` `label` for a scroll table that cannot take a caption. Say so in its doc comment and in `docs/ui-guide.md`.
+   - Add a test that every `DataTable` call site passes `caption`, or carries an allow comment with a reason.
+2. **Typed `layout`.** `TextLink`'s `layout` prop is accepted on every variant but read only by `cell` and `quiet`. Narrow the props type so that `layout` on another variant fails typecheck, the way F2 narrowed `Panel`. Pin it with `@ts-expect-error` cases.
+
+The screenshot net should show no change: captions are sr-only.
+
 ## Order
 
-F1 → F2 → F3 → F4 → F5. F2 and F3 both touch `components/controls.tsx`, and F3 builds on F2's shared parts.
+F1 → F2 → F3 → F4 → F5 → F6. F2 and F3 both touch `components/controls.tsx`, and F3 builds on F2's shared parts.
