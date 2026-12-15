@@ -111,11 +111,12 @@ The planner estimates incremental tax above projected wage income instead of mul
 
 - 2026 MFJ ordinary brackets, standard deduction and the 0% / 15% / 20% long-term capital-gain thresholds use IRS Revenue Procedure 2025-32. The 2027 figures use Revenue Procedure 2026-35 (sections 3.01, 3.03 and 3.15). Federal years after 2027 project from the 2027 schedule with the editable inflation assumption.
 - Short- and long-term gains, YTD amounts, and same-character carryovers are netted before cross-netting.
+- Collectible gain (physical gold and the gold funds in `GOLD_ETF_TICKERS`, lots in dollars) is the part of the long-term gain taxed at the ordinary rates it falls in, none above 28%, rather than at 0% / 15% / 20%. It is stacked on the ordinary income and short-term gain, with the stock part of the long-term gain above it. A long-term loss carryover and a net short-term loss reduce it first (Schedule D order), and it never exceeds the long-term gain that is taxed. Year-to-date collectible gain comes from the realized lots (`ytdRealizedCollectibleLongGainLossUsd`); a short-term gold gain is ordinary income. The NIIT, California and Korean estimates treat it as any other gain. Without the progressive schedule (other filing statuses) the collectible rate is the lower of 28% and the fallback short-term rate. A gold fund missing from the list is taxed as stock; so is a fund of gold-mining stocks or of futures.
 - NIIT uses the configured rate and statutory MFJ threshold; California capital gains use ordinary-income brackets.
 - The California base is the 2025 FTB Schedule Y. Future brackets are projections using the editable inflation assumption because an official future schedule may not exist yet.
 - Form 1116-style credit is limited to modeled federal regular tax attributable to the manually designated foreign-source share. State tax and NIIT are not included in that federal credit limit.
 
-The W-2 projection is a planning proxy, not completed taxable income. Itemized deductions, other income, AMT, special-rate assets, exact sourcing/treaty positions, and transaction-specific wash-sale basis adjustments still require review.
+The W-2 projection is a planning proxy, not completed taxable income. Itemized deductions, other income, AMT, special-rate assets other than collectibles (such as unrecaptured section 1250 gain), exact sourcing/treaty positions, and transaction-specific wash-sale basis adjustments still require review.
 
 ## UX Shape
 

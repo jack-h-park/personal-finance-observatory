@@ -173,7 +173,7 @@ export function readRealizedLots(conn: Database.Database): RealizedLotRow[] {
       `select market, sold_date, tax_term, realized_gl_krw, native_realized_gl, currency,
               ${col('account_wrapper', "'taxable'")}, ${col('superseded_by')}, ${col('proceeds_krw')},
               ${col('acquisition_cost_usd')}, ${col('acquisition_cost_krw')}, ${col('cost_basis_krw')},
-              ${col('proceeds_usd')}
+              ${col('proceeds_usd')}, ${col('ticker')}, ${col('asset_class')}
          from ${table} where sold_date is not null${selfOnlyAnd(conn, table)}`
     )
     .all() as (RealizedLotRow & { proceeds_usd: number | null })[]

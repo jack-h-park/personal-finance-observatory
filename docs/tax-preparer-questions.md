@@ -16,10 +16,10 @@ Each entry says what the app does today, where that lives, and what changes if t
 ### 2. Gold as a collectible, and the long-term rate
 
 - **Status:** open
-- **What the app does:** every gold row is marked `collectible=true`. The worksheet notes and `tax:realized --include-gold` report its gain by term apart from stocks, because the maximum long-term rate on collectibles differs from the one on stocks (28% is the figure usually cited). No tax is computed and no rate is applied anywhere.
+- **What the app does:** every gold row is marked `collectible=true`. The worksheet notes and `tax:realized --include-gold` report its gain by term apart from stocks, because the maximum long-term rate on collectibles differs from the one on stocks (28% is the figure usually cited). The worksheet and the CLI compute no tax. The planning estimates (`/tax-planning`, the rebalancer, the cash raise planner's year-to-date figures) do apply a rate: the collectible part of a long-term gain is taxed at the ordinary rates it falls in, none above 28%, and gold funds that hold the metal (`GOLD_ETF_TICKERS`) are treated the same way.
 - **Open point:** whether gold held as a spot position at a Korean exchange account is a collectible for this purpose, or is treated like a security or a foreign financial instrument.
-- **Where:** `lib/tax-export.ts` (`collectibleByTerm`), `lib/cli/tax-realized.ts` (`gainTotals`).
-- **If the answer differs:** only the grouping changes. The per-slice dollar gain is the same either way.
+- **Where:** `lib/tax-export.ts` (`collectibleByTerm`), `lib/cli/tax-realized.ts` (`gainTotals`), and for the estimate `lib/collectibles.ts` (`isCollectible`) and `lib/us-tax-engine.ts`.
+- **If the answer differs:** the export only regroups, since the per-slice dollar gain is the same either way. The estimate changes too: the gold part of long-term gains would be taxed at the stock rates again, which `isCollectible` decides.
 
 ### 3. First in, first out as the lot identification method
 

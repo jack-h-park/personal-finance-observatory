@@ -244,3 +244,14 @@ test('readRealizedLots reads an older database without the new columns or the ra
   assert.deepEqual([only.sold_usd_krw_rate, only.acquisition_cost_krw, only.cost_basis_krw], [null, null, null])
   conn.close()
 })
+
+test('readRealizedLots carries the ticker and asset class, so gold is told from stock', () => {
+  const conn = lotsDb(', ticker text, asset_class text', false)
+  conn.exec(`insert into realized_lots (market, currency, sold_date, tax_term, realized_gl_krw, native_realized_gl, ticker, asset_class)
+    values ('KR', 'KRW', '2026-03-10', 'long', 140000, 140000, 'GOLD-SPOT', 'gold'),
+           ('US', 'USD', '2026-03-11', 'long', 70000, 50, 'AAA', 'security')`)
+  const out = deriveYtdRealized(readRealizedLots(conn), 2026, 1400)
+  assert.equal(out.usCollectibleLongUsd, 100)
+  assert.equal(out.usLongUsd, 150)
+  conn.close()
+})
