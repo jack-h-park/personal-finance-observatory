@@ -11,6 +11,7 @@ import { isUsBrokerage, isUsCashInstitution } from '@/lib/fbar'
 import type { RebalancePosition } from '@/lib/rebalance/allocation'
 import { accountKey, defaultAccountRule, getAllocationPolicy, type AccountRule } from '@/lib/rebalance/allocation-policy'
 import { staleAccount } from '@/lib/rebalance/sell-selection'
+import { usMarket } from '@/lib/rebalance/us-market'
 import { deriveYtdRealized, type RealizedLotRow, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import type { TaxPlanningLot } from '@/lib/tax-planning'
 import { getTaxPolicyState, usTaxableWrappers, wrapperTreatment } from '@/lib/tax-policy'
@@ -74,10 +75,6 @@ const DEFAULT_STALE_DAYS = 35
 const shortId = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 16)
 const positionKey = (row: { brokerage: string | null; account: string; ticker: string }) =>
   `${accountKey(row.brokerage, row.account)}|${row.ticker}`
-
-/** A Korean broker's sheet files its US securities under market KR; the currency says what they are. */
-const usMarket = <T extends { market: string; currency?: string | null }>(row: T): T =>
-  row.market === 'KR' && row.currency === 'USD' ? { ...row, market: 'US' } : row
 
 /** One position per account and ticker, whatever market each stored row carries. */
 function mergeByTicker(rows: RebalancePosition[]): RebalancePosition[] {
