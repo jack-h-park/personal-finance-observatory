@@ -48,6 +48,16 @@ form offers **Clear these choices**.
    negative when gains use up a loss that would have been deducted. The result
    card says the same for the plan shown. It is not part of the tax change, does
    not rank the plans, and is zero when no wages are set.
+   A row for selling costs appears when a plan has any: the securities
+   transaction tax and commission on its Korea-listed sales (0.20% and 0.015% by
+   default, from 2026) and the commission on its US-listed sales (none by
+   default), at the rates in the tax settings, with what the tax change would fall
+   by if the costs came off the gain (the costs are taken from the gain of the
+   sale, in dollars for a dollar lot, and the plan is priced again). The result
+   card says the same for the plan shown. The costs are not taken from the
+   proceeds or the gains, are not in the tax change or the amount not raised, and
+   do not rank the plans or choose what is sold; a currency conversion spread and
+   the costs of a holding put first (its sale is not computed) are not counted.
 4. **Recommended sales** of the plan shown, by year and then by account, one line
    per holding: quantity, when it can be sold, estimated proceeds, gain or loss, and **Exclude** and
    **Sell first** links.
@@ -62,7 +72,8 @@ form offers **Clear these choices**.
    partly unsold has one row with the quantity held back and every reason. The quantity includes what the account's lot method cannot reach
    behind a blocked lot. An excluded holding, and a holding put first that the
    selected plan does not sell, are listed here with their undo link.
-7. **Before you act** (folded): transaction taxes and fees are not modeled, the
+7. **Before you act** (folded): selling costs are estimated on their own and not
+   taken from the proceeds or the gains, the
    ordinary-income deduction of a net US loss is estimated on its own and not
    added to the tax change, this year's trades
    must be placed before year end (Korea dates an overseas-stock sale by

@@ -1,4 +1,5 @@
 import type { CashRaiseInput, HeldBack } from '@/lib/adapters/cash-raise-input'
+import { afterSellingCosts, sellingCostKrw } from '@/lib/cash-raise/costs'
 import { selectForYear, type Blocked, type SalePick } from '@/lib/cash-raise/select'
 import { withDerivedYtd, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
@@ -25,6 +26,10 @@ export type YearPlan = {
   taxKrw: number
   netGainKrw: number
   netGainUsd: number
+  /** What selling the picks costs in transaction tax and commission; not in `proceedsKrw` or `taxKrw`. */
+  costsKrw: number
+  /** What the tax change falls by if those costs come off the gain; not in `taxKrw`. */
+  costsTaxEffectKrw: number
   carry: Carry
 }
 /**
@@ -36,6 +41,7 @@ export type YearPlan = {
  * a net loss against ordinary income saves with the plan's sales over what it saves with none, through
  * the same year-end as `lossCarried`; negative when the sales use up a loss that would have been
  * deducted. It is not part of `taxKrw`.
+ * `costsKrw` and `costsTaxEffectKrw` are the years' sums; neither is in `taxKrw`, `unmetKrw` or the ranking.
  */
 export type CashRaisePlan = {
   kind: PlanKind
@@ -45,6 +51,8 @@ export type CashRaisePlan = {
   lossCarried: Carry
   lossCarriedInto: number
   deductionSavingKrw: number
+  costsKrw: number
+  costsTaxEffectKrw: number
   unmetKrw: number
   incomplete: boolean
   blocked: Blocked[]
@@ -229,6 +237,15 @@ export function buildCashRaisePlans(args: {
 
   const allLots = new Map(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot.open_quantity] as [number, number])))
 
+  /** The costs of selling these, and the tax they would lower: measured apart, never added to the tax change. */
+  const sellingCosts = (year: Year, candidates: SalePick['candidate'][], addedUsd: (rows: SalePick['candidate'][]) => number) => {
+    const costs = candidates.map((c) => sellingCostKrw(c, year.policy))
+    const costsKrw = costs.reduce((n, c) => n + c, 0)
+    if (!(costsKrw > 0) || !hasRate) return { costsKrw, costsTaxEffectKrw: 0 }
+    const net = candidates.map((c, i) => afterSellingCosts(c, costs[i], rate))
+    return { costsKrw, costsTaxEffectKrw: (addedUsd(candidates) - addedUsd(net)) * rate }
+  }
+
   const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, waitUntil?: string): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
@@ -261,6 +278,7 @@ export function buildCashRaisePlans(args: {
         taxKrw: picks.length ? addedUsd(candidates) * rate : 0,
         netGainKrw: candidates.reduce((n, c) => n + Number(c.gainKrw), 0),
         netGainUsd: hasRate ? candidates.reduce((n, c) => n + usGainUsd(c, rate), 0) : 0,
+        ...sellingCosts(year, candidates, addedUsd),
         carry: carryOut(year, picks),
       },
       unmetKrw: selection.unmetKrw,
@@ -285,6 +303,8 @@ export function buildCashRaisePlans(args: {
       netGainKrw: years.reduce((n, y) => n + y.netGainKrw, 0),
       lossCarried: last.plan.carry,
       lossCarriedInto: last.plan.year + 1,
+      costsKrw: years.reduce((n, y) => n + y.costsKrw, 0),
+      costsTaxEffectKrw: years.reduce((n, y) => n + y.costsTaxEffectKrw, 0),
       deductionSavingKrw: (savingOver(picksIn(firstYear), picksIn(firstYear + 1)) - savingOver([], [])) * rate,
       unmetKrw: last.unmetKrw,
       incomplete: years.some((y) => y.forced.length > 0) || (!hasRate && years.some((y) => y.picks.length > 0)),

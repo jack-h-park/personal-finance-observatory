@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '@/config'
+import { DEFAULT_KR_COMMISSION_PCT, DEFAULT_KR_TRANSACTION_TAX_PCT, DEFAULT_US_COMMISSION_PCT } from '@/lib/cash-raise/cost-defaults'
 import { DECIDABLE_WRAPPERS, resolveWrapperTreatment } from '@/scripts/wrapper-treatment.mjs'
 
 export type FilingScenario = 'US_ONLY' | 'KR_ONLY' | 'US_AND_KR'
@@ -225,10 +226,13 @@ export function policyFromFormData(formData: FormData): TaxPolicy {
   setAssumption(policy, 'US', 'longTermCapitalLossCarryoverUsd', numeric(formData.get('usLongTermCapitalLossCarryoverUsd')) ?? 0)
   setAssumption(policy, 'US', 'foreignTaxCreditCarryoverUsd', numeric(formData.get('usForeignTaxCreditCarryoverUsd')) ?? 0)
   setAssumption(policy, 'US', 'ftcForeignSourceGainPct', numeric(formData.get('usFtcForeignSourceGainPct')) ?? 0)
+  setAssumption(policy, 'US', 'brokerCommissionPct', numeric(formData.get('usBrokerCommissionPct')) ?? DEFAULT_US_COMMISSION_PCT)
 
   setAssumption(policy, 'KR', 'stockBasicDeductionKrw', numeric(formData.get('krStockBasicDeductionKrw')) ?? 2500000)
   setAssumption(policy, 'KR', 'ytdRealizedTaxableGainKrw', numeric(formData.get('krYtdRealizedTaxableGainKrw')) ?? 0)
   setAssumption(policy, 'KR', 'foreignStockFlatRatePct', numeric(formData.get('krForeignStockFlatRatePct')) ?? 22)
+  setAssumption(policy, 'KR', 'securitiesTransactionTaxPct', numeric(formData.get('krSecuritiesTransactionTaxPct')) ?? DEFAULT_KR_TRANSACTION_TAX_PCT)
+  setAssumption(policy, 'KR', 'brokerCommissionPct', numeric(formData.get('krBrokerCommissionPct')) ?? DEFAULT_KR_COMMISSION_PCT)
   setAssumption(policy, 'KR', 'domesticMajorShareholder', bool(formData.get('krDomesticMajorShareholder')))
   setAssumption(policy, 'KR', 'domesticListedOffMarketSale', bool(formData.get('krDomesticListedOffMarketSale')))
   setAssumption(policy, 'KR', 'foreignStockTaxableResidenceYearsThreshold', numeric(formData.get('krForeignStockTaxableResidenceYearsThreshold')) ?? 5)

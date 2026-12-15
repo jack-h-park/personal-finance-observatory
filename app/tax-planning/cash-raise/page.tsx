@@ -287,6 +287,9 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
         {selling && hasRate && deduction.kind !== 'none' && (
           <Note spacing="above-2">{v[deduction.kind === 'less' ? 'deductionSaves' : 'deductionGivesUp'](fmtKrw(deduction.krw), plan.lossCarriedInto - 1)}</Note>
         )}
+        {selling && hasPicks(plan) && plan.costsKrw >= 1 && (
+          <Note spacing="above-2">{v.costs(fmtKrw(plan.costsKrw), hasRate && plan.costsTaxEffectKrw >= 1 ? fmtKrw(plan.costsTaxEffectKrw) : null)}</Note>
+        )}
         {selling && total > params.targetKrw + 1 && <Note spacing="above-2">{v.wholeShares(fmtKrw(total - params.targetKrw))}</Note>}
       </MetricHeroCard>
       <Note spacing="above-2">{copy.notes.notAdvice}</Note>
@@ -336,6 +339,21 @@ function PlanChoice({ copy, params, result, selected, hasRate }: {
             const saving = taxEffect(-plan.deductionSavingKrw)
             return saving.kind === 'none' ? c.none : c[saving.kind === 'less' ? 'deductionSaves' : 'deductionGivesUp'](fmtKrw(saving.krw))
           },
+        }]
+      : []),
+    ...(result.plans.some((plan) => plan.costsKrw >= 1)
+      ? [{
+          key: 'costs',
+          label: c.rows.costs,
+          cell: (plan: CashRaisePlan) =>
+            plan.costsKrw < 1 ? (
+              c.none
+            ) : (
+              <>
+                {fmtKrw(plan.costsKrw)}
+                {hasRate && plan.costsTaxEffectKrw >= 1 && <span className="block text-caption text-ink-3">{c.costsTax(fmtKrw(plan.costsTaxEffectKrw))}</span>}
+              </>
+            ),
         }]
       : []),
     { key: 'unmet', label: c.rows.unmet, cell: (plan) => (plan.unmetKrw > 0 ? <span className="text-warning">{fmtKrw(plan.unmetKrw)}</span> : c.none) },
