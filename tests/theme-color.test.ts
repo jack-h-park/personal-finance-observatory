@@ -184,3 +184,19 @@ test('syncThemeColorMeta drops its own tags once Next renders the theme itself',
   syncThemeColorMeta(doc, undefined)
   assert.deepEqual(themeColorTags(head), rendered(undefined))
 })
+
+test('syncThemeColorMeta settles on Next\'s tags after a navigation remounts them', () => {
+  // light -> system -> dark, then a navigation: React removes every tag Next
+  // rendered (a parked one included) and mounts the fresh render for the theme
+  // the cookie now holds. After the sync, only Next's tags are left.
+  const { doc, head, nextMetas } = documentFor('light')
+  syncThemeColorMeta(doc, undefined)
+  syncThemeColorMeta(doc, 'dark')
+  for (const meta of nextMetas) meta.remove()
+  for (const meta of documentFor('dark').nextMetas) head.insertBefore(meta, head.children.at(-1)!)
+  syncThemeColorMeta(doc, 'dark')
+  const marked = head.children.filter((child) => child.getAttribute('data-theme-color') !== null)
+  assert.deepEqual(marked.map((child) => child.getAttribute('data-theme-color')), [], 'no added or parked tag remains')
+  assert.deepEqual(themeColorTags(head), rendered('dark'))
+  assert.deepEqual(head.children.map((child) => child.getAttribute('name') ?? child.tagName), ['viewport', 'theme-color', 'title'])
+})
