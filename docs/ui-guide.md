@@ -99,6 +99,7 @@ a leading substring instead.
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
+| tabs between a page's sibling views | `<PageTabs page current language>` — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; keep `<Tabs>` for tabs that switch a view inside one page |
 | an inset box inside a card | `<Panel>` — `pad`, `text`, `bordered`, `as="a"` for a link tile |
 | a toned message box | `<Callout>` — `tone`, `emphasis` strong / soft / rule |
 | the result of a form post | `status={{ severity: 'ok', label }}` on the header; `<FormSaved>` for a saved notice inside a card; `<FormError>` above the first card |
@@ -133,7 +134,7 @@ re-export because `form.tsx` imports `Label` from it,
 `components/layout.tsx` (`CardRow`, `Split`, `Columns`, `KpiBand` and the strips, the one
 file allowed to write `grid-cols-*`), `components/bars.tsx`,
 `components/PositionCell.tsx`, `components/LinkChips.tsx`,
-`components/Tabs.tsx`, `components/FormNotice.tsx` and
+`components/Tabs.tsx`, `components/PageTabs.tsx`, `components/FormNotice.tsx` and
 `components/ConfirmSubmitButton.tsx`.
 
 Guidelines D22 asks React apps to take these primitives from the kit's
@@ -323,6 +324,8 @@ Two exceptions are already in the code and are not precedent:
 The sidebar has five sections. `lib/nav.ts` holds the model (`navItems`, and
 `activeHref` with its aliases `/positions` to `/holdings` and `/taxes/records`
 to `/taxes/history`); the eyebrow above a heading is the top-level section.
+A page's tabs live on its sidebar entry (`tabs`, read by `navTabs` and
+`<PageTabs>`), so the sidebar and the tab row cannot disagree.
 
 | section | what belongs in it |
 |---|---|

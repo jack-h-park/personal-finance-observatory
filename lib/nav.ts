@@ -5,7 +5,11 @@ import type { RouteHref } from '@/lib/page-names'
  * list every reader of it walks, and which item a path lights.
  */
 
-export type NavLink = { href: RouteHref; label: string; supplementary?: true; localPilot?: true }
+/** A tab of a page: a sibling view reached from that page's header, not from the sidebar. */
+export type NavTab = { href: string; label: string }
+
+/** A sidebar link. `tabs` lists the page's sibling views; an href may carry a query (`/taxes?tab=history`). */
+export type NavLink = { href: RouteHref; label: string; supplementary?: true; localPilot?: true; tabs?: readonly NavTab[] }
 
 /** A collapsible run of links inside a section. Its items carry no supplementary gate. */
 export type NavGroup = { group: string; collapsible: true; items: { href: RouteHref; label: string }[] }
@@ -48,6 +52,16 @@ export function navItems(sections: readonly NavSection[], opts: NavOptions): Nav
     }
   }
   return items
+}
+
+/** The page's name and tabs, or null when the page has none. Reads NavLinks only; group items carry no tabs. */
+export function navTabs(sections: readonly NavSection[], page: RouteHref): { label: string; tabs: readonly NavTab[] } | null {
+  for (const section of sections) {
+    for (const entry of section.items) {
+      if (!('group' in entry) && entry.href === page && entry.tabs) return { label: entry.label, tabs: entry.tabs }
+    }
+  }
+  return null
 }
 
 /**
