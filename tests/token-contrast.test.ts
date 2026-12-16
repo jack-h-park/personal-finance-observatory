@@ -49,7 +49,7 @@ const STEP = 1.04
  */
 const PANEL_EDGE = 1.3
 
-type Backdrop = '--bg-page' | '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | '--bg-selected'
+type Backdrop = '--bg-page' | '--bg-card' | '--bg-surface' | '--bg-raised' | '--bg-control' | '--bg-selected' | '--bg-hover'
 
 /**
  * One foreground against what it is painted on.
@@ -84,10 +84,14 @@ const PAIRS: Pair[] = [
   { id: 'base-ink3-card', spec: 'tertiary text on a card', fg: 'text-ink-3', bg: [], on: '--bg-card', min: TEXT },
   { id: 'base-ink3-raised', spec: 'tertiary text in a popover', fg: 'text-ink-3', bg: [], on: '--bg-raised', min: TEXT },
 
-  // The kit's --focus-ring (jhp-app-theme.css): a 2px --bg-page band inside a 2px --brand-blue ring. Every
-  // control uses it since S1-2; the blue is measured against the band it touches and against the card around it.
-  { id: 'V1-focus-ring', spec: 'kit focus ring against its inner band', fg: 'var(--brand-blue)', bg: [], on: '--bg-page', min: NON_TEXT },
-  { id: 'V1-focus-ring-card', spec: 'kit focus ring on a card', fg: 'var(--brand-blue)', bg: [], on: '--bg-card', min: NON_TEXT },
+  // The kit's --focus-ring (jhp-app-theme.css): a 2px --bg-page band inside a 2px --focus-ring-color ring (kit
+  // v4, D26). Every control uses it since S1-2. The ring's inner edge touches the band; its outer edge touches
+  // whatever surrounds the control, so it is measured against every fill a focusable control sits on.
+  { id: 'V1-focus-ring', spec: 'kit focus ring against its inner band', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-page', min: NON_TEXT },
+  { id: 'V1-focus-ring-card', spec: 'kit focus ring on a card', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'V1-focus-ring-surface', spec: 'kit focus ring on a surface', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-surface', min: NON_TEXT },
+  { id: 'V1-focus-ring-hover', spec: 'kit focus ring in a hovered row', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-hover', min: NON_TEXT },
+  { id: 'V1-focus-ring-selected', spec: 'kit focus ring in a selected row', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-selected', min: NON_TEXT },
   // TaxPlanTimeline.tsx:248,255: the month count is ink-2 in every state (was ink-3)
   { id: 'V2-ink3-selected', spec: 'month count on a selected fill', fg: 'text-ink-2', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // controls.tsx Button: the kit's disabled recipe, disabled:text-ink-3 on disabled:bg-card, no opacity

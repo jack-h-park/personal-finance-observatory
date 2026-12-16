@@ -1,7 +1,7 @@
 /*
  * jhp-app-theme.css — the shared theme for Jack H. Park Studio apps.
  *
- * kit-version: 3 (2026-12-07)
+ * kit-version: 4 (2026-12-15)
  * Source of truth: workspace-governance docs/ux/kit/jhp-app-theme.css
  * Brand values mirror jackhpark-studio styles/jp-theme.css at 21a0e28, except
  * the decisions marked [D#], which are explained in docs/ux/guidelines.md.
@@ -134,8 +134,14 @@
   --dur-3: 250ms;
   --dur-4: 400ms;
 
-  /* Focus */
-  --focus-ring: 0 0 0 2px var(--bg-page), 0 0 0 4px var(--brand-blue);
+  /* Focus [D26]: a --bg-page gap, then a band in --focus-ring-color. The band's
+     outer edge meets whatever surrounds the control (surface, card, a hovered
+     or selected row), so its colour must reach 3:1 on every fill (WCAG 1.4.11),
+     not only on the page. --brand-blue is 2.99:1 on --bg-surface, so light uses
+     the darker blue of --border-selected (4.09:1 or more on every light fill);
+     dark keeps --brand-blue. */
+  --focus-ring-color: #3B6FD8;
+  --focus-ring: 0 0 0 2px var(--bg-page), 0 0 0 4px var(--focus-ring-color);
 
   color-scheme: light;
 }
@@ -153,6 +159,7 @@
     --border-default: #454545;
     --border-control: #807F79;
     --border-selected: var(--brand-blue);
+    --focus-ring-color: var(--brand-blue);
     --bg-raised: #2C2C2C;
     --bg-control: #1E1E1E;
     --bg-hover: #2E2E2E;
@@ -180,6 +187,7 @@
   --border-default: #454545;
   --border-control: #807F79;
   --border-selected: var(--brand-blue);
+  --focus-ring-color: var(--brand-blue);
   --bg-raised: #2C2C2C;
   --bg-control: #1E1E1E;
   --bg-hover: #2E2E2E;
