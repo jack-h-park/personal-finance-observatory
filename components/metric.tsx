@@ -256,17 +256,23 @@ export function Label({
   size = 'label',
   variant = 'default',
   as: Tag = 'div',
+  htmlFor,
   className,
 }: {
   children: ReactNode
   size?: 'micro' | 'label'
   variant?: 'default' | 'eyebrow'
-  /** Inline uses need a span; a div would break the line it sits on. */
-  as?: 'div' | 'span'
+  /**
+   * Inline uses need a span; a div would break the line it sits on. A label
+   * naming a control renders as `label` with `htmlFor`.
+   */
+  as?: 'div' | 'span' | 'label'
+  htmlFor?: string
   className?: string
 }) {
   return (
     <Tag
+      htmlFor={Tag === 'label' ? htmlFor : undefined}
       className={clsx(
         'font-medium uppercase text-ink-3',
         size === 'micro' ? 'text-micro' : 'text-label',

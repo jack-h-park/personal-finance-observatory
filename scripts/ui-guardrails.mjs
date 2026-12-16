@@ -790,8 +790,8 @@ export function findRawTable(source, file = '<source>') {
 }
 
 /**
- * G20. A raw `<details>` instead of the shared disclosure. Each one styles its
- * own summary, and the 24px press area for the toggle is kept only by luck.
+ * G20. A raw `<details>` instead of `Disclosure`. Each one styles its own
+ * summary, and the 24px press area for the toggle is kept only by luck.
  */
 export function findRawDetails(source, file = '<source>') {
   return findTags(source, file, /<details(?=[\s>/])/g)
@@ -1519,7 +1519,7 @@ export const CHECKS = [
     code: 'G20',
     id: 'raw-details',
     title: 'raw <details> instead of the shared disclosure',
-    exclude: ['components/OperatorDetails.tsx', ...KIT_COPIES],
+    exclude: ['components/Disclosure.tsx', ...KIT_COPIES],
     find: findRawDetails,
   },
   {
