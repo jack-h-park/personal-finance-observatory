@@ -1,0 +1,38 @@
+import { defineCopy } from './define'
+
+export const spendingBatchReviewCopy = defineCopy({
+  en: {
+    title: 'Spending batches',
+    intro: 'Review the transactions below. Verified rows publish on the next check. Rows left undecided stay on hold.',
+    unavailable: 'Waiting for the spending reviewer to report.',
+    stale: 'The last check is out of date. Review resumes after the next check.',
+    clear: 'No batches waiting for approval.',
+    queued: 'Approval saved. The next check will process it.',
+    conflict: 'A selected transaction still needs evidence. Choose again or leave that row on hold.',
+    blocked: 'Resolve the source issues before publishing.',
+    counts: (inserted: number, matched: number, held: number) => `${inserted} ready to add · ${matched} matched · ${held} need review`,
+    row: (row: number) => `Source row ${row}`,
+    decision: 'Classify transaction',
+    leave: 'Keep on hold',
+    approve: 'Approve verified transactions',
+    reason: 'This row needs additional evidence.',
+    kinds: { purchase: 'Purchase', fee: 'Fee', refund: 'Refund or credit', card_payment: 'Card payment', own_transfer: 'Own-account transfer', other: 'Other, outside spending' },
+  },
+  ko: {
+    title: '지출 배치 검토',
+    intro: '아래 거래를 확인합니다. 확인된 거래는 다음 점검 때 게시됩니다. 판단을 남겨 둔 행은 보류됩니다.',
+    unavailable: '지출 검토 작업의 상태를 기다리고 있습니다.',
+    stale: '마지막 점검 결과가 오래됐습니다. 다음 점검 이후 검토를 이어갈 수 있습니다.',
+    clear: '승인을 기다리는 배치가 없습니다.',
+    queued: '승인을 저장했습니다. 다음 점검 때 처리합니다.',
+    conflict: '선택한 거래에 증빙이 더 필요합니다. 분류를 다시 선택하거나 보류 상태로 둡니다.',
+    blocked: '게시 전에 원본 자료의 문제를 확인해야 합니다.',
+    counts: (inserted: number, matched: number, held: number) => `추가 예정 ${inserted}건 · 기존 거래와 일치 ${matched}건 · 검토 필요 ${held}건`,
+    row: (row: number) => `원본 ${row}행`,
+    decision: '거래 분류',
+    leave: '보류 유지',
+    approve: '확인된 거래 승인',
+    reason: '이 거래에는 추가 증빙이 필요합니다.',
+    kinds: { purchase: '구매', fee: '수수료', refund: '환불·크레딧', card_payment: '카드 납부', own_transfer: '본인 계좌 이체', other: '기타 지출 제외 거래' },
+  },
+})

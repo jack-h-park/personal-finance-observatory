@@ -655,3 +655,9 @@ verified account, stable provider identity, and no competing same-amount
 ledger entry. Other sources and requests for more evidence remain held.
 Replay keeps the journal and the financial totals stable. The operating
 web release and the review runner can be installed independently.
+
+The Data Ops spending batch queue shows the latest unpublished provider previews.
+Review the source descriptions and classify supported transactions there. A batch
+approval references the exact preview. The next runner tick revalidates the
+approval against the current ledger before applying it. A transaction that still
+conflicts with the ledger stays in review. Leaving a row undecided retains its hold.
