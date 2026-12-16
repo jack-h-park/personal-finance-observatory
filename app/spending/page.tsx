@@ -8,7 +8,7 @@ import { spendingCategoryName, withCanonicalCategories } from '@/lib/spending-ca
 import { resolveTransactionOptions, spendingAmountMinor, visibleTransactions } from '@/lib/spending-transactions'
 import { resolveSpendingView, SPENDING_VIEWS, spendingFilterParams, spendingHref, type SpendingView } from '@/lib/spending-links'
 import { SpendingAnalytics } from '@/components/SpendingAnalytics'
-import { Callout, Card, Label, MetricField, Note, TextLink } from '@/components/ui'
+import { Callout, Card, Disclosure, Label, MetricField, Note, TextLink } from '@/components/ui'
 import { KpiBand } from '@/components/layout'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
@@ -214,24 +214,24 @@ export default async function SpendingPage({ searchParams }: {
           </dl> : null}
           <div className="mt-2 divide-y divide-line-subtle">
             {[...byAccount].map(([id, items]) => (
-              /* guardrail:allow raw-details: account row with a 44px summary target; Disclosure's summary is a 24px line (S3 O5) */
-              <details key={id} open={items.length <= 5} className="py-1">
-                <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-body">
+              <div key={id} className="py-1">
+                <Disclosure variant="row" size="body" defaultOpen={items.length <= 5} summary={<>
                   <span className="font-medium">{name(id)}</span>
                   <span className="ml-2 text-caption text-ink-2">{copy.heldCount(count(items.length))}</span>
-                </summary>
-                <DataTable rows={items} caption={name(id)} minWidth="35rem"
-                  getRowKey={row => `${row.source}:${row.row}:${row.reason}`}
-                  columns={[
-                    { key: 'date', label: copy.date, nowrap: true, render: row => row.date ?? EMPTY_VALUE },
-                    { key: 'source', label: copy.source, render: row => copy.sources[row.source] },
-                    { key: 'row', label: copy.row, align: 'right', render: row => count(row.row) },
-                    { key: 'reason', label: copy.reason, render: row => copy.reasons[row.reason] ?? copy.unknownReason },
-                    { key: 'amount', label: copy.amount, align: 'right', nowrap: true,
-                      render: row => row.currency && row.amountMinor !== null ? amount(row.amountMinor, row.currency) : EMPTY_VALUE },
-                  ]}
-                />
-              </details>
+                </>}>
+                  <DataTable rows={items} caption={name(id)} minWidth="35rem"
+                    getRowKey={row => `${row.source}:${row.row}:${row.reason}`}
+                    columns={[
+                      { key: 'date', label: copy.date, nowrap: true, render: row => row.date ?? EMPTY_VALUE },
+                      { key: 'source', label: copy.source, render: row => copy.sources[row.source] },
+                      { key: 'row', label: copy.row, align: 'right', render: row => count(row.row) },
+                      { key: 'reason', label: copy.reason, render: row => copy.reasons[row.reason] ?? copy.unknownReason },
+                      { key: 'amount', label: copy.amount, align: 'right', nowrap: true,
+                        render: row => row.currency && row.amountMinor !== null ? amount(row.amountMinor, row.currency) : EMPTY_VALUE },
+                    ]}
+                  />
+                </Disclosure>
+              </div>
             ))}
           </div>
         </Card>

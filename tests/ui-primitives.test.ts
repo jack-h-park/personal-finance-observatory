@@ -1242,6 +1242,32 @@ test('Disclosure summary has a 24px target', () => {
   }
 })
 
+test('Disclosure row is a full-width 44px flex summary with its own chevron and no native marker', () => {
+  const html = renderToStaticMarkup(h(Disclosure, { variant: 'row', summary: 'S', children: 'b' }))
+  const { details, summary } = disclosureTags(html)
+  assert.equal(details, '<details>')
+  assert.equal(summary, '<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&amp;::-webkit-details-marker]:hidden">')
+  // The caller's node fills the row; the chevron sits at the end and turns only with this row's own details.
+  assert.ok(
+    html.includes(
+      '<span class="min-w-0 flex-1">S</span><span aria-hidden="true" class="shrink-0 text-ink-3 transition-transform motion-reduce:transition-none [details[open]&gt;summary&gt;&amp;]:rotate-90">›</span></summary>b</details>'
+    ),
+    html
+  )
+})
+
+test('Disclosure row composes size, tone and weight once each, and leaves focus to the kit ring', () => {
+  const { summary } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { variant: 'row', size: 'caption', tone: 'ink-2', weight: 'medium', summary: 'S', children: 'b' }))
+  )
+  assert.equal(summary, '<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&amp;::-webkit-details-marker]:hidden text-caption font-medium text-ink-2">')
+  const classes = summary.match(/class="([^"]*)"/)?.[1].split(' ') ?? []
+  // One utility per property: no leading-6 beside the row's own height, no second min-height or display.
+  assert.ok(!classes.includes('leading-6'), summary)
+  assert.equal(classes.filter((c) => c.startsWith('min-h-')).length, 1, summary)
+  assert.ok(!classes.some((c) => /(^|:)(ring|outline)/.test(c)), summary)
+})
+
 test('Disclosure weight, text and plain tone compose in order', () => {
   const { details, summary } = disclosureTags(
     renderToStaticMarkup(h(Disclosure, { summary: 'S', size: 'body', tone: 'ink', weight: 'medium', text: 'caption-3', spacing: 'mt-4', children: 'b' }))

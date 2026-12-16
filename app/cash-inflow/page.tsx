@@ -596,28 +596,32 @@ export default async function CashInflowPage({
               {unclassifiedGroups.length === 0 ? <EmptyState ok>{copy.triage.none}</EmptyState> : <Note>{copy.triage.note}</Note>}
               {unclassifiedGroups.length === 0 ? null : (
                 unclassifiedGroups.map((g) => (
-                  /* guardrail:allow raw-details: list row with a two-sided summary and its own chevron; Disclosure has no row variant (S3 O5) */
-                  <details key={`${g.institution}|${g.account}|${g.description}`} className="group rounded-md border border-line px-3 py-2">
-                    {/* A flex summary loses its disclosure marker, so the chevron says it opens. */}
-                    <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 text-body">
-                      <span className="flex items-baseline gap-1.5 font-medium text-ink">
-                        <span aria-hidden className="inline-block text-caption text-ink-3 transition-transform group-open:rotate-90">▸</span>
-                        {g.description || maskAccountLabel(g.account)}
-                      </span>
-                      <span className="text-caption text-ink-3">{maskAccountLabel(g.account)} · {copy.triage.group(fmtNumber(g.count), money(g.total, data.currency), g.first, g.last)}</span>
-                    </summary>
-                    <ul className="mt-2 flex flex-col gap-1 text-caption text-ink-2">
-                      {g.rows.map((r, i) => (
-                        <li key={i} className="flex justify-between gap-3 tabular-nums">
-                          <span>{r.date}</span>
-                          <span>{`${fmtNumber(r.native, r.currency === 'KRW' ? 0 : 2)} ${r.currency}`} · {money(r.amount, data.currency)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    <Disclosure spacing="mt-2" size="micro" tone="ink-2" weight="medium" summary={copy.triage.rule}>
-                      <pre className="mt-1 overflow-x-auto rounded-sm bg-sunken px-2 py-1 text-micro text-ink-2">{ruleSnippet(g)}</pre>
+                  <Panel key={`${g.institution}|${g.account}|${g.description}`} fill="none" edge="default" pad="row">
+                    <Disclosure
+                      variant="row"
+                      size="body"
+                      summary={
+                        <span className="flex flex-wrap items-baseline justify-between gap-2">
+                          <span className="font-medium text-ink">{g.description || maskAccountLabel(g.account)}</span>
+                          <span className="text-caption text-ink-3">{maskAccountLabel(g.account)} · {copy.triage.group(fmtNumber(g.count), money(g.total, data.currency), g.first, g.last)}</span>
+                        </span>
+                      }
+                    >
+                      <div className="pb-1">
+                        <ul className="flex flex-col gap-1 text-caption text-ink-2">
+                          {g.rows.map((r, i) => (
+                            <li key={i} className="flex justify-between gap-3 tabular-nums">
+                              <span>{r.date}</span>
+                              <span>{`${fmtNumber(r.native, r.currency === 'KRW' ? 0 : 2)} ${r.currency}`} · {money(r.amount, data.currency)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        <Disclosure spacing="mt-2" size="micro" tone="ink-2" weight="medium" summary={copy.triage.rule}>
+                          <pre className="mt-1 overflow-x-auto rounded-sm bg-sunken px-2 py-1 text-micro text-ink-2">{ruleSnippet(g)}</pre>
+                        </Disclosure>
+                      </div>
                     </Disclosure>
-                  </details>
+                  </Panel>
                 ))
               )}
             </div>

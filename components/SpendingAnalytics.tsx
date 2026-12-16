@@ -1,7 +1,7 @@
 import { DataTable } from '@/components/DataTable'
 import { StackedBarChart } from '@/components/charts'
 import { CardRow } from '@/components/layout'
-import { Card, Note, TextLink } from '@/components/ui'
+import { Card, Disclosure, Note, TextLink } from '@/components/ui'
 import type { Currency } from '@/lib/domain/spending-import'
 import type { analyzeSpending, SpendingRank } from '@/lib/domain/spending-view'
 import { EMPTY_VALUE } from '@/lib/format'
@@ -49,7 +49,6 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
       ))}
     </ol> : <Note size="caption">{emptyMessage}</Note>
   )
-  const disclosureClass = 'min-h-11 cursor-pointer rounded-sm py-3 text-caption text-ink-2'
 
   return (
     <>
@@ -78,9 +77,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
           emptyMessage={copy.chartMissing}
         />
         <Note spacing="above-3" size="caption">{copy.chartHint}</Note>
-        {/* guardrail:allow raw-details: 44 px list-row target; Disclosure has no row variant (S3 O5) */}
-        <details>
-          <summary className={disclosureClass}>{copy.exactMonths}</summary>
+        <Disclosure variant="row" size="caption" tone="ink-2" summary={copy.exactMonths}>
           <DataTable rows={data.months.map((row, index) => ({ ...row, combined: data.combined.months[index].amount, missingFx: data.combined.months[index].missingFx }))} caption={copy.monthlyTrend} minWidth="16rem" getRowKey={row => row.month}
             columns={[
               { key: 'month', label: copy.month, render: row => <TextLink href={monthHref(row.month)}>{row.month}</TextLink> },
@@ -94,7 +91,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
               })),
             ]}
           />
-        </details>
+        </Disclosure>
       </Card>
 
       <CardRow spacing="none">
@@ -113,12 +110,10 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
               }))}
             />
           ) : <Note size="caption">{copy.noPurchases}</Note>}
-          {/* guardrail:allow raw-details: 44 px list-row target; Disclosure has no row variant (S3 O5) */}
-          {data.combined.categories.length ? <details>
-            <summary className={disclosureClass}>{copy.source}</summary>
+          {data.combined.categories.length ? <Disclosure variant="row" size="caption" tone="ink-2" summary={copy.source}>
             <Note size="caption">{copy.categoryEvidence(count(data.combined.categorySources.issuer),
               count(data.combined.categorySources.notion), count(data.combined.categorySources.banksalad))}</Note>
-          </details> : null}
+          </Disclosure> : null}
         </Card>
 
         <Card title={copy.merchants} id="spending-merchants" info={copy.rankingHint}>
