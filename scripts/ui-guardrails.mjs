@@ -1533,7 +1533,8 @@ export const CHECKS = [
     code: 'G22',
     id: 'surface-fill',
     title: 'fill painted with the page surface colour, invisible on a dark card',
-    exclude: [...KIT_COPIES],
+    // The error page paints its own <body>: it is the page itself, with no card under it.
+    exclude: ['app/global-error.tsx', ...KIT_COPIES],
     find: findSurfaceFill,
   },
   {
