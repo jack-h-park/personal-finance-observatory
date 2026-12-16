@@ -10,6 +10,7 @@ import { LanguageProvider } from '@/components/LanguageProvider'
 import { StudioAppNavigation } from '@/components/StudioAppNavigation'
 import { Sidebar } from '@/components/Sidebar'
 import { EntranceMotion } from '@/components/EntranceMotion'
+import { ThemeColorSync } from '@/components/ThemeColorSync'
 import { DevCopyBadge } from '@/components/DevCopyBadge'
 import { PrivateAccessNotice } from '@/components/PrivateAccessNotice'
 import { config } from '@/config'
@@ -77,6 +78,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {skipLabel}
         </a>
         <EntranceMotion />
+        <ThemeColorSync />
         <LanguageProvider language={language} currencyPreferences={currencyPreferences}>
           <StudioAppNavigation language={language} />
           <div className="finance-shell flex flex-col lg:flex-row">

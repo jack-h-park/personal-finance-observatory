@@ -159,8 +159,9 @@ footer rather than the header. `KpiBand is two across on a phone` in
 Touch targets are at least 24 px. A `<summary>` gets `min-h-6
 leading-6` (never `flex`, which drops the disclosure marker in Chromium);
 `Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
-list row that opens takes `variant="row"`: a full-width `flex` summary with a
-44px minimum height, no native marker and its own chevron at the end. A
+list row that opens takes `variant="row"`, the one `flex` summary: it hides
+the native marker and draws its own chevron at the end, so the Chromium problem
+does not arise. It is a full-width row with a 44px minimum height. A
 text link that stands on its own gets `inline-flex min-h-6 items-center` (the
 inline variant, inside a sentence, takes no minimum height); `TextLink`'s cell and quiet
 links take a `layout` of block or flex instead when they stack or line up their
@@ -490,7 +491,7 @@ for a fill that must differ from what it sits on at all.
 
 ### Error page and browser colour
 
-The global error page imports the kit theme itself, because the layout that reads the theme cookie is what failed, so it follows the OS theme. The browser `theme-color` follows the shared theme preference through `generateViewport`, while the manifest stays light because it can hold only one value.
+The global error page imports the kit theme itself, because the layout that reads the theme cookie is what failed, so it follows the OS theme. The browser `theme-color` follows the shared theme preference through `generateViewport`, and `ThemeColorSync` (`components/ThemeColorSync.tsx`) keeps the tag in step with an in-app theme switch, while the manifest stays light because it can hold only one value.
 
 ### Gradients and first-load motion
 
@@ -624,7 +625,7 @@ request, so it records how many each file has and stops the count from growing.
 | G21 `raw-label` | a raw `<label>`: use `LabeledControl` (or `Field` for a suffixed number); **0, pinned**: allow on the line with a reason |
 | G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token; **0, pinned**: allow on the line with a reason |
 | G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted); **0, pinned**: allow on the line with a reason |
-| G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none`: use the kit focus ring; **0, pinned**: allow on the line with a reason |
+| G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none` (their `group-` and `peer-` forms count too, named groups included): use the kit focus ring; **0, pinned**: allow on the line with a reason |
 | G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink`; **0, pinned**: allow on the line with a reason |
 | G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title; **0, pinned**: allow on the line with a reason |
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
@@ -670,13 +671,13 @@ What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
 
 G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
-`{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
+`{/* guardrail:allow raw-details: the sidebar nav group */}` (or a
 `//` comment in code) on the hit's line or the line above drops that one hit
 from the count. The marker names the check by its id, not its code, and must
 carry a reason after the colon; a marker with another check's id, no reason, or
 two lines away allows nothing. Allowed hits do not count against the baseline
 and are printed in the summary line (`G20 raw-details: 0 hit(s) in 0 file(s),
-baseline 0, 5 allowed`). The other counted checks take no marker of this kind;
+baseline 0, 1 allowed`). The other counted checks take no marker of this kind;
 G4's `grid` and G15's `data-text` markers are their own. A test checks that
 every `guardrail:allow` marker in `app` and `components` names a check that
 takes one and gives a reason.
@@ -808,7 +809,8 @@ write a Tailwind ring, a ring offset or `outline-none` on a focusable element:
 utilities load after the kit and replace its box-shadow, a ring offset paints a
 white band in dark, and `outline-none` drops the kit's forced-colors outline.
 G24 catches a `ring`, `ring-N`, `ring-<colour>`, `ring-offset-*` or `outline-none`
-under a `focus:`, `focus-visible:` or `focus-within:` variant, and a faint
+under a `focus:`, `focus-visible:` or `focus-within:` variant (or its `group-` or
+`peer-` form, named groups included), and a faint
 `ring-info/NN`; it does not match `shadow-*`, so keep a `shadow-*` off focus
 states by review. One control deliberately self-styles focus: `components/Tabs.tsx`
 draws an inset `focus-visible:shadow-[inset_0_0_0_2px_var(--brand-blue)]` on the
@@ -819,7 +821,9 @@ is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).
 
 A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
-`flex`: `flex` drops the disclosure marker in Chromium. `Disclosure` owns the
+`flex`: `flex` drops the disclosure marker in Chromium. `variant="row"` is the
+one exception: it hides the native marker and draws its own chevron (see the
+doc comment in `components/Disclosure.tsx`). `Disclosure` owns the
 recipe (`Disclosure summary has a 24px target`). A text link that stands on its
 own, including a cell or quiet link in a table, uses `inline-flex min-h-6
 items-center`, or `layout="block"` / `"flex"` with `min-h-6` (`Cell and quiet

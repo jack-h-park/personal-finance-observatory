@@ -60,7 +60,7 @@ export type TextLinkVariant = 'action' | 'underlined' | 'inline' | 'cell' | 'qui
  *
  * `current` marks the selected item of a quiet or cell link list; `tone` is
  * dropped when it is set, so the element never carries two colours.
- * `className` is placement only.
+ * `className` is placement only, plus alignment for `layout="flex"`.
  */
 export function TextLink({
   href,

@@ -6,9 +6,9 @@ import { test } from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { SeriesTooltip } from '@/components/charts'
+import { BRAND_BARS, MARKET_BARS, SeriesTooltip, barCellPaint } from '@/components/charts'
 import { tooltipValue } from '@/lib/chart-format'
-import { contrastRatio, over, resolveColor, themeVariables } from '@/lib/contrast'
+import { contrastRatio, fade, over, resolveColor, themeVariables } from '@/lib/contrast'
 import {
   ASSET_CLASS_COLOR,
   CASH_FLOW_COLOR,
@@ -189,6 +189,41 @@ test('palette marks clear 3:1 on the card in both themes', () => {
     }
   }
   assert.deepEqual(failures, [])
+})
+
+test('a dimmed bar keeps 3:1 on the card in both themes', () => {
+  // TrendBarChart fades the bars around a selected one. Every colour a bar can
+  // take (its `color`, the multicolour cycle, a `barColorMap`) must still read
+  // as a mark: the faded fill or the bar's edge clears 3:1 on the card.
+  const colours = [...new Set([...PALETTE.map(([, value]) => value), ...BRAND_BARS, ...Object.values(MARKET_BARS)])]
+  assert.ok(colours.length > 20, `only ${colours.length} bar colours found`)
+  const failures: string[] = []
+  for (const theme of ['light', 'dark'] as const) {
+    const vars = themes[theme]
+    const card = resolveColor('var(--bg-card)', vars)
+    for (const colour of colours) {
+      const paint = barCellPaint(colour, 'dimmed')
+      const fill = contrastRatio(fade(resolveColor(paint.fill, vars), paint.fillOpacity, card), card)
+      const edge = paint.stroke && paint.strokeWidth > 0 ? contrastRatio(over(resolveColor(paint.stroke, vars), card), card) : 0
+      const ratio = Math.max(fill, edge)
+      if (ratio < 3) failures.push(`${colour} ${theme}: ${ratio.toFixed(2)} < 3 (fill ${fill.toFixed(2)}, edge ${edge.toFixed(2)})`)
+    }
+  }
+  assert.deepEqual(failures, [])
+})
+
+test('the selected bar is full colour with an ink outline, distinct from a dimmed one', () => {
+  const colour = 'var(--brand-blue)'
+  const selected = barCellPaint(colour, 'selected')
+  assert.deepEqual(selected, { fill: colour, fillOpacity: 1, stroke: 'var(--text-primary)', strokeWidth: 1.5 })
+  const dimmed = barCellPaint(colour, 'dimmed')
+  assert.ok(dimmed.fillOpacity < 1, 'a dimmed bar fades its fill')
+  assert.notEqual(dimmed.stroke, selected.stroke, 'only the selected bar takes the ink outline')
+  assert.deepEqual(barCellPaint(colour, 'plain'), { fill: colour, fillOpacity: 1, stroke: undefined, strokeWidth: 0 })
+  // The trend chart paints its cells through barCellPaint, not inline opacities.
+  const trend = charts.slice(charts.indexOf('export function TrendBarChart'), charts.indexOf('export function PortfolioTrendChart'))
+  assert.match(trend, /<Cell\b[^>]*\{\.\.\.barCellPaint\(/)
+  assert.doesNotMatch(trend, /fillOpacity=/)
 })
 
 test('no palette value mixes colours', () => {
