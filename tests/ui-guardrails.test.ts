@@ -1014,6 +1014,23 @@ test('G23 counts opacity fades and faded ink colours', () => {
   assert.deepEqual(findFadedState('<span className="opacity-0 group-hover:opacity-100 text-info/10 bg-ink/5">'), [])
 })
 
+test('G23 counts an inline style opacity below 1', () => {
+  assert.deepEqual(snippets(findFadedState('<span style={{ opacity: 0.5 }}>')), ['opacity: 0.5'])
+  assert.deepEqual(snippets(findFadedState("<span style={{ color: 'red', opacity: '.4' }}>")), ["opacity: '.4'"])
+  // An expression may fade, so it is counted; a style object outside JSX is read too.
+  assert.deepEqual(snippets(findFadedState('<g style={{ opacity: dimmed ? 0.4 : 1 }}>')), ['opacity: dimmed ? 0.4 : 1'])
+  assert.deepEqual(snippets(findFadedState('const s = {\n  opacity: 0.6,\n}')), ['opacity: 0.6'])
+  assert.equal(findFadedState('const s = {\n  opacity: 0.6,\n}')[0].line, 2)
+  // Class and inline hits come back in source order.
+  assert.deepEqual(snippets(findFadedState('<i style={{ opacity: 0.3 }} className="opacity-50">')), ['opacity: 0.3', 'opacity-50'])
+  // A literal 0 or 1 shows or hides, a type annotation is not a style, and
+  // `fillOpacity`, a transition on opacity and a comment are not this check.
+  assert.deepEqual(findFadedState("<span style={{ opacity: 1 }}>\n<span style={{ opacity: '0' }}>\n<b style={{ opacity: 1.0 }}>"), [])
+  assert.deepEqual(findFadedState('type Props = { opacity: number }'), [])
+  assert.deepEqual(findFadedState("<Bar fillOpacity={0.4} style={{ fillOpacity: 0.2, transition: 'opacity 200ms' }} />"), [])
+  assert.deepEqual(findFadedState('// opacity: 0.5 would fade it'), [])
+})
+
 test('G24 counts a faint ring-info focus ring', () => {
   assert.deepEqual(snippets(findFaintFocusRing('<a className="focus-visible:ring-2 focus-visible:ring-info/40">')), ['focus-visible:ring-info/40'])
   assert.deepEqual(snippets(findFaintFocusRing("const c = 'focus-within:ring-info/30'")), ['focus-within:ring-info/30'])
