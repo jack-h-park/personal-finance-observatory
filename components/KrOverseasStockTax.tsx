@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Checkbox, Input } from '@/components/form'
+import { Checkbox, Input, LabeledControl } from '@/components/form'
 import { Button, Card, Disclosure, Note } from '@/components/ui'
 import { estimateKrOverseasStockTax, estimateKrRecordedStockTax, KR_OVERSEAS_STOCK_RULES, krStockTaxRows } from '@/lib/domain/taxes/kr-overseas-stock-tax'
 import { localeFor } from '@/lib/format'
@@ -59,8 +59,7 @@ export function KrOverseasStockTax({
             {automatic ? (
               <div className="space-y-3">
                 <p id="kr-recorded-hint" className="text-body text-ink-2">{copy.recordedHint}</p>
-                <label className="block max-w-sm">
-                  <span className="mb-1 block text-label">{copy.recordedAdjustment}</span>
+                <LabeledControl label={copy.recordedAdjustment} labelStyle="plain" className="max-w-sm">
                   <Input
                     className="w-full tabular-nums"
                     size="md"
@@ -70,19 +69,17 @@ export function KrOverseasStockTax({
                     value={adjustment}
                     onChange={event => { setAdjustment(event.target.value); setResult(null) }}
                   />
-                </label>
-                <label className="flex min-h-6 items-center gap-2 text-label">
+                </LabeledControl>
+                <LabeledControl layout="checkbox" label={copy.recordedConfirm}>
                   <Checkbox checked={confirmed} onChange={event => { setConfirmed(event.target.checked); setResult(null) }} />
-                  {copy.recordedConfirm}
-                </label>
+                </LabeledControl>
               </div>
             ) : (
               <>
                 <p id="kr-stock-tax-hint" className="text-body text-ink-2">{copy.hint}</p>
                 <div className="flex flex-wrap gap-4">
                   {scenarios.map(key => (
-                    <label key={key} className="block min-w-0 flex-1 basis-64">
-                      <span className="mb-1 block text-label">{labels[key]}</span>
+                    <LabeledControl key={key} label={labels[key]} labelStyle="plain" className="min-w-0 flex-1 basis-64">
                       <Input
                         className="w-full tabular-nums"
                         aria-describedby="kr-stock-tax-hint"
@@ -93,7 +90,7 @@ export function KrOverseasStockTax({
                           setResult(null)
                         }}
                       />
-                    </label>
+                    </LabeledControl>
                   ))}
                 </div>
               </>

@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { SegmentedControl } from '@/components/ui'
+import { Button } from '@/components/controls'
 import {
   DISPLAY_CURRENCIES,
   DISPLAY_CURRENCY_COOKIE,
@@ -62,15 +63,14 @@ export function AssetViewLink({ to, children }: { to: AssetView; children: React
   const router = useRouter()
 
   return (
-    <button
-      type="button"
-      className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline"
+    <Button
+      variant="link"
       onClick={() => {
         persist(ASSET_VIEW_COOKIE, to)
         router.refresh()
       }}
     >
       {children}
-    </button>
+    </Button>
   )
 }

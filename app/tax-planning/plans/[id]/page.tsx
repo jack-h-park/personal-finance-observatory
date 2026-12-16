@@ -13,7 +13,7 @@ import { getSavedTaxPlan, savedTaxPlanProgress } from '@/lib/tax-plan-store'
 import { getTaxPolicyState } from '@/lib/tax-policy'
 import { updateSavedTaxPlanStatusAction } from '@/app/tax-planning/actions'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
-import { Select } from '@/components/form'
+import { LabeledControl, Select } from '@/components/form'
 import type { Metadata } from 'next'
 import { SubmitButton } from '@/components/SubmitButton'
 import { savedPlanHeading } from '@/lib/page-headings'
@@ -110,19 +110,18 @@ export default async function SavedTaxPlanPage({
 
           <Panel as="form" pad="md" action={updateSavedTaxPlanStatusAction}>
             <input type="hidden" name="planId" value={saved.id} />
-            <label className="block text-micro font-medium uppercase tracking-[0.08em] text-ink-3 [&:lang(ko)]:tracking-normal" htmlFor="plan-status">
-              {copy.planStatus}
-            </label>
-            <Select
-              id="plan-status"
-              name="status"
-              defaultValue={saved.status} className="mt-1.5 w-full">
-              <option value="draft">{copy.statusLabels.draft}</option>
-              <option value="reviewed">{copy.statusLabels.reviewed}</option>
-              <option value="active">{copy.statusLabels.active}</option>
-              <option value="completed">{copy.statusLabels.completed}</option>
-              <option value="archived">{copy.statusLabels.archived}</option>
-            </Select>
+            <LabeledControl label={copy.planStatus} labelStyle="caps-micro">
+              <Select
+                id="plan-status"
+                name="status"
+                defaultValue={saved.status} className="w-full">
+                <option value="draft">{copy.statusLabels.draft}</option>
+                <option value="reviewed">{copy.statusLabels.reviewed}</option>
+                <option value="active">{copy.statusLabels.active}</option>
+                <option value="completed">{copy.statusLabels.completed}</option>
+                <option value="archived">{copy.statusLabels.archived}</option>
+              </Select>
+            </LabeledControl>
             <SubmitButton variant="solid" size="md" className="mt-2 w-full">
               {copy.updateStatus}
             </SubmitButton>

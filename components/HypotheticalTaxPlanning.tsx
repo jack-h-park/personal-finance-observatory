@@ -1,6 +1,6 @@
 import React from 'react'
 import { Badge, Button, Card, Disclosure, Note, TextLink } from '@/components/ui'
-import { Select } from '@/components/form'
+import { LabeledControl, Select } from '@/components/form'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
 import type { Language } from '@/lib/i18n'
@@ -18,13 +18,12 @@ export function HypotheticalTaxPlanning({ selection, language }: { selection: un
   return <div className="space-y-5">
     <Note>{copy.intro}</Note>
     <form action="/tax-planning/annual" method="get" className="flex flex-wrap items-end gap-3">
-      <label className="block min-w-0 flex-1 basis-64">
-        <span className="mb-2 block text-label">{copy.select}</span>
+      <LabeledControl label={copy.select} labelStyle="plain" className="min-w-0 flex-1 basis-64">
         <Select name="example" defaultValue={selected} className="w-full" aria-describedby="hypothetical-scope">
           {!selected ? <option value="" disabled>{copy.select}</option> : null}
           {HYPOTHETICAL_EXAMPLES.map(id => <option key={id} value={id}>{copy.examples[id]}</option>)}
         </Select>
-      </label>
+      </LabeledControl>
       <Button type="submit" variant="solid" size="md">{copy.apply}</Button>
     </form>
     <Card id="hypothetical-scope" title={copy.scope}>

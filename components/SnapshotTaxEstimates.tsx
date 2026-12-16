@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Checkbox, Input, Select } from '@/components/form'
+import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
 import { Button, Note, TextLink } from '@/components/ui'
 import { INVESTMENT_TAX_YEARS, readInvestmentTaxYear, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
 import { estimateHoldingSales, positionQuantity, type HoldingsForSale, type SaleLine } from '@/lib/domain/taxes/holding-sale'
@@ -79,30 +79,27 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
       <h3 className="text-body font-medium">{copy.estimateTitle}</h3>
       <p className="text-caption text-ink-2">{copy.estimateScope}</p>
       <div className="flex flex-wrap gap-3">
-        <label className="block min-w-0 max-w-full">
-          <span className="mb-1 block text-label">{copy.taxYear}</span>
+        <LabeledControl label={copy.taxYear} labelStyle="plain" className="min-w-0 max-w-full">
           <Select
             value={year}
             onChange={event => { setYear(readInvestmentTaxYear(event.target.value) ?? defaultYear); setManual(false) }}
           >
             {INVESTMENT_TAX_YEARS.map(item => <option key={item} value={item}>{item}</option>)}
           </Select>
-        </label>
-        <label className="block min-w-0 max-w-full">
-          <span className="mb-1 block text-label">{copy.jurisdiction}</span>
+        </LabeledControl>
+        <LabeledControl label={copy.jurisdiction} labelStyle="plain" className="min-w-0 max-w-full">
           <Select className="max-w-full" value={jurisdiction} onChange={event => { setJurisdiction(event.target.value); setManual(false) }}>
             <option value="">{copy.jurisdiction}</option>
             <option value="us">{copy.us}</option>
             <option value="kr">{copy.kr}</option>
           </Select>
-        </label>
-        <label className="block min-w-0 max-w-full">
-          <span className="mb-1 block text-label">{copy.purpose}</span>
+        </LabeledControl>
+        <LabeledControl label={copy.purpose} labelStyle="plain" className="min-w-0 max-w-full">
           <Select className="max-w-full" value={purpose} onChange={event => { setPurpose(event.target.value); setManual(false) }}>
             <option value="realized">{copy.realized}</option>
             <option value="sale">{copy.sale}</option>
           </Select>
-        </label>
+        </LabeledControl>
       </div>
       {(purpose === 'realized' || sale) && <TextLink href={`/realized?year=${year}`}>{copy.realizedHistory}</TextLink>}
       {useRealizedRecords && (
@@ -118,10 +115,9 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
             )}
           </Note>
           {(sale || !!available?.lots) && (
-            <label className="flex min-h-6 items-center gap-2 text-label">
+            <LabeledControl layout="checkbox" label={copy.manualComparison}>
               <Checkbox checked={manual} onChange={event => setManual(event.target.checked)} />
-              {copy.manualComparison}
-            </label>
+            </LabeledControl>
           )}
         </div>
       )}
@@ -145,8 +141,7 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
                   <fieldset key={line.id} className="min-w-0 space-y-2 rounded-md border border-line p-3">
                     <legend className="px-1 text-label">{copy.saleLine(index + 1)}</legend>
                     <div className="flex flex-wrap items-end gap-3">
-                      <label className="block min-w-0 flex-1 basis-64">
-                        <span className="mb-1 block text-label">{copy.position}</span>
+                      <LabeledControl label={copy.position} labelStyle="plain" className="min-w-0 flex-1 basis-64">
                         <Select id={positionControl} className="w-full" value={line.positionId} aria-describedby="snapshot-sale-scope"
                           onChange={event => editLine(line.id, { positionId: event.target.value, quantity: '' })}>
                           <option value="">{copy.choosePosition}</option>
@@ -157,16 +152,15 @@ export function SnapshotTaxEstimates({ language, defaultYear, recorded, saleYear
                             <option key={item.id} value={item.id}>{[item.ticker, item.accountLabel].filter(Boolean).join(' · ')}</option>
                           ))}
                         </Select>
-                      </label>
+                      </LabeledControl>
                       {position && (
-                        <label className="block min-w-0 flex-1 basis-36">
-                          <span className="mb-1 block text-label">{copy.saleQuantity}</span>
+                        <LabeledControl label={copy.saleQuantity} labelStyle="plain" className="min-w-0 flex-1 basis-36">
                           <Input className="w-full tabular-nums" inputMode="decimal" value={line.quantity} size="md"
                             aria-describedby={quantityHelp}
                             aria-invalid={!!quantityError}
                             onChange={event => editLine(line.id, { quantity: event.target.value })}
                           />
-                        </label>
+                        </LabeledControl>
                       )}
                       {lines.length > 1 && (
                         <Button type="button" variant="ghost" aria-label={copy.removeSaleLine(index + 1)} onClick={() => {

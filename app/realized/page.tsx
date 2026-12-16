@@ -3,6 +3,8 @@ import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
 import { Badge, Card, Disclosure, Label, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
+import { Button } from '@/components/controls'
+import { Checkbox, LabeledControl, Select } from '@/components/form'
 import { Total, TotalsStrip } from '@/components/layout'
 import { getRealizedLots } from '@/lib/adapters/portfolio-db'
 import { todayLosAngeles } from '@/lib/cli/common'
@@ -131,7 +133,7 @@ export default async function RealizedLotsPage({
   )
   const exportQuery = `year=${encodeURIComponent(exportYear)}${exportAudit ? '&audit=1' : ''}`
   const downloadLinkClass =
-    'inline-flex min-h-8 items-center rounded-sm border border-line-control bg-card px-2.5 text-label font-medium text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink'
+    'inline-flex min-h-8 items-center rounded-sm border border-line-control bg-card px-2.5 text-label font-medium text-ink hover:border-line-strong hover:bg-hover'
 
   const yearOptions = [
     ...years.map((value) => ({ value, label: value })),
@@ -204,23 +206,21 @@ export default async function RealizedLotsPage({
                   <input key={key} type="hidden" name={key} value={single} />
                 ) : null
               })}
-              <label className="flex items-center gap-1.5">
-                {copy.taxExport.year}
-                <select name="exportYear" defaultValue={exportYear} className="min-h-8 rounded-sm border border-line-control bg-control px-2 text-label text-ink hover:border-line-strong">
+              <LabeledControl layout="inline" size="caption" label={copy.taxExport.year}>
+                <Select name="exportYear" defaultValue={exportYear} size="sm" className="min-h-8">
                   {yearOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-1.5">
-                <input type="checkbox" name="exportAudit" value="1" defaultChecked={exportAudit} />
-                {copy.taxExport.audit}
-              </label>
-              <button type="submit" className={downloadLinkClass}>
+                </Select>
+              </LabeledControl>
+              <LabeledControl layout="checkbox" size="caption" label={copy.taxExport.audit}>
+                <Checkbox name="exportAudit" value="1" defaultChecked={exportAudit} />
+              </LabeledControl>
+              <Button type="submit" className="min-h-8">
                 {copy.taxExport.apply}
-              </button>
+              </Button>
             </form>
             <div className="flex flex-wrap items-center gap-3">
               <a href={`${BASE}/export?${exportQuery}`} className={downloadLinkClass}>

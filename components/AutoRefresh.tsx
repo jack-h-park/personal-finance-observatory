@@ -7,6 +7,7 @@ import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
 import { EMPTY_VALUE, localeFor } from '@/lib/format'
 import { REFRESH_DOT_CLASS } from '@/lib/tone'
+import { Button } from '@/components/controls'
 
 /** Where the paused choice lives, so it survives navigating to another page. */
 const PAUSE_KEY = 'stock-observatory-autorefresh-paused'
@@ -138,6 +139,7 @@ export function AutoRefresh({ seconds = 30 }: { seconds?: number }) {
         what lets the screenshot net prove the twenty pages around it did not
         move. What marks it as pressable is the pointer and the hover rule.
       */}
+      {/* guardrail:allow raw-button: a toggle drawn as status text in the old label's box; no Button variant draws status text, S5 decides with the kit */}
       <button
         type="button"
         onClick={togglePaused}
@@ -167,13 +169,9 @@ export function AutoRefresh({ seconds = 30 }: { seconds?: number }) {
         and a second button would be one more thing to read on every page.
       */}
       {paused ? (
-        <button
-          type="button"
-          onClick={refresh}
-          className="inline-flex min-h-6 cursor-pointer items-center text-label font-medium text-info hover:underline"
-        >
+        <Button variant="link" linkSize="label" onClick={refresh}>
           {copy.refreshNow}
-        </button>
+        </Button>
       ) : null}
     </span>
   )

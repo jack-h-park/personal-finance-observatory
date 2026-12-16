@@ -1422,6 +1422,44 @@ test('Button disabled uses the kit recipe, not opacity', () => {
   assert.doesNotMatch(disabled.attrs, /aria-busy/)
 })
 
+// --- S3-3: Button variant="link" ---------------------------------------------
+
+// Captured before the link variant changed: solid, outline and ghost are untouched.
+const S33_BUTTON_GOLDENS: [Record<string, unknown>, string][] = [
+  [{}, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label disabled:border-line disabled:bg-card border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover">B</button>'],
+  [{ variant: 'solid', size: 'md' }, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-4 py-2 text-body disabled:border-line disabled:bg-card border-ink bg-ink text-card hover:brightness-110 disabled:filter-none">B</button>'],
+  [{ variant: 'ghost' }, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label border-transparent text-ink-2 hover:bg-hover hover:text-ink disabled:border-transparent disabled:bg-transparent">B</button>'],
+  [{ tone: 'danger' }, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label disabled:border-line disabled:bg-card border-line-control bg-danger/10 text-danger hover:border-danger">B</button>'],
+]
+
+test('Button solid, outline and ghost markup is unchanged by the link variant', () => {
+  for (const [props, golden] of S33_BUTTON_GOLDENS) assert.equal(renderToStaticMarkup(h(Button, { ...props, children: 'B' })), golden)
+})
+
+const S33_BUTTON_BASE =
+  'inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline'
+
+test('Button variant="link" is the action link look, sized by linkSize', () => {
+  for (const [linkSize, cls] of [[undefined, 'text-caption'], ['caption', 'text-caption'], ['label', 'text-label'], ['body', 'text-body']] as const) {
+    const { tag, className } = outer(renderToStaticMarkup(h(Button, { variant: 'link', linkSize, children: 'B' })))
+    assert.equal(tag, 'button')
+    assert.equal(className, `${S33_BUTTON_BASE} ${TEXT_LINK_ACTION} ${cls}`, String(linkSize))
+  }
+})
+
+test('Button variant="link" tone="danger" swaps the info blue for the danger ink', () => {
+  const { className } = outer(renderToStaticMarkup(h(Button, { variant: 'link', tone: 'danger', linkSize: 'label', children: 'B' })))
+  assert.equal(className, `${S33_BUTTON_BASE} inline-flex min-h-6 items-center font-medium text-danger hover:underline text-label`)
+})
+
+test('Button variant="link" disabled keeps the disabled recipe and no linkSize attribute', () => {
+  const html = renderToStaticMarkup(h(Button, { variant: 'link', disabled: true, children: 'B' }))
+  const { attrs, className } = outer(html)
+  for (const c of ['disabled:text-ink-3', 'disabled:no-underline', 'disabled:cursor-not-allowed']) assert.ok((className ?? '').split(/\s+/).includes(c), c)
+  assert.match(attrs, /\sdisabled=""/)
+  assert.doesNotMatch(html, /linkSize|linksize/)
+})
+
 test('Input disabled has no opacity', () => {
   const { className } = outer(renderToStaticMarkup(h(Input, { disabled: true })))
   assert.doesNotMatch(className ?? '', /opacity-/)

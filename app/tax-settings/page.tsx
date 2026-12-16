@@ -8,7 +8,7 @@ import { getLanguage } from '@/lib/i18n-server'
 import { annualProfiles, assumptionBool, assumptionNumber, assumptionString, getTaxPolicyState, type TaxYearProfile } from '@/lib/tax-policy'
 import { saveTaxSettings } from './actions'
 import { scenarioLabel } from './copy'
-import { CheckField, CompactCheck, Field, Select } from '@/components/form'
+import { CheckField, CompactCheck, Field, LabeledControl, Select } from '@/components/form'
 import { DataTable } from '@/components/DataTable'
 import { DEFAULT_KR_COMMISSION_PCT, DEFAULT_KR_TRANSACTION_TAX_PCT, DEFAULT_US_COMMISSION_PCT } from '@/lib/cash-raise/cost-defaults'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -137,14 +137,13 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
       <form action={saveTaxSettings} className="space-y-5">
         <Card title={copy.filingProfile.title}>
           <Columns columns="lg-3" gap={4}>
-            <label className="block">
-              <Label as="span" className="mb-1 block">{copy.filingProfile.activeScenario}</Label>
+            <LabeledControl label={copy.filingProfile.activeScenario}>
               <Select name="activeScenario" defaultValue={policy.activeScenario} className="w-full">
                 <option value="US_ONLY">{copy.scenarios.US_ONLY}</option>
                 <option value="KR_ONLY">{copy.scenarios.KR_ONLY}</option>
                 <option value="US_AND_KR">{copy.scenarios.US_AND_KR}</option>
               </Select>
-            </label>
+            </LabeledControl>
             <Field label={copy.filingProfile.baseCurrency} name="baseCurrency" defaultValue={policy.baseCurrency} type="text" />
             <Field label={copy.filingProfile.planningHorizon} name="planningHorizonYears" defaultValue={policy.planningHorizonYears ?? 5} suffix={copy.readOrder.years} />
             <Panel text="caption-note">
@@ -312,14 +311,13 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
               <Field label={copy.kr.brokerCommission} name="krBrokerCommissionPct" defaultValue={assumptionNumber(policy, 'KR', 'brokerCommissionPct', DEFAULT_KR_COMMISSION_PCT)} suffix="%" />
               <Field label={copy.kr.foreignTaxableResidenceThreshold} name="krForeignStockTaxableResidenceYearsThreshold" defaultValue={assumptionNumber(policy, 'KR', 'foreignStockTaxableResidenceYearsThreshold', 5)} suffix={copy.readOrder.years} />
               <Field label={copy.kr.residentThroughYear} name="krResidentThroughYear" defaultValue={assumptionNumber(policy, 'KR', 'residentThroughYear', 2027)} />
-              <label className="block">
-                <Label as="span" className="mb-1 block">{copy.kr.crossBorderCreditModel}</Label>
+              <LabeledControl label={copy.kr.crossBorderCreditModel}>
                 <Select name="krForeignTaxCreditMode" defaultValue={assumptionString(policy, 'KR', 'foreignTaxCreditMode', 'manual')} className="w-full">
                   <option value="manual">{copy.kr.noAutomaticCredit}</option>
                   <option value="estimated-us-source">{copy.kr.krCreditForUsTax}</option>
                   <option value="estimated-us-ftc">{copy.kr.usForm1116Limit}</option>
                 </Select>
-              </label>
+              </LabeledControl>
               <div className="sm:col-span-2 grid gap-2">
                 <CheckField label={copy.kr.domesticMajorShareholder} name="krDomesticMajorShareholder" defaultChecked={assumptionBool(policy, 'KR', 'domesticMajorShareholder', false)} />
                 <CheckField label={copy.kr.listedOffMarketSale} name="krDomesticListedOffMarketSale" defaultChecked={assumptionBool(policy, 'KR', 'domesticListedOffMarketSale', false)} />
