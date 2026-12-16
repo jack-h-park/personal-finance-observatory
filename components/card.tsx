@@ -129,7 +129,10 @@ const PANEL_LAYOUT = {
  * also borders in the info colour on hover. `fill="none"` is the outlined box
  * with no tint, `fill="faint"` the lighter tint; `edge="default"` draws the
  * card's edge instead of the subtle one. `label` names a `section` for
- * assistive technology; `live` announces its changes.
+ * assistive technology; `live` announces its changes. Both exist only on
+ * `as="section"`: an aria-label on a role-less element is prohibited, and a
+ * live region is announced by the name of its section, so the props type
+ * rejects either one on any other element.
  */
 export function Panel({
   as = 'div',
@@ -150,7 +153,6 @@ export function Panel({
   label,
   live,
 }: {
-  as?: 'div' | 'p' | 'form' | 'a' | 'li' | 'section'
   pad?: keyof typeof PANEL_PAD
   text?: keyof typeof PANEL_TEXT
   bordered?: boolean
@@ -166,10 +168,11 @@ export function Panel({
   action?: ComponentProps<'form'>['action']
   role?: string
   id?: string
-  /** The accessible name of a `section`. */
-  label?: string
-  live?: 'polite'
-}) {
+} & (
+  | { as?: 'div' | 'p' | 'form' | 'a' | 'li'; label?: never; live?: never }
+  /** `label` is the section's accessible name; `live` announces its changes. */
+  | { as: 'section'; label?: string; live?: 'polite' }
+)) {
   const className = clsx(
     spacing,
     'rounded-md',

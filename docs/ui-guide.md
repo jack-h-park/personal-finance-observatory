@@ -94,14 +94,15 @@ a leading substring instead.
 | the metric strip inside a hero card | `<KpiBand>` |
 | a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
 | a submit button | `<SubmitButton>` — shows a pending state |
-| a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Tr hover={false}` for rows that are not scanned across |
+| an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`; `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one, every other tone keeps the info blue |
+| a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper, and `label` (the visible heading text of its card, never new copy) names that wrapper as a region; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
 | a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table. The label+value atom is `<LabeledValue>`: `MiniStat`, `Total` and `MetaItem` are its named forms, and `as="dl"` renders a dt/dd pair inside a `<dl>` |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
 | tabs between a page's sibling views | `<PageTabs page current language>` — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; keep `<Tabs>` for tabs that switch a view inside one page |
-| an inset box inside a card | `<Panel>` — `pad` (sm / md / tall / lg / row / responsive), `text` (including `label`), `layout` (including `stack-3` and `row`), `fill` sunken / faint / none, `edge` subtle / default, `bordered`, `as="a"` for a link tile, `as="section"` with `label` (its accessible name) and `live="polite"` |
+| an inset box inside a card | `<Panel>` — `pad` (sm / md / tall / lg / row / responsive), `text` (including `label`), `layout` (including `stack-3` and `row`), `fill` sunken / faint / none, `edge` subtle / default, `bordered`, `as="a"` for a link tile, `as="section"` with `label` (its accessible name) and `live="polite"`; `label` and `live` on any other `as` fail typecheck |
 | a toned message box | `<Callout>` — `tone` (including neutral), `emphasis` strong / soft / rule; `layout="page"` for a boundary page's box (error, not found); `as="aside"` with `label` |
 | a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
 | a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
@@ -117,7 +118,7 @@ a leading substring instead.
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
 | a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary |
-| a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby` |
+| a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby`; a stacked label's `labelStyle` is caps (default: the uppercase ink-3 field label) / caps-micro (the same at micro size) / plain (label size, as written, in body ink) / muted (label size, as written, in ink-3) |
 | a multi-line text field | `<Textarea>` |
 | equal columns of fields, panels or cards inside a card | `<Columns>` — `columns` (a recipe key such as `sm-2`, `2-md-4`), `gap`, `as` div / dl; `className` never carries `grid-cols-*` or `gap-*` |
 
