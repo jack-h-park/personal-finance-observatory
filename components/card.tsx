@@ -150,7 +150,7 @@ export function Panel({
     spacing,
     'rounded-md',
     bordered && 'border border-line-subtle',
-    'bg-surface',
+    'bg-sunken',
     PANEL_PAD[pad],
     PANEL_TEXT[text],
     layout && PANEL_LAYOUT[layout],

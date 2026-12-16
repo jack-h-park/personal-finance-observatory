@@ -139,7 +139,7 @@ export function CheckField({
   defaultChecked: boolean
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 rounded-md border border-line-subtle bg-surface px-3 py-2 text-caption text-ink-2">
+    <label className="flex items-center justify-between gap-3 rounded-md border border-line-subtle bg-sunken px-3 py-2 text-caption text-ink-2">
       <span>{label}</span>
       <Checkbox name={name} defaultChecked={defaultChecked} />
     </label>

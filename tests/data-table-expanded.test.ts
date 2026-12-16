@@ -56,7 +56,7 @@ test('footer rows render in a tfoot after the body, one cell per column, empty w
 test('the open row shares the panel tint', async () => {
   const html = await render('b')
   const rowB = html.slice(html.lastIndexOf('<tr', html.indexOf('>b<')), html.indexOf('>b<'))
-  assert.match(rowB, /bg-surface\/60/)
+  assert.match(rowB, /bg-sunken\/60/)
 })
 
 test('pinFirstColumn makes only the first column sticky, in the header, body and footer', async () => {

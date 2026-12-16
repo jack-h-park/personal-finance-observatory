@@ -107,3 +107,38 @@
 }
 
 /* Inline code */
+
+/* App colour tokens.
+   Tokens this app needs that the kit does not define. New names only: never
+   redeclare a kit token here (tests/chip-group.test.ts enforces it for the
+   D25 names). Each token is declared in the kit's three-block shape: light in
+   :root, dark in the prefers-color-scheme block, and the same dark value again
+   in the [data-theme="dark"] block. Values alias kit tokens with var() unless
+   a kit value cannot serve the role; an exception says why beside it.
+   Tailwind names are mapped in tailwind.config.ts.
+
+   --bg-sunken     an inset panel, band, code block, segmented well, neutral
+                   badge or bar track inside a card. Light keeps today's
+                   surface fill; dark uses the page colour, because the dark
+                   surface equals the dark card and would vanish.
+   --bg-row-hover  a table row's hover. The kit's --bg-hover drops tertiary
+                   text below 4.5:1 in light, so light rows keep the surface
+                   fill. Controls keep --bg-hover, because their text turns ink on
+                   hover. */
+:root {
+  --bg-sunken: var(--bg-surface);
+  --bg-row-hover: var(--bg-surface);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg-sunken: var(--bg-page);
+    --bg-row-hover: var(--bg-hover);
+  }
+}
+
+:root[data-theme="dark"],
+:root.dark {
+  --bg-sunken: var(--bg-page);
+  --bg-row-hover: var(--bg-hover);
+}

@@ -51,7 +51,7 @@ export function Note({
         NOTE_SPACING[spacing],
         row && 'flex flex-wrap items-center gap-2',
         band === 'top' && 'border-t border-line-subtle px-4 py-3',
-        band === 'bottom' && 'border-b border-line-subtle bg-surface px-4 py-3',
+        band === 'bottom' && 'border-b border-line-subtle bg-sunken px-4 py-3',
         NOTE_SIZE[size],
         weight === 'medium' && 'font-medium',
         relaxed && 'leading-relaxed',

@@ -144,7 +144,7 @@ function QuietMovers({ review, market, copy }: { review: MarketReview; market: B
   const count = review.quietUp.length + review.quietDown.length + review.quietBest.length + review.quietWorst.length
   if (count === 0) return null
   return (
-    <div className="-mx-4 -mb-4 mt-4 space-y-1 border-t border-line-subtle bg-surface px-4 py-3 text-label text-ink-3">
+    <div className="-mx-4 -mb-4 mt-4 space-y-1 border-t border-line-subtle bg-sunken px-4 py-3 text-label text-ink-3">
       <Label as="div" size="micro">{copy.quietLead}</Label>
       <QuietLine label={copy.gainers} items={session(review.quietUp)} market={market} />
       <QuietLine label={copy.decliners} items={session(review.quietDown)} market={market} />
@@ -284,7 +284,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
             {doc.narrative.actions.map((a, i) => {
               const priority = priorityOf(a)
               return (
-                <li key={i} className="rounded-sm border border-line bg-surface px-3 py-2.5">
+                <li key={i} className="rounded-sm border border-line bg-sunken px-3 py-2.5">
                   <div className="mb-1 flex flex-wrap items-center gap-2">
                     <Badge tone={statusTone(BRIEFING_SEVERITY, priority)}>{priorityLabels(copy)[priority]}</Badge>
                     <span className="text-caption font-medium text-ink">{a.head}</span>
