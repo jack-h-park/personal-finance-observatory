@@ -1104,6 +1104,20 @@ test('G29 counts a Card spaced by a bare mb-5 or mt-5', () => {
   assert.deepEqual(findCardMargin('<Card className="mb-50">'), [])
 })
 
+test('tag checks read only the tag\'s own className, never one inside a JSX prop', () => {
+  // A className in a prop that comes before the tag's own className used to be read instead of it.
+  const trendCard = '<Card\n  title={copy.title}\n  info={<span className="flex gap-1">{copy.info}</span>}\n  className="mb-5"\n>'
+  assert.equal(findCardMargin(trendCard).length, 1)
+  // A nested className alone is not the tag's: no own className means no hit.
+  assert.deepEqual(findCardMargin('<Card info={<span className="mb-5">x</span>}>'), [])
+  assert.deepEqual(findBareFootnote('<p title={<span className="flex">x</span>}>{copy.a}</p>'), [])
+  assert.equal(findBareFootnote('<p title={<span className="flex">x</span>} className="text-label text-ink-3">{copy.a}</p>').length, 1)
+  // An own className that is not one literal is not read, even when a nested literal follows.
+  assert.deepEqual(findCardMargin('<Card className={clsx(a, b)} info={<span className="mb-5" />}>'), [])
+  // A prop whose name ends in className is not the className attribute.
+  assert.deepEqual(findCardMargin('<Card bodyClassName="mb-5">'), [])
+})
+
 test('G25 skips DataTable and PageHeader and G27 skips LinkChips, which own those controls', () => {
   type Check = { code: string; exclude: string[]; find: (source: string, file: string) => Hit[] }
   const byCode = Object.fromEntries((CHECKS as Check[]).map((c) => [c.code, c]))

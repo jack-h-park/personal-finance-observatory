@@ -624,14 +624,34 @@ export function findBrowserLocaleNumber(source, file = '<source>') {
  */
 const CLASS_NAME_LITERAL = /\bclassName=(?:\{\s*)?("[^"]*"|'[^']*'|`[^`]*`)/
 
+/** CLASS_NAME_LITERAL anchored at the start of a `className=` attribute. */
+const OWN_CLASS_NAME_LITERAL = /^className=(?:\{\s*)?("[^"]*"|'[^']*'|`[^`]*`)/
+
+/**
+ * The tag's own `className` literal: the first `className=` attribute outside
+ * braces and quotes. A `className` inside a JSX prop such as
+ * `info={<span className="…" />}` belongs to that nested element, not to the
+ * tag, and is never read. Null when the tag has no own className or its own
+ * className is not one literal (clsx, a variable).
+ */
+function ownClassName(tag) {
+  let found = null
+  scanStructure(tag, 0, (ch, i, depth) => {
+    if (depth !== 0 || ch !== 'c' || !/\s/.test(tag[i - 1] ?? '') || !tag.startsWith('className=', i)) return false
+    found = tag.slice(i).match(OWN_CLASS_NAME_LITERAL)?.[1] ?? null
+    return true
+  })
+  return found
+}
+
 /**
  * Every opening tag `tagPattern` finds in the comment-stripped `text`, read from
  * its start to the first `>` that is outside braces and quotes and not the end
  * of `=>`, so a prop such as `title={<span>…</span>}` or `onClick={() => x}`
  * does not end the tag early. A tag may wrap over lines; `line` is the line of
  * its start. A tag that never closes is skipped. `tagPattern` must be global.
- * Yields `{ index, line, tag, className }`, `className` being the
- * CLASS_NAME_LITERAL capture or null.
+ * Yields `{ index, line, tag, className }`, `className` being the tag's own
+ * className literal (see ownClassName) or null.
  */
 function* tagsOf(text, tagPattern) {
   for (const match of text.matchAll(tagPattern)) {
@@ -643,7 +663,7 @@ function* tagsOf(text, tagPattern) {
       index: match.index,
       line: text.slice(0, match.index).split('\n').length,
       tag,
-      className: tag.match(CLASS_NAME_LITERAL)?.[1] ?? null,
+      className: ownClassName(tag),
     }
   }
 }
