@@ -1,9 +1,8 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Callout, Card, EmptyState, Note, Signed, TextLink } from '@/components/ui'
+import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { CardRow, Total, TotalsStrip } from '@/components/layout'
 import { AccountCell } from '@/components/PositionCell'
 import { getRealizedLots } from '@/lib/adapters/portfolio-db'
@@ -60,7 +59,7 @@ function Lines({ rows, total }: { rows: { label: string; value: string }[]; tota
           <dd className="tabular-nums text-ink">{row.value}</dd>
         </div>
       ))}
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-surface px-3 py-2.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-sunken px-3 py-2.5">
         <dt className="font-medium text-ink">{total.label}</dt>
         <dd className="text-right">
           <span className={total.tone === 'warning' ? 'block text-body-lg font-medium tabular-nums text-warning' : 'block text-body-lg font-medium tabular-nums text-ink'}>{total.value}</span>
@@ -108,10 +107,10 @@ export default async function RealizedCrossBorderPage({
 
   const termLabel = (value: string | null) => (value ? copy.terms[value] ?? value : copy.unknownTerm)
   const instrument = (r: { market: string; ticker: string; name: string | null }) => (
-    <Link href={positionHref(r.market, r.ticker)} className="block min-w-[9rem] hover:underline">
+    <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[9rem]">
       <span className="font-mono text-caption text-info">{r.ticker}</span>
       <span className="mt-1 block max-w-[14rem] truncate text-caption font-medium text-ink">{r.name}</span>
-    </Link>
+    </TextLink>
   )
   const range = (from: string | null, to: string | null) => (from == null ? EMPTY_VALUE : from === to ? from : `${from} – ${to}`)
   const columns: DataTableColumn<Row>[] = [
@@ -177,7 +176,9 @@ export default async function RealizedCrossBorderPage({
         <CardRow columns={2} spacing="none">
           <section className="space-y-2" aria-label={copy.korea.label}>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-body font-medium text-ink">{copy.korea.label}</h3>
+              <SectionHeading level={3} size="sub">
+                {copy.korea.label}
+              </SectionHeading>
               {korea ? <Badge tone="success">{copy.korea.filed(korea.filedOn)}</Badge> : null}
             </div>
             {korea ? (
@@ -197,7 +198,9 @@ export default async function RealizedCrossBorderPage({
           </section>
           <section className="space-y-2" aria-label={copy.us.label}>
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-body font-medium text-ink">{copy.us.label}</h3>
+              <SectionHeading level={3} size="sub">
+                {copy.us.label}
+              </SectionHeading>
               {us && usFigures ? (
                 <Badge tone={TAX_FIGURE_SOURCE_TONE[usFigures.source]}>
                   {usFigures.source === 'filed' && us.amended ? copy.us.filed(us.amended.filedOn) : copy.us.estimated}
@@ -233,18 +236,20 @@ export default async function RealizedCrossBorderPage({
             )}
           </section>
         </CardRow>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line-subtle px-3 py-2 text-caption" aria-label={copy.refund.label}>
-          <span className="font-medium text-ink">{copy.refund.label}</span>
-          {claim ? (
-            <>
-              <Badge tone={REFUND_CLAIM_TONE[claim.status]}>{copy.refund[claim.status]}</Badge>
-              <span className="tabular-nums text-ink">{claim.amountKrw == null ? EMPTY_VALUE : formatKrw(claim.amountKrw)}</span>
-              <span className="text-ink-3">{claim.amountKrw == null ? copy.refund.unknown : toUsd(claim.amountKrw)}</span>
-            </>
-          ) : (
-            <span className="text-ink-3">{copy.refund.none}</span>
-          )}
-        </div>
+        <Panel as="section" label={copy.refund.label} fill="none" text="caption">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-medium text-ink">{copy.refund.label}</span>
+            {claim ? (
+              <>
+                <Badge tone={REFUND_CLAIM_TONE[claim.status]}>{copy.refund[claim.status]}</Badge>
+                <span className="tabular-nums text-ink">{claim.amountKrw == null ? EMPTY_VALUE : formatKrw(claim.amountKrw)}</span>
+                <span className="text-ink-3">{claim.amountKrw == null ? copy.refund.unknown : toUsd(claim.amountKrw)}</span>
+              </>
+            ) : (
+              <span className="text-ink-3">{copy.refund.none}</span>
+            )}
+          </div>
+        </Panel>
         {korea && usFigures ? (
           <Callout tone="warning" emphasis="soft" size="caption">
             <p className="font-medium text-ink">{copy.doubleTaxed}</p>
@@ -259,8 +264,7 @@ export default async function RealizedCrossBorderPage({
         ) : null}
         {usFigures?.source === 'estimated' ? <Note size="caption">{copy.estimateNote}</Note> : null}
         {korea && korea.evidence.length > 0 ? (
-          <details className="text-caption text-ink-3">
-            <summary className="min-h-6 cursor-pointer leading-6">{copy.evidence}</summary>
+          <Disclosure text="caption-3" summary={copy.evidence}>
             <ul className="mt-1 list-disc space-y-1 pl-5">
               {[...korea.evidence, ...(us?.amended?.evidence ?? [])].map((item) => (
                 <li key={`${item.label}-${item.sha256 ?? ''}`}>
@@ -269,7 +273,7 @@ export default async function RealizedCrossBorderPage({
                 </li>
               ))}
             </ul>
-          </details>
+          </Disclosure>
         ) : null}
       </div>
     )
@@ -340,9 +344,9 @@ export default async function RealizedCrossBorderPage({
               <EmptyState>{copy.noMatch}</EmptyState>
             ) : (
               view === 'lots' ? (
-                <DataTable rows={sorted} sort={sort} sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))} columns={columns} />
+                <DataTable caption={copy.salesCard} rows={sorted} sort={sort} sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))} columns={columns} />
               ) : (
-                <DataTable rows={groups} getRowKey={(g) => g.key} sort={sort} sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))} columns={groupColumns} />
+                <DataTable caption={copy.salesCard} rows={groups} getRowKey={(g) => g.key} sort={sort} sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))} columns={groupColumns} />
               )
             )}
           </div>
