@@ -292,6 +292,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
             <EmptyState ok>{copy.noManualSuggestions}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.manualSuggestions}
               rows={ops.mappingSuggestions}
               columns={[
                 { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
@@ -310,6 +311,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
             <EmptyState ok>{copy.noValuationFixes}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.valuationFixSuggestions}
               rows={ops.valuationFixes}
               columns={[
                 { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
@@ -331,6 +333,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
           <EmptyState ok>{copy.allIncomeMapped}</EmptyState>
         ) : (
           <DataTable
+            caption={copy.tickerlessTriage}
             rows={ops.tickerlessIncome}
             columns={[
               { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
@@ -354,6 +357,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
             <EmptyState ok>{copy.noMissingValuation}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.missingValuation}
               rows={ops.missingValuation}
               columns={[
                 { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },

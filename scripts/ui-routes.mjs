@@ -22,6 +22,7 @@ export const UI_ROUTES = [
   '/tax-settings',
   '/lots',
   '/realized',
+  '/realized/cross-border',
   '/fbar',
   '/transactions',
   // Absent until R0, which is how /fx went on returning 500 under sample data

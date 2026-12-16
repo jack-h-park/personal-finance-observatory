@@ -41,8 +41,11 @@ export function Table({
   /** Wrap in a horizontally-scrollable container that bleeds to the card edges. */
   scroll?: boolean
   /** `scroll` only: names the scroller as a region, so a keyboard user who
-   *  tabs onto it hears what it holds. Pass the visible heading text of the
-   *  card or section the table sits in; never write new copy for it. */
+   *  tabs onto it hears what it holds. A scroll table is named once, by its
+   *  caption: a table with a `<caption>` takes no `label`, or a screen reader
+   *  announces the same name twice. Keep `label` for a scroll table that
+   *  cannot take a caption, and pass the visible heading text of the card or
+   *  section it sits in; never write new copy for it. */
   label?: string
   className?: string
 }) {

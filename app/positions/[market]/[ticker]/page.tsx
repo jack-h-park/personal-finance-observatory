@@ -254,6 +254,7 @@ export default async function PositionPage({ params }: { params: Promise<{ marke
 
         <Card title={copy.accountHoldings}>
           <DataTable
+            caption={copy.accountHoldings}
             rows={accounts}
             columns={[
               { key: 'account', label: copy.columns.account, render: (r) => <AccountCell brokerage={r.brokerage} account={r.account} /> },
@@ -299,6 +300,7 @@ export default async function PositionPage({ params }: { params: Promise<{ marke
               <EmptyState>{copy.noOpenLots}</EmptyState>
             ) : (
               <DataTable
+                caption={copy.openTaxLots}
                 rows={detail.lots}
                 columns={[
                   { key: 'account', label: copy.columns.account, render: (r) => <AccountCell brokerage={r.brokerage} account={r.account} /> },
@@ -326,6 +328,7 @@ export default async function PositionPage({ params }: { params: Promise<{ marke
             <EmptyState>{copy.noTaxPreview}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.taxPreview}
               rows={taxPlan.recommended.slice(0, 8)}
               columns={[
                 { key: 'account', label: copy.columns.account, render: (r) => <AccountCell brokerage={r.brokerage} account={r.account} /> },
@@ -391,6 +394,7 @@ export default async function PositionPage({ params }: { params: Promise<{ marke
             <EmptyState>{copy.noDividends}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.dividends}
               rows={detail.dividends}
               columns={[
                 { key: 'date', label: copy.columns.paidDate },
@@ -415,6 +419,7 @@ export default async function PositionPage({ params }: { params: Promise<{ marke
             )}
           </Note>
           <DataTable
+            caption={copy.evidenceSummary}
             rows={detail.sources}
             getRowKey={(r: PositionSourceRef) => r.source}
             columns={[

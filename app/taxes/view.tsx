@@ -121,7 +121,7 @@ export async function TaxHistoryScreen({
                 <EmptyCashHistory language={language} unitId={unitId} year={value('year')} authority={value('authority')} />
               ) : (
                 cash ? (
-                  <Table scroll minWidth="42rem" label={copy.cashView}>
+                  <Table scroll minWidth="42rem">
                     <caption className="sr-only">{copy.cashView}</caption>
                     <Thead>
                       {[copy.date, copy.posted, copy.kind, copy.principal, copy.interest, copy.penalty].map((label) => (
@@ -149,7 +149,7 @@ export async function TaxHistoryScreen({
                     </Tbody>
                   </Table>
                 ) : (
-                  <Table scroll minWidth="46rem" label={copy.yearView}>
+                  <Table scroll minWidth="46rem">
                     <caption className="sr-only">{copy.yearView}</caption>
                     <Thead>
                       {[copy.authority, copy.reported, copy.settled, copy.outstanding, copy.status].map((label) => (
@@ -201,7 +201,7 @@ export async function TaxHistoryScreen({
       {view && view.unallocated.length > 0 && (
         <Card title={copy.unallocated} spacing="above">
           <p className="p-4 text-body text-ink-2">{copy.unallocatedNote}</p>
-          <Table scroll minWidth="38rem" label={copy.unallocated}>
+          <Table scroll minWidth="38rem">
             <caption className="sr-only">{copy.unallocated}</caption>
             <Thead>
               {[copy.date, copy.kind, copy.principal, copy.interest, copy.penalty].map((label) => (

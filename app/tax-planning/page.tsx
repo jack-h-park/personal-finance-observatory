@@ -256,11 +256,11 @@ export default async function TaxPlanningPage({
       </Card>
 
       <Card title={copy.page.recommendedSaleLotSequence} spacing="below">
-        <CandidateTable rows={plan.recommended} copy={copy} money={money} />
+        <CandidateTable rows={plan.recommended} caption={copy.page.recommendedSaleLotSequence} copy={copy} money={money} />
         <div className="mt-4 border-t border-line-subtle pt-3">
           <Disclosure size="body" tone="ink" weight="medium" summary={copy.page.allOpenLotCandidates}>
             <div className="mt-3">
-              <CandidateTable rows={plan.candidates.slice(0, 80)} copy={copy} money={money} />
+              <CandidateTable rows={plan.candidates.slice(0, 80)} caption={copy.page.allOpenLotCandidates} copy={copy} money={money} />
             </div>
           </Disclosure>
         </div>

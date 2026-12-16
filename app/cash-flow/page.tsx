@@ -187,6 +187,7 @@ export default async function CashFlowPage({
       <CardRow columns={1}>
         <Card title={copy.monthsTitle}>
           <DataTable
+            caption={copy.monthsTitle}
             rows={[...data.months].reverse()}
             minWidth="28rem"
             getRowKey={(month) => month.month}
@@ -266,6 +267,7 @@ export default async function CashFlowPage({
             <div className="flex flex-col gap-3">
               <Note>{copy.unclassifiedNote(UNCLASSIFIED_GROUP_LIMIT)}</Note>
               <DataTable
+                caption={copy.unclassifiedTitle}
                 rows={data.unclassifiedGroups}
                 minWidth="32rem"
                 getRowKey={(group) => `${group.account}|${group.description}|${group.currency}`}

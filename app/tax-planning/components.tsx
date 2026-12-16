@@ -21,10 +21,12 @@ import { masterPlanDescription, masterPlanName } from './view-utils'
 
 type MoneyFormatter = ReturnType<typeof createMoneyFormatter>
 
-export function CandidateTable({ rows, copy, money }: { rows: TaxPlanCandidate[]; copy: TaxPlanningCopy; money: MoneyFormatter }) {
+/** `caption` is the visible heading the table sits under, as its sr-only caption. */
+export function CandidateTable({ rows, caption, copy, money }: { rows: TaxPlanCandidate[]; caption: string; copy: TaxPlanningCopy; money: MoneyFormatter }) {
   if (rows.length === 0) return <EmptyState>{copy.candidateTable.empty}</EmptyState>
   return (
     <DataTable
+      caption={caption}
       rows={rows}
       columns={[
         { key: 'ticker', label: copy.candidateTable.position, render: (r) => <PositionCell market={r.market} ticker={r.ticker} name={r.name} /> },

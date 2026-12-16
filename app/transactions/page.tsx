@@ -104,6 +104,7 @@ export default async function TransactionsPage({
             />
           ) : null}
           <DataTable
+            caption={copy.card}
             rows={filtered}
             sort={sort}
             sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))}

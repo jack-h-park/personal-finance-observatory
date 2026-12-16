@@ -1860,6 +1860,19 @@ test('Cell and quiet links have a 24px rounded target in one display per layout 
   assert.deepEqual(offenders, [])
 })
 
+test('TextLink takes layout only on the cell and quiet variants (F6)', () => {
+  // @ts-expect-error the default action link has no target box to lay out
+  const action: React.ComponentProps<typeof TextLink> = { href: '/x', layout: 'block', children: 'x' }
+  // @ts-expect-error an inline link sits inside a sentence and takes no layout
+  const inline: React.ComponentProps<typeof TextLink> = { href: '/x', variant: 'inline', layout: 'flex', children: 'x' }
+  // @ts-expect-error an underlined link takes no layout either
+  const underlined: React.ComponentProps<typeof TextLink> = { href: '/x', variant: 'underlined', layout: 'inline', children: 'x' }
+  const cell: React.ComponentProps<typeof TextLink> = { href: '/x', variant: 'cell', layout: 'block', children: 'x' }
+  const quiet: React.ComponentProps<typeof TextLink> = { href: '/x', variant: 'quiet', layout: 'flex', children: 'x' }
+  const plain: React.ComponentProps<typeof TextLink> = { href: '/x', variant: 'inline', children: 'x' }
+  assert.ok(action && inline && underlined && cell && quiet && plain)
+})
+
 test('A RankedBars link centres its one line in the 24px target (F3)', () => {
   const html = renderToStaticMarkup(h(RankedBarList, { items: [{ key: 'a', label: 'A', href: '/a', value: 1, valueText: '1' }] }))
   const link = html.match(/<a class="([^"]*)"/)?.[1]

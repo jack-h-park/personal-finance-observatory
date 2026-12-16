@@ -98,6 +98,7 @@ export default async function ReconciliationPage({
 
       <Card title={copy.marketCoverage}>
         <DataTable
+          caption={copy.marketCoverage}
           rows={review.coverage}
           columns={[
             { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
@@ -118,6 +119,7 @@ export default async function ReconciliationPage({
           <EmptyState ok>{copy.noPositionBreaks}</EmptyState>
         ) : (
           <DataTable
+            caption={copy.positionBreaks}
             sort={sort}
             sortHref={sortHref}
             rows={sortRows(review.positionBreaks, sort, (row, key) => (row as Record<string, any>)[key])}
@@ -159,6 +161,7 @@ export default async function ReconciliationPage({
             <EmptyState ok>{copy.allIncomeMapped}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.incomeBreaks}
               rows={review.incomeBreaks}
               columns={[
                 { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
@@ -176,6 +179,7 @@ export default async function ReconciliationPage({
             <EmptyState ok>{copy.allValued}</EmptyState>
           ) : (
             <DataTable
+              caption={copy.valuationBreaks}
               rows={review.valuationBreaks}
               columns={[
                 { key: 'market', label: copy.columns.market, render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },

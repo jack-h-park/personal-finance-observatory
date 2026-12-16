@@ -92,10 +92,10 @@ a leading substring instead.
 |---|---|
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
-| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
+| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `layout` on any other variant fails typecheck; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
 | a submit button | `<SubmitButton>` — shows a pending state |
 | an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`; `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one, every other tone keeps the info blue |
-| a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper, and `label` (the visible heading text of its card, never new copy) names that wrapper as a region; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
+| a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper; a scroll table is named once, by an sr-only `<caption>` (`DataTable` `caption`) holding its visible heading's copy, so a table with a caption takes no `label`, and `label` (the visible heading text of its card, never new copy) names the wrapper as a region only for a scroll table that cannot take a caption; every `DataTable` call site passes `caption` or carries a `guardrail:allow uncaptioned-table: <reason>` comment on the tag's line or the line above (a unit test reads it, not the scanner); `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
 | a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table. The label+value atom is `<LabeledValue>`: `MiniStat`, `Total` and `MetaItem` are its named forms, and `as="dl"` renders a dt/dd pair inside a `<dl>` |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
@@ -678,7 +678,9 @@ carry a reason after the colon; a marker with another check's id, no reason, or
 two lines away allows nothing. Allowed hits do not count against the baseline
 and are printed in the summary line (`G20 raw-details: 0 hit(s) in 0 file(s),
 baseline 0, 1 allowed`). The other counted checks take no marker of this kind;
-G4's `grid` and G15's `data-text` markers are their own. A test checks that
+G4's `grid` and G15's `data-text` markers are their own, and so is
+`uncaptioned-table`, which a unit test reads for a `DataTable` with no
+`caption` (see the table row above). A test checks that
 every `guardrail:allow` marker in `app` and `components` names a check that
 takes one and gives a reason.
 

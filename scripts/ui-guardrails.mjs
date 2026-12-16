@@ -628,20 +628,28 @@ const CLASS_NAME_LITERAL = /\bclassName=(?:\{\s*)?("[^"]*"|'[^']*'|`[^`]*`)/
 const OWN_CLASS_NAME_LITERAL = /^className=(?:\{\s*)?("[^"]*"|'[^']*'|`[^`]*`)/
 
 /**
- * The tag's own `className` literal: the first `className=` attribute outside
- * braces and quotes. A `className` inside a JSX prop such as
- * `info={<span className="…" />}` belongs to that nested element, not to the
- * tag, and is never read. Null when the tag has no own className or its own
- * className is not one literal (clsx, a variable).
+ * Where the tag's own `name=` attribute starts: the first one outside braces,
+ * brackets, parentheses and quotes, after whitespace. An attribute of that name
+ * inside a JSX prop such as `info={<span className="…" />}` or a column's
+ * `render` belongs to the nested element, not to the tag. -1 when there is none.
  */
-function ownClassName(tag) {
-  let found = null
+export function ownPropIndex(tag, name) {
+  let found = -1
   scanStructure(tag, 0, (ch, i, depth) => {
-    if (depth !== 0 || ch !== 'c' || !/\s/.test(tag[i - 1] ?? '') || !tag.startsWith('className=', i)) return false
-    found = tag.slice(i).match(OWN_CLASS_NAME_LITERAL)?.[1] ?? null
+    if (depth !== 0 || ch !== name[0] || !/\s/.test(tag[i - 1] ?? '') || !tag.startsWith(`${name}=`, i)) return false
+    found = i
     return true
   })
   return found
+}
+
+/**
+ * The tag's own `className` literal (see ownPropIndex). Null when the tag has
+ * no own className or its own className is not one literal (clsx, a variable).
+ */
+function ownClassName(tag) {
+  const i = ownPropIndex(tag, 'className')
+  return i < 0 ? null : tag.slice(i).match(OWN_CLASS_NAME_LITERAL)?.[1] ?? null
 }
 
 /**
@@ -653,7 +661,7 @@ function ownClassName(tag) {
  * Yields `{ index, line, tag, className }`, `className` being the tag's own
  * className literal (see ownClassName) or null.
  */
-function* tagsOf(text, tagPattern) {
+export function* tagsOf(text, tagPattern) {
   for (const match of text.matchAll(tagPattern)) {
     const start = match.index + match[0].length
     const end = scanStructure(text, start, (ch, i, depth) => ch === '>' && depth === 0 && text[i - 1] !== '=')

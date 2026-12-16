@@ -137,7 +137,7 @@ export default async function TaxRecordPage({
             ? `${recordKind(obligation.effectiveBasis.kind)} · ${obligation.effectiveBasis.id} · ${copy.version} ${obligation.effectiveBasis.recordRevision}`
             : copy.none}
         </p>
-        <Table scroll minWidth="48rem" label={copy.versions}>
+        <Table scroll minWidth="48rem">
           <caption className="sr-only">{copy.versions}</caption>
           <Thead>
             {[

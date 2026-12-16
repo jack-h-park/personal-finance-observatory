@@ -240,6 +240,7 @@ export default async function RealizedLotsPage({
             </Disclosure>
           </Panel>
           <DataTable
+            caption={copy.card}
             rows={sorted}
             sort={sort}
             sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))}
