@@ -154,7 +154,7 @@ export default async function HoldingsPage({
       // The market badge sits with the ticker it qualifies, which saves the
       // column it used to fill; the market filter above still selects by it.
       render: (r) => (
-        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[11rem]">
+        <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[11rem]">
           <span className="flex items-center gap-1.5">
             <Badge tone={marketTone(r.market)}>{r.market}</Badge>
             <span className="font-mono text-caption text-info">{r.ticker}</span>

@@ -30,7 +30,7 @@ export function CoverageLine({ summary, language, review }: { summary: NetWorth;
           {copy.boundary(omitted)}
         </HelpPopover>
       </span>
-      <TextLink variant="quiet" href="/health#health-asset-coverage" className="inline-flex min-h-6 items-center gap-1.5">
+      <TextLink variant="quiet" href="/health#health-asset-coverage" className="gap-1.5">
         <span aria-hidden className={`h-2 w-2 rounded-full ${toneBgClass(severityTone(STATE_SEVERITY[status.state]))}`} />
         <span>{copy.dataStatus}</span>
         <span className="font-medium text-ink-2">{label}</span>

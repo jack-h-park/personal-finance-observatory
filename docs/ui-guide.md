@@ -92,7 +92,7 @@ a leading substring instead.
 |---|---|
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
-| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
+| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
 | a submit button | `<SubmitButton>` — shows a pending state |
 | an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`; `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one, every other tone keeps the info blue |
 | a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper, and `label` (the visible heading text of its card, never new copy) names that wrapper as a region; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
@@ -158,8 +158,11 @@ footer rather than the header. `KpiBand is two across on a phone` in
 
 Touch targets are 24 px, with two recipes. A `<summary>` gets `min-h-6
 leading-6` (never `flex`, which drops the disclosure marker in Chromium);
-`Disclosure` owns that recipe, so use it rather than a raw `<details>`. An
-inline text link gets `inline-flex min-h-6 items-center`. `pnpm ui:mobile` checks
+`Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
+text link that stands on its own gets `inline-flex min-h-6 items-center` (the
+inline variant, inside a sentence, takes no minimum height); `TextLink`'s cell and quiet
+links take a `layout` of block or flex instead when they stack or line up their
+own children. `pnpm ui:mobile` checks
 the routes, and the unit tests pin the primitives (`Disclosure summary has a
 24px target`, `OperatorDetails summary has a 24px target`, `AnnualTaxSummary
 links…`, `AssetCoverageNote summaries and links…`).
@@ -817,8 +820,10 @@ recipe, never opacity (G23).
 
 A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
 `flex`: `flex` drops the disclosure marker in Chromium. `Disclosure` owns the
-recipe (`Disclosure summary has a 24px target`). An inline text link uses
-`inline-flex min-h-6 items-center`.
+recipe (`Disclosure summary has a 24px target`). A text link that stands on its
+own, including a cell or quiet link in a table, uses `inline-flex min-h-6
+items-center`, or `layout="block"` / `"flex"` with `min-h-6` (`Cell and quiet
+links have a 24px rounded target…`).
 
 The target is zero a11y violations and zero mobile routes over, in both themes.
 The contrast test holds every pair in both themes, with an empty `KNOWN_FAILURES`

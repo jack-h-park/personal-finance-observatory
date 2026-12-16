@@ -65,7 +65,7 @@ export default async function LotsPage({
       // what the position detail page already shows in full. One link,
       // to the page that answers the question.
       render: (r) => (
-        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[13rem]">
+        <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[13rem]">
           <span className="font-mono text-caption text-info">{r.ticker}</span>
           <span className="mt-1 block max-w-[18rem] truncate text-caption font-medium text-ink">{r.name}</span>
         </TextLink>
