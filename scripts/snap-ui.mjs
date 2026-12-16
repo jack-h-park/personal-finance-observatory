@@ -9,6 +9,11 @@
  *   node scripts/snap-ui.mjs --out tests/__screenshots__/baseline
  *   node scripts/snap-ui.mjs --out tests/__screenshots__/after
  *   node scripts/snap-ui.mjs --compare tests/__screenshots__/baseline tests/__screenshots__/after
+ *   node scripts/snap-ui.mjs --out /tmp/dark-only --theme dark
+ *
+ * Every capture runs in light and dark (`--theme light|dark|both`, default
+ * both); the theme is part of each file name, so a compare never pairs a light
+ * file with a dark one. The routes come from scripts/ui-routes.mjs.
  *
  * IMPORTANT — restart the dev server before capturing if you have run
  * `next build` in the same worktree since it started. Both write .next/, so a
@@ -28,52 +33,15 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
-const ROUTES = [
-  '/',
-  '/net-worth',
-  '/pension',
-  '/daily-briefing',
-  '/holdings',
-  '/review',
-  '/rebalance',
-  '/income',
-  '/tax-planning',
-  '/tax-settings',
-  '/lots',
-  '/realized',
-  '/fbar',
-  '/transactions',
-  // Absent until now, which is how /fx went on returning 500 under sample data
-  // while the capture reported full coverage. A route the net does not visit is
-  // a route nothing checks.
-  '/fx',
-  '/crypto-premium',
-  '/accounts',
-  '/health',
-  '/data-ops',
-  '/reconciliation',
-  '/data-map',
-  // The two detail routes. They were missing until the copy work reached them,
-  // so a page could be rewritten end to end and the capture would report
-  // nothing — which is exactly what happened to position detail.
-  '/positions/KR/005930',
-  '/tax-planning/plans/none',
-  // The surfaces R2's primitives touch that the net never checked.
-  '/cash-inflow',
-  // A 404 where no spending ledger or snapshot is configured; captured as that page then.
-  '/spending',
-  '/rebalance/settings',
-  '/taxes',
-  '/taxes/history',
-  '/taxes/records/us-2025',
-]
+import { UI_ROUTES, parseThemes, snapFileName, themeContextOptions, themeCookie } from './ui-routes.mjs'
+
 
 // The stock view is the default and covers every route. One extra pass puts the
 // overview in the all-assets view, which is where the stacked total-assets chart
 // lives; its files carry an `--all` suffix so a compare keeps the two apart.
 const ASSET_VIEW_COOKIE = 'stock-observatory-asset-view'
 const PASSES = [
-  { view: null, routes: ROUTES },
+  { view: null, routes: UI_ROUTES },
   { view: 'all', routes: ['/'] },
 ]
 
@@ -140,11 +108,6 @@ async function waitForStableRender(page, { interval = 150, stableReads = 3, time
   }
 }
 
-function slug(route, language, viewport, view = null) {
-  const name = route === '/' ? 'overview' : route.slice(1).replace(/\//g, '_')
-  return `${name}--${language}--${viewport}${view ? `--${view}` : ''}.png`
-}
-
 function hash(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 12)
 }
@@ -185,6 +148,7 @@ if (compareArgs !== -1) {
 const baseUrl = arg('--base', 'http://127.0.0.1:3120')
 const outDir = arg('--out', 'tests/__screenshots__/baseline')
 const currency = arg('--currency', 'KRW')
+const themes = parseThemes(process.argv)
 
 const { chromium } = await import('playwright')
 
@@ -195,6 +159,7 @@ let captured = 0
 let failed = 0
 
 for (const viewport of VIEWPORTS) {
+ for (const theme of themes) {
   for (const language of LANGUAGES) {
    for (const pass of PASSES) {
     const context = await browser.newContext({
@@ -203,18 +168,20 @@ for (const viewport of VIEWPORTS) {
       // The dashboard animates content in on load (jp-stagger). Without this the
       // capture races the animation and every run differs from the last.
       reducedMotion: 'reduce',
-timezoneId: 'Asia/Seoul',
+      timezoneId: 'Asia/Seoul',
+      ...themeContextOptions(theme),
     })
     const { hostname } = new URL(baseUrl)
     await context.addCookies([
       { name: LANGUAGE_COOKIE, value: language, domain: hostname, path: '/' },
       { name: CURRENCY_COOKIE, value: currency, domain: hostname, path: '/' },
+      themeCookie(theme, hostname),
       ...(pass.view ? [{ name: ASSET_VIEW_COOKIE, value: pass.view, domain: hostname, path: '/' }] : []),
     ])
     const page = await context.newPage()
 
     for (const route of pass.routes) {
-      const file = path.join(outDir, slug(route, language, viewport.name, pass.view))
+      const file = path.join(outDir, snapFileName(route, language, viewport.name, theme, pass.view))
       try {
         await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle', timeout: 45_000 })
         // Recharts animates its geometry on mount with JS (react-smooth), which
@@ -244,12 +211,13 @@ timezoneId: 'Asia/Seoul',
         captured += 1
       } catch (error) {
         failed += 1
-        console.error(`FAIL ${route} ${language} ${viewport.name}: ${error.message.split('\n')[0]}`)
+        console.error(`FAIL ${route} ${language} ${viewport.name} ${theme}: ${error.message.split('\n')[0]}`)
       }
     }
     await context.close()
    }
   }
+ }
 }
 
 await browser.close()

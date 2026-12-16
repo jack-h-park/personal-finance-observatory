@@ -3,17 +3,19 @@
  * and how far down the page its lead (the one block that answers the page's
  * question) starts.
  *
- *   node scripts/page-shape.mjs --base http://127.0.0.1:3120
+ *   node scripts/page-shape.mjs --base http://127.0.0.1:3120 [--theme light|dark|both]
  *
- * Visits each route in English and Korean at 1440x1000, prints one line per
- * route and language, and exits 1 when any page breaks a limit. The lead ids
- * are added to the pages by the tasks that restructure them, so a page without
- * its id fails until then.
+ * Visits each route in English and Korean at 1440x1000, in light and dark unless
+ * `--theme` picks one, prints one line per route, language and theme, and exits
+ * 1 when any page breaks a limit. The lead ids are added to the pages by the
+ * tasks that restructure them, so a page without its id fails until then.
  *
  * Like snap-ui.mjs, never point this at a server backed by real holdings; the
  * default base URL is deliberately not the usual dev port.
  */
 import { pathToFileURL } from 'node:url'
+
+import { parseThemes, themeContextOptions, themeCookie } from './ui-routes.mjs'
 
 /** Every `Card` (and so every `MetricHeroCard`) renders this marker; the budget counts it. */
 export const CARD_SELECTOR = 'main section[data-card]'
@@ -56,23 +58,29 @@ function arg(flag, fallback) {
 
 async function main() {
   const baseUrl = arg('--base', 'http://127.0.0.1:3120')
+  const themes = parseThemes(process.argv)
   const { chromium } = await import('playwright')
   const browser = await chromium.launch()
   let failures = 0
 
+  for (const theme of themes) {
   for (const language of LANGUAGES) {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 1000 },
       deviceScaleFactor: 1,
       reducedMotion: 'reduce',
       timezoneId: 'Asia/Seoul',
+      ...themeContextOptions(theme),
     })
     const { hostname } = new URL(baseUrl)
-    await context.addCookies([{ name: LANGUAGE_COOKIE, value: language, domain: hostname, path: '/' }])
+    await context.addCookies([
+      { name: LANGUAGE_COOKIE, value: language, domain: hostname, path: '/' },
+      themeCookie(theme, hostname),
+    ])
     const page = await context.newPage()
 
     for (const route of SHAPE_ROUTES) {
-      const label = `${route.path} ${language}`
+      const label = `${route.path} ${language} ${theme}`
       try {
         const response = await page.goto(`${baseUrl}${route.path}`, { waitUntil: 'networkidle', timeout: 45_000 })
         if (route.optional && response?.status() === 404) {
@@ -98,6 +106,7 @@ async function main() {
       }
     }
     await context.close()
+  }
   }
 
   await browser.close()
