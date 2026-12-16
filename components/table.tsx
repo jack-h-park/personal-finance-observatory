@@ -40,7 +40,7 @@ export function Table({
   // No role="region" — a region has to be named, and the surrounding Card
   // already carries the heading that would name it.
   return scroll ? (
-    <div tabIndex={0} className="-mx-4 overflow-x-auto px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40">
+    <div tabIndex={0} className="-mx-4 overflow-x-auto px-4">
       {table}
     </div>
   ) : table

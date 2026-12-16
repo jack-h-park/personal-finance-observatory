@@ -38,7 +38,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
       {rows.slice(0, topCount).map(row => (
         <li key={row.name}>
           <Link href={rankingHref(kind, row.name)}
-            className="flex min-h-11 items-center justify-between gap-3 rounded-sm py-2 text-body hover:text-info focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info">
+            className="flex min-h-11 items-center justify-between gap-3 rounded-sm py-2 text-body hover:text-info">
             <span className="min-w-0 break-words">
               {row.name} <span className="whitespace-nowrap text-caption text-ink-2">· {count(row.count)}</span>
             </span>
@@ -48,7 +48,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
       ))}
     </ol> : <Note size="caption">{emptyMessage}</Note>
   )
-  const disclosureClass = 'min-h-11 cursor-pointer rounded-sm py-3 text-caption text-ink-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info'
+  const disclosureClass = 'min-h-11 cursor-pointer rounded-sm py-3 text-caption text-ink-2'
 
   return (
     <>

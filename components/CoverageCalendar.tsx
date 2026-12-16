@@ -21,12 +21,18 @@ import {
 
 type Copy = ReturnType<typeof getPageCopy<'coverageCalendar'>>
 
-/** One month square. Unavailable drops the fill so the dashed outline reads as "nothing known". */
-function squareClass(status: CoverageMonthStatus) {
+/**
+ * One month square. Unavailable drops the fill so the dashed outline reads as "nothing known"; outside is a grey
+ * square with a solid edge, "nothing owed". Both edges take the control border (3:1), never an opacity fade.
+ */
+export function squareClass(status: CoverageMonthStatus) {
   return clsx(
     'inline-block h-3.5 w-3.5 shrink-0 rounded-[3px]',
-    status === 'unavailable' ? 'opacity-30 border border-dashed border-ink-3 bg-transparent' : toneBgClass(COVERAGE_CALENDAR_TONE[status]),
-    status === 'outside' && 'opacity-30',
+    status === 'unavailable'
+      ? 'border border-dashed border-line-control bg-transparent'
+      : status === 'outside'
+        ? 'border border-line-control bg-line'
+        : toneBgClass(COVERAGE_CALENDAR_TONE[status]),
   )
 }
 
@@ -50,10 +56,10 @@ function Cell({ cell, href, copy, language }: { cell: CoverageCell; href?: strin
   if (actionable && href) {
     // The tooltip keeps the plain label; the action suffix is for assistive tech, which hears the link's name.
     // A plain anchor: the target is a section anchor, often on the same page.
-    return <a href={href} title={label} aria-label={`${label} · ${copy.openAction}`} className={clsx(squareClass(cell.status), 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40')} />
+    return <a href={href} title={label} aria-label={`${label} · ${copy.openAction}`} className={squareClass(cell.status)} />
   }
   // Every other square is a labelled image, not a tab stop: only the cells that lead somewhere take focus.
-  return <span role="img" title={label} aria-label={label} className={clsx(squareClass(cell.status), 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40')} />
+  return <span role="img" title={label} aria-label={label} className={squareClass(cell.status)} />
 }
 
 function runsText(row: CoverageCalendarRow, copy: Copy, language: Language) {

@@ -64,7 +64,7 @@ export function AssetViewLink({ to, children }: { to: AssetView; children: React
   return (
     <button
       type="button"
-      className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/40"
+      className="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline"
       onClick={() => {
         persist(ASSET_VIEW_COOKIE, to)
         router.refresh()
