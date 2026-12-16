@@ -553,6 +553,8 @@ def tick(root, config):
     if sources is None:
         return tick_source(root, config, runs, active)
     require(isinstance(sources, dict) and bool(sources), 'invalid_review_sources')
+    previous = last_sources(root)
+    checked_at = datetime.now(ZoneInfo('UTC')).isoformat()
     results = {}
     for key, source in sources.items():
         require(RUN_ID.fullmatch(key) and isinstance(source, dict) and
@@ -575,6 +577,9 @@ def tick(root, config):
             if any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
                    for item in runs.iterdir()):
                 break
+    for key, result in results.items():
+        if result['status'] == 'awaiting_review':
+            result['awaitingSince'] = previous.get(key, {}).get('awaitingSince', checked_at)
     report = dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
                   else 'checked', sources=results)
     if owner_result is not None:
@@ -787,8 +792,12 @@ def tick_source(root, config, runs, active, key=None):
         return dict(status='already_applied', run=run, inserted=0, matched=0)
     if no_posted_activity(result):
         return dict(status='no_posted_activity', run=run, pendingIgnored=result['pendingIgnored'])
-    if 'autoCardPolicy' in config and not (directory / 'approval.json').is_file():
-        result = apply_auto_card_policy(root, config, active, directory, result)
+    if not (directory / 'approval.json').is_file():
+        if ('pendingIgnored' in result and result['matched'] > 0 and result['inserted'] == 0
+                and not result['issues'] and not result['held']):
+            approve(root, run, result['reviewToken'])
+        elif 'autoCardPolicy' in config:
+            result = apply_auto_card_policy(root, config, active, directory, result)
     if accepted(directory, result):
         return apply(root, config, active, directory, result)
     return dict(status='awaiting_review', run=run, held=len(result['held']), inserted=result['inserted'], matched=result['matched'])
@@ -960,8 +969,11 @@ def main():
                 try:
                     result = tick(root, config)
                 except Exception as error:
-                    atomic(root / 'status.json', encode(dict(status='failed', reason=safe_reason(error))))
+                    atomic(root / 'status.json', encode(dict(status='failed', reason=safe_reason(error),
+                                                             sources=last_sources(root))))
                     raise
+                if result['status'] == 'published':
+                    result['sources'] = last_sources(root)
                 atomic(root / 'status.json', encode(result))
     print(encode(result).decode().rstrip())
     if result['status'] == 'attention_required':
@@ -971,6 +983,13 @@ def main():
 def safe_reason(error):
     reason = str(error)
     return reason if re.fullmatch(r'[a-z_]+', reason) else 'spending_pipeline_failed'
+
+
+def last_sources(root):
+    try:
+        return read(root / 'status.json').get('sources', {})
+    except (OSError, ValueError):
+        return {}
 
 
 if __name__ == '__main__':
