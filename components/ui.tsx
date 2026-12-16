@@ -1,10 +1,10 @@
 // The primitives live in four modules; this file re-exports them so every
 // page keeps importing from '@/components/ui'.
 //   card.tsx      Card, MetricHeroCard, HeroFigure, EmptyState, HeroAside, Panel, Callout
-//   metric.tsx    MetricField, Signed, Label, MetaRow, MetaItem, Note, SectionHeading
+//   metric.tsx    MetricField, Signed, Label, LabeledValue, MetaRow, MetaItem, Note, SectionHeading
 //   table.tsx     Table, Thead, Th, Tbody, Tr, Td, EmptyCell
 //   controls.tsx  Button, SegmentedControl, TextLink, Badge
-// plus FormSaved and FormError, the form feedback pair in FormNotice.tsx,
+// plus FormError, the form error alert in FormNotice.tsx,
 // Disclosure, the shared <details>, in Disclosure.tsx, and Swatch and
 // LegendItem, the legend colour dot, in Swatch.tsx. The form controls in
 // form.tsx are imported from their own file: form.tsx imports Label from here.
@@ -12,9 +12,9 @@ export { Callout, Card, EmptyState, HeroAside, HeroFigure, MetricHeroCard, Panel
 export { Badge, Button, SegmentedControl, TextLink } from './controls'
 export { Disclosure } from '@/components/Disclosure'
 export type { DisclosureVariant } from '@/components/Disclosure'
-export { FormError, FormSaved } from '@/components/FormNotice'
+export { FormError } from '@/components/FormNotice'
 export { HelpPopover } from '@/components/HelpPopover'
-export { Label, MetaItem, MetaRow, MetricField, Note, SectionHeading, Signed } from './metric'
+export { Label, LabeledValue, MetaItem, MetaRow, MetricField, Note, SectionHeading, Signed } from './metric'
 export { EmptyCell, Table, Tbody, Td, Th, Thead, Tr } from './table'
 export type { TableDensity } from './table'
 export { LegendItem, Swatch } from '@/components/Swatch'

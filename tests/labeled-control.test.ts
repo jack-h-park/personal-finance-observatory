@@ -36,6 +36,14 @@ test('stacked takes placement classes on the root', () => {
   assert.ok(render({ label: 'A', className: 'basis-40' }, h(Input, {})).startsWith('<div class="block basis-40">'))
 })
 
+test('a false error and an empty hint count as absent', () => {
+  const html = render({ label: 'A', error: false, hint: '' }, h(Input, {}))
+  const input = controlTag(html, 'input')
+  assert.equal(attr(input, 'aria-invalid'), undefined)
+  assert.equal(attr(input, 'aria-describedby'), undefined)
+  assert.doesNotMatch(html, /-hint"|-error"/)
+})
+
 test('a child with its own id keeps it', () => {
   const html = render({ label: 'A' }, h(Input, { id: 'mine' }))
   assert.equal(forOf(html), 'mine')

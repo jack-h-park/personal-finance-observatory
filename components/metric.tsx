@@ -148,7 +148,9 @@ const METRIC_VALUE_SIZE = {
   caption: 'text-caption',
 } as const
 
-const METRIC_VALUE_TONE: Record<Tone, string> = {
+// The value colour every label+value form shares (MetricField, LabeledValue, and
+// the Stat strips in layout.tsx): a tone, with neutral as plain ink.
+export const VALUE_TONE: Record<Tone, string> = {
   neutral: 'text-ink',
   info: 'text-info',
   success: 'text-success',
@@ -190,7 +192,7 @@ export function MetricField({
           'mt-1 font-medium leading-tight tabular-nums',
           METRIC_VALUE_SIZE[size],
           truncate && 'truncate',
-          METRIC_VALUE_TONE[tone]
+          VALUE_TONE[tone]
         )}
       >
         {value}
@@ -264,9 +266,10 @@ export function Label({
   variant?: 'default' | 'eyebrow'
   /**
    * Inline uses need a span; a div would break the line it sits on. A label
-   * naming a control renders as `label` with `htmlFor`.
+   * naming a control renders as `label` with `htmlFor`; a term in a <dl>
+   * (LabeledValue as="dl") renders as `dt`.
    */
-  as?: 'div' | 'span' | 'label'
+  as?: 'div' | 'span' | 'label' | 'dt'
   htmlFor?: string
   className?: string
 }) {
@@ -293,11 +296,51 @@ export function MetaRow({ children, className }: { children: ReactNode; classNam
   return <div className={clsx('flex flex-wrap items-baseline gap-x-6 gap-y-1 text-label', className)}>{children}</div>
 }
 
+/** One "label value" pair in running text, such as a MetaRow entry: the inline LabeledValue. */
 export function MetaItem({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return <LabeledValue layout="inline" label={label} value={children} />
+}
+
+// — LabeledValue ——————————————————————————————————————————————————————————
+/**
+ * The one label+value atom. Stacked, a label over a medium-weight tabular value
+ * (MiniStat and Total in layout.tsx are its named forms); inline, "label value"
+ * in running text (MetaItem). `as="dl"` renders the stacked pair as dt/dd for a
+ * caller's <dl>.
+ */
+export function LabeledValue({
+  label,
+  value,
+  layout = 'stacked',
+  labelStyle = 'caption',
+  tone = 'neutral',
+  as = 'div',
+}: {
+  label: ReactNode
+  value: ReactNode
+  /** 'stacked': label over value (MiniStat, Total); 'inline': "label value" in running text (MetaItem). */
+  layout?: 'stacked' | 'inline'
+  /** stacked only: 'caption' = caption ink-3 (MiniStat); 'caps' = the Label recipe (Total). */
+  labelStyle?: 'caption' | 'caps'
+  /** stacked only: the value's tone; the value is medium weight, tabular. Inline values inherit. */
+  tone?: Tone
+  /** stacked only: 'div' renders two divs; 'dl' renders <div><dt>…</dt><dd>…</dd></div> for a caller's <dl>. */
+  as?: 'div' | 'dl'
+}) {
+  if (layout === 'inline') {
+    return (
+      <span>
+        <span className="text-ink-3">{label} </span>
+        {value}
+      </span>
+    )
+  }
+  const Term = as === 'dl' ? 'dt' : 'div'
+  const Description = as === 'dl' ? 'dd' : 'div'
   return (
-    <span>
-      <span className="text-ink-3">{label} </span>
-      {children}
-    </span>
+    <div>
+      {labelStyle === 'caps' ? <Label as={Term}>{label}</Label> : <Term className="text-caption text-ink-3">{label}</Term>}
+      <Description className={clsx('font-medium tabular-nums', VALUE_TONE[tone])}>{value}</Description>
+    </div>
   )
 }
