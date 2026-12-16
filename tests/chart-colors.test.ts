@@ -112,7 +112,7 @@ test('the series tooltip names every series beside its value', () => {
   for (const item of payload.slice(0, 2)) {
     assert.ok(html.includes(item.name), `missing name ${item.name}: ${html}`)
     assert.ok(html.includes(tooltipValue(item.value!, unit, 'en')), `missing value of ${item.name}: ${html}`)
-    assert.ok(html.includes(`fill="${item.color}"`), `missing dot for ${item.name}: ${html}`)
+    assert.ok(html.includes(`background-color:${item.color}`), `missing dot for ${item.name}: ${html}`)
   }
   assert.ok(html.indexOf('Series A') < html.indexOf('Series B'), 'rows keep the payload order')
   assert.ok(!html.includes('Series C'), 'an item with no value is skipped, as the default content does')
