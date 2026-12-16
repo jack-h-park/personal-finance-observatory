@@ -424,11 +424,22 @@ come from the Studio theme kit's copy, `styles/jhp-app-theme.css` (kit v3,
 read-only here). The app's own colour tokens belong in `styles/jp-theme.css`,
 which also holds the aliases and type classes: the Studio governance conformance
 config lists it as this app's token file, the one app CSS file where a hex value
-is accepted. The chart series (`--series-1` to `--series-8`, 24 hex values across
-the themes) still sit in `styles/globals.css`; that is a known conformance
-finding, and phase S1-4 moves them to `styles/jp-theme.css`.
+is accepted. The app's colour tokens, the chart series (`--series-1` to
+`--series-8`) and chart shades (`--chart-*`) included, live there and nowhere
+else; `tests/chart-colors.test.ts` fails on a hex value in any other app
+stylesheet.
 `tailwind.config.ts` binds the names through `themeColor()`, which uses
 `color-mix`, so an opacity modifier such as `/10` works on a `var()` colour.
+
+**Chart colours are marks.** The series colours and the `--chart-*` shades
+paint lines, bars, areas, dots and swatches, never text: several fall under
+4.5:1 as text in one theme or the other. Chart text is ink. A tooltip lists a
+series as its name in `--text-secondary` after an SVG dot in the series colour
+(`SeriesName` in `components/charts.tsx`), its value in `--text-primary`; a
+legend keeps the coloured square and sets the name in `--text-secondary`. Every
+palette value in `lib/palette.ts` clears 3:1 against the card in both themes, and
+a further shade of a hue is a `--chart-*` token, not a `color-mix` toward the
+card, which fades below 3:1. `tests/chart-colors.test.ts` checks all of this.
 
 **Light and dark.** Every page must read in both themes. The kit defines both
 (guidelines §10, D7: `prefers-color-scheme` plus `data-theme`), and the app
@@ -446,8 +457,9 @@ WCAG contrast of the token pairs the app combines, in both themes, compositing
 `/NN` tints onto their real backdrop. Its `KNOWN_FAILURES` list is a ratchet: a
 new failing pair fails the test, and a pair that gets fixed must be removed from
 the list in the same pull request. The floors are 4.5:1 for text, 3.0:1 for
-non-text, and an app floor of 1.04 (`STEP`) for a fill that must differ from
-what it sits on at all.
+non-text, 1.3:1 (`PANEL_EDGE`, guidelines D25) for the `--border-default` edge
+of a raised panel that also carries a shadow, and an app floor of 1.04 (`STEP`)
+for a fill that must differ from what it sits on at all.
 
 ### Gradients and first-load motion
 
@@ -533,8 +545,7 @@ closed union.
 copies and nothing is shared at runtime, so change it here. Colour tokens belong
 to the kit copy (`styles/jhp-app-theme.css`), which is never edited; put app
 colour tokens in `styles/jp-theme.css`, the app's token file in the governance
-conformance config. The `--series-*` hex values in `styles/globals.css` are a
-known conformance finding that phase S1-4 moves.
+conformance config, and the only app CSS file where a hex value is allowed.
 
 ## The mistake this codebase keeps making
 
