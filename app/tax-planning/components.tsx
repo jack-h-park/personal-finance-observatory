@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { createSavedTaxPlanAction } from '@/app/tax-planning/actions'
 import { DataTable } from '@/components/DataTable'
-import { Badge, Callout, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, type Tone } from '@/components/ui'
+import { Badge, Callout, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, TextLink, type Tone } from '@/components/ui'
 import { formatMoneyIn, type createMoneyFormatter } from '@/lib/currency'
 import { fmtDateShort, fmtDateTime, fmtDurationDays, fmtNumber, fmtPct, fmtQuantity, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -100,7 +99,7 @@ export function MasterPlanOverview({
       id="tax-plan-overview"
       title={copy.overview.title}
       info={copy.overview.info}
-      className="mb-5"
+      spacing="below"
       accent
       action={<Badge tone="success">{masterPlanName(plan, copy)}</Badge>}
     >
@@ -212,7 +211,7 @@ export function MasterScenarioComparison({
     <Card
       title={copy.comparison.title}
       info={copy.comparison.info}
-      className="mb-5"
+      spacing="below"
     >
       <div className="mb-3 flex flex-col gap-1 border-b border-line-subtle pb-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -236,17 +235,16 @@ export function MasterScenarioComparison({
             >
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link
-                    href={strategyHref(scenarioRow.strategy, planSet.executionMonths, horizonYears, annualTargetCashKrw)}
-                    className="inline-flex min-h-6 items-center text-body font-medium text-info hover:underline"
-                  >
+                  <TextLink href={strategyHref(scenarioRow.strategy, planSet.executionMonths, horizonYears, annualTargetCashKrw)} size="body">
                     {masterPlanName(scenarioRow, copy)}
-                  </Link>
+                  </TextLink>
                   {selected && <Badge tone="success">{copy.comparison.selected}</Badge>}
                   {scenarioRow.summary.estimatedTaxKrw === minTax && <Badge tone="success">{copy.comparison.lowestTax}</Badge>}
                 </div>
-                <div className="mt-1 max-w-[34rem] text-label leading-relaxed text-ink-3">
-                  {masterPlanDescription(scenarioRow, copy)}
+                <div className="max-w-[34rem]">
+                  <Note spacing="above-1" relaxed>
+                    {masterPlanDescription(scenarioRow, copy)}
+                  </Note>
                 </div>
               </div>
 
@@ -310,7 +308,7 @@ export function SavedPlansPanel({
     <Card
       title={copy.savedPlans.title}
       info={copy.savedPlans.info}
-      className="mb-5"
+      spacing="below"
       action={<Badge>{copy.savedPlans.recent(fmtNumber(visiblePlans.length))}</Badge>}
     >
       <Split side="20rem" at="xl" gap={5} sideFirst>
@@ -336,9 +334,9 @@ export function SavedPlansPanel({
           <SubmitButton variant="solid" size="md" className="mt-2 w-full">
             {copy.savedPlans.saveAsDraft}
           </SubmitButton>
-          <div className="mt-2 text-micro leading-relaxed text-ink-3">
+          <Note size="micro" spacing="above-2" relaxed>
             {copy.savedPlans.storageNote}
-          </div>
+          </Note>
         </Panel>
 
         <div>
@@ -354,9 +352,9 @@ export function SavedPlansPanel({
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <Link href={`/tax-planning/plans/${saved.id}`} className="inline-flex min-h-6 items-center text-body font-medium text-info hover:underline">
+                        <TextLink href={`/tax-planning/plans/${saved.id}`} size="body">
                           {saved.name}
-                        </Link>
+                        </TextLink>
                         <Badge tone={statusTone(TAX_PLAN_STATUS_SEVERITY, saved.status)}>
                           {copy.savedPlanDetail.statusLabels[saved.status] ?? saved.status}
                         </Badge>
@@ -396,7 +394,7 @@ export function MasterPlanAnnualTax({ plan, copy, money }: { plan: MonthlySaleMa
     <Card
       title={copy.annualTax.title}
       info={copy.annualTax.info}
-      className="mb-5"
+      spacing="below"
     >
       {/* One table, not a card list and a table side by side. The pair had to be
           kept in step by hand and the mobile copy quietly dropped two of the tax

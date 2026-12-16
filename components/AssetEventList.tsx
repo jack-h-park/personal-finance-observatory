@@ -1,4 +1,5 @@
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
+import { Note } from '@/components/ui'
 import type { EventMarker } from '@/lib/asset-events'
 import { fmtDate } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -82,7 +83,7 @@ export function AssetEventList({
   ]
   return (
     <div>
-      <div className="mb-2 text-label leading-relaxed text-ink-3">{copy.method}</div>
+      <Note spacing="below-2" relaxed>{copy.method}</Note>
       <DataTable caption={copy.title} rows={markers} getRowKey={(m: EventMarker) => String(m.n)} emptyMessage={copy.empty} columns={columns} />
     </div>
   )

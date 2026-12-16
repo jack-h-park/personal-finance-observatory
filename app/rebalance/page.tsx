@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge, Card, EmptyState, FormError, HeroAside, MetricField, MetricHeroCard, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
@@ -165,9 +164,11 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             {freshnessIssues > 0 && (
               <Panel text="caption-2">
                 <div className="font-medium text-warning">{copy.staleInputs(freshnessIssues)}</div>
-                <Link href="/health" className="mt-1 inline-flex min-h-6 items-center text-label font-medium text-info hover:underline">
-                  {copy.openHealth}
-                </Link>
+                <div className="mt-1">
+                  <TextLink href="/health" size="label">
+                    {copy.openHealth}
+                  </TextLink>
+                </div>
               </Panel>
             )}
             {rebalance.watchCandidates.length > 0 && (
@@ -334,13 +335,13 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
             {proposals === null ? (
               <EmptyState>{pc.unreadable}</EmptyState>
             ) : openProposal ? (
-              <div className="rounded-md border border-line-subtle px-3 py-3">
+              <Panel fill="none" pad="tall">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-label text-ink-3">{pc.open}</span>
-                    <Link href={`/rebalance/proposals/${encodeURIComponent(openProposal.id)}`} className="font-mono text-caption font-medium text-info hover:underline">
+                    <TextLink variant="cell" mono size="caption" href={`/rebalance/proposals/${encodeURIComponent(openProposal.id)}`}>
                       {openProposal.id}
-                    </Link>
+                    </TextLink>
                   </div>
                   <Badge tone={PROPOSAL_STATUS_TONE[openProposal.status]}>{proposalCopy.statuses[openProposal.status]}</Badge>
                 </div>
@@ -349,7 +350,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
                   <div><dt className="text-ink-3">{pc.created}</dt><dd className="tabular-nums text-ink">{fmtDateShort(openProposal.createdAt, language)}</dd></div>
                   <div><dt className="text-ink-3">{pc.expires}</dt><dd className="tabular-nums text-ink">{fmtDateShort(openProposal.expiresAt, language)}</dd></div>
                 </Columns>
-              </div>
+              </Panel>
             ) : (
               <div className="space-y-2">
                 <Note size="caption">{pc.none}</Note>
@@ -370,9 +371,9 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
                   <ul className="divide-y divide-line-subtle">
                     {pastProposals.slice(0, 12).map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-3 py-1.5 text-label">
-                        <Link href={`/rebalance/proposals/${encodeURIComponent(p.id)}`} className="font-mono font-medium text-info hover:underline">
+                        <TextLink variant="cell" mono href={`/rebalance/proposals/${encodeURIComponent(p.id)}`}>
                           {p.id}
-                        </Link>
+                        </TextLink>
                         <span className="flex items-center gap-2">
                           <span className="tabular-nums text-ink-3">{fmtDateShort(p.createdAt, language)}</span>
                           <Badge tone={PROPOSAL_STATUS_TONE[p.status]}>{proposalCopy.statuses[p.status]}</Badge>

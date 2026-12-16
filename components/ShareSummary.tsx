@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ShareBar } from '@/components/bars'
+import { SectionHeading, Swatch } from '@/components/ui'
 import { fmtPct } from '@/lib/format'
 
 export type ShareItem = { key: string; label: ReactNode; pct: number; color: string; detail?: ReactNode }
@@ -14,7 +15,7 @@ export function ShareSummary({ title, items, action, children }: { title: ReactN
   return (
     <section className="min-w-0">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="text-caption font-medium text-ink-2">{title}</h3>
+        <SectionHeading level={3} size="caption" tone="muted">{title}</SectionHeading>
         {action}
       </div>
       <ShareBar
@@ -30,7 +31,7 @@ export function ShareSummary({ title, items, action, children }: { title: ReactN
         {items.map((item) => (
           <li key={item.key} className="flex items-baseline justify-between gap-3">
             <span className="flex min-w-0 items-center gap-1.5 text-ink-3">
-              <span className="h-2 w-2 shrink-0 rounded-pill" style={{ backgroundColor: item.color }} aria-hidden="true" />
+              <Swatch color={item.color} />
               <span className="truncate">{item.label}</span>
             </span>
             <span className="shrink-0 tabular-nums text-ink">

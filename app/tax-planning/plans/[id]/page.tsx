@@ -1,9 +1,8 @@
-import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { getTaxPlanningLots } from '@/lib/adapters/portfolio-db'
 import { PageHeader } from '@/components/PageHeader'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
-import { Badge, Card, Panel } from '@/components/ui'
+import { Badge, Card, Note, Panel, TextLink } from '@/components/ui'
 import { Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { ProgressBar } from '@/components/bars'
 import { fmtDateShort, fmtDateTime, fmtKrw, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
@@ -82,7 +81,7 @@ export default async function SavedTaxPlanPage({
       <Card
         title={copy.executionOverview}
         info={copy.executionOverviewInfo}
-        className="mb-5"
+        spacing="below"
         accent
         action={<Badge tone={statusTone(TAX_PLAN_STATUS_SEVERITY, saved.status)}>{copy.statusLabels[saved.status]}</Badge>}
       >
@@ -125,9 +124,11 @@ export default async function SavedTaxPlanPage({
             <SubmitButton variant="solid" size="md" className="mt-2 w-full">
               {copy.updateStatus}
             </SubmitButton>
-            <div className="mt-3 border-t border-line-subtle pt-2 text-micro leading-relaxed text-ink-3">
-              {copy.created} {fmtDateTime(saved.createdAt, language)}<br />
-              {copy.updated} {fmtDateTime(saved.updatedAt, language)}
+            <div className="mt-3 border-t border-line-subtle pt-2">
+              <Note size="micro" relaxed>
+                {copy.created} {fmtDateTime(saved.createdAt, language)}<br />
+                {copy.updated} {fmtDateTime(saved.updatedAt, language)}
+              </Note>
             </div>
           </Panel>
         </Split>
@@ -136,7 +137,7 @@ export default async function SavedTaxPlanPage({
       <Card
         title={copy.currentDataDrift}
         info={copy.currentDataDriftInfo}
-        className="mb-5"
+        spacing="below"
         action={<Badge tone={statusTone(REVIEW_SEVERITY, changed ? 'needs_review' : 'clear')}>{changed ? copy.reviewChanges : copy.noMaterialChange}</Badge>}
       >
         <StatStrip columns="lg-4">
@@ -158,12 +159,13 @@ export default async function SavedTaxPlanPage({
           <span>
             {copy.driftSummary(saved.asOfDate, livePlanSet.asOfDate, saved.policyVersion, policyState.policy.version)}
           </span>
-          <Link
+          <TextLink
+            variant="cell"
             href={`/tax-planning?master=${saved.strategy}&pace=${saved.executionMonths}&horizon=${saved.horizonYears}`}
-            className="shrink-0 font-medium text-info hover:underline"
+            className="shrink-0"
           >
             {copy.openFreshCalculation}
-          </Link>
+          </TextLink>
         </div>
       </Card>
 
@@ -177,7 +179,7 @@ export default async function SavedTaxPlanPage({
         language={language}
       />
 
-      <Card title={copy.snapshotProvenance} className="mb-5">
+      <Card title={copy.snapshotProvenance} spacing="below">
         <Columns columns="sm-2-lg-4" gap="x-8-y-3" as="dl" className="text-caption">
           <div><dt className="text-ink-3">{copy.strategy}</dt><dd className="mt-1 text-ink">{masterPlanName(saved.plan, pageCopy)}</dd></div>
           <div><dt className="text-ink-3">{copy.executionWindow}</dt><dd className="mt-1 tabular-nums text-ink">{saved.executionMonths} {copy.months}</dd></div>

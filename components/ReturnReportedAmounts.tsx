@@ -1,6 +1,5 @@
 import React from 'react'
-import Link from 'next/link'
-import { Note } from '@/components/ui'
+import { Note, TextLink } from '@/components/ui'
 import { getPageCopy } from '@/lib/ui-copy'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import type { Currency } from '@/lib/domain/taxes/history'
@@ -27,8 +26,8 @@ export function ReturnReportedAmounts({ rows, obligationId, currency, language }
       </dl>
       {row.evidenceState !== 'linked' ? <Note spacing="above-1">{row.evidenceState === 'not-recorded' ? copy.factsMissing : copy.factsEvidenceMissing}</Note> : null}
       <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-label">
-        <Link className="inline-flex min-h-6 items-center underline" href={`${record}#version-${encodeURIComponent(row.id)}`}>{copy.versionLink}</Link>
-        {row.evidenceIds.map(id => <Link key={id} className="inline-flex min-h-6 items-center underline" href={`${record}#evidence-${encodeURIComponent(id)}`}>{copy.evidenceLink} · {id}</Link>)}
+        <TextLink variant="underlined" href={`${record}#version-${encodeURIComponent(row.id)}`}>{copy.versionLink}</TextLink>
+        {row.evidenceIds.map(id => <TextLink key={id} variant="underlined" href={`${record}#evidence-${encodeURIComponent(id)}`}>{copy.evidenceLink} · {id}</TextLink>)}
       </div>
     </div>)}
   </section>

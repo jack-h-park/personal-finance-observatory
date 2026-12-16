@@ -14,7 +14,7 @@ export function FinanceTaxSummary({ language }: { language: Language }) {
     // A failed read is distinct from an empty history and never becomes zero tax.
   }
   return (
-    <Card title={getPageCopy('annualTaxSummary', language).title} className="mb-5">
+    <Card title={getPageCopy('annualTaxSummary', language).title} spacing="below">
       <AnnualTaxSummary summary={summary} language={language} />
       <div className="flex flex-wrap gap-4">
         <TextLink href="/taxes">{copy.yearView}</TextLink>

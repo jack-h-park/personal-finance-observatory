@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { getPositionTrendRows, type HoldingWithCostStatus } from '@/lib/adapters/portfolio-db'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
-import { Badge, Card, Note, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, LegendItem, Note, Signed, TextLink, marketTone } from '@/components/ui'
 import { PortfolioMultiTrendChart, StackedSeriesChart } from '@/components/charts'
 import { RangeSelectForm } from '@/components/RangeSelectForm'
 import { TrendRangeLinks } from '@/components/TrendRangeLinks'
@@ -108,10 +107,10 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
       key: 'name',
       label: changeCopy.instrument,
       render: (c) => (
-        <Link href={positionHref(c.market, c.ticker)} className="flex min-w-[10rem] items-center gap-1.5 hover:underline">
+        <TextLink variant="quiet" href={positionHref(c.market, c.ticker)} className="flex min-w-[10rem] items-center gap-1.5">
           <Badge tone={marketTone(c.market)}>{c.market}</Badge>
           <span className="max-w-[14rem] truncate text-caption font-medium text-ink">{c.name}</span>
-        </Link>
+        </TextLink>
       ),
     },
     { key: 'startPct', label: changeCopy.startPct, align: 'right', priority: 'secondary', nowrap: true, render: (c) => fmtPct(c.startPct, { digits: 1 }) },
@@ -139,7 +138,7 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
       <Card
         title={weightCopy.title}
         info={weightCopy.info}
-        className="mb-5"
+        spacing="below"
         action={<TrendRangeLinks selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
       >
         <div className="space-y-3">
@@ -197,22 +196,20 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
               {weights.series.map((s, i) => {
                 const move = weightMoves[i]
                 return (
-                  <li key={s.key} className="inline-flex items-center gap-1.5">
-                    <span aria-hidden className="h-2 w-2 rounded-pill" style={{ backgroundColor: weightColor(i) }} />
+                  <LegendItem key={s.key} as="li" color={weightColor(i)}>
                     <span>{s.name}</span>
                     <span className="font-medium tabular-nums text-ink">{fmtPct(move.pct, { digits: 1 })}</span>
                     {move.changePp != null && (
                       <span className="tabular-nums text-ink-3">{mixCopy.shareChange(fmtPct(move.changePp, { digits: 1, signed: true, unit: 'pp' }), mixRangeLabel)}</span>
                     )}
-                  </li>
+                  </LegendItem>
                 )
               })}
               {otherNow != null && otherNow > 0 && (
-                <li className="inline-flex items-center gap-1.5">
-                  <span aria-hidden className="h-2 w-2 rounded-pill" style={{ backgroundColor: OTHER_SERIES_COLOR }} />
+                <LegendItem as="li" color={OTHER_SERIES_COLOR}>
                   <span>{weightCopy.other}</span>
                   <span className="font-medium tabular-nums text-ink">{fmtPct(otherNow, { digits: 1 })}</span>
-                </li>
+                </LegendItem>
               )}
             </ul>
           )}

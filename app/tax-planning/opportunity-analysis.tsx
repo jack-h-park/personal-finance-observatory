@@ -1,4 +1,4 @@
-import { Badge, Card, EmptyState, Label, MetricField, Panel, SectionHeading, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Signed, marketTone } from '@/components/ui'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
 import {
   buildTaxPlan,
@@ -270,7 +270,7 @@ export function DecisionSummary({
       : copy.opportunity.recommendationBody
 
   return (
-    <Card title={copy.opportunity.currentDecision} className="mb-5">
+    <Card title={copy.opportunity.currentDecision} spacing="below">
       <Split side="26rem" at="xl" gap={4}>
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -353,7 +353,7 @@ export function PlanningMap({
     <Card
       title={hasPlanningTarget ? copy.opportunity.actionPlanTitle : copy.opportunity.opportunityMapTitle}
       info={hasPlanningTarget ? copy.opportunity.actionPlanInfo : copy.opportunity.opportunityMapInfo}
-      className="mb-5"
+      spacing="below"
       action={hasPlanningTarget && scenario ? <Badge tone="info">{multiYearScenarioName(scenario, copy)}</Badge> : undefined}
     >
       {!hasPlanningTarget || !scenario ? (
@@ -441,7 +441,9 @@ function OpportunityTable({
                 <Label size="micro">{copy.opportunity.whatToConsider}</Label>
                 <div className="mt-1 text-label leading-relaxed text-ink">{takeaway.action}</div>
               </div>
-              <div className="mt-auto pt-3 text-micro leading-relaxed text-ink-3">{takeaway.caveat}</div>
+              <div className="mt-auto pt-3">
+                <Note size="micro" relaxed>{takeaway.caveat}</Note>
+              </div>
             </Panel>
           ))}
         </Columns>

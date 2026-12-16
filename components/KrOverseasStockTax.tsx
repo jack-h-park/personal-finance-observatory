@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Checkbox, Input, LabeledControl } from '@/components/form'
-import { Button, Card, Disclosure, Note, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
+import { Button, Card, Disclosure, Note, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { estimateKrOverseasStockTax, estimateKrRecordedStockTax, KR_OVERSEAS_STOCK_RULES, krStockTaxRows } from '@/lib/domain/taxes/kr-overseas-stock-tax'
 import { localeFor } from '@/lib/format'
 import { STANDALONE_ESTIMATE_YEAR, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
@@ -132,7 +132,7 @@ export function KrOverseasStockTax({
       <Disclosure variant="link" summary={copy.rules}>
         <ul className="mt-2 space-y-2 text-caption">
           {(['national', 'local', 'guidance'] as const).map(key => (
-            <li key={key}><a className="underline" href={KR_OVERSEAS_STOCK_RULES[year].sources[key]}>{copy.sources[key]}</a></li>
+            <li key={key}><TextLink variant="inline" href={KR_OVERSEAS_STOCK_RULES[year].sources[key]}>{copy.sources[key]}</TextLink></li>
           ))}
         </ul>
       </Disclosure>

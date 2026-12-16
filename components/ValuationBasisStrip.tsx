@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { HelpPopover } from '@/components/HelpPopover'
+import { TextLink } from '@/components/ui'
 import type { Language } from '@/lib/i18n'
 import { toneBgClass } from '@/lib/tone'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
@@ -69,9 +69,11 @@ export function ValuationBasisStrip({
               ) : null}
               <span className="mt-2 block text-ink-3">{chip.rule}</span>
               {chip.key !== 'CASH' ? (
-                <Link href="/health#health-operational-status" className="mt-2 inline-flex min-h-6 items-center underline underline-offset-4">
-                  {copy.healthLink}
-                </Link>
+                <span className="mt-2 block">
+                  <TextLink variant="underlined" href="/health#health-operational-status">
+                    {copy.healthLink}
+                  </TextLink>
+                </span>
               ) : null}
             </HelpPopover>
           </li>

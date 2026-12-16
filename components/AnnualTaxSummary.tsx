@@ -1,7 +1,6 @@
 import { ReturnReportedAmounts } from '@/components/ReturnReportedAmounts'
 import React from 'react'
-import { Note } from '@/components/ui'
-import Link from 'next/link'
+import { EmptyState, Note, SectionHeading, TextLink } from '@/components/ui'
 import type { AnnualTaxSummaryData } from '@/lib/application/annual-tax-summary'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import type { Language } from '@/lib/i18n'
@@ -13,11 +12,11 @@ export function AnnualTaxSummary({ summary, language }: { summary: AnnualTaxSumm
   const historyCopy = getPageCopy('taxHistory', language)
   if (!summary) return <p className="mb-3 text-body text-ink-2" role="status">{copy.unavailable}</p>
   return <div className="mb-4 space-y-4">
-    {!summary.years.length ? <p className="text-body text-ink-2">{copy.empty}</p> : null}
+    {!summary.years.length ? <EmptyState>{copy.empty}</EmptyState> : null}
     <p className="text-body text-ink-2">{copy.subtitle}</p>
     <Note>{copy.revision(summary.stateRevision)}</Note>
     {summary.years.map(year => <section key={year.year} aria-label={copy.year(year.year)} className="space-y-3">
-      <h3 className="text-caption font-medium text-ink">{copy.year(year.year)}</h3>
+      <SectionHeading level={3} size="caption">{copy.year(year.year)}</SectionHeading>
       {year.rows.map(row => {
         const amount = (minor: string | null) => minor == null ? copy.none : formatMoney({ currency: row.currency, minor })
         const filter = `unit=${encodeURIComponent(row.taxUnitId)}&year=${row.taxYear}&authority=${encodeURIComponent(row.authority)}`
@@ -42,14 +41,14 @@ export function AnnualTaxSummary({ summary, language }: { summary: AnnualTaxSumm
           {row.excludedAdjustments > 0 ? <Note spacing="above-2">{copy.excludedAdjustments(row.excludedAdjustments)}</Note> : null}
           {row.undatedAllocations > 0 ? <Note spacing="above-2">{copy.undated(row.undatedAllocations)}</Note> : null}
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-label">
-            <Link className="inline-flex min-h-6 items-center underline underline-offset-4" href={`/taxes/records/${encodeURIComponent(row.id)}`}>{copy.details}</Link>
-            <Link className="inline-flex min-h-6 items-center underline underline-offset-4" href={`/taxes?${filter}`}>{copy.yearLink}</Link>
-            <Link className="inline-flex min-h-6 items-center underline underline-offset-4" href={`/taxes/history?${filter}`}>{copy.cashLink}</Link>
+            <TextLink variant="underlined" href={`/taxes/records/${encodeURIComponent(row.id)}`}>{copy.details}</TextLink>
+            <TextLink variant="underlined" href={`/taxes?${filter}`}>{copy.yearLink}</TextLink>
+            <TextLink variant="underlined" href={`/taxes/history?${filter}`}>{copy.cashLink}</TextLink>
           </div>
         </article>
       })}
     </section>)}
-    {summary.unallocatedEventCount > 0 ? <Note>{copy.unallocated(summary.unallocatedEventCount)}{' '}<Link className="underline" href="/taxes/history?unit=__all__">{copy.allCash}</Link></Note> : null}
+    {summary.unallocatedEventCount > 0 ? <Note>{copy.unallocated(summary.unallocatedEventCount)}{' '}<TextLink variant="inline" href="/taxes/history?unit=__all__">{copy.allCash}</TextLink></Note> : null}
     <Note>{copy.scopeNote}</Note>
     <Note>{copy.evidenceNote}</Note>
     <Note>{copy.limits}</Note>

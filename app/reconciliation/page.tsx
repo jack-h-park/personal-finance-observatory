@@ -1,7 +1,6 @@
-import Link from 'next/link'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, TextLink, marketTone } from '@/components/ui'
 import { getReconciliationReview, type ReconciliationReview } from '@/lib/adapters/portfolio-db'
 import { EMPTY_VALUE, fmtNumber, fmtQuantity } from '@/lib/format'
 import { createMoneyFormatter, formatMoneyIn } from '@/lib/currency'
@@ -114,7 +113,7 @@ export default async function ReconciliationPage({
         />
       </Card>
 
-      <Card id="reconciliation-breaks" title={copy.positionBreaks} className="mt-5" issues={breaks.issues}>
+      <Card id="reconciliation-breaks" title={copy.positionBreaks} spacing="above" issues={breaks.issues}>
         {review.positionBreaks.length === 0 ? (
           <EmptyState ok>{copy.noPositionBreaks}</EmptyState>
         ) : (
@@ -134,9 +133,9 @@ export default async function ReconciliationPage({
                 sortValue: (r) => r.name ?? r.ticker,
                 render: (r) => (
                   <>
-                    <Link href={positionHref(r.market, r.ticker)} className="font-mono text-caption font-medium text-info hover:underline">
+                    <TextLink variant="cell" mono size="caption" href={positionHref(r.market, r.ticker)}>
                       {r.name} ({r.ticker})
-                    </Link>
+                    </TextLink>
                     {/* Market and brokerage columns hide below md; this line keeps two breaks for one ticker apart on a phone. */}
                     <div className="mt-1 flex items-center gap-2 md:hidden">
                       <Badge tone={marketTone(r.market)}>{r.market}</Badge>
@@ -184,9 +183,9 @@ export default async function ReconciliationPage({
                   key: 'ticker',
                   label: copy.columns.position,
                   render: (r) => (
-                    <Link href={positionHref(r.market, r.ticker)} className="font-mono text-caption font-medium text-info hover:underline">
+                    <TextLink variant="cell" mono size="caption" href={positionHref(r.market, r.ticker)}>
                       {r.name} ({r.ticker})
-                    </Link>
+                    </TextLink>
                   ),
                 },
                 { key: 'brokerage', label: copy.columns.brokerage },

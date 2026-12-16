@@ -1,4 +1,4 @@
-import { TextLink } from '@/components/ui'
+import { EmptyState, TextLink } from '@/components/ui'
 import type { Money } from '@/lib/domain/taxes/history'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import type { Language } from '@/lib/i18n'
@@ -28,7 +28,7 @@ export function EmptyCashHistory({
   if (authority) filters.set('authority', authority)
   return (
     <div className="space-y-2 p-4">
-      <p className="text-body text-ink-2">{copy.emptyCash}</p>
+      <EmptyState>{copy.emptyCash}</EmptyState>
       <TextLink href={`/taxes?${filters}`}>{copy.reviewYear}</TextLink>
     </div>
   )

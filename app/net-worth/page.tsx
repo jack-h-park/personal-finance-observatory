@@ -3,7 +3,7 @@ import { loadCashBalanceEvidence } from '@/lib/adapters/cash-balance-evidence'
 import { CoverageLine } from '@/components/CoverageLine'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, Disclosure, Label, Note } from '@/components/ui'
+import { Badge, Card, Disclosure, EmptyCell, Label, Note } from '@/components/ui'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { TotalAssetsChangeField } from '@/components/TotalAssetsChangeField'
 import { StackedAssetChart } from '@/components/charts'
@@ -248,7 +248,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           </span>
         }
         accent
-        className="mb-5"
+        spacing="below"
       >
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -392,7 +392,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
       </Card>
 
       {selection && breakdown ? (
-        <Card id="net-worth-breakdown" title={breakdownCopy.title} action={<TextLink href={clearHref}>{breakdownCopy.clear}</TextLink>} className="mb-5">
+        <Card id="net-worth-breakdown" title={breakdownCopy.title} action={<TextLink href={clearHref}>{breakdownCopy.clear}</TextLink>} spacing="below">
           <RangeBreakdownPanel
             from={selection.from}
             to={selection.to}
@@ -405,7 +405,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         </Card>
       ) : null}
 
-      <Card id="net-worth-composition" title={copy.composition} info={allocationCopy.note} className="mb-5">
+      <Card id="net-worth-composition" title={copy.composition} info={allocationCopy.note} spacing="below">
         <Columns columns="lg-3" className="-m-4 divide-y divide-line-subtle lg:divide-x lg:divide-y-0">
           <div>
             <AllocationShares
@@ -461,7 +461,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
 
 
       {includeChildren ? (
-        <Card title={childCopy.title} className="mb-5">
+        <Card title={childCopy.title} spacing="below">
           <Note band="bottom" relaxed>
             {childCopy.note}
             {(childAssets?.owners ?? [])
@@ -573,7 +573,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
                   nowrap: true,
                   render: (row: ShownHistoryRow) => {
                     const beyond = row.beyond
-                    if (!beyond || beyond.value == null) return <span className="text-ink-3">{copy.none}</span>
+                    if (!beyond || beyond.value == null) return <EmptyCell>{copy.none}</EmptyCell>
                     const reason = !beyond.flag
                       ? null
                       : beyond.flag === 'check'
@@ -610,9 +610,9 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
 
         <Card id="deposit-balances" title={copy.balances}>
           {netWorth.unpricedCash.length ? (
-            <div className="border-b border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
-              <p>{copy.unpriced(netWorth.unpricedCash.map(maskAccountLabel).join(', '))}</p>
-            </div>
+            <Note band="bottom" relaxed>
+              {copy.unpriced(netWorth.unpricedCash.map(maskAccountLabel).join(', '))}
+            </Note>
           ) : null}
           <DataTable
             caption={copy.balances}

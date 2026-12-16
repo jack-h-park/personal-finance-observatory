@@ -1,6 +1,6 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { clsx } from 'clsx'
+import { TextLink } from '@/components/ui'
 import { signTone, toneBgClass } from '@/lib/tone'
 
 export type RankedBarItem = {
@@ -17,9 +17,9 @@ export type RankedBarItem = {
 
 function ItemLabel({ item }: { item: RankedBarItem }) {
   return item.href ? (
-    <Link href={item.href} className="min-w-0 truncate text-caption text-ink hover:underline" title={item.label}>
+    <TextLink variant="quiet" size="caption" href={item.href} className="min-w-0 truncate" title={item.label}>
       {item.label}
-    </Link>
+    </TextLink>
   ) : (
     <span className="min-w-0 truncate text-caption text-ink" title={item.label}>
       {item.label}

@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { HelpPopover } from '@/components/HelpPopover'
+import { TextLink } from '@/components/ui'
 import { dataStatus, type AssetCoverageReview } from '@/lib/application/asset-coverage'
 import type { Language } from '@/lib/i18n'
 import type { NetWorth } from '@/lib/net-worth'
@@ -30,12 +30,12 @@ export function CoverageLine({ summary, language, review }: { summary: NetWorth;
           {copy.boundary(omitted)}
         </HelpPopover>
       </span>
-      <Link href="/health#health-asset-coverage" className="inline-flex min-h-6 items-center gap-1.5 underline-offset-4 hover:underline">
+      <TextLink variant="quiet" href="/health#health-asset-coverage" className="inline-flex min-h-6 items-center gap-1.5">
         <span aria-hidden className={`h-2 w-2 rounded-full ${toneBgClass(severityTone(STATE_SEVERITY[status.state]))}`} />
         <span>{copy.dataStatus}</span>
         <span className="font-medium text-ink-2">{label}</span>
         <span aria-hidden>›</span>
-      </Link>
+      </TextLink>
     </div>
   )
 }

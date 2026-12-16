@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
+import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr, TextLink } from '@/components/ui'
 import {
   getArchiveStatus,
   getBriefing,
@@ -44,9 +44,9 @@ function priceOf(value: number, market: BriefingMarket) {
 function TickerLink({ ticker, name, market }: { ticker: string; name?: string | null; market: BriefingMarket }) {
   return (
     <>
-      <Link href={positionHref(market.id, ticker)} className="font-mono text-caption font-medium text-info hover:underline">
+      <TextLink variant="cell" mono size="caption" href={positionHref(market.id, ticker)}>
         {ticker}
-      </Link>
+      </TextLink>
       {name && <div className="mt-0.5 text-micro leading-tight text-ink-3">{name}</div>}
     </>
   )
@@ -127,9 +127,9 @@ function QuietLine({ label, items, market }: { label: string; items: { ticker: s
       {items.map((it, i) => (
         <span key={it.ticker} className="whitespace-nowrap">
           {/* Korean codes are opaque alone, so the company name stands in where the sheet has one. */}
-          <Link href={positionHref(market.id, it.ticker)} className="text-info underline decoration-1 underline-offset-2 hover:decoration-2">
+          <TextLink variant="inline" href={positionHref(market.id, it.ticker)}>
             {it.name || it.ticker}
-          </Link>{' '}
+          </TextLink>{' '}
           <Signed value={it.pct} format={(v) => fmtPct(v)} className="tabular-nums" />
           {i < items.length - 1 ? ', ' : ''}
         </span>
@@ -265,14 +265,9 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
         subtitle={copy.docSubtitle(fmtDateShort(doc.date, language), fmtDate(doc.generatedAt, language))}
         status={isLatest ? { severity: 'ok', label: copy.latest } : { severity: 'quiet', label: copy.archived }}
         actions={
-          <a
-            href={publicBriefingUrl(doc.date, isLatest)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-6 items-center text-caption text-info hover:underline"
-          >
+          <TextLink href={publicBriefingUrl(doc.date, isLatest)} target="_blank" rel="noreferrer">
             {copy.openPublished}
-          </a>
+          </TextLink>
         }
       />
 
@@ -280,7 +275,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
 
       {/* What the edition asks of the reader comes first; the figures below are the evidence. */}
       {doc.narrative.actions.length > 0 && (
-        <Card title={copy.suggestedActions} className="mb-5">
+        <Card title={copy.suggestedActions} spacing="below">
           <ul className="space-y-2.5">
             {doc.narrative.actions.map((a, i) => {
               const priority = priorityOf(a)
@@ -304,7 +299,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
       )}
 
       {markets.length === 0 && (
-        <Card className="mb-5">
+        <Card spacing="below">
           <EmptyState hint={copy.narrativeOnlyHint}>
             {copy.narrativeOnly(doc.date)}
           </EmptyState>
@@ -367,13 +362,13 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
               </StatStrip>
             </div>
 
-            <Card title={copy.notesTitle} info={copy.notesInfo(amount(m.moverMinCost, m))} className="mb-5">
+            <Card title={copy.notesTitle} info={copy.notesInfo(amount(m.moverMinCost, m))} spacing="below">
               <NotedMovers review={review} notes={doc.narrative.moverNotes} market={m} copy={copy} />
               <QuietMovers review={review} market={m} copy={copy} />
             </Card>
 
             {(review.activity.length > 0 || review.fractional.length > 0) && (
-              <Card title={copy.activitySince(session?.previousDate ?? null)} className="mb-5">
+              <Card title={copy.activitySince(session?.previousDate ?? null)} spacing="below">
                 {review.activity.length > 0 && (
                   <ul className="divide-y divide-[color:var(--border-subtle)]">
                     {review.activity.map((a) => (
@@ -388,9 +383,9 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
                   </ul>
                 )}
                 {review.fractional.length > 0 && (
-                  <p className={`text-label text-ink-3 ${review.activity.length > 0 ? 'mt-3' : ''}`}>
+                  <Note spacing={review.activity.length > 0 ? 'above-3' : 'none'}>
                     {copy.fractionalFolded(review.fractional.length, review.fractional.map((a) => a.ticker).join(', '))}
-                  </p>
+                  </Note>
                 )}
                 <Note spacing="above-3" relaxed>
                   {copy.activityNote}

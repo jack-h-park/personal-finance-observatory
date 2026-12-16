@@ -141,9 +141,9 @@ export default async function IncomePage() {
                 {fmtNumber(income.totals.tickerless_count)}
               </span>
             </div>
-            <div className="text-label leading-relaxed text-ink-3">
+            <Note relaxed>
               {copy.tickerlessQualityNote}
-            </div>
+            </Note>
           </div>
         </Card>
       </CardRow>

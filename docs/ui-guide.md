@@ -92,7 +92,7 @@ a leading substring instead.
 |---|---|
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
-| a link beside a heading | `<TextLink>` |
+| a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
 | a submit button | `<SubmitButton>` — shows a pending state |
 | a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Tr hover={false}` for rows that are not scanned across |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
@@ -101,15 +101,15 @@ a leading substring instead.
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
 | tabs between a page's sibling views | `<PageTabs page current language>` — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; keep `<Tabs>` for tabs that switch a view inside one page |
-| an inset box inside a card | `<Panel>` — `pad`, `text`, `bordered`, `as="a"` for a link tile |
+| an inset box inside a card | `<Panel>` — `pad` (sm / md / tall / lg / row / responsive), `text` (including `label`), `layout` (including `stack-3` and `row`), `fill` sunken / faint / none, `edge` subtle / default, `bordered`, `as="a"` for a link tile, `as="section"` with `label` (its accessible name) and `live="polite"` |
 | a toned message box | `<Callout>` — `tone` (including neutral), `emphasis` strong / soft / rule; `layout="page"` for a boundary page's box (error, not found); `as="aside"` with `label` |
 | a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
 | a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
 | a card's distance from the next block | `Card spacing` below / above / none — the same values as `CardRow` |
 | the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` above the first card |
 | a button that changes policy | `<ConfirmSubmitButton>` instead of `<SubmitButton>` |
-| a muted footnote | `<Note>` — `size`, `spacing`, `row`, `band`; phrasing content only |
-| a heading inside a page or card body | `<SectionHeading>` — `size`, `eyebrow`, `subtitle`, `layout` |
+| a muted footnote | `<Note>` — `size`, `spacing` (above-0.5 to above-3, below-2 to below-5), `relaxed`, `title`, `row`, `band`; phrasing content only; a width or a footnote's own rule goes on a wrapper `<div>` |
+| a heading inside a page or card body | `<SectionHeading>` — `level`, `size` page / section / sub / minor / caption, `tone` default / muted (ink-2) / ink-3 / danger / inherit, `spacing`, `tracking`, `eyebrow`, `subtitle`, `layout`, `id` |
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
 | a broker and account in a table cell | `<AccountCell>` (`components/PositionCell.tsx`) — broker over `maskAccountLabel(account)`, each line truncated |
 | a help note beside a label or figure | `<HelpPopover>`; `<Stat info>` renders one for you (`Stat renders an info popover when given info`) |
@@ -605,25 +605,25 @@ request, so it records how many each file has and stops the count from growing.
 | G8 `accent-per-page` | an `accent` bound to a condition, or a second bare `accent` on a page |
 | G9 `date-format-without-language` | `fmtDateTime` or `fmtDateShort` called without the language, so it prints English |
 | G10 `browser-locale-number` | `toLocaleString()` or `toLocaleDateString()`, which formats in the server's locale and then the browser's |
-| G11 `bare-footnote` | a footnote written as a bare `<p className="… text-ink-3">`, or a `<div>`/`<span>` with `text-ink-3`, a small size and `leading-relaxed` (use `Note`) |
+| G11 `bare-footnote` | a footnote written as a bare `<p className="… text-ink-3">`, or a `<div>`/`<span>` with `text-ink-3`, a small size and `leading-relaxed` (use `Note`); **0, pinned**: allow on the line with a reason |
 | G12 `english-in-korean-copy` | an English word left in the `ko` half of a copy module (`lot`, `snapshot`, `pnpm refresh`) |
 | G13 `raw-enum-badge` | `<Badge>{row.status}</Badge>`: an enum code shown where a copy label belongs |
 | G14 `form-page-polls` | a route folder with `SubmitButton`, `ConfirmSubmitButton` or any mutating `<form>` with a submit control, and no `autoRefresh={false}` |
 | G15 `data-layer-sentence` | a Korean sentence stored as a property value in `lib/`, or a sentence pushed onto a `warnings` / `notes` array, where a code belongs |
 | G16 `bare-chip-label` | a chip group named by a bare grey `<span>` (or `Label`) instead of `ChipGroup` |
-| G17 `raw-button` | a raw `<button>`: use `Button`, `SubmitButton` or the kit's `IconButton` |
-| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or `Textarea` |
-| G19 `raw-table` | a raw `<table>`: use `Table` or `DataTable` |
-| G20 `raw-details` | a raw `<details>`: use `Disclosure` |
-| G21 `raw-label` | a raw `<label>`: use `LabeledControl` (or `Field` for a suffixed number) |
-| G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token |
-| G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted) |
-| G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none`: use the kit focus ring |
-| G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink` |
-| G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title |
-| G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout` |
-| G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch` |
-| G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap |
+| G17 `raw-button` | a raw `<button>`: use `Button`, `SubmitButton` or the kit's `IconButton`; **0, pinned**: allow on the line with a reason |
+| G18 `raw-form-control` | a raw `<input>`, `<select>` or `<textarea>` (hidden inputs excepted): use `Input`, `Select` or `Textarea`; **0, pinned**: allow on the line with a reason |
+| G19 `raw-table` | a raw `<table>`: use `Table` or `DataTable`; **0, pinned**: allow on the line with a reason |
+| G20 `raw-details` | a raw `<details>`: use `Disclosure`; **0, pinned**: allow on the line with a reason |
+| G21 `raw-label` | a raw `<label>`: use `LabeledControl` (or `Field` for a suffixed number); **0, pinned**: allow on the line with a reason |
+| G22 `surface-fill` | `bg-surface` (any variant or opacity) or `var(--bg-surface)` as a fill, which vanishes on a dark card: use a role token; **0, pinned**: allow on the line with a reason |
+| G23 `faded-state` | `opacity-N`, `text-ink-N/NN` or an inline `style={{ opacity: … }}` showing a state: use a disabled token (`opacity-0`, `opacity-100` and an inline literal 0 or 1 are not counted); **0, pinned**: allow on the line with a reason |
+| G24 `faint-focus-ring` | self-styled focus: `ring-info/NN` under any variant, or a `focus:`, `focus-visible:` or `focus-within:` ring, ring offset or `outline-none`: use the kit focus ring; **0, pinned**: allow on the line with a reason |
+| G25 `self-styled-link` | an `<a>` or `<Link>` that sets its own colour or underline: use `TextLink`; **0, pinned**: allow on the line with a reason |
+| G26 `self-sized-heading` | an `<h2>` or `<h3>` that sets its own size: use `SectionHeading` or a `Card` title; **0, pinned**: allow on the line with a reason |
+| G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
+| G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
+| G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -670,10 +670,29 @@ from the count. The marker names the check by its id, not its code, and must
 carry a reason after the colon; a marker with another check's id, no reason, or
 two lines away allows nothing. Allowed hits do not count against the baseline
 and are printed in the summary line (`G20 raw-details: 0 hit(s) in 0 file(s),
-baseline 0, 3 allowed`). The other counted checks take no marker of this kind;
+baseline 0, 5 allowed`). The other counted checks take no marker of this kind;
 G4's `grid` and G15's `data-text` markers are their own. A test checks that
 every `guardrail:allow` marker in `app` and `components` names a check that
 takes one and gives a reason.
+
+After the third refactor's S3 the baseline holds nothing for G11 and G17 to
+G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
+checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
+or allowed on its own line with a reason; it is never re-baselined. Eleven hits
+are allowed, each waiting on a later phase or a missing component variant:
+
+- G11, 1: the sidebar footer container (switchers and two status lines) is not
+  a footnote; S4 restructures the sidebar.
+- G17, 4: the sidebar drawer's icon-only open and close buttons (S5 moves them
+  to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
+  no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
+  column, a chart bar tile with `aria-pressed`, not a button look.
+- G20, 5: the sidebar nav group (S4 removes the collapsible group); list rows
+  with a two-sided summary and their own chevron, or a 44px target, on
+  `/cash-inflow`, `/spending` and in the spending rankings (two), which
+  `Disclosure`'s 24px summary line does not draw (no row variant yet).
+- G25, 1: the spending rankings' full-row list link with a 44px target, a row
+  control as `DataTable`'s sort header is.
 
 G12 does not read what is not a word: a `className=` value, an operand of `===`
 or `!==`, a backticked span inside a literal (`` `make pull-prod-db` ``), an

@@ -129,7 +129,7 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
     body = <FormError messages={[copy.errors[params.error]]} />
   } else if (!(params.targetKrw > 0)) {
     body = (
-      <Card className="mb-5">
+      <Card spacing="below">
         <EmptyState hint={copy.noTargetHint}>{copy.noTarget}</EmptyState>
       </Card>
     )
@@ -482,7 +482,7 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
   }
 
   return (
-    <Card title={s.title} className="mb-5">
+    <Card title={s.title} spacing="below">
       <Note spacing="below-3">{s.subtitle(copy.comparison.plans[plan.kind])}</Note>
       {plan.unmetKrw > 0 && <Callout tone="warning" spacing="mb-3">{s.unmet(fmtKrw(plan.unmetKrw))}</Callout>}
       {overshoot > 0 && <Callout tone="info" spacing="mb-3">{s.forcedOvershoot(fmtKrw(overshoot))}</Callout>}

@@ -37,6 +37,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
     rows.length ? <ol className="divide-y divide-line-subtle">
       {rows.slice(0, topCount).map(row => (
         <li key={row.name}>
+          {/* guardrail:allow self-styled-link: a full-row list link with a 44 px target, a row control as DataTable's sort header is */}
           <Link href={rankingHref(kind, row.name)}
             className="flex min-h-11 items-center justify-between gap-3 rounded-sm py-2 text-body hover:text-info">
             <span className="min-w-0 break-words">

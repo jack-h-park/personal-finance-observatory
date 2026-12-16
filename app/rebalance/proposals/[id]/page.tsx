@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
 import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { SubmitButton } from '@/components/SubmitButton'
-import { Badge, Callout, Card, Disclosure, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Callout, Card, Disclosure, EmptyCell, EmptyState, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { Checkbox, Input, LabeledControl, Select, Textarea } from '@/components/form'
 import { CardRow, Columns, Split, Stat, StatStrip } from '@/components/layout'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
@@ -184,7 +184,7 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
         </Note>
       )}
       {outlook && (
-        <Card title={copy.outlook.title} className="mb-5">
+        <Card title={copy.outlook.title} spacing="below">
           <p className="whitespace-pre-line text-caption leading-relaxed text-ink-2">{outlook.summary}</p>
           <Note row spacing="above-3">
             {copy.outlook.confidence}
@@ -202,9 +202,9 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
                   return (
                     <li key={i}>
                       {href ? (
-                        <a href={href} target="_blank" rel="noopener noreferrer" className="text-info underline hover:no-underline">
+                        <TextLink variant="inline" href={href} target="_blank" rel="noopener noreferrer">
                           {source.title}
-                        </a>
+                        </TextLink>
                       ) : (
                         <span>
                           {source.title} <span className="break-all text-ink-3">({source.url})</span>
@@ -220,7 +220,7 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
         </Card>
       )}
       {ideas.length > 0 && (
-        <Card title={copy.outlook.ideasTitle} className="mb-5">
+        <Card title={copy.outlook.ideasTitle} spacing="below">
           <ul className="space-y-1 text-caption text-ink-2">
             {ideas.map((idea, i) => (
               <li key={i}>
@@ -233,7 +233,7 @@ function OutlookSection({ proposal, copy, language }: { proposal: Proposal; copy
         </Card>
       )}
       {questions.length > 0 && (
-        <Card title={copy.outlook.questionsTitle} info={copy.outlook.questionsNote} className="mb-5">
+        <Card title={copy.outlook.questionsTitle} info={copy.outlook.questionsNote} spacing="below">
           <ol className="list-decimal space-y-4 pl-5 text-caption text-ink-2">
             {questions.map((q, i) => {
               const saved = proposal.answers?.find((a) => a.index === i)
@@ -298,7 +298,7 @@ function HarvestCard({ scenario, live, copy, language }: { scenario: HarvestScen
   type Row = (typeof rows)[number]
   const hasKr = [...scenario.rows, ...scenario.excludedForWashSale].some((r) => r.market === 'KR')
   return (
-    <Card title={h.title} info={h.info} className="mb-5">
+    <Card title={h.title} info={h.info} spacing="below">
       {live && <Note spacing="below-3">{h.computedLive}</Note>}
       <StatStrip columns="md-4">
         <Stat label={h.totalLoss} sub={h.lots(scenario.lotCount)} value={fmtKrw(scenario.totalLossKrw)} />
@@ -397,7 +397,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
     <>
       <OutlookSection proposal={proposal} copy={copy} language={language} />
 
-      <Card title={copy.figures.title} info={copy.figures.info} className="mb-5">
+      <Card title={copy.figures.title} info={copy.figures.info} spacing="below">
         <StatStrip columns="md-4">
           <Stat label={copy.figures.turnover} value={fmtPct(tax.turnoverPct)} />
           <Stat
@@ -442,7 +442,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
         </Card>
       </CardRow>
 
-      <Card title={copy.drift.title} info={copy.drift.info(driftScope)} className="mb-5">
+      <Card title={copy.drift.title} info={copy.drift.info(driftScope)} spacing="below">
         {classes === null ? (
           <EmptyState>
             <span className="block text-warning">{copy.classesUnreadable}</span>
@@ -478,7 +478,7 @@ function SummaryTab({ proposal, copy, language }: { proposal: Proposal; copy: Co
                   label: copy.drift.status,
                   render: (r) => {
                     const status = bandStatus(r)
-                    if (!status) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+                    if (!status) return <EmptyCell />
                     return <Badge tone={statusTone(DRIFT_BAND_SEVERITY, status)}>{copy.drift.statuses[status]}</Badge>
                   },
                 },
@@ -564,7 +564,7 @@ function TargetsTab({ proposal, copy }: { proposal: Proposal; copy: Copy }) {
   )
 
   return (
-    <Card title={copy.targets.title} info={copy.targets.info} className="mb-5">
+    <Card title={copy.targets.title} info={copy.targets.info} spacing="below">
       {change.boundsErrors.length > 0 && (
         <Callout tone="warning" emphasis="strong" size="label" spacing="mb-4">
           <div className="font-medium">{copy.targets.boundsErrors}</div>
@@ -622,11 +622,11 @@ function MovesTable({ moves, copy }: { moves: SleeveMove[]; copy: Copy }) {
           label: copy.plan.gap,
           align: 'right',
           render: (r: SleeveMove) => {
-            if (r.intendedAmountKrw == null) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+            if (r.intendedAmountKrw == null) return <EmptyCell />
             // What the plan does minus what the band asked: positive is more bought (or less sold)
             // than the band needed, negative is less.
             const gap = r.amountKrw - r.intendedAmountKrw
-            if (Math.abs(gap) < 1) return <span className="text-ink-3">{EMPTY_VALUE}</span>
+            if (Math.abs(gap) < 1) return <EmptyCell />
             return <Badge tone="warning">{fmtSigned(gap, fmtKrw)}</Badge>
           },
         },
@@ -691,7 +691,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
       label: copy.plan.lots,
       render: (r: Instruction) =>
         r.lots.length === 0 ? (
-          <span className="text-ink-3">{EMPTY_VALUE}</span>
+          <EmptyCell />
         ) : (
           <Disclosure text="label-2" summary={copy.plan.lotCount(r.lots.length)}>
             <ul className="mt-1 space-y-0.5 tabular-nums text-ink-3">
@@ -713,7 +713,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
       align: 'right' as const,
       render: (r: Instruction) =>
         r.gainKrw == null && r.usGainUsd == null ? (
-          <span className="text-ink-3">{EMPTY_VALUE}</span>
+          <EmptyCell />
         ) : (
           <div className="tabular-nums">
             {r.gainKrw != null && <Signed value={r.gainKrw} format={(m) => fmtKrw(m)} />}
@@ -725,7 +725,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
           </div>
         ),
     },
-    { key: 'tier', label: copy.plan.tier, render: (r: Instruction) => (r.tier ? <Badge tone={categoryTone(SELL_TIER_TONE, r.tier)}>{copy.tiers[r.tier]}</Badge> : <span className="text-ink-3">{EMPTY_VALUE}</span>) },
+    { key: 'tier', label: copy.plan.tier, render: (r: Instruction) => (r.tier ? <Badge tone={categoryTone(SELL_TIER_TONE, r.tier)}>{copy.tiers[r.tier]}</Badge> : <EmptyCell />) },
     { key: 'notes', label: copy.plan.notes, render: (r: Instruction) => <span className="text-label text-ink-3">{r.notes.join(' · ')}</span> },
   ]
 
@@ -762,11 +762,11 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
 
   return (
     <>
-      <Card title={copy.plan.movesTitle} info={copy.plan.movesInfo} className="mb-5">
+      <Card title={copy.plan.movesTitle} info={copy.plan.movesInfo} spacing="below">
         <MovesTable moves={proposal.plan.moves} copy={copy} />
       </Card>
 
-      <Card title={copy.plan.instructionsTitle} info={copy.plan.instructionsInfo} className="mb-5">
+      <Card title={copy.plan.instructionsTitle} info={copy.plan.instructionsInfo} spacing="below">
         {changedAt && (
           <Callout tone="warning" emphasis="strong" size="label" as="p" spacing="mb-3">
             {copy.plan.policyChanged(fmtDateTime(changedAt, language))}
@@ -797,7 +797,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
         )}
       </Card>
 
-      <Card title={copy.warnings.title} className="mb-5">
+      <Card title={copy.warnings.title} spacing="below">
         <Warnings warnings={proposal.plan.warnings} copy={copy} />
       </Card>
     </>
@@ -813,7 +813,7 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
 
   return (
     <>
-      <Card title={copy.fills.title} info={copy.fills.info} className="mb-5">
+      <Card title={copy.fills.title} info={copy.fills.info} spacing="below">
         {!open && <Note size="caption" spacing="below-3">{copy.fills.notOpen}</Note>}
         {instructions.length === 0 ? (
           <EmptyState>{copy.fills.empty}</EmptyState>
@@ -862,10 +862,10 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
                       {!isTransfer && (
                         <>
                           <LabeledControl label={copy.fills.quantity} labelStyle="muted">
-                            <Input size="sm" type="number" step="any" name="quantity" aria-label={copy.fills.quantity} defaultValue={fill?.quantity ?? ''} className="w-24 text-right" />
+                            <Input size="sm" type="number" step="any" name="quantity" defaultValue={fill?.quantity ?? ''} className="w-24 text-right" />
                           </LabeledControl>
                           <LabeledControl label={<>{copy.fills.price} ({i.currency})</>} labelStyle="muted">
-                            <Input size="sm" type="number" step="any" name="price" aria-label={copy.fills.price} defaultValue={fill?.price ?? ''} className="w-28 text-right" />
+                            <Input size="sm" type="number" step="any" name="price" defaultValue={fill?.price ?? ''} className="w-28 text-right" />
                           </LabeledControl>
                         </>
                       )}
@@ -873,7 +873,7 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
                         <Input size="sm" type="date" name="date" defaultValue={fill?.date ?? today} className="w-36" />
                       </LabeledControl>
                       <LabeledControl label={copy.fills.note} labelStyle="muted" className="min-w-[12rem] flex-1">
-                        <Input size="sm" type="text" name="note" aria-label={copy.fills.note} maxLength={500} defaultValue={fill?.note ?? ''} className="w-full" />
+                        <Input size="sm" type="text" name="note" maxLength={500} defaultValue={fill?.note ?? ''} className="w-full" />
                       </LabeledControl>
                       <SubmitButton>{copy.fills.save}</SubmitButton>
                     </form>
@@ -888,7 +888,7 @@ function FillsTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy
       <Card
         title={copy.reconciliation.title}
         info={copy.reconciliation.info}
-        className="mb-5"
+        spacing="below"
         action={rec ? <Badge tone={statusTone(REVIEW_SEVERITY, rec.complete ? 'clear' : 'needs_review')}>{rec.complete ? copy.reconciliation.complete : copy.reconciliation.incomplete}</Badge> : undefined}
       >
         {!rec ? (
@@ -982,7 +982,7 @@ export default async function RebalanceProposalPage({
 
       <Card
         title={copy.statusCard.title}
-        className="mb-5"
+        spacing="below"
         accent
         action={<Badge tone={PROPOSAL_STATUS_TONE[proposal.status]}>{copy.statuses[proposal.status]}</Badge>}
       >

@@ -394,7 +394,7 @@ export default async function OverviewPage({
       />
 
       {tiles ? (
-        <Card title={copy.periodTitle} info={copy.periodInfo} className="mb-5">
+        <Card title={copy.periodTitle} info={copy.periodInfo} spacing="below">
           <StatStrip columns="sm-3">
             <Stat
               label={copy.inflowMonth}
@@ -421,7 +421,7 @@ export default async function OverviewPage({
         <Card
           title={copy.flowTitle}
           info={copy.flowInfo}
-          className="mb-5"
+          spacing="below"
         >
           <div className="mb-3">
             <LinkChips
@@ -470,7 +470,7 @@ export default async function OverviewPage({
       ) : null}
 
       {/* One allocation card: how the whole is split, each split linking to the page with the full breakdown. */}
-      <Card title={copy.allocation} info={copy.allocationInfo} className="mb-5">
+      <Card title={copy.allocation} info={copy.allocationInfo} spacing="below">
         {netWorth ? (
           <div className="mb-3">
             <CoverageLine summary={netWorth} language={language} review={coverageReview} />
@@ -536,7 +536,7 @@ export default async function OverviewPage({
       </Card>
 
       {attention.length > 0 ? (
-        <Card id="overview-attention" title={copy.attentionTitle} info={copy.attentionInfo} className="mb-5">
+        <Card id="overview-attention" title={copy.attentionTitle} info={copy.attentionInfo} spacing="below">
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-body">
             {attention.map((item) => (
               <li key={item.kind}>
@@ -548,7 +548,7 @@ export default async function OverviewPage({
       ) : null}
 
       <FinanceTaxSummary language={language} />
-      <Card title={copy.termMix} info={copy.termMixInfo} className="mb-5">
+      <Card title={copy.termMix} info={copy.termMixInfo} spacing="below">
         <div className="flex h-full min-h-[190px] flex-col justify-center">
           <div className="text-metric font-medium leading-none tabular-nums text-ink">{fmtPct(termCoveragePct, { digits: 0 })}</div>
           <div className="mt-1 text-caption text-ink-3">{copy.termCoverage} · {copy.shortTermExposure} {fmtPct(shortTermExposurePct, { digits: 0 })}</div>

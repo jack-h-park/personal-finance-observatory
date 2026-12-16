@@ -180,9 +180,9 @@ export function CrossBorderSaleTax({ language }: { language: Language }) {
 
       <Disclosure variant="link" summary={copy.sources}>
         <ul className="mt-2 space-y-2 text-caption">
-          <li><a className="underline" href="https://www.irs.gov/taxtopics/tc856">{copy.usReference}</a></li>
-          <li><a className="underline" href="https://www.law.go.kr/LSW/lsInfoP.do?efYd=20270101&lsiSeq=280405">{copy.krReference}</a></li>
-          <li><a className="underline" href="https://www.irs.gov/businesses/international-businesses/korea-tax-treaty-documents">{copy.treatyReference}</a></li>
+          <li><TextLink variant="inline" href="https://www.irs.gov/taxtopics/tc856">{copy.usReference}</TextLink></li>
+          <li><TextLink variant="inline" href="https://www.law.go.kr/LSW/lsInfoP.do?efYd=20270101&lsiSeq=280405">{copy.krReference}</TextLink></li>
+          <li><TextLink variant="inline" href="https://www.irs.gov/businesses/international-businesses/korea-tax-treaty-documents">{copy.treatyReference}</TextLink></li>
         </ul>
       </Disclosure>
     </div>

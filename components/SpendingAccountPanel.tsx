@@ -14,7 +14,7 @@ export function SpendingAccountPanel({ language, mode }: { language: Language; m
   const title = reviewMode ? copy.spendingReview : copy.spendingCoverage
   const id = reviewMode ? 'spending-review' : 'spending-coverage'
   if (pilot.status === 'unavailable') {
-    return <Card title={title} id={id} className="mb-5">
+    return <Card title={title} id={id} spacing="below">
       <Callout tone="danger" role="alert">{copy.unavailable} {copy.unavailableHint}</Callout>
     </Card>
   }
@@ -28,7 +28,7 @@ export function SpendingAccountPanel({ language, mode }: { language: Language; m
       account: accountId, view: anchor === 'spending-holds' ? 'review' : 'transactions',
     }).toString() + '#' + anchor
   return (
-    <Card title={title} id={id} className="mb-5" action={
+    <Card title={title} id={id} spacing="below" action={
       <TextLink href={reviewMode ? '/accounts#spending-coverage' : '/data-ops#spending-review'}>
         {reviewMode ? copy.viewCoverage : copy.spendingReview}
       </TextLink>

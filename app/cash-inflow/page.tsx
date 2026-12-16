@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { RankedBarList } from '@/components/RankedBars'
 import { cashInflowCountrySplit, cashInflowSecurityName, groupCashInflowRows, type CashInflowGroup } from '@/lib/cash-inflow-detail'
@@ -8,7 +7,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
-import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel } from '@/components/ui'
+import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, SectionHeading, Swatch, TextLink } from '@/components/ui'
 import {
   CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
@@ -256,16 +255,20 @@ export default async function CashInflowPage({
     // Zero is an empty value, not a link: nothing to open.
     if (!p[c]) return <span className="text-ink-3">{copy.notAvailable}</span>
     const current = detail === p.period && detailCategory === c
+    // The table cell is ink-2; a plain amount reads in full ink, as it did before TextLink.
     return (
-      <Link
-        href={current ? href({}) : href({ detail: p.period, detailCategory: c })}
-        scroll={false}
-        aria-label={copy.cellLink(text, p.period, copy.categories[c])}
-        aria-current={current ? 'true' : undefined}
-        className={`rounded-sm underline-offset-2 hover:underline focus-visible:underline ${current ? 'font-medium text-info underline' : muted ? 'text-ink-3' : 'text-ink'}`}
-      >
-        {text}
-      </Link>
+      <span className="text-ink">
+        <TextLink
+          variant="quiet"
+          href={current ? href({}) : href({ detail: p.period, detailCategory: c })}
+          scroll={false}
+          aria-label={copy.cellLink(text, p.period, copy.categories[c])}
+          current={current}
+          tone={muted ? 'ink-3' : undefined}
+        >
+          {text}
+        </TextLink>
+      </span>
     )
   }
 
@@ -356,13 +359,13 @@ export default async function CashInflowPage({
             <p className="text-body font-medium text-ink">{copy.detailTitle(detail!, detailLabel, fmtNumber(detailRows.length), money(subtotal, data.currency))}</p>
             {split.KR && split.US ? <Note>{copy.drill.countries(money(split.KR, data.currency), money(split.US, data.currency))}</Note> : null}
           </div>
-          <Link href={href({})} scroll={false} className="text-label font-medium text-info hover:underline">
+          <TextLink href={href({})} scroll={false} size="label">
             {copy.close}
-          </Link>
+          </TextLink>
         </div>
         {groups.length > 1 ? (
           <section className="max-w-[48rem]">
-            <h3 className="mb-2 text-label font-medium text-ink-3">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</h3>
+            <SectionHeading level={3} size="minor" tone="ink-3" spacing="mb-2">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</SectionHeading>
             <RankedBarList items={groups.slice(0, SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
             {groups.length > SUMMARY_GROUPS ? (
               <Disclosure variant="link" spacing="mt-2" size="label" summary={copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}>
@@ -374,7 +377,7 @@ export default async function CashInflowPage({
           </section>
         ) : null}
         <section>
-          <h3 className="mb-1 text-label font-medium text-ink-3">{copy.drill.list}</h3>
+          <SectionHeading level={3} size="minor" tone="ink-3" spacing="mb-1">{copy.drill.list}</SectionHeading>
           <DataTable
             rows={sortRows(detailRows, detailSort, sortValue)}
             minWidth="0"
@@ -514,7 +517,7 @@ export default async function CashInflowPage({
                     {data.totals.byCategory.reimbursement.amount > 0 ? (
                       <li className="flex items-baseline justify-between gap-3">
                         <span className="flex min-w-0 items-center gap-1.5 text-ink-3">
-                          <span className="h-2 w-2 shrink-0 rounded-pill" style={{ backgroundColor: CASH_INFLOW_CATEGORY_COLOR.reimbursement }} aria-hidden="true" />
+                          <Swatch color={CASH_INFLOW_CATEGORY_COLOR.reimbursement} />
                           <span className="truncate">{copy.categories.reimbursement}</span>
                         </span>
                         <span className="shrink-0 tabular-nums text-ink-3">
@@ -547,13 +550,15 @@ export default async function CashInflowPage({
                 key: 'period',
                 label: copy.columns.period,
                 render: (r: CashInflowPeriod) => (
-                  <Link
+                  <TextLink
+                    variant="cell"
+                    mono
+                    size="caption"
                     href={detail === r.period && !detailCategory ? href({}) : href({ detail: r.period })}
                     scroll={false}
-                    className="font-mono text-caption font-medium text-info hover:underline"
                   >
                     {r.period}
-                  </Link>
+                  </TextLink>
                 ),
               },
               ...tableCategories.map((c) => ({

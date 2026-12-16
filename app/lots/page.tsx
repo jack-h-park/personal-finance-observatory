@@ -1,8 +1,7 @@
-import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Card, marketTone } from '@/components/ui'
+import { Badge, Card, TextLink, marketTone } from '@/components/ui'
 import { Total, TotalsStrip } from '@/components/layout'
 import { getTaxLots } from '@/lib/adapters/portfolio-db'
 import { createMoneyFormatter, formatMoneyIn } from '@/lib/currency'
@@ -66,10 +65,10 @@ export default async function LotsPage({
       // what the position detail page already shows in full. One link,
       // to the page that answers the question.
       render: (r) => (
-        <Link href={positionHref(r.market, r.ticker)} className="block min-w-[13rem] hover:underline">
+        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[13rem]">
           <span className="font-mono text-caption text-info">{r.ticker}</span>
           <span className="mt-1 block max-w-[18rem] truncate text-caption font-medium text-ink">{r.name}</span>
-        </Link>
+        </TextLink>
       ),
     },
     { key: 'acquired_date', label: copy.columns.acquired, priority: 'secondary', sortable: true, nowrap: true },

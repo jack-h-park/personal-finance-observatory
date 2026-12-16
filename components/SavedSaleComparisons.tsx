@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
-import { Button, Disclosure, Note, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
+import { Button, Disclosure, Note, Panel, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { compareHoldingSale, readSavedHoldingSale, SAVED_SALE_PREFIX, type SaleComparisonAssumptions, type SavedHoldingSale, type SavedSaleLine } from '@/lib/application/saved-holding-sales'
 import type { ForeignCreditRecord } from '@/lib/application/foreign-credit-evidence'
 import type { snapshotTaxPayments } from '@/lib/application/snapshot-tax-payments'
@@ -139,7 +139,7 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
   const update = (value: SaleComparisonAssumptions) => { setInputs(value); setApplied(null) }
 
   return (
-    <section aria-label={copy.title} className="space-y-3 rounded-md border border-line-subtle p-4">
+    <Panel as="section" label={copy.title} fill="none" pad="lg" layout="stack-3">
       <h4 className="text-body font-medium">{copy.title}</h4>
       <p className="text-body text-ink-2" id="saved-sale-storage">{copy.browser}</p>
       <form className="flex flex-wrap items-end gap-2" aria-describedby="saved-sale-storage" onSubmit={event => {
@@ -169,7 +169,7 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
         <fieldset className="space-y-2">
           <legend className="text-label">{copy.choose}</legend>
           {ordered.map(combo => (
-            <div key={combo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line-subtle px-3 py-1">
+            <Panel key={combo.id} fill="none" pad="row" layout="row">
               <LabeledControl layout="checkbox" size="body" className="min-w-0" label={<span className="break-all">{combo.name}</span>}>
                 <Checkbox checked={selected.includes(combo.id)} onChange={event => {
                   const checked = event.target.checked
@@ -177,7 +177,7 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
                 }} />
               </LabeledControl>
               <Button type="button" variant="ghost" aria-label={copy.loadName(combo.name)} onClick={() => onLoad(combo.lines)}>{copy.load}</Button>
-            </div>
+            </Panel>
           ))}
         </fieldset>
       )}
@@ -370,6 +370,6 @@ export function SavedSaleComparisons({ language, book, ledger, year, draft, onLo
           {applied && rows.some(({ estimate }) => !estimate.us || !estimate.kr) && <Note>{copy.unavailable}</Note>}
         </div>
       )}
-    </section>
+    </Panel>
   )
 }

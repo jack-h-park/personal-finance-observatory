@@ -59,7 +59,7 @@ export function HypotheticalTaxPlanning({ selection, language }: { selection: un
           </Disclosure>
           <Disclosure variant="link" summary={copy.sources}>
             <ul className="mt-3 space-y-2 text-caption">
-              {preview.sources.map(source => <li key={source.id} className="break-words"><a className="underline" href={source.url}>{source.id}</a> · {source.taxYear} · {source.locator}<p className="break-all">{source.sha256}</p></li>)}
+              {preview.sources.map(source => <li key={source.id} className="break-words"><TextLink variant="inline" href={source.url}>{source.id}</TextLink> · {source.taxYear} · {source.locator}<p className="break-all">{source.sha256}</p></li>)}
             </ul>
           </Disclosure>
           <div className="border-t border-line-subtle pt-3">

@@ -10,7 +10,7 @@ import { buildCoverageCalendar, coverageDetailAnchor, resolveCoverageWindow } fr
 import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note, TextLink, marketTone } from '@/components/ui'
 import {
   getAccountCoverage,
   getCoveragePeriods,
@@ -89,7 +89,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
 
       <AccountCoverageSummary freshness={summarizeSupplementaryFreshness(supplementary.rows)} language={language} summary={summarizeAccountCoverage({ investmentRows: coverage.rows, supplementaryRows: supplementary.rows })} />
 
-      <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} className="mb-5"
+      <Card id="coverage-calendar" title={calendarCopy.title} info={calendarCopy.info} spacing="below"
         action={<CoverageWindowChips months={months} language={language} hrefFor={(m) => `/data-ops?months=${m}#coverage-calendar`} />}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['investments', 'bankCma', 'crypto']}
           actionHref={coverageDetailAnchor} />
@@ -98,7 +98,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
       <SpendingAccountPanel mode="review" language={language} />
       <SpendingOwnerReview language={language} />
 
-      <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} className="mb-5" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
+      <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} spacing="below" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
         <Columns columns="3" gap={3} className="mb-4">
           <MetricField label={coverageCopy.actionNeeded} value={fmtNumber(coverage.actionNeeded)} tone={countTone(FAULT_SEVERITY, coverage.actionNeeded)} />
           <MetricField label={coverageCopy.dueSoon} value={fmtNumber(coverage.dueSoon)} tone={countTone(TO_REVIEW_SEVERITY, coverage.dueSoon)} />
@@ -152,11 +152,10 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
                   <>
                     <code className="text-label text-ink-3">{row.sources.length > 1 ? row.sources.filter(source => ['action_needed','missing'].includes(source.status)).map(source => source.destination).join(' · ') : row.destination}</code>
                     {row.sources.length <= 1 ? (
-                      <div
-                        className="mt-1 max-w-[15rem] text-label leading-relaxed text-ink-3"
-                        title={'checkDetail' in row.detail ? row.detail.checkDetail : undefined}
-                      >
-                        {coverageDetailLabel(row.detail, coverageCopy, language)}
+                      <div className="max-w-[15rem]">
+                        <Note spacing="above-1" relaxed title={'checkDetail' in row.detail ? row.detail.checkDetail : undefined}>
+                          {coverageDetailLabel(row.detail, coverageCopy, language)}
+                        </Note>
                       </div>
                     ) : null}
                   </>
@@ -226,7 +225,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
         </HeroAside>
       </CardRow>
 
-      <Card id="data-ops-priority-work" title={copy.priorityWork} info={copy.priorityWorkInfo} className="mb-5" issues={priorityWork.issues}>
+      <Card id="data-ops-priority-work" title={copy.priorityWork} info={copy.priorityWorkInfo} spacing="below" issues={priorityWork.issues}>
         {ops.actionQueue.length === 0 ? (
           <EmptyState ok>{copy.noPriorityWork}</EmptyState>
         ) : (

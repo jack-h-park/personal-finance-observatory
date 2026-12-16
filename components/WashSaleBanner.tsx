@@ -1,4 +1,4 @@
-import { Badge, Note } from '@/components/ui'
+import { Badge, Note, SectionHeading } from '@/components/ui'
 import type { WashSaleReview } from '@/lib/adapters/portfolio-db'
 import { EMPTY_VALUE, fmtMoney } from '@/lib/format'
 import type { getPageCopy } from '@/lib/ui-copy'
@@ -28,9 +28,9 @@ export function WashSaleBanner({ review, copy }: { review: WashSaleReview; copy:
       className="mb-5 rounded-md border-2 border-danger bg-danger/[0.06] shadow-card"
     >
       <header className="border-b border-danger px-4 py-3">
-        <h2 id="wash-sale-title" className="text-body-lg font-semibold tracking-tight text-danger">
+        <SectionHeading level={2} size="section" tracking tone="danger" id="wash-sale-title">
           {copy.title(review.windows.length)}
-        </h2>
+        </SectionHeading>
         <p className="mt-1 text-label text-ink-2">{copy.scope}</p>
       </header>
       <div className="p-4">

@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
@@ -7,7 +6,7 @@ import { MarketMixView } from './MarketMixView'
 import { WeightsView } from './WeightsView'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Card, Note, Signed, marketTone } from '@/components/ui'
+import { Badge, Card, Note, Signed, TextLink, marketTone } from '@/components/ui'
 import { HelpPopover } from '@/components/HelpPopover'
 import { Columns, MiniStat, MiniStatGrid, Total, TotalsStrip } from '@/components/layout'
 import { Panel } from '@/components/card'
@@ -155,7 +154,7 @@ export default async function HoldingsPage({
       // The market badge sits with the ticker it qualifies, which saves the
       // column it used to fill; the market filter above still selects by it.
       render: (r) => (
-        <Link href={positionHref(r.market, r.ticker)} className="block min-w-[11rem] hover:underline">
+        <TextLink variant="quiet" href={positionHref(r.market, r.ticker)} className="block min-w-[11rem]">
           <span className="flex items-center gap-1.5">
             <Badge tone={marketTone(r.market)}>{r.market}</Badge>
             <span className="font-mono text-caption text-info">{r.ticker}</span>
@@ -169,7 +168,7 @@ export default async function HoldingsPage({
               <Badge tone={COST_BASIS_STATUS_TONE[r.cost_status] ?? 'neutral'}>{copy.costStatus[r.cost_status] ?? r.cost_status}</Badge>
             </span>
           )}
-        </Link>
+        </TextLink>
       ),
     },
     { key: 'account', label: copy.account, sortable: true, sortFirst: 'asc', sortValue: accountSortValue, priority: 'secondary',

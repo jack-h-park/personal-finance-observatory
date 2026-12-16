@@ -7,7 +7,7 @@ import { DEFAULT_COVERAGE_WINDOW, buildCoverageCalendar } from '@/lib/applicatio
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
-import { Badge, Card, EmptyState, MetricField, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, EmptyCell, EmptyState, MetricField, TextLink, marketTone } from '@/components/ui'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { CardRow } from '@/components/layout'
@@ -57,7 +57,7 @@ export default async function AccountsPage() {
         <div className="text-label tabular-nums text-ink-3">{range.count === 0 ? copy.noHoldings : copy.rows(range.count, fmtNumber(range.count))}</div>
       </>
     ) : (
-      <span className="text-ink-3">{copy.none}</span>
+      <EmptyCell>{copy.none}</EmptyCell>
     )
 
   return (
@@ -158,21 +158,21 @@ export default async function AccountsPage() {
                     <div className="text-label tabular-nums text-ink-3">{copy.rows(row.ranges.lots.count, fmtNumber(row.ranges.lots.count))}</div>
                   </>
                 ) : (
-                  <span className="text-ink-3">{copy.none}</span>
+                  <EmptyCell>{copy.none}</EmptyCell>
                 ),
             },
             { key: 'realized', label: copy.columns.realized, priority: 'tertiary', render: (row: AccountDataRange) => span(row.ranges.realized) },
           ]}
         />
       </Card>
-      <Card className="mt-5" title={copy.banksTitle} info={copy.banksInfo} action={<TextLink href="/data-ops#supplementary-coverage">{copy.nextDownloads}</TextLink>}>
+      <Card spacing="above" title={copy.banksTitle} info={copy.banksInfo} action={<TextLink href="/data-ops#supplementary-coverage">{copy.nextDownloads}</TextLink>}>
         <SupplementaryCoverageTable language={language} accounts={bankAccounts} rows={supplementary.rows.filter(row => row.kind === 'deposit' || row.kind === 'cma')} />
       </Card>
-      <Card className="mt-5" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
+      <Card spacing="above" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['bankCma']}
           actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops#coverage-calendar" />
       </Card>
-      <Card className="mt-5" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
+      <Card spacing="above" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
         {holdingsByAccount.length === 0 ? (
           <EmptyState>{copy.noAccountData}</EmptyState>
         ) : (
