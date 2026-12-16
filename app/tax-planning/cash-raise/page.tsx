@@ -6,7 +6,7 @@ import { CardRow, KpiBand } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { AccountCell, PositionCell } from '@/components/PositionCell'
-import { Badge, Button, Callout, Card, EmptyState, Label, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Button, Callout, Card, Disclosure, EmptyState, Label, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRaisePosition, type HeldBack } from '@/lib/adapters/cash-raise-input'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
@@ -86,13 +86,20 @@ function TaxFigure({ copy, plan, hasRate }: { copy: Copy; plan: CashRaisePlan; h
 /** A section kept folded until it is wanted. Its heading says how much there is to report. */
 function Fold({ id, title, count, open, children }: { id?: string; title: string; count?: ReactNode; open?: boolean; children: ReactNode }) {
   return (
-    <details id={id} open={open || undefined} className="mb-3 rounded-md border border-line bg-card">
-      <summary className="cursor-pointer px-4 py-3 text-body-lg font-medium text-ink">
+    <Disclosure
+      variant="card"
+      id={id}
+      defaultOpen={open}
+      spacing="mb-3"
+      size="body"
+      tone="ink"
+      summary={<>
         {title}
         {count ? <span className="ml-2 text-caption font-normal text-ink-3">{count}</span> : null}
-      </summary>
+      </>}
+    >
       <div className="border-t border-line-subtle p-4">{children}</div>
-    </details>
+    </Disclosure>
   )
 }
 

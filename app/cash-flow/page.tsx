@@ -4,7 +4,7 @@ import { ChipGroup, LinkChips } from '@/components/LinkChips'
 import { PageHeader } from '@/components/PageHeader'
 import { StackedBarChart } from '@/components/charts'
 import { CardRow, KpiBand } from '@/components/layout'
-import { Callout, Card, EmptyState, Label, MetricField, Note, Panel, Signed, TextLink } from '@/components/ui'
+import { Callout, Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, Signed, TextLink } from '@/components/ui'
 import { getCashFlow, UNCLASSIFIED_GROUP_LIMIT, type CashFlowRead } from '@/lib/adapters/cash-flow'
 import { dbAvailable } from '@/lib/adapters/portfolio-db'
 import { CASH_FLOW_PERIODS, OVERLAP_DAYS, resolveCashFlowPeriod, type CashFlowMonth, type CashFlowPeriod } from '@/lib/domain/cash-flow'
@@ -89,10 +89,9 @@ export default async function CashFlowPage({
         <Callout tone="danger" role="alert">
           <p>{copy.loadFailed}</p>
           <p>{copy.loadFailedHint(routeName('/data-ops', language))}</p>
-          <details className="mt-2 text-caption">
-            <summary className="min-h-6 cursor-pointer leading-6">{copy.technicalReason}</summary>
+          <Disclosure spacing="mt-2" text="caption" summary={copy.technicalReason}>
             <span className="break-words">{error instanceof Error ? error.message : String(error)}</span>
-          </details>
+          </Disclosure>
         </Callout>
       </>
     )

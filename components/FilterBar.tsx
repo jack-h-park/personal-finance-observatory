@@ -1,3 +1,4 @@
+import { Disclosure } from '@/components/Disclosure'
 import { CommonLabel } from '@/components/LanguageProvider'
 import { ChipGroup, LinkChip } from '@/components/LinkChips'
 import { TableSearch } from '@/components/TableSearch'
@@ -80,13 +81,11 @@ export function FilterBar({
           rather than toggled with a responsive `open`, which does not exist —
           `open` is an attribute, and Tailwind cannot vary it by breakpoint. */}
       <div className="hidden sm:block">{chips}</div>
-      <details className="sm:hidden">
-        <summary className="flex min-h-6 cursor-pointer list-none items-center text-caption font-medium text-ink-2">
-          <CommonLabel label="filters" />
-          {active ? ` (${active})` : ''}
-        </summary>
-        <div className="mt-2">{chips}</div>
-      </details>
+      <div className="sm:hidden">
+        <Disclosure size="caption" tone="ink-2" weight="medium" summary={<><CommonLabel label="filters" />{active ? ` (${active})` : ''}</>}>
+          <div className="mt-2">{chips}</div>
+        </Disclosure>
+      </div>
     </StudioFilterBar>
   )
 }

@@ -1,6 +1,6 @@
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
-import { Note, Table, TextLink } from '@/components/ui'
+import { Disclosure, Note, Table, TextLink } from '@/components/ui'
 import { config } from '@/config'
 import { readAccountConnectionScope, type ConnectionSource, type ConnectionStatus } from '@/lib/adapters/account-connection-scope'
 import { fmtDate } from '@/lib/format'
@@ -94,10 +94,9 @@ export default async function DataConnectionsPage({ searchParams }: {
         </div>
       </div>
 
-      <details className={styles.notes}>
-        <summary>{copy.detail}</summary>
-        <p>{copy.boundary}</p>
-      </details>
+      <Disclosure spacing="mt-3" weight="medium" summary={copy.detail}>
+        <p className="mt-2 max-w-[72ch] text-ink-2">{copy.boundary}</p>
+      </Disclosure>
 
       <nav aria-label={copy.related} className="mt-4 flex flex-wrap gap-x-4 gap-y-2">
         {(['/accounts', '/health', '/data-map'] as const).map((href) => (

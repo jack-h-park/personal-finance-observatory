@@ -1,5 +1,5 @@
 import React from 'react'
-import { Card, Badge, MetricField, TextLink, Note } from '@/components/ui'
+import { Card, Badge, Disclosure, MetricField, TextLink, Note } from '@/components/ui'
 import { KpiBand } from '@/components/layout'
 import { DataTable } from '@/components/DataTable'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -45,9 +45,9 @@ export function AccountInventoryReview({ review, language }: { review: AccountIn
               <div className="text-ink-3">{fmtDate(s.throughDate, language)} · {copy.history[s.history.state]}</div>
             </div>) : <div className="mb-2 text-ink-3">{copy.noRequirements}</div>}
             {recorded.map(s => <div key={s.observationKey} className="text-ink-3">{copy.kinds[s.kind]} · {fmtDate(s.throughDate, language)}</div>)}
-            {refs.length ? <details className="mt-2"><summary className="cursor-pointer text-info">{copy.references} ({fmtNumber(refs.length)})</summary>
+            {refs.length ? <Disclosure variant="link" spacing="mt-2" weight="regular" summary={<>{copy.references} ({fmtNumber(refs.length)})</>}>
               <ul className="mt-1 space-y-1">{refs.map(r => <li key={r} className="break-all text-ink-3">{maskAccountLabel(r)}</li>)}</ul>
-            </details> : null}
+            </Disclosure> : null}
           </div>
         } },
         { key: 'next', label: copy.next, render: (row: InventoryRow) => {

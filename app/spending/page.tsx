@@ -214,6 +214,7 @@ export default async function SpendingPage({ searchParams }: {
           </dl> : null}
           <div className="mt-2 divide-y divide-line-subtle">
             {[...byAccount].map(([id, items]) => (
+              /* guardrail:allow raw-details: account row with a 44px summary target; Disclosure's summary is a 24px line (S3 O5) */
               <details key={id} open={items.length <= 5} className="py-1">
                 <summary className="min-h-11 cursor-pointer rounded-sm py-3 text-body">
                   <span className="font-medium">{name(id)}</span>

@@ -8,7 +8,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageHeader } from '@/components/PageHeader'
 import { ScrollOnHash } from '@/components/ScrollOnHash'
 import { StackedBarChart } from '@/components/charts'
-import { Card, EmptyState, Label, MetricField, Note, Panel } from '@/components/ui'
+import { Card, Disclosure, EmptyState, Label, MetricField, Note, Panel } from '@/components/ui'
 import {
   CASH_INFLOW_COUNTRIES,
   CASH_INFLOW_CURRENCIES,
@@ -292,14 +292,13 @@ export default async function CashInflowPage({
         const under = [r.ticker && r.ticker !== name ? r.ticker : null, detailCategory ? null : copy.categories[r.category], name === account ? null : account]
         return (
           <div className="min-w-0">
-            <details>
-              <summary className="min-h-6 cursor-pointer text-ink">{name}</summary>
+            <Disclosure tone="ink" summary={name}>
               <div className="my-1 flex max-w-[28rem] flex-col gap-0.5 text-micro text-ink-3">
                 {r.label && r.label !== name ? <span className="break-words">{r.label}</span> : null}
                 {r.gross == null ? null : <span>{copy.drill.gross(nativeText(r.gross, r.currency))}</span>}
                 <span>{reasonText(r)}</span>
               </div>
-            </details>
+            </Disclosure>
             <div className="text-micro text-ink-3">{under.filter(Boolean).join(' · ')}</div>
           </div>
         )
@@ -366,12 +365,11 @@ export default async function CashInflowPage({
             <h3 className="mb-2 text-label font-medium text-ink-3">{detailRows.every((r) => r.category === 'dividend') ? copy.drill.summaryDividend : copy.drill.summary}</h3>
             <RankedBarList items={groups.slice(0, SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
             {groups.length > SUMMARY_GROUPS ? (
-              <details className="mt-2">
-                <summary className="min-h-6 cursor-pointer text-label font-medium text-info">{copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}</summary>
+              <Disclosure variant="link" spacing="mt-2" size="label" summary={copy.drill.more(fmtNumber(groups.length - SUMMARY_GROUPS))}>
                 <div className="mt-2">
                   <RankedBarList items={groups.slice(SUMMARY_GROUPS).map(groupItem)} max={groups[0].amount} />
                 </div>
-              </details>
+              </Disclosure>
             ) : null}
           </section>
         ) : null}
@@ -593,6 +591,7 @@ export default async function CashInflowPage({
               {unclassifiedGroups.length === 0 ? <EmptyState ok>{copy.triage.none}</EmptyState> : <Note>{copy.triage.note}</Note>}
               {unclassifiedGroups.length === 0 ? null : (
                 unclassifiedGroups.map((g) => (
+                  /* guardrail:allow raw-details: list row with a two-sided summary and its own chevron; Disclosure has no row variant (S3 O5) */
                   <details key={`${g.institution}|${g.account}|${g.description}`} className="group rounded-md border border-line px-3 py-2">
                     {/* A flex summary loses its disclosure marker, so the chevron says it opens. */}
                     <summary className="flex cursor-pointer list-none flex-wrap items-baseline justify-between gap-2 text-body">
@@ -610,10 +609,9 @@ export default async function CashInflowPage({
                         </li>
                       ))}
                     </ul>
-                    <details className="mt-2">
-                      <summary className="min-h-6 cursor-pointer text-micro font-medium leading-6 text-ink-2">{copy.triage.rule}</summary>
+                    <Disclosure spacing="mt-2" size="micro" tone="ink-2" weight="medium" summary={copy.triage.rule}>
                       <pre className="mt-1 overflow-x-auto rounded-sm bg-sunken px-2 py-1 text-micro text-ink-2">{ruleSnippet(g)}</pre>
-                    </details>
+                    </Disclosure>
                   </details>
                 ))
               )}

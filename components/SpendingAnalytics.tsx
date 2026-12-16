@@ -77,6 +77,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
           emptyMessage={copy.chartMissing}
         />
         <Note spacing="above-3" size="caption">{copy.chartHint}</Note>
+        {/* guardrail:allow raw-details: 44 px list-row target; Disclosure has no row variant (S3 O5) */}
         <details>
           <summary className={disclosureClass}>{copy.exactMonths}</summary>
           <DataTable rows={data.months.map((row, index) => ({ ...row, combined: data.combined.months[index].amount, missingFx: data.combined.months[index].missingFx }))} caption={copy.monthlyTrend} minWidth="16rem" getRowKey={row => row.month}
@@ -111,6 +112,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
               }))}
             />
           ) : <Note size="caption">{copy.noPurchases}</Note>}
+          {/* guardrail:allow raw-details: 44 px list-row target; Disclosure has no row variant (S3 O5) */}
           {data.combined.categories.length ? <details>
             <summary className={disclosureClass}>{copy.source}</summary>
             <Note size="caption">{copy.categoryEvidence(count(data.combined.categorySources.issuer),

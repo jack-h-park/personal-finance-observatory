@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Card, Label, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
+import { Badge, Card, Disclosure, Label, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
 import { Total, TotalsStrip } from '@/components/layout'
 import { getRealizedLots } from '@/lib/adapters/portfolio-db'
 import { todayLosAngeles } from '@/lib/cli/common'
@@ -232,14 +232,13 @@ export default async function RealizedLotsPage({
             </div>
             <p className="text-caption text-ink-2">{copy.taxExport.counts(exportSummary.rows, exportSummary.blankDollar, exportSummary.superseded)}</p>
             <Note size="caption">{copy.taxExport.filtersIgnored}</Note>
-            <details open className="text-caption text-ink-3">
-              <summary className="min-h-6 cursor-pointer leading-6">{copy.taxExport.notCovered}</summary>
+            <Disclosure defaultOpen text="caption-3" summary={copy.taxExport.notCovered}>
               <ul className="mt-1 list-disc space-y-1 pl-5">
                 {NOT_COVERED_NOTES.map(({ code, text }) => (
                   <li key={code}>{copy.taxExport.notCoveredLines[code] ?? text}</li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           </Panel>
           <DataTable
             rows={sorted}
