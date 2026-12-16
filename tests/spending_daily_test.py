@@ -469,6 +469,20 @@ else:
             publish.assert_not_called()
         self.assertEqual(self.remote.read_bytes(), self.original)
 
+    def test_matched_only_simplefin_batch_closes_without_a_manual_decision(self):
+        result = dict(status='preview', reviewToken=TOKEN, issues=[], held=[],
+                      inserted=0, matched=1, pendingIgnored=0)
+
+        def cli(config, directory, token=None):
+            return {**result, 'status': 'applied' if token else 'preview'}
+
+        with patch.object(daily, 'cli', cli), patch.object(daily, 'publish', self.publish):
+            self.assertEqual(daily.tick(self.root, self.config)['status'], 'published')
+            after = self.remote.read_bytes()
+            self.assertEqual(daily.read(self.remote)['snapshot'], json.loads(self.original)['snapshot'])
+            self.assertEqual(daily.tick(self.root, self.config)['status'], 'already_published')
+            self.assertEqual(self.remote.read_bytes(), after)
+
     def test_review_gate_then_exact_replay(self):
         with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
             self.assertEqual(daily.tick(self.root, self.config)['status'], 'awaiting_review')

@@ -787,8 +787,12 @@ def tick_source(root, config, runs, active, key=None):
         return dict(status='already_applied', run=run, inserted=0, matched=0)
     if no_posted_activity(result):
         return dict(status='no_posted_activity', run=run, pendingIgnored=result['pendingIgnored'])
-    if 'autoCardPolicy' in config and not (directory / 'approval.json').is_file():
-        result = apply_auto_card_policy(root, config, active, directory, result)
+    if not (directory / 'approval.json').is_file():
+        if ('pendingIgnored' in result and result['matched'] > 0 and result['inserted'] == 0
+                and not result['issues'] and not result['held']):
+            approve(root, run, result['reviewToken'])
+        elif 'autoCardPolicy' in config:
+            result = apply_auto_card_policy(root, config, active, directory, result)
     if accepted(directory, result):
         return apply(root, config, active, directory, result)
     return dict(status='awaiting_review', run=run, held=len(result['held']), inserted=result['inserted'], matched=result['matched'])

@@ -259,6 +259,10 @@ runs separately on that host. The review runner pins each saved run, writes
 approval. Hermes monitors the services. Neither the collector nor reviewer
 requires an interactive session.
 
+A SimpleFIN preview with only existing transaction matches and no holds or
+issues closes automatically through the same approval and publication journal.
+The runner retains the provider evidence without adding a spending row.
+
 Keep the runner configuration and state outside Git. The configuration
 uses absolute paths for `pointer`, `accounts`, `binding`, `simplefinConfig`,
 `connectorRepo`, `checkout`, `node`, and `tsx`. `publishCommand` is an
