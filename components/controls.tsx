@@ -29,7 +29,7 @@ export function TextLink({ href, children, className }: { href: string; children
 
 export const TONE_STYLES: Record<Tone, string> = {
   neutral: 'bg-sunken text-ink-2 border-line',
-  info: 'border-info/30 bg-info/10 text-info',
+  info: 'border-info/30 bg-info/10 text-info-text',
   success:
     'border-success/30 bg-success/10 text-success',
   warning:
@@ -78,7 +78,7 @@ const BTN_LINK_TONE: Record<Tone, string> = {
 
 const BTN_OUTLINE_TONE: Record<Tone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
-  info: 'border-line-control bg-info/10 text-info hover:border-info',
+  info: 'border-line-control bg-info/10 text-info-text hover:border-info',
   success:
     'border-line-control bg-success/10 text-success hover:border-success',
   warning:

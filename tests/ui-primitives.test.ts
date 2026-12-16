@@ -29,6 +29,9 @@ import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared
 import { Button } from '@/components/controls'
 import { Input } from '@/components/form'
 import { squareClass } from '@/components/CoverageCalendar'
+import { SidebarNav } from '@/components/SidebarNav'
+import { HelpPopover, returnFocusOnClose } from '@/components/HelpPopover'
+import { getPageCopy } from '@/lib/ui-copy'
 import { COVERAGE_MONTH_STATUSES } from '@/lib/application/coverage-calendar'
 
 // tsx compiles the component's JSX with the classic runtime, which reads a
@@ -261,7 +264,7 @@ const CHIP_INK = 'inline-flex min-h-8 items-center rounded-sm border px-2.5 text
 const SELF_FOCUS = /(?:^|\s)(?:[\w-]+:)*(?:ring(?:-[\w/-]+)?|outline-none)(?=\s|$)/
 
 const chipCases: [string, 'info' | 'ink' | undefined, boolean, string][] = [
-  ['info (default) active', undefined, true, `${CHIP_INFO} border-line-selected bg-selected text-info`],
+  ['info (default) active', undefined, true, `${CHIP_INFO} border-line-selected bg-selected text-info-text`],
   ['info inactive', 'info', false, `${CHIP_INFO} border-line-control text-ink-2 hover:border-info hover:text-info`],
   ['ink active', 'ink', true, `${CHIP_INK} border-line-selected bg-selected text-ink`],
   ['ink inactive', 'ink', false, `${CHIP_INK} border-line-control bg-card text-ink-2 hover:border-line-strong hover:bg-hover hover:text-ink`],
@@ -816,6 +819,74 @@ function renderHeader(props: Record<string, unknown>): string {
     h(AppRouterContext.Provider, { value: ROUTER as never }, h(PageHeader, { title: 'T', ...props } as React.ComponentProps<typeof PageHeader>))
   )
 }
+
+test('the info badge uses the info text token', () => {
+  const html = renderToStaticMarkup(h(Badge, { tone: 'info', children: 'x' }))
+  const cls = (html.match(/class="([^"]*)"/)?.[1] ?? '').split(' ')
+  assert.ok(cls.includes('text-info-text'), html)
+  assert.ok(!cls.includes('text-info'), html)
+})
+
+test('the current sidebar item has a selected outline and no ring', () => {
+  const sidebar = getPageCopy('sidebar', 'en')
+  const html = renderToStaticMarkup(
+    h(SidebarNav, {
+      sections: sidebar.sections,
+      pathname: '/holdings',
+      showAllAssets: true,
+      openGroups: {},
+      onToggle: () => {},
+      label: sidebar.navLabel,
+    })
+  )
+  const current = html.match(/<a[^>]*aria-current="page"[^>]*>/)?.[0] ?? ''
+  const cls = (attr(current, 'class') ?? '').split(' ')
+  for (const c of [
+    'bg-selected',
+    'outline',
+    'outline-1',
+    '-outline-offset-1',
+    'outline-line-selected',
+    'forced-colors:focus-visible:outline-2',
+    'forced-colors:focus-visible:outline-offset-2',
+  ]) {
+    assert.ok(cls.includes(c), `${c} missing from ${current}`)
+  }
+  assert.doesNotMatch(attr(current, 'class') ?? '', SELF_FOCUS)
+  assert.doesNotMatch(attr(current, 'class') ?? '', /(?:^|\s)(?:[\w-]+:)*shadow(?:-[\w/-]+)?(?=\s|$)/)
+})
+
+test('HelpPopover renders its panel hidden with no aria-hidden and no tooltip role', () => {
+  const html = renderToStaticMarkup(h(HelpPopover, { language: 'en', children: 'Body' }))
+  assert.doesNotMatch(html, /aria-hidden/)
+  assert.doesNotMatch(html, /role="tooltip"/)
+  const button = html.match(/<button[^>]*>/)?.[0] ?? ''
+  const panelId = attr(button, 'aria-controls')
+  assert.ok(panelId, button)
+  assert.equal(attr(button, 'aria-expanded'), 'false')
+  assert.equal(attr(button, 'aria-describedby'), undefined)
+  const panel = html.match(new RegExp(`<span[^>]*id="${panelId}"[^>]*>`))?.[0] ?? ''
+  const cls = (attr(panel, 'class') ?? '').split(' ')
+  assert.ok(cls.includes('hidden'), panel)
+  assert.ok(cls.includes('[@media(hover:hover)]:group-hover/help:block'), panel)
+  assert.ok(!cls.includes('group-hover/help:block'), panel)
+  assert.ok(!cls.includes('block'), panel)
+})
+
+test('HelpPopover Escape returns focus to the button only when focus is inside the popover', () => {
+  // No DOM in this suite, so the Escape handler's focus step is tested as the pure function it calls.
+  const inside = {} as Element
+  const outside = {} as Element
+  const root = { contains: (n: Node | null) => n === (inside as unknown as Node) }
+  let focused = 0
+  const button = { focus: () => { focused += 1 } }
+  returnFocusOnClose(root, button, outside)
+  returnFocusOnClose(root, button, null)
+  returnFocusOnClose(null, button, inside)
+  assert.equal(focused, 0)
+  returnFocusOnClose(root, button, inside)
+  assert.equal(focused, 1)
+})
 
 /** The text a reader sees: tags (and so their attributes) removed. */
 function visibleText(html: string): string {

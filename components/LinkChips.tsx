@@ -13,7 +13,7 @@ export type ChipVariant = 'info' | 'ink'
 const CHIP_CLASSES: Record<ChipVariant, { base: string; active: string; inactive: string }> = {
   info: {
     base: 'rounded-sm border px-2 py-1 text-label font-medium',
-    active: 'border-line-selected bg-selected text-info',
+    active: 'border-line-selected bg-selected text-info-text',
     inactive: 'border-line-control text-ink-2 hover:border-info hover:text-info',
   },
   // There was a 'subtle' variant: borderless, ink-3 text, regular weight. That is
