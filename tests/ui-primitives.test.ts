@@ -15,7 +15,7 @@ import { Tabs } from '@/components/Tabs'
 import { Tr } from '@/components/table'
 import { EmptyCell, HeroFigure, LegendItem, Swatch, Td, Th } from '@/components/ui'
 import type { TableDensity } from '@/components/table'
-import { TONE_STYLES } from '@/components/controls'
+import { TEXT_LINK_ACTION, TONE_STYLES, TextLink } from '@/components/controls'
 import { BLOCK_SPACING } from '@/components/spacing'
 import { EMPTY_VALUE } from '@/lib/format'
 import { PageSkeleton } from '@/components/PageSkeleton'
@@ -1559,6 +1559,85 @@ test('Th and Td densities: flush keeps today\'s classes, padded and spacious pad
       assert.ok(!(hasP && hasAxis), `${density}: ${tokens.join(' ')}`)
     }
   }
+})
+
+test('Th scope: col adds only the attribute, row pads like a Td and aligns left', () => {
+  const cell = (props: Record<string, unknown>) =>
+    renderToStaticMarkup(h('table', null, h('tbody', null, h('tr', null, h(Th, { ...props, children: 'x' })))))
+  // The default stays byte-identical.
+  assert.equal(cell({}), '<table><tbody><tr><th class="pb-2 pr-3 font-medium">x</th></tr></tbody></table>')
+  assert.equal(cell({ scope: 'col' }), '<table><tbody><tr><th scope="col" class="pb-2 pr-3 font-medium">x</th></tr></tbody></table>')
+  assert.equal(cell({ scope: 'col', density: 'spacious' }), '<table><tbody><tr><th scope="col" class="p-3 font-medium">x</th></tr></tbody></table>')
+  const rowClass = (density?: TableDensity) => cell({ scope: 'row', density }).match(/<th scope="row" class="([^"]*)"/)?.[1]
+  assert.equal(rowClass(), 'py-2 pr-3 font-medium text-left')
+  assert.equal(rowClass('flush'), 'py-2 pr-3 font-medium text-left')
+  assert.equal(rowClass('padded'), 'p-2 font-medium text-left')
+  assert.equal(rowClass('spacious'), 'p-3 font-medium text-left')
+  // An explicit alignment replaces the left default rather than joining it.
+  assert.match(cell({ scope: 'row', align: 'right' }), /class="py-2 pr-3 font-medium text-right"/)
+  for (const density of ['flush', 'padded', 'spacious'] as const) {
+    for (const scope of ['col', 'row'] as const) {
+      const tokens = (cell({ scope, density }).match(/class="([^"]*)"/)?.[1] ?? '').split(' ')
+      const hasP = tokens.some((t) => /^p-/.test(t))
+      const hasAxis = tokens.some((t) => /^p[xytrbl]-/.test(t))
+      assert.ok(!(hasP && hasAxis), `${scope} ${density}: ${tokens.join(' ')}`)
+    }
+  }
+})
+
+test('Tr forwards an id so a row can be a link target', () => {
+  const html = renderToStaticMarkup(h('table', null, h('tbody', null, h(Tr, { id: 'version-a', hover: false, children: h('td', null, 'x') }))))
+  assert.match(html, /<tr id="version-a" class="align-top">/)
+})
+
+test('TextLink: the default call is unchanged and each variant has one exact look', () => {
+  const link = (props: Record<string, unknown> = {}) => renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))
+  const cls = (props: Record<string, unknown> = {}) => link(props).match(/class="([^"]*)"/)?.[1]
+  // The default is byte-identical to the action link every existing call renders.
+  assert.equal(link(), '<a class="inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline" href="/x">x</a>')
+  assert.equal(cls({ variant: 'action' }), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline')
+  assert.equal(cls({ variant: 'action', size: 'body' }), 'inline-flex min-h-6 items-center text-body font-medium text-info hover:underline')
+  assert.equal(cls({ variant: 'action', size: 'inherit' }), TEXT_LINK_ACTION)
+  assert.equal(TEXT_LINK_ACTION, 'inline-flex min-h-6 items-center font-medium text-info hover:underline')
+  assert.equal(cls({ variant: 'underlined' }), 'inline-flex min-h-6 items-center underline underline-offset-4')
+  assert.equal(cls({ variant: 'underlined', size: 'caption' }), 'inline-flex min-h-6 items-center text-caption underline underline-offset-4')
+  assert.equal(cls({ variant: 'inline' }), 'text-info underline decoration-1 underline-offset-2 hover:decoration-2')
+  assert.equal(cls({ variant: 'cell' }), 'font-medium text-info hover:underline')
+  assert.equal(cls({ variant: 'cell', mono: true }), 'font-medium text-info hover:underline font-mono')
+  assert.equal(cls({ variant: 'quiet' }), 'underline-offset-4 hover:underline')
+  assert.equal(cls({ variant: 'quiet', tone: 'muted' }), 'underline-offset-4 hover:underline text-ink-3')
+  assert.equal(cls({ className: 'whitespace-nowrap' }), 'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline whitespace-nowrap')
+  // mono is a cell-only key.
+  assert.ok(!cls({ variant: 'quiet', mono: true })!.includes('font-mono'))
+})
+
+test('TextLink current marks quiet and cell links and drops the muted tone', () => {
+  const link = (props: Record<string, unknown>) => renderToStaticMarkup(h(TextLink, { href: '/x', children: 'x', ...props }))
+  const quiet = link({ variant: 'quiet', current: true, tone: 'muted' })
+  assert.match(quiet, /aria-current="true"/)
+  assert.match(quiet, /class="underline-offset-4 font-medium text-info underline"/)
+  assert.ok(!quiet.includes('text-ink-3'))
+  const cell = link({ variant: 'cell', current: true })
+  assert.match(cell, /aria-current="true"/)
+  assert.match(cell, /class="font-medium text-info underline"/)
+  // Not a key of the other variants.
+  assert.ok(!link({ variant: 'action', current: true }).includes('aria-current'))
+  assert.ok(!link({ variant: 'quiet' }).includes('aria-current'))
+})
+
+test('TextLink forwards target, rel, scroll, title, id and aria-label', () => {
+  const html = renderToStaticMarkup(
+    h(TextLink, { href: '/x', target: '_blank', rel: 'noreferrer', scroll: false, title: 't', id: 'l', 'aria-label': 'Label', children: 'x' })
+  )
+  assert.match(html, /target="_blank"/)
+  assert.match(html, /rel="noreferrer"/)
+  assert.match(html, /title="t"/)
+  assert.match(html, /id="l"/)
+  assert.match(html, /aria-label="Label"/)
+  // scroll is next/link's own prop: it reaches the Link and never the DOM.
+  assert.ok(!html.includes('scroll'))
+  const element = TextLink({ href: '/x', scroll: false, children: 'x' }) as React.ReactElement<{ scroll?: boolean }>
+  assert.equal(element.props.scroll, false)
 })
 
 test('Tr hover={false} drops the row hover', () => {

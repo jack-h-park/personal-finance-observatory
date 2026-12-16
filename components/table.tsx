@@ -65,27 +65,64 @@ export function Thead({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * A header cell. `scope="row"` is a row header: it sits in a body row, so it
+ * pads like a `Td` of the same density, and it sets `text-left` itself because
+ * no `Thead` row sets the alignment there and a `th` centres by default.
+ */
 export function Th({
   children,
   align = 'left',
   density = 'flush',
+  scope,
   className,
 }: {
   children?: ReactNode
   align?: 'left' | 'right' | 'center'
   density?: TableDensity
+  scope?: 'col' | 'row'
   className?: string
 }) {
-  return <th className={clsx(TH_DENSITY[density], 'font-medium', CELL_ALIGN[align], className)}>{children}</th>
+  const row = scope === 'row'
+  return (
+    <th
+      scope={scope}
+      className={clsx(
+        row ? TD_DENSITY[density] : TH_DENSITY[density],
+        'font-medium',
+        row && align === 'left' ? 'text-left' : CELL_ALIGN[align],
+        className
+      )}
+    >
+      {children}
+    </th>
+  )
 }
 
 export function Tbody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-[color:var(--border-subtle)]">{children}</tbody>
 }
 
-/** `hover={false}` drops the row hover, for tables whose rows are not scanned across. */
-export function Tr({ children, hover = true, className }: { children: ReactNode; hover?: boolean; className?: string }) {
-  return <tr className={clsx('align-top', hover && 'hover:bg-row-hover', className)}>{children}</tr>
+/**
+ * `hover={false}` drops the row hover, for tables whose rows are not scanned
+ * across. `id` makes the row a link target (`#version-…`).
+ */
+export function Tr({
+  children,
+  hover = true,
+  id,
+  className,
+}: {
+  children: ReactNode
+  hover?: boolean
+  id?: string
+  className?: string
+}) {
+  return (
+    <tr id={id} className={clsx('align-top', hover && 'hover:bg-row-hover', className)}>
+      {children}
+    </tr>
+  )
 }
 
 export function Td({

@@ -3,24 +3,103 @@ import Link from 'next/link'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import type { Tone } from '@/lib/tone'
 
+const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
+
+const TEXT_LINK_LAYOUT = 'inline-flex min-h-6 items-center'
+const TEXT_LINK_ACTION_TEXT = 'font-medium text-info hover:underline'
+
+/** The action link's look without its size, for a `Button` that should read as one. */
+export const TEXT_LINK_ACTION = `${TEXT_LINK_LAYOUT} ${TEXT_LINK_ACTION_TEXT}`
+
+/** The look of a current item in a quiet or cell link list. */
+const TEXT_LINK_CURRENT = 'font-medium text-info underline'
+
+export type TextLinkVariant = 'action' | 'underlined' | 'inline' | 'cell' | 'quiet'
+
 /**
- * The "Open reconciliation" / "Back to holdings" link that sits beside a card
- * or page heading. Twenty copies of the same class string lived across
- * thirteen files.
+ * The app's text links, one component for every look.
  *
- * min-h-6 is the point of collecting them: at 375px every one of these
- * measured about 20px tall, under the 24 that WCAG 2.2 asks of a standalone
- * target. They are not inline links inside a sentence, so the exception for
- * those does not apply — they are controls sitting on their own in a header.
+ *   action      the "Open reconciliation" / "Back to holdings" link beside a
+ *               card or page heading (the default)
+ *   underlined  a standalone link in body ink, underlined
+ *   inline      a link inside a sentence or a table cell's text: info blue,
+ *               underlined
+ *   cell        a link that names a table row: info blue, medium weight
+ *   quiet       a link that underlines only on hover, in inherited ink
+ *
+ * Twenty copies of the action class string lived across thirteen files. min-h-6
+ * is the point of collecting them: at 375px every one of these measured about
+ * 20px tall, under the 24 that WCAG 2.2 asks of a standalone target. They are
+ * not inline links inside a sentence, so the exception for those does not
+ * apply: they are controls sitting on their own in a header. `inline`, `cell`
+ * and `quiet` sit in text or a cell and take no minimum height.
+ *
+ * `current` marks the selected item of a quiet or cell link list; `tone` is
+ * dropped when it is set, so the element never carries two colours.
+ * `className` is placement only.
  */
-export function TextLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+export function TextLink({
+  href,
+  children,
+  className,
+  variant = 'action',
+  size,
+  mono = false,
+  current = false,
+  tone,
+  scroll,
+  target,
+  rel,
+  title,
+  id,
+  'aria-label': ariaLabel,
+}: {
+  href: string
+  children: ReactNode
+  className?: string
+  variant?: TextLinkVariant
+  /** Default `caption` for `action`, `inherit` for the rest. */
+  size?: keyof typeof TEXT_LINK_SIZE
+  /** `cell` only: a monospaced code or ticker. */
+  mono?: boolean
+  /** `quiet` and `cell` only: the current item, with `aria-current`. */
+  current?: boolean
+  /** `quiet` only, ignored when `current`. */
+  tone?: 'muted'
+  scroll?: boolean
+  target?: string
+  rel?: string
+  title?: string
+  id?: string
+  'aria-label'?: string
+}) {
+  const sized = TEXT_LINK_SIZE[size ?? (variant === 'action' ? 'caption' : 'inherit')]
+  const isCurrent = current && (variant === 'quiet' || variant === 'cell')
+  const look =
+    variant === 'action'
+      ? clsx(TEXT_LINK_LAYOUT, sized, TEXT_LINK_ACTION_TEXT)
+      : variant === 'underlined'
+        ? clsx(TEXT_LINK_LAYOUT, sized, 'underline underline-offset-4')
+        : variant === 'inline'
+          ? clsx('text-info underline decoration-1 underline-offset-2 hover:decoration-2', sized)
+          : variant === 'cell'
+            ? clsx(isCurrent ? TEXT_LINK_CURRENT : 'font-medium text-info hover:underline', mono && 'font-mono', sized)
+            : clsx(
+                'underline-offset-4',
+                isCurrent ? TEXT_LINK_CURRENT : clsx('hover:underline', tone === 'muted' && 'text-ink-3'),
+                sized
+              )
   return (
     <Link
       href={href}
-      className={clsx(
-        'inline-flex min-h-6 items-center text-caption font-medium text-info hover:underline',
-        className
-      )}
+      className={clsx(look, className)}
+      aria-current={isCurrent ? 'true' : undefined}
+      scroll={scroll}
+      target={target}
+      rel={rel}
+      title={title}
+      id={id}
+      aria-label={ariaLabel}
     >
       {children}
     </Link>

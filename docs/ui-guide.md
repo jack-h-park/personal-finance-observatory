@@ -633,8 +633,9 @@ the owning component's own file is excluded: `components/controls.tsx`,
 `components/form.tsx` and `app/global-error.tsx` for G18;
 `components/table.tsx` for G19; `components/Disclosure.tsx` for G20;
 `components/form.tsx` for G21; `components/controls.tsx`,
-`components/LinkChips.tsx`, `components/DataTable.tsx` and `app/layout.tsx` for
-G25; `components/metric.tsx`, `components/card.tsx` and
+`components/LinkChips.tsx`, `components/DataTable.tsx`,
+`components/PageHeader.tsx` (its breadcrumb link is the header's own control)
+and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
 `components/PageHeader.tsx` for G26; `components/card.tsx` and
 `components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
 G24 and G29 have no file exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
@@ -661,6 +662,18 @@ to know about) can be marked with a `guardrail:allow grid` comment on its line o
 the line above, and G4 skips it. Say why in the same comment.
 What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
+
+G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
+`{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
+`//` comment in code) on the hit's line or the line above drops that one hit
+from the count. The marker names the check by its id, not its code, and must
+carry a reason after the colon; a marker with another check's id, no reason, or
+two lines away allows nothing. Allowed hits do not count against the baseline
+and are printed in the summary line (`G20 raw-details: 0 hit(s) in 0 file(s),
+baseline 0, 3 allowed`). The other counted checks take no marker of this kind;
+G4's `grid` and G15's `data-text` markers are their own. A test checks that
+every `guardrail:allow` marker in `app` and `components` names a check that
+takes one and gives a reason.
 
 G12 does not read what is not a word: a `className=` value, an operand of `===`
 or `!==`, a backticked span inside a literal (`` `make pull-prod-db` ``), an

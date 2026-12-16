@@ -34,8 +34,6 @@
     "app/tax-planning/opportunity-analysis.tsx": 2,
     "app/tax-planning/page.tsx": 5,
     "app/tax-planning/plans/[id]/page.tsx": 3,
-    "app/taxes/records/[id]/page.tsx": 5,
-    "app/taxes/view.tsx": 2,
     "components/FinanceTaxSummary.tsx": 1,
     "components/PeriodChangeCard.tsx": 1,
     "components/SnapshotTrendCard.tsx": 1,
@@ -61,8 +59,6 @@
   },
   "raw-button": {
     "app/realized/page.tsx": 1,
-    "app/taxes/records/[id]/page.tsx": 3,
-    "app/taxes/view.tsx": 1,
     "components/AutoRefresh.tsx": 2,
     "components/LanguageSwitcher.tsx": 1,
     "components/Sidebar.tsx": 2,
@@ -98,8 +94,6 @@
     "app/realized/page.tsx": 2,
     "app/rebalance/proposals/[id]/page.tsx": 1,
     "app/rebalance/settings/page.tsx": 1,
-    "app/taxes/records/[id]/page.tsx": 3,
-    "app/taxes/view.tsx": 5,
     "components/SpendingOwnerReview.tsx": 2
   },
   "raw-label": {
@@ -111,8 +105,6 @@
     "app/tax-planning/page.tsx": 4,
     "app/tax-planning/plans/[id]/page.tsx": 1,
     "app/tax-settings/page.tsx": 2,
-    "app/taxes/records/[id]/page.tsx": 3,
-    "app/taxes/view.tsx": 5,
     "components/CrossBorderSaleTax.tsx": 7,
     "components/HypotheticalTaxPlanning.tsx": 1,
     "components/InvestmentTaxReserve.tsx": 6,
@@ -124,8 +116,6 @@
     "components/TableSearch.tsx": 1
   },
   "raw-table": {
-    "app/taxes/records/[id]/page.tsx": 1,
-    "app/taxes/view.tsx": 3,
     "components/AllocationShares.tsx": 1,
     "components/CrossBorderSaleTax.tsx": 1,
     "components/InvestmentTaxReserve.tsx": 1,
@@ -156,8 +146,6 @@
     "app/reconciliation/page.tsx": 2,
     "app/tax-planning/components.tsx": 2,
     "app/tax-planning/plans/[id]/page.tsx": 1,
-    "app/taxes/records/[id]/page.tsx": 1,
-    "app/taxes/view.tsx": 1,
     "components/AnnualTaxSummary.tsx": 4,
     "components/AssetCoverageNote.tsx": 1,
     "components/CoverageLine.tsx": 1,
@@ -165,7 +153,6 @@
     "components/HypotheticalTaxPlanning.tsx": 1,
     "components/InvestmentTaxReserve.tsx": 2,
     "components/KrOverseasStockTax.tsx": 1,
-    "components/PageHeader.tsx": 1,
     "components/RangeBreakdownPanel.tsx": 1,
     "components/RankedBars.tsx": 1,
     "components/ReturnReportedAmounts.tsx": 2,
@@ -173,9 +160,5 @@
     "components/TaxPlanTimeline.tsx": 1,
     "components/ValuationBasisStrip.tsx": 1,
     "components/charts.tsx": 1
-  },
-  "surface-fill": {
-    "app/taxes/records/[id]/page.tsx": 3,
-    "app/taxes/view.tsx": 1
   }
 }
