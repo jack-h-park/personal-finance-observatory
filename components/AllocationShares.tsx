@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ShareBar } from '@/components/bars'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Note } from '@/components/ui'
+import { Note, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
 import type { AllocationShare } from '@/lib/asset-allocation'
 import { fmtPct } from '@/lib/format'
 
@@ -42,20 +42,18 @@ export function AllocationShares<K extends string>({
         ariaHidden
         segments={shares.map((share) => ({ key: share.key, pct: Math.max(share.pct, 0), style: { background: colors[share.key] } }))}
       />
-      <table className="w-full text-body">
+      <Table>
         <caption className="sr-only">{title}</caption>
-        <thead>
-          <tr className="text-label text-ink-3">
-            <th scope="col" className="py-1 text-left font-normal">{columns.name}</th>
-            <th scope="col" className="py-1 text-right font-normal">{columns.value}</th>
-            <th scope="col" className="py-1 text-right font-normal">{columns.pct}</th>
-            {extra ? <th scope="col" className="py-1 text-right font-normal">{extra.label}</th> : null}
-          </tr>
-        </thead>
-        <tbody>
+        <Thead>
+          <Th scope="col">{columns.name}</Th>
+          <Th scope="col" align="right">{columns.value}</Th>
+          <Th scope="col" align="right">{columns.pct}</Th>
+          {extra ? <Th scope="col" align="right">{extra.label}</Th> : null}
+        </Thead>
+        <Tbody>
           {shares.map((share) => (
-            <tr key={share.key} className="border-t border-line-subtle">
-              <th scope="row" className="py-2 text-left font-medium text-ink">
+            <Tr key={share.key} hover={false}>
+              <Th scope="row" className="text-ink">
                 <span className="mr-2 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: colors[share.key] }} aria-hidden="true" />
                 {labels[share.key]}
                 {details?.[share.key] ? (
@@ -63,14 +61,14 @@ export function AllocationShares<K extends string>({
                     {details[share.key]}
                   </HelpPopover>
                 ) : null}
-              </th>
-              <td className="py-2 text-right tabular-nums">{money(share.valueKrw)}</td>
-              <td className="py-2 text-right font-medium tabular-nums text-ink">{fmtPct(share.pct, { digits: 1 })}</td>
-              {extra ? <td className="py-2 text-right tabular-nums">{extra.values[share.key] ?? null}</td> : null}
-            </tr>
+              </Th>
+              <Td align="right" className="tabular-nums">{money(share.valueKrw)}</Td>
+              <Td align="right" className="font-medium tabular-nums text-ink">{fmtPct(share.pct, { digits: 1 })}</Td>
+              {extra ? <Td align="right" className="tabular-nums">{extra.values[share.key] ?? null}</Td> : null}
+            </Tr>
           ))}
-        </tbody>
-      </table>
+        </Tbody>
+      </Table>
       {note ? <Note relaxed>{note}</Note> : null}
     </section>
   )

@@ -1,13 +1,13 @@
 import { PageHeader } from '@/components/PageHeader'
 import { Tabs } from '@/components/Tabs'
-import { Disclosure, Note, Table, TextLink } from '@/components/ui'
+import { clsx } from 'clsx'
+import { Disclosure, EmptyState, Note, Table, Td, TextLink, Th, Tr } from '@/components/ui'
 import { config } from '@/config'
 import { readAccountConnectionScope, type ConnectionSource, type ConnectionStatus } from '@/lib/adapters/account-connection-scope'
 import { fmtDate } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata, routeName } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
-import styles from './coverage.module.css'
 
 const HREF = '/data-connections'
 const COLUMNS = {
@@ -25,6 +25,33 @@ const STATUS_MARK: Record<ConnectionStatus, string> = {
   unknown: '',
   keep: '',
   required: '!',
+}
+
+// Status text colour per cell. Blue for a source that returns the account,
+// the warning tone where a file is required, secondary ink otherwise.
+const STATUS_TEXT: Record<ConnectionStatus, string> = {
+  shadow: 'text-info-text',
+  pilot: 'text-info-text',
+  existing: 'text-info-text',
+  limited: 'text-ink-2',
+  discovered: 'text-ink-2',
+  unreturned: 'text-ink-2',
+  unknown: 'text-ink-2',
+  keep: 'text-ink-2',
+  required: 'text-warning',
+}
+
+// The cell's tint: 7% of the status colour over the card.
+const STATUS_FILL: Record<ConnectionStatus, string> = {
+  shadow: 'bg-info/[0.07]',
+  pilot: 'bg-info/[0.07]',
+  existing: 'bg-info/[0.07]',
+  limited: '',
+  discovered: '',
+  unreturned: '',
+  unknown: '',
+  keep: '',
+  required: 'bg-warning/[0.07]',
 }
 
 export const generateMetadata = routeMetadata(HREF)
@@ -48,47 +75,49 @@ export default async function DataConnectionsPage({ searchParams }: {
         { key: 'kr', href: `${HREF}?country=kr`, label: copy.markets.kr },
       ]} />
 
-      <div className={styles.matrix}>
+      <div className="overflow-hidden rounded-md border border-line bg-card">
         {accounts.length ? (
-          <Table className={styles.coverage}>
+          <Table className="table-fixed break-keep [overflow-wrap:anywhere]">
             <caption className="sr-only">{copy.comparison[market]}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{copy.account}</th>
-                {columns.map((source) => <th scope="col" key={source}>{copy.sources[source]}</th>)}
+            <thead className="bg-sunken">
+              <tr className="text-left">
+                <Th scope="col" density="grid" className="w-[26%] text-role-meta sm:w-1/4 sm:text-role-ui">{copy.account}</Th>
+                {columns.map((source) => (
+                  <Th scope="col" density="grid" key={source} className="border-s border-line-subtle text-role-meta sm:text-role-ui">{copy.sources[source]}</Th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {accounts.map((account) => (
-                <tr key={account.key}>
-                  <th scope="row">
+                <Tr key={account.key} hover={false} className="border-t border-line-subtle">
+                  <Th scope="row" density="grid" className="text-role-meta sm:text-body">
                     {account.label[language]}
                     {market === 'us' && account.sources.other && (
-                      <span className={styles.cellDetail}>
+                      <span className="block text-role-meta font-normal text-ink-2">
                         {copy.other} · {account.sources.other.detail?.[language] ?? copy.status[account.sources.other.status]}
                       </span>
                     )}
-                  </th>
+                  </Th>
                   {columns.map((source) => {
                     const entry = account.sources[source]
                     const status = entry?.status ?? 'unknown'
                     const mark = STATUS_MARK[status]
                     return (
-                      <td key={source} data-coverage={status}>
-                        <span className={styles.status}>
-                          {mark && <span aria-hidden="true" className={styles.mark}>{mark}</span>}
+                      <Td key={source} density="grid" className={clsx('border-s border-line-subtle', STATUS_FILL[status])}>
+                        <span data-coverage={status} className={clsx('inline font-medium text-role-meta sm:inline-flex sm:items-baseline sm:gap-1 sm:text-body sm:leading-normal', STATUS_TEXT[status])}>
+                          {mark && <span aria-hidden="true" className="hidden flex-none sm:inline">{mark}</span>}
                           <span>{copy.status[status]}</span>
                         </span>
-                        {entry?.detail && <span className={styles.cellDetail}>{entry.detail[language]}</span>}
-                      </td>
+                        {entry?.detail && <span className="block text-role-meta font-normal text-ink-2">{entry.detail[language]}</span>}
+                      </Td>
                     )
                   })}
-                </tr>
+                </Tr>
               ))}
             </tbody>
           </Table>
-        ) : <p className={styles.empty}>{copy.empty}</p>}
-        <div className={styles.matrixNote}>
+        ) : <EmptyState>{copy.empty}</EmptyState>}
+        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-line-subtle px-2 py-2 sm:px-4">
           <Note size="caption">{copy.notes[market]}</Note>
           {scope && accounts.length > 0 && <Note size="caption">{copy.reviewed(fmtDate(scope.reviewedOn, language))}</Note>}
         </div>

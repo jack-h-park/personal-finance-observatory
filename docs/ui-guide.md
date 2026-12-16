@@ -94,7 +94,7 @@ a leading substring instead.
 | the metric strip inside a hero card | `<KpiBand>` |
 | a link beside a heading | `<TextLink>` |
 | a submit button | `<SubmitButton>` — shows a pending state |
-| a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious; `Tr hover={false}` for rows that are not scanned across |
+| a table | `Table` with `size`, or `DataTable`; `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Tr hover={false}` for rows that are not scanned across |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
 | a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table. The label+value atom is `<LabeledValue>`: `MiniStat`, `Total` and `MetaItem` are its named forms, and `as="dl"` renders a dt/dd pair inside a `<dl>` |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Checkbox, Input, LabeledControl } from '@/components/form'
-import { Button, Card, Disclosure, Note } from '@/components/ui'
+import { Button, Card, Disclosure, Note, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
 import { estimateKrOverseasStockTax, estimateKrRecordedStockTax, KR_OVERSEAS_STOCK_RULES, krStockTaxRows } from '@/lib/domain/taxes/kr-overseas-stock-tax'
 import { localeFor } from '@/lib/format'
 import { STANDALONE_ESTIMATE_YEAR, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
@@ -104,26 +104,24 @@ export function KrOverseasStockTax({
         {result?.status === 'ready' ? (
           <Card title={labels.result}>
             <div className="overflow-x-auto p-4">
-              <table className="w-full text-body">
-                <thead>
-                  <tr>
-                    <th scope="col" className="text-left">{copy.component}</th>
-                    <th scope="col" className="text-right">{labels.baseline}</th>
-                    <th scope="col" className="text-right">{labels.scenario}</th>
-                    <th scope="col" className="text-right">{copy.change}</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <Thead>
+                  <Th scope="col">{copy.component}</Th>
+                  <Th scope="col" align="right">{labels.baseline}</Th>
+                  <Th scope="col" align="right">{labels.scenario}</Th>
+                  <Th scope="col" align="right">{copy.change}</Th>
+                </Thead>
+                <Tbody>
                   {krStockTaxRows.map(key => (
-                    <tr key={key} className="border-t border-line-subtle">
-                      <th scope="row" className="py-2 text-left font-medium">{copy.rows[key]}</th>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(result.baseline[key])}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(result.scenario[key])}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{signedMoney.format(result.delta[key])}</td>
-                    </tr>
+                    <Tr key={key} hover={false}>
+                      <Th scope="row">{copy.rows[key]}</Th>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(result.baseline[key])}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(result.scenario[key])}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{signedMoney.format(result.delta[key])}</Td>
+                    </Tr>
                   ))}
-                </tbody>
-              </table>
+                </Tbody>
+              </Table>
             </div>
             {!automatic && <div className="px-4 pb-4"><Note>{copy.resultBoundary}</Note></div>}
           </Card>

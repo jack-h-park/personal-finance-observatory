@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Button, Card, Disclosure, Note } from '@/components/ui'
+import { Button, Card, Disclosure, Note, Table, Tbody, Td, Th, Thead, Tr } from '@/components/ui'
 import { Input, LabeledControl, Select } from '@/components/form'
 import { STANDALONE_ESTIMATE_YEAR, type InvestmentTaxYear } from '@/lib/domain/taxes/investment-tax-year'
 import type { Language } from '@/lib/i18n'
@@ -196,34 +196,32 @@ export function InvestmentTaxReserve({
         {result && result !== 'recorded' && result.status === 'ready' ? (
           <Card title={labels.result}>
             <div className="overflow-x-auto p-4">
-              <table className="w-full text-body">
-                <thead>
-                  <tr>
-                    <th scope="col" className="text-left">{copy.component}</th>
-                    <th scope="col" className="text-right">{copy.baselineShort}</th>
-                    <th scope="col" className="text-right">{copy.scenarioShort}</th>
-                    <th scope="col" className="text-right">{copy.difference}</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <Thead>
+                  <Th scope="col">{copy.component}</Th>
+                  <Th scope="col" align="right">{copy.baselineShort}</Th>
+                  <Th scope="col" align="right">{copy.scenarioShort}</Th>
+                  <Th scope="col" align="right">{copy.difference}</Th>
+                </Thead>
+                <Tbody>
                   {hasWorksheet && (
-                    <tr className="border-t border-line-subtle">
-                      <th scope="row" className="py-2 text-left font-medium">{copy.eligibleResult}</th>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(Number(result.preferential.baseline) / 100)}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(Number(result.preferential.scenario) / 100)}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{change.format(Number(result.preferential.scenario - result.preferential.baseline) / 100)}</td>
-                    </tr>
+                    <Tr hover={false}>
+                      <Th scope="row">{copy.eligibleResult}</Th>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(Number(result.preferential.baseline) / 100)}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(Number(result.preferential.scenario) / 100)}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{change.format(Number(result.preferential.scenario - result.preferential.baseline) / 100)}</Td>
+                    </Tr>
                   )}
                   {components.map(key => (
-                    <tr key={key} className="border-t border-line-subtle">
-                      <th scope="row" className="py-2 text-left font-medium">{copy.components[key]}</th>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(Number(result.baseline[key]) / 100)}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{money.format(Number(result.scenario[key]) / 100)}</td>
-                      <td className="whitespace-nowrap px-1 text-right tabular-nums">{change.format(Number(result.delta[key]) / 100)}</td>
-                    </tr>
+                    <Tr key={key} hover={false}>
+                      <Th scope="row">{copy.components[key]}</Th>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(Number(result.baseline[key]) / 100)}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{money.format(Number(result.scenario[key]) / 100)}</Td>
+                      <Td align="right" className="whitespace-nowrap tabular-nums">{change.format(Number(result.delta[key]) / 100)}</Td>
+                    </Tr>
                   ))}
-                </tbody>
-              </table>
+                </Tbody>
+              </Table>
             </div>
             {hasWorksheet && <div className="px-4 pb-4"><Note>{copy.resultBoundary}</Note></div>}
           </Card>
