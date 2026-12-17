@@ -1,12 +1,13 @@
 import { strict as assert } from 'node:assert'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { PageTabs } from '@/components/PageTabs'
 import { SidebarNav } from '@/components/SidebarNav'
-import { navItems, navSections, navTabs, type NavSection } from '@/lib/nav'
-import { ROUTE_HREFS } from '@/lib/page-names'
+import { navItems, navRoutes, navSections, navTabs, visibleTabs, type NavOptions, type NavSection } from '@/lib/nav'
+import type { RouteHref } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 
 // tsx compiles the component's JSX with the classic runtime, which reads a
@@ -14,8 +15,10 @@ import { getPageCopy } from '@/lib/ui-copy'
 ;(globalThis as { React?: typeof React }).React = React
 
 const LANGUAGES = ['en', 'ko'] as const
+const ALL: NavOptions = { supplementary: true, localPilot: true }
 
-// Invented fixture: one page with two tabs, one page with none.
+// Invented fixture: one page with two tabs, one page with none. The hrefs are
+// real routes so they type as RouteHref; the labels are invented.
 const FIXTURE = navSections([
   {
     label: 'Area',
@@ -25,7 +28,7 @@ const FIXTURE = navSections([
         label: 'Taxes',
         tabs: [
           { href: '/taxes', label: 'Overview' },
-          { href: '/taxes?tab=records', label: 'Records' },
+          { href: '/taxes/history', label: 'Records' },
         ],
       },
       { href: '/holdings', label: 'Holdings' },
@@ -38,15 +41,15 @@ const WITHOUT_TABS: NavSection[] = FIXTURE.map((section) => ({
   items: section.items.map((entry) => ('group' in entry ? entry : { href: entry.href, label: entry.label })),
 }))
 
-const renderTabs = (page: '/taxes' | '/holdings', current: string) =>
-  renderToStaticMarkup(React.createElement(PageTabs, { page, current, language: 'en', sections: FIXTURE }))
+const renderTabs = (page: RouteHref, current: RouteHref, sections: readonly NavSection[] = FIXTURE, options: NavOptions = ALL) =>
+  renderToStaticMarkup(React.createElement(PageTabs, { page, current, language: 'en', sections, options }))
 
 test('navTabs returns the page name and its tabs, or null', () => {
   assert.deepEqual(navTabs(FIXTURE, '/taxes'), {
     label: 'Taxes',
     tabs: [
       { href: '/taxes', label: 'Overview' },
-      { href: '/taxes?tab=records', label: 'Records' },
+      { href: '/taxes/history', label: 'Records' },
     ],
   })
   assert.equal(navTabs(FIXTURE, '/holdings'), null)
@@ -54,21 +57,64 @@ test('navTabs returns the page name and its tabs, or null', () => {
 })
 
 test('PageTabs renders one labelled nav with the tabs in order and marks the current one', () => {
-  const html = renderTabs('/taxes', '/taxes?tab=records')
+  const html = renderTabs('/taxes', '/taxes/history')
   assert.equal(html.match(/<nav [^>]*>/g)?.length, 1, html)
   assert.match(html, /<nav aria-label="Taxes"/)
   const links = html.match(/<a [^>]*>[^<]*<\/a>/g) ?? []
   assert.equal(links.length, 2, html)
   assert.match(links[0], /href="\/taxes"[^>]*>Overview<\/a>$/)
-  assert.match(links[1], /href="\/taxes\?tab=records"[^>]*>Records<\/a>$/)
+  assert.match(links[1], /href="\/taxes\/history"[^>]*>Records<\/a>$/)
   const current = html.match(/aria-current="page"/g) ?? []
   assert.equal(current.length, 1, html)
   assert.match(links[1], /aria-current="page"/)
 })
 
 test('PageTabs marks no tab when current matches none, and renders nothing for a page without tabs', () => {
-  assert.doesNotMatch(renderTabs('/taxes', '/taxes?tab=other'), /aria-current/)
+  assert.doesNotMatch(renderTabs('/taxes', '/lots'), /aria-current/)
   assert.equal(renderTabs('/holdings', '/holdings'), '')
+})
+
+// Invented fixture: a page whose second tab is gated.
+const GATED = navSections([
+  {
+    label: 'Area',
+    items: [
+      {
+        href: '/net-worth',
+        label: 'Assets',
+        tabs: [
+          { href: '/net-worth', label: 'Trend' },
+          { href: '/pension', label: 'Pension', supplementary: true },
+        ],
+      },
+      {
+        href: '/cash-flow',
+        label: 'Flow',
+        tabs: [
+          { href: '/cash-flow', label: 'Summary' },
+          { href: '/spending', label: 'Spending', localPilot: true },
+          { href: '/income', label: 'Income' },
+        ],
+      },
+    ],
+  },
+])
+
+test('visibleTabs gates tabs like sidebar links', () => {
+  const [assets, flow] = GATED[0].items.map((entry) => ('group' in entry ? [] : (entry.tabs ?? [])))
+  assert.deepEqual(visibleTabs(assets, { supplementary: false }).map((tab) => tab.href), ['/net-worth'])
+  assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/pension'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/income'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/income'])
+  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/spending', '/income'])
+})
+
+test('PageTabs renders nothing when fewer than two tabs are visible', () => {
+  assert.equal(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: false }), '')
+  assert.match(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: true }), /href="\/pension"/)
+  const flow = renderTabs('/cash-flow', '/cash-flow', GATED, { supplementary: true })
+  assert.doesNotMatch(flow, /href="\/spending"/)
+  assert.equal(flow.match(/<a /g)?.length, 2, flow)
 })
 
 test('tabs never reach the sidebar', () => {
@@ -89,17 +135,84 @@ test('tabs never reach the sidebar', () => {
   assert.equal(renderSidebar(FIXTURE), renderSidebar(WITHOUT_TABS))
 })
 
-// S4 populates the real tabs after the menu decisions; delete this test then.
-test('no real page has tabs yet', () => {
+// D1: the page path renders the default tab, so the sidebar link and the first
+// tab can never disagree.
+test('every real tab list starts with its item href', () => {
   for (const language of LANGUAGES) {
     for (const section of getPageCopy('sidebar', language).sections) {
       for (const entry of section.items) {
-        if (!('group' in entry)) assert.equal(entry.tabs, undefined, `${language} ${entry.href}`)
+        if ('group' in entry || !entry.tabs) continue
+        assert.ok(entry.tabs.length >= 2, `${language} ${entry.href}: a tab list needs at least two tabs`)
+        assert.equal(entry.tabs[0].href, entry.href, `${language} ${entry.href}: the first tab is ${entry.tabs[0].href}`)
       }
     }
-    for (const page of ROUTE_HREFS) {
-      const html = renderToStaticMarkup(React.createElement(PageTabs, { page, current: page, language }))
-      assert.equal(html, '', `${language} ${page}`)
-    }
+  }
+})
+
+test('no href appears twice across all items and tabs', () => {
+  for (const language of LANGUAGES) {
+    const hrefs = navRoutes(getPageCopy('sidebar', language).sections).map((route) => route.href)
+    assert.deepEqual(hrefs.filter((href, index) => hrefs.indexOf(href) !== index), [], language)
+  }
+})
+
+test('the en and ko sidebars hold the same hrefs in the same order, tabs included', () => {
+  const shape = (language: (typeof LANGUAGES)[number]) =>
+    getPageCopy('sidebar', language).sections.map((section) =>
+      section.items.map((entry) =>
+        'group' in entry
+          ? entry.items.map((item) => item.href)
+          : { href: entry.href, supplementary: entry.supplementary, localPilot: entry.localPilot, tabs: entry.tabs?.map((tab) => [tab.href, tab.supplementary, tab.localPilot]) }
+      )
+    )
+  assert.deepEqual(shape('ko'), shape('en'))
+})
+
+/**
+ * The file that serves each non-default tab route. Each must render the page's
+ * tab row with itself current, so the tab row is never written by hand.
+ */
+const PAGE_FILE: Record<string, string> = {
+  '/taxes/history': 'app/taxes/view.tsx',
+  '/tax-planning/cash-raise': 'app/tax-planning/cash-raise/page.tsx',
+  '/tax-planning/reserve': 'app/tax-planning/reserve/page.tsx',
+  '/tax-planning/annual': 'app/tax-planning/annual/page.tsx',
+  '/realized': 'app/realized/page.tsx',
+}
+
+/** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
+function namesCurrent(source: string, href: string) {
+  return source.includes(`current="${href}"`) || new RegExp(`current=\\{[^}]*'${href.replace(/[/]/g, '\\/')}'[^}]*\\}`).test(source)
+}
+
+test('every non-default tab renders its page tab row with itself current', () => {
+  for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
+    if (route.isDefault) continue
+    const file = PAGE_FILE[route.href]
+    assert.ok(file, `${route.href} has no entry in PAGE_FILE`)
+    const source = readFileSync(file, 'utf8')
+    assert.ok(source.includes(`<PageTabs page="${route.item}"`), `${file} does not render <PageTabs page="${route.item}"`)
+    assert.ok(namesCurrent(source, route.href), `${file} does not mark ${route.href} current`)
+  }
+})
+
+test('every default tab with siblings renders its page tab row', () => {
+  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx' }
+  for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
+    if (!route.isDefault || route.tabLabel === null) continue
+    const file = files[route.href]
+    assert.ok(file, `${route.href} has tabs but no entry in the default-tab file map`)
+    const source = readFileSync(file, 'utf8')
+    assert.ok(source.includes(`<PageTabs page="${route.href}"`), `${file} does not render its tab row`)
+    assert.ok(namesCurrent(source, route.href), `${file} does not mark ${route.href} current`)
+  }
+})
+
+// The 2027 estimate's three screens are segments of one tab, not nav tabs.
+test('the three 2027 estimate segments mark the 2027 estimate tab current', () => {
+  for (const file of ['app/tax-planning/reserve/page.tsx', 'app/tax-planning/reserve/korea/page.tsx', 'app/tax-planning/reserve/cross-border/page.tsx']) {
+    const source = readFileSync(file, 'utf8')
+    assert.ok(source.includes('<PageTabs page="/tax-planning" current="/tax-planning/reserve"'), file)
+    assert.ok(source.includes('<EstimateSegments current='), file)
   }
 })

@@ -44,10 +44,58 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
   },
   {
     // Annual filing flags and base assumptions are edited and shown on
-    // /tax-settings; the planner leads with its own plan.
+    // /tax-settings; the planner leads with its own plan. Its sub-screens are
+    // tabs now, so the header no longer links to them.
     path: 'app/tax-planning/page.tsx',
-    absent: ['annualFilingProfile', 'baseAssumptions'],
-    present: ['copy.sections.monthlyPlan', 'copy.sections.lotEstimate'],
+    absent: ['annualFilingProfile', 'baseAssumptions', 'href="/tax-planning/reserve"', 'href="/tax-planning/annual"', 'href="/tax-planning/cash-raise"'],
+    present: ['copy.sections.monthlyPlan', 'copy.sections.lotEstimate', '<PageTabs page="/tax-planning"'],
+  },
+  // S4: the tax pages are three tabbed pages. The tab row replaces the link
+  // rows that duplicated it, and each tab keeps the blocks of the page it was.
+  {
+    path: 'app/taxes/view.tsx',
+    absent: ['href="/taxes/history">'],
+    present: ['<PageTabs page="/taxes"'],
+  },
+  {
+    path: 'app/tax-planning/cash-raise/page.tsx',
+    absent: ['copy.back'],
+    present: ['<PageTabs page="/tax-planning"', '<PlanForm'],
+  },
+  {
+    path: 'app/tax-planning/reserve/page.tsx',
+    absent: ['copy.back'],
+    present: ['<PageTabs page="/tax-planning"', '<InvestmentTaxReserve'],
+  },
+  {
+    path: 'app/tax-planning/reserve/korea/page.tsx',
+    absent: ['copy.back'],
+    present: ['<PageTabs page="/tax-planning"', '<KrOverseasStockTax'],
+  },
+  {
+    path: 'app/tax-planning/reserve/cross-border/page.tsx',
+    absent: ['copy.back'],
+    present: ['<PageTabs page="/tax-planning"', '<CrossBorderSaleTax'],
+  },
+  {
+    path: 'app/tax-planning/annual/page.tsx',
+    absent: ['copy.back'],
+    present: ['<PageTabs page="/tax-planning"', '<HypotheticalTaxPlanning'],
+  },
+  {
+    path: 'components/HypotheticalTaxPlanning.tsx',
+    absent: ['copy.back'],
+    present: [],
+  },
+  {
+    path: 'app/realized/page.tsx',
+    absent: [],
+    present: ['<PageTabs page="/lots" current="/realized"'],
+  },
+  {
+    path: 'app/lots/page.tsx',
+    absent: ['getRealizedLots'],
+    present: ['<PageTabs page="/lots" current="/lots"'],
   },
 ]
 
