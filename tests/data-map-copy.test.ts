@@ -7,7 +7,7 @@ import Database from 'better-sqlite3'
 import { FILE_CATEGORY_CODES, RETENTION_REASON_CODES, type RetentionReasonCode, type SourceInventoryItem } from '@/lib/adapters/portfolio-db'
 import { dataMap } from '@/lib/ui-copy/pages/dataMap'
 
-// /data-map renders the retention reason and the file category from codes the
+// /accounts/sources renders the retention reason and the file category from codes the
 // adapter returns. Invented file names throughout; the repository is public.
 
 const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/

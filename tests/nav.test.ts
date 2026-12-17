@@ -64,9 +64,18 @@ const ACTIVE_ITEM: [string, string | null][] = [
   // Still its own item until the settings merge.
   ['/net-worth/settings', '/net-worth/settings'],
   ['/review', '/review'],
+  ['/data-ops', '/data-ops'],
+  ['/data-ops/reconciliation', '/data-ops'],
+  ['/accounts', '/accounts'],
+  ['/accounts/connections', '/accounts'],
+  ['/accounts/sources', '/accounts'],
+  ['/health', '/health'],
   // Redirect pages now, not nav routes.
   ['/income', null],
   ['/pension', null],
+  ['/reconciliation', null],
+  ['/data-connections', null],
+  ['/data-map', null],
   ['/nope', null],
 ]
 

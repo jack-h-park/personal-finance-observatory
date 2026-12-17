@@ -126,6 +126,33 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
     absent: ['getTotalAssetsSeries', 'id="net-worth-trend"'],
     present: ['getPensionAccounts', 'contributionsAgainstLimits', '<WrapperReviewCard', '<PageTabs page="/net-worth"'],
   },
+  // S4: Action Center absorbs Reconciliation, and Accounts & Sources absorbs
+  // Data Connections and Source & Retention. Each tab keeps its own blocks.
+  {
+    path: 'app/data-ops/page.tsx',
+    absent: ['getReconciliationReview'],
+    present: ['<PageTabs page="/data-ops" current="/data-ops"'],
+  },
+  {
+    path: 'app/data-ops/reconciliation/page.tsx',
+    absent: ['getDataOpsReview'],
+    present: ['getReconciliationReview', 'breaks.status', 'id="reconciliation-breaks"', '<PageTabs page="/data-ops" current="/data-ops/reconciliation"'],
+  },
+  {
+    path: 'app/accounts/page.tsx',
+    absent: ['readAccountConnectionScope', 'getSourceInventory'],
+    present: ['<PageTabs page="/accounts" current="/accounts"'],
+  },
+  {
+    path: 'app/accounts/connections/page.tsx',
+    absent: ['<Tabs '],
+    present: ['readAccountConnectionScope', '<LinkSegmentedControl', '<PageTabs page="/accounts" current="/accounts/connections"'],
+  },
+  {
+    path: 'app/accounts/sources/page.tsx',
+    absent: ['getAccountDataRanges'],
+    present: ['getSourceInventory', '<PageTabs page="/accounts" current="/accounts/sources"'],
+  },
 ]
 
 for (const { path, absent, present } of BLOCKS) {
@@ -182,7 +209,7 @@ test('operator detail sits behind OperatorDetails', () => {
   }
   const hint = health.indexOf('refreshRunsHint')
   assert.ok(health.lastIndexOf('<OperatorDetails', hint) > health.lastIndexOf('</OperatorDetails>', hint))
-  const dataMap = source('app/data-map/page.tsx')
+  const dataMap = source('app/accounts/sources/page.tsx')
   assert.ok(!/copy\.subtitle\([^)]*dataDir/.test(dataMap))
   assert.ok(dataMap.includes('copy.dataDir(inventory.dataDir)'))
   assert.ok(dataMap.indexOf('copy.dataDir(') > dataMap.indexOf('<OperatorDetails'))

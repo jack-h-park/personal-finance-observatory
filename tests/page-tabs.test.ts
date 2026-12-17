@@ -198,6 +198,9 @@ const PAGE_FILE: Record<string, string> = {
   '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
   '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
   '/net-worth/pension': 'app/net-worth/pension/page.tsx',
+  '/data-ops/reconciliation': 'app/data-ops/reconciliation/page.tsx',
+  '/accounts/connections': 'app/accounts/connections/page.tsx',
+  '/accounts/sources': 'app/accounts/sources/page.tsx',
 }
 
 /** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
@@ -217,7 +220,7 @@ test('every non-default tab renders its page tab row with itself current', () =>
 })
 
 test('every default tab with siblings renders its page tab row', () => {
-  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx', '/net-worth': 'app/net-worth/page.tsx' }
+  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx', '/net-worth': 'app/net-worth/page.tsx', '/data-ops': 'app/data-ops/page.tsx', '/accounts': 'app/accounts/page.tsx' }
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (!route.isDefault || route.tabLabel === null) continue
     const file = files[route.href]

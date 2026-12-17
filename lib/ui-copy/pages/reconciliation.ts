@@ -2,8 +2,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const reconciliation = defineCopy({
   en: {
-    title: 'Reconciliation',
-    emphasis: 'Reconciliation',
     subtitle: 'Check holdings, tax lots, valuation coverage, and source readiness from the latest ingest.',
     reviewItems: (count: string) => `${count} confirmed discrepancy(ies)`,
     reconciled: 'Reconciled',
@@ -62,8 +60,6 @@ export const reconciliation = defineCopy({
     },
   },
   ko: {
-    title: '정합성 확인',
-    emphasis: '확인',
     subtitle: '마지막 수집 기준 보유종목, 세금 단위, 평가금액, 원본 상태 사이의 실제 차이를 확인합니다.',
     reviewItems: (count: string) => `확정 불일치 ${count}건`,
     reconciled: '일치 확인 완료',

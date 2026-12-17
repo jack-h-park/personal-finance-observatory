@@ -1120,12 +1120,12 @@ function statusBlock(source: string): string {
  * moving the id onto an element that does not always render fails here.
  */
 const STATUS_ANCHORS: Array<{ page: string; pair: string; helper: string; id: string }> = [
-  { page: 'app/reconciliation/page.tsx', pair: 'breaks', helper: 'reconciliationLinkedIssues', id: 'reconciliation-breaks' },
+  { page: 'app/data-ops/reconciliation/page.tsx', pair: 'breaks', helper: 'reconciliationLinkedIssues', id: 'reconciliation-breaks' },
   { page: 'app/health/page.tsx', pair: 'operationalIssues', helper: 'healthLinkedIssues', id: 'health-operational-status' },
   { page: 'app/cash-flow/dividends-interest/page.tsx', pair: 'tickerless', helper: 'incomeLinkedIssues', id: 'income-tickerless' },
   { page: 'app/data-ops/page.tsx', pair: 'priorityWork', helper: 'dataOpsLinkedIssues', id: 'data-ops-priority-work' },
   { page: 'app/rebalance/page.tsx', pair: 'holdWatch', helper: 'rebalanceLinkedIssues', id: 'rebalance-hold-watch' },
-  { page: 'app/data-map/page.tsx', pair: 'reviewQueue', helper: 'dataMapLinkedIssues', id: 'data-map-review-queue' },
+  { page: 'app/accounts/sources/page.tsx', pair: 'reviewQueue', helper: 'dataMapLinkedIssues', id: 'data-map-review-queue' },
   // Renders only when it has warnings, the same condition that links the pill.
   { page: 'app/tax-planning/page.tsx', pair: 'warnings', helper: 'taxPlanningLinkedIssues', id: 'tax-planning-warnings' },
 ]

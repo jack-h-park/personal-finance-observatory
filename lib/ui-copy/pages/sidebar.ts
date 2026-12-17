@@ -95,12 +95,24 @@ export const sidebar = defineCopy({
       {
         label: 'Data',
         items: [
-          { href: '/data-ops', label: 'Action Center' },
-          { href: '/reconciliation', label: 'Reconciliation' },
-          { href: '/accounts', label: 'Accounts & Coverage' },
-          { href: '/data-connections', label: 'Data Connections' },
+          {
+            href: '/data-ops',
+            label: 'Action Center',
+            tabs: [
+              { href: '/data-ops', label: 'To do' },
+              { href: '/data-ops/reconciliation', label: 'Reconciliation' },
+            ],
+          },
+          {
+            href: '/accounts',
+            label: 'Accounts & Sources',
+            tabs: [
+              { href: '/accounts', label: 'Accounts & Coverage' },
+              { href: '/accounts/connections', label: 'Connections' },
+              { href: '/accounts/sources', label: 'Source & Retention' },
+            ],
+          },
           { href: '/health', label: 'System Health' },
-          { href: '/data-map', label: 'Source & Retention' },
         ],
       },
       {
@@ -201,12 +213,24 @@ export const sidebar = defineCopy({
       {
         label: '데이터',
         items: [
-          { href: '/data-ops', label: '조치 센터' },
-          { href: '/reconciliation', label: '정합성 확인' },
-          { href: '/accounts', label: '계좌 · 데이터 범위' },
-          { href: '/data-connections', label: '데이터 연동 조회' },
+          {
+            href: '/data-ops',
+            label: '조치 센터',
+            tabs: [
+              { href: '/data-ops', label: '할 일' },
+              { href: '/data-ops/reconciliation', label: '정합성' },
+            ],
+          },
+          {
+            href: '/accounts',
+            label: '계좌 · 원본',
+            tabs: [
+              { href: '/accounts', label: '계좌 · 데이터 범위' },
+              { href: '/accounts/connections', label: '연동' },
+              { href: '/accounts/sources', label: '원본 · 보존' },
+            ],
+          },
           { href: '/health', label: '시스템 상태' },
-          { href: '/data-map', label: '원본 · 보존' },
         ],
       },
       {

@@ -12,7 +12,7 @@ const CELL_ALIGN = { left: '', right: 'text-right', center: 'text-center' } as c
 // the right); `padded` and `spacious` pad all four sides, for the bordered
 // tables that set p-2 or p-3 by hand. One padding source per cell, so a `p-*`
 // never meets a `py-*` on the same element. `grid` is the bordered matrix
-// rhythm (/data-connections): 8px all round, 16px at the sides from `sm` up.
+// rhythm (/accounts/connections): 8px all round, 16px at the sides from `sm` up.
 // Its body cells centre vertically; its column headers sit at the top, set
 // here rather than by the caller so two vertical-align utilities never meet
 // on one cell.

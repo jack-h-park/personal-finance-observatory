@@ -6,8 +6,6 @@ type InventoryStatus = SourceInventoryItem['status']
 
 export const dataMap = defineCopy({
   en: {
-    title: 'Source & Retention',
-    emphasis: 'Retention',
     subtitle: (ingestedAt: string) => `Source inventory. Last ingest: ${ingestedAt}.`,
     dataDir: (dir: string) => `Data directory: ${dir}`,
     reviewItems: (count: string) => `${count} source issue(s)`,
@@ -87,8 +85,6 @@ export const dataMap = defineCopy({
     },
   },
   ko: {
-    title: '원본 · 보존',
-    emphasis: '보존',
     subtitle: (ingestedAt: string) => `원본 인벤토리입니다. 마지막 수집: ${ingestedAt}.`,
     dataDir: (dir: string) => `데이터 디렉터리: ${dir}`,
     reviewItems: (count: string) => `원본 이슈 ${count}건`,

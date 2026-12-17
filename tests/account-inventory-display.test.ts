@@ -14,7 +14,7 @@ test('English and Korean show inventory uncertainty separately from source cutof
   const html=renderToStaticMarkup(React.createElement(AccountInventoryReview,{review:review(),language}))
   assert.match(html,language==='en'?/Account inventory review/:/계좌 목록 검토/)
   assert.match(html,language==='en'?/Not confirmed/:/미확인/)
-  assert.match(html,/2026-01-20/);assert.match(html,/href="\/data-map"/);assert.match(html,/href="\/data-ops#account-coverage"/)
+  assert.match(html,/2026-01-20/);assert.match(html,/href="\/accounts\/sources"/);assert.match(html,/href="\/data-ops#account-coverage"/)
   assert.doesNotMatch(html,/123456789|<form|<input|<script|%|all accounts are current/i)
  }
 })

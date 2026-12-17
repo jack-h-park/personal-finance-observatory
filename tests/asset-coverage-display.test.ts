@@ -72,7 +72,7 @@ test('both languages separate self totals from configured multi-owner review wit
     const markup = renderToStaticMarkup(React.createElement(AssetCoverageNote, { summary: s, language, review: collectAssetCoverage(s, readers()) }))
     assert.match(markup, /2026-07-10/)
     assert.match(markup, /2026-06-30/)
-    for (const route of ['/health', '/accounts', '/data-ops', '/reconciliation']) assert.ok(markup.includes(`href="${route}"`))
+    for (const route of ['/health', '/accounts', '/data-ops', '/data-ops/reconciliation']) assert.ok(markup.includes(`href="${route}"`))
     assert.doesNotMatch(markup, /<form|<button|100%|unreadable private source/)
     assert.match(markup, language === 'en' ? /may include other owners/ : /다른 소유자/)
     assert.match(markup, language === 'en' ? /2.*excluded/ : /2건/)

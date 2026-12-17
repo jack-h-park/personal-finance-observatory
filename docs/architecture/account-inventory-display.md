@@ -24,7 +24,7 @@ Legacy pension eligibility is a separate presentation annotation. Valid existing
 
 The [server component](../../components/AccountInventoryReview.tsx) adds a bilingual inventory-review section to `/accounts`. Existing historical account counts, timelines, closed-account presentation and update tables remain intact. The new section distinguishes explicit expected accounts, observed-only groups, confirmed scope denominator, owner/lifecycle uncertainty, exclusions, required-source state and recorded date/reference details. Source requirements are not invented for legacy rows.
 
-An unreviewed/unavailable denominator says not confirmed rather than zero. A genuinely reviewed empty scope has its own dated-scope message. A current source never implies a complete inventory; source health and inventory attestation remain separate. Account labels and source references use the existing masking helper. Links navigate only to existing `/data-map` and `/data-ops#account-coverage`; they neither serve arbitrary files nor submit changes. Existing approved-device access and disabled web writes remain unchanged.
+An unreviewed/unavailable denominator says not confirmed rather than zero. A genuinely reviewed empty scope has its own dated-scope message. A current source never implies a complete inventory; source health and inventory attestation remain separate. Account labels and source references use the existing masking helper. Links navigate only to existing `/accounts/sources` and `/data-ops#account-coverage`; they neither serve arbitrary files nor submit changes. Existing approved-device access and disabled web writes remain unchanged.
 
 ## Verification and later gates
 

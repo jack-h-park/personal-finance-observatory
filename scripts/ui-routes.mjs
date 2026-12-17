@@ -33,8 +33,8 @@ export const UI_ROUTES = [
   '/accounts',
   '/health',
   '/data-ops',
-  '/reconciliation',
-  '/data-map',
+  '/data-ops/reconciliation',
+  '/accounts/sources',
   // The two detail routes. They were missing until the copy work reached them,
   // so a page could be rewritten end to end and the capture would report
   // nothing, which is exactly what happened to position detail.
@@ -57,7 +57,7 @@ export const UI_ROUTES = [
   '/tax-planning/reserve/korea',
   '/tax-planning/reserve/cross-border',
   '/net-worth/settings',
-  '/data-connections',
+  '/accounts/connections',
 ]
 
 /** Route patterns, as written in the app/ folder tree, that no check visits, and why. */
@@ -69,6 +69,9 @@ export const NOT_VISITED = {
   '/spending': 'redirects to /cash-flow/spending',
   '/income': 'redirects to /cash-flow/dividends-interest',
   '/pension': 'redirects to /net-worth/pension',
+  '/reconciliation': 'redirects to /data-ops/reconciliation',
+  '/data-connections': 'redirects to /accounts/connections',
+  '/data-map': 'redirects to /accounts/sources',
   '/cost-basis': 'redirects to /holdings',
   '/tax-planning/plans': 'redirects to /tax-planning',
   '/rebalance/proposals/[id]': 'no proposal in the sample state; markup pinned in tests/ui-primitives.test.ts',

@@ -28,11 +28,19 @@ test('a nested route lights exactly one item, its sidebar parent', () => {
   assert.match(current[0], /href="\/holdings"/)
 })
 
-test('Data Connections remains in the sidebar without supplementary account data', () => {
-  const html = render('/data-connections', { showAllAssets: false })
+test('the Connections tab lights exactly Accounts & Sources without supplementary account data', () => {
+  const html = render('/accounts/connections', { showAllAssets: false })
   const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
   assert.equal(current.length, 1)
-  assert.match(current[0], /href="\/data-connections"/)
+  assert.match(current[0], /href="\/accounts"/)
+  assert.doesNotMatch(html, /href="\/accounts\/connections"/)
+})
+
+test('the Reconciliation tab lights exactly Action Center', () => {
+  const html = render('/data-ops/reconciliation')
+  const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
+  assert.equal(current.length, 1)
+  assert.match(current[0], /href="\/data-ops"/)
 })
 
 test('a Cash Flow tab route lights exactly one item, Cash Flow', () => {

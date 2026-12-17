@@ -81,7 +81,7 @@ test('supplementary navigation preserves unknown inventory and closed/non-loaded
   const before = structuredClone(review)
   for (const language of ['en', 'ko'] as const) {
     const html = renderToStaticMarkup(React.createElement(AccountInventoryReview, { review, language }))
-    for (const href of ['/data-map', '/data-ops#account-coverage', '/data-ops#supplementary-coverage']) assert.ok(html.includes(`href="${href}"`))
+    for (const href of ['/accounts/sources', '/data-ops#account-coverage', '/data-ops#supplementary-coverage']) assert.ok(html.includes(`href="${href}"`))
     assert.match(html, language === 'en' ? /Owner not confirmed/ : /소유자 미확인/)
     assert.match(html, language === 'en' ? /No new source request/ : /새 자료 요청 없음/)
     assert.doesNotMatch(html, /<form|<input|Download now|지금 다운로드/)

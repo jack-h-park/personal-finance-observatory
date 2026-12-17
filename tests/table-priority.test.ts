@@ -16,7 +16,7 @@ import { test } from 'node:test'
  * elements are not all object literals, so such a table fails loudly.
  */
 const PAGES = [
-  'app/reconciliation/page.tsx',
+  'app/data-ops/reconciliation/page.tsx',
   'app/cash-flow/dividends-interest/page.tsx',
   'app/rebalance/page.tsx',
   'app/positions/[market]/[ticker]/page.tsx',

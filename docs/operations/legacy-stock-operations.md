@@ -40,8 +40,8 @@ If `.env.local` already exists, `pnpm seed:sample` refuses to run so private-mod
 - `/` - global overview: market breakdown, concentration by cost basis, term mix, the stock snapshot trend and account allocation.
 - `/daily-briefing` - archived daily portfolio briefings, one per trading day, with a date picker; session (day-over-day) view above standing-versus-cost.
 - `/health` - refresh run history, price/FX freshness, source drift, validation checks, PDF evidence coverage.
-- `/data-map` - full source inventory with used, unused, drift, and missing classifications.
-- `/reconciliation` - holdings vs tax lots, brokerage coverage, tickerless income, and valuation breaks.
+- `/accounts/sources` - full source inventory with used, unused, drift, and missing classifications.
+- `/data-ops/reconciliation` - holdings vs tax lots, brokerage coverage, tickerless income, and valuation breaks.
 - `/data-ops` - operating action queue with mapping and valuation fix suggestions.
 - `/crypto-premium` - Korea premium monitor: the gap between each coin's won and dollar order books, how much portfolio value rests on it, and ~200 days of history.
 - `/positions/[market]/[ticker]` - position investigation detail with activity timeline, account lot profile, reconciliation state, and source evidence.
@@ -226,7 +226,7 @@ overtook the one hand-run extraction behind them.
 live price and the gain that follows from it — and nothing else. The lot
 breakdown that used to sit on the right of both sheets (long, short and unknown
 term quantities, and a lot count) is gone: it duplicated `tax_lots`, which
-`/positions/<market>/<ticker>` and `/reconciliation` already present. On the US
+`/positions/<market>/<ticker>` and `/data-ops/reconciliation` already present. On the US
 sheet those four columns were SUMIFS against a `Tax Lot Summary` tab frozen at
 2026-07-15, so generating positions beside them would have put this morning's
 quantities next to a five-week-old lot split. Dropping them leaves one generated

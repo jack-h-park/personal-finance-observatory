@@ -267,7 +267,7 @@ test('the summary carries a supplementaryCoverage block of dates, labels and sta
   }
 })
 
-test('/data-map keeps bank statements, pension snapshots and pension evidence as active originals, .xls included', async () => {
+test('/accounts/sources keeps bank statements, pension snapshots and pension evidence as active originals, .xls included', async () => {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'supplementary-datamap-'))
   for (const sub of ['bank-statements', 'pension/evidence']) mkdirSync(path.join(dataDir, sub), { recursive: true })
   writeFileSync(path.join(dataDir, 'bank-statements', 'example-bank-20260101-20260630.xls'), 'x')

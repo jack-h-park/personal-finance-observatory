@@ -44,7 +44,8 @@ const SEVEN_MISSED = [
   '/tax-planning/reserve/korea',
   '/tax-planning/reserve/cross-border',
   '/net-worth/settings',
-  '/data-connections',
+  // /data-connections, moved in S4.
+  '/accounts/connections',
 ]
 
 test('the seven routes the nets missed are listed', () => {
@@ -85,6 +86,15 @@ test('a moved route is visited at its new path and excused at its old one', () =
   assert.ok(UI_ROUTES.includes('/net-worth/pension'))
   assert.ok(!UI_ROUTES.includes('/pension'))
   assert.equal(notVisited['/pension'], 'redirects to /net-worth/pension')
+  for (const [from, to] of [
+    ['/reconciliation', '/data-ops/reconciliation'],
+    ['/data-connections', '/accounts/connections'],
+    ['/data-map', '/accounts/sources'],
+  ]) {
+    assert.ok(UI_ROUTES.includes(to), `${to} is not visited`)
+    assert.ok(!UI_ROUTES.includes(from), `${from} is still visited`)
+    assert.equal(notVisited[from], `redirects to ${to}`)
+  }
 })
 
 test('UI_ROUTES has no duplicates', () => {

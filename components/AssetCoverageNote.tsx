@@ -64,7 +64,7 @@ export function AssetCoverageNote({ summary, language, review, open = false }: {
         <Note spacing="above-3">{copy.freshnessHint}</Note>
         <Note spacing="above-2">{copy.history}</Note>
         <nav aria-label={copy.title} className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-label">
-          {([['/health', copy.healthLink], ['/accounts', copy.accountsLink], ['/data-ops', copy.dataLink], ['/reconciliation', copy.reconciliationLink]] as const).map(([href, label]) => <TextLink key={href} variant="underlined" href={href}>{label}</TextLink>)}
+          {([['/health', copy.healthLink], ['/accounts', copy.accountsLink], ['/data-ops', copy.dataLink], ['/data-ops/reconciliation', copy.reconciliationLink]] as const).map(([href, label]) => <TextLink key={href} variant="underlined" href={href}>{label}</TextLink>)}
         </nav>
       </Disclosure>
     </section>

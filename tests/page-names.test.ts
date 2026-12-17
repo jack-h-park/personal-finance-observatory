@@ -8,7 +8,7 @@ import { getPageCopy } from '@/lib/ui-copy'
 const LANGUAGES = ['en', 'ko'] as const
 
 // routeName falls back to the href rather than throwing, so a route whose label
-// went missing would ship a tab reading "/data-map" instead of failing a build.
+// went missing would ship a tab reading "/accounts/sources" instead of failing a build.
 // This is the check that makes that fallback unreachable.
 test('every route has a sidebar label in both languages', () => {
   for (const language of LANGUAGES) {
@@ -50,6 +50,11 @@ test('a non-default tab is named by its tab label and its page', () => {
   assert.equal(routeName('/net-worth/pension', 'ko'), '연금 · 총자산')
   assert.equal(routeName('/net-worth', 'en'), 'Total Assets')
   assert.equal(routePage('/net-worth/pension'), '/net-worth')
+  assert.equal(routeName('/data-ops/reconciliation', 'en'), 'Reconciliation · Action Center')
+  assert.equal(routeName('/accounts', 'en'), 'Accounts & Sources')
+  assert.equal(routeName('/accounts/connections', 'en'), 'Connections · Accounts & Sources')
+  assert.equal(routeName('/accounts/sources', 'ko'), '원본 · 보존 · 계좌 · 원본')
+  assert.equal(routePage('/accounts/sources'), '/accounts')
   assert.equal(routeSection('/realized', 'en'), 'Taxes')
 })
 

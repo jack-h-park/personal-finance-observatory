@@ -72,7 +72,7 @@ export function healthLinkedIssues(
   )
 }
 
-/** /data-map: drifted and missing files; a missing file makes it a problem. */
+/** /accounts/sources: drifted and missing files; a missing file makes it a problem. */
 export function dataMapLinkedIssues(
   copy: ReturnType<typeof getPageCopy<'dataMap'>>,
   summary: { missing: number; drift: number },
@@ -159,7 +159,7 @@ export function overviewLinkedStatus(
 }
 
 /**
- * /reconciliation: the position breaks its breaks card lists, a confirmed
+ * /data-ops/reconciliation: the position breaks its breaks card lists, a confirmed
  * discrepancy each, so a problem (`POSITION_BREAK_SEVERITY`, which the
  * /data-ops breaks tile reads too). The hero reads the same count; the work
  * queue that also counted stale sources and valuation gaps lives on /data-ops.
