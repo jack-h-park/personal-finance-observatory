@@ -2,8 +2,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const pension = defineCopy({
   en: {
-    title: 'Pension',
-    emphasis: 'Pension',
     subtitle: (asOf: string) =>
       `IRP and pension-savings accounts: value, contributions against the Korean tax-credit limit, and the US tax review. Portfolio data as of ${asOf}.`,
     empty: 'No pension accounts in the database yet.',
@@ -42,8 +40,6 @@ export const pension = defineCopy({
     none: '—',
   },
   ko: {
-    title: '연금',
-    emphasis: '연금',
     subtitle: (asOf: string) =>
       `IRP와 연금저축 계좌: 평가금액, 세액공제 한도 대비 납입액, 미국 세금 검토. 포트폴리오 기준일: ${asOf}.`,
     empty: '아직 DB에 연금 계좌가 없습니다.',

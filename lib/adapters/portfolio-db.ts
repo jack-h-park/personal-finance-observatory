@@ -2007,7 +2007,7 @@ function closedOn(points: BalancePoint[], retiredOn: string): BalancePoint[] {
  * A USD account no rate of any kind can convert stays in, with a null won figure.
  * Rows are identified by `institution|account`; for pensions and gold the
  * institution is the account name before its parenthesis. This can differ from
- * the institution `/pension` shows, which comes from the account map entry.
+ * the institution `/net-worth/pension` shows, which comes from the account map entry.
  */
 export function getForeignAccountMaxima(year: number): ForeignAccountMaxima {
   const rate = treasuryRateFor(year, treasuryRates.rates)

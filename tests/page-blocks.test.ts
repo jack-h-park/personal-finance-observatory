@@ -15,9 +15,10 @@ const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.
 const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
   {
     path: 'app/net-worth/page.tsx',
-    absent: ['getForeignAccountMaxima', 'fbarYear'],
+    // Pension is its own tab: its accounts, limits and wrapper review stay there.
+    absent: ['getForeignAccountMaxima', 'fbarYear', 'getPensionAccounts', 'getWrapperReview', 'contributionsAgainstLimits', '<WrapperReviewCard'],
     // The page leads with the trend card, whose changes use the Overview's field.
-    present: ['id="net-worth-trend"', '<TotalAssetsChangeField'],
+    present: ['id="net-worth-trend"', '<TotalAssetsChangeField', '<PageTabs page="/net-worth" current="/net-worth"'],
   },
   {
     path: 'app/fbar/page.tsx',
@@ -118,6 +119,12 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
     path: 'app/cash-flow/page.tsx',
     absent: ['getIncomeReview', 'id="cash-inflow-lead"'],
     present: [],
+  },
+  // S4: Pension is the second tab of Total Assets, with the blocks it had.
+  {
+    path: 'app/net-worth/pension/page.tsx',
+    absent: ['getTotalAssetsSeries', 'id="net-worth-trend"'],
+    present: ['getPensionAccounts', 'contributionsAgainstLimits', '<WrapperReviewCard', '<PageTabs page="/net-worth"'],
   },
 ]
 

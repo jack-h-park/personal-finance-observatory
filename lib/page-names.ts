@@ -24,6 +24,7 @@ import { navRoutes, type NavRoute } from '@/lib/nav'
 export const ROUTE_HREFS = [
   '/',
   '/net-worth',
+  '/net-worth/pension',
   '/net-worth/settings',
   '/daily-briefing',
   '/holdings',
@@ -44,7 +45,6 @@ export const ROUTE_HREFS = [
   '/lots',
   '/realized',
   '/fbar',
-  '/pension',
   '/transactions',
   '/fx',
   '/crypto-premium',

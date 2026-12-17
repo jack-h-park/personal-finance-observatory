@@ -3,6 +3,7 @@ import { loadCashBalanceEvidence } from '@/lib/adapters/cash-balance-evidence'
 import { CoverageLine } from '@/components/CoverageLine'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { Badge, Card, Disclosure, EmptyCell, Label, Note } from '@/components/ui'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { TotalAssetsChangeField } from '@/components/TotalAssetsChangeField'
@@ -236,6 +237,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}
       />
+      <PageTabs page="/net-worth" current="/net-worth" language={language} />
 
       <Card
         id="net-worth-trend"

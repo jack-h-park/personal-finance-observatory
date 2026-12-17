@@ -5,6 +5,7 @@ import CashInflowPage from '@/app/cash-inflow/page'
 import CostBasisPage from '@/app/cost-basis/page'
 import DividendsPage from '@/app/dividends/page'
 import IncomePage from '@/app/income/page'
+import PensionPage from '@/app/pension/page'
 import SpendingPage from '@/app/spending/page'
 import { redirectWithQuery } from '@/lib/table-filter'
 
@@ -63,4 +64,10 @@ test('/spending redirects to /cash-flow/spending with its query intact', async (
 test('/income redirects to /cash-flow/dividends-interest', async () => {
   const digest = await redirectDigest(() => IncomePage({ searchParams: Promise.resolve({}) }))
   assert.match(digest, /;\/cash-flow\/dividends-interest;/)
+})
+
+test('/pension redirects to /net-worth/pension with its query intact', async () => {
+  const digest = await redirectDigest(() => PensionPage({ searchParams: Promise.resolve({ account: 'x' }) }))
+  assert.match(digest, /\/net-worth\/pension\?/)
+  assert.match(digest, /account=x/)
 })

@@ -84,7 +84,7 @@ const GATED = navSections([
         label: 'Assets',
         tabs: [
           { href: '/net-worth', label: 'Trend' },
-          { href: '/pension', label: 'Pension', supplementary: true },
+          { href: '/net-worth/pension', label: 'Pension', supplementary: true },
         ],
       },
       {
@@ -103,7 +103,7 @@ const GATED = navSections([
 test('visibleTabs gates tabs like sidebar links', () => {
   const [assets, flow] = GATED[0].items.map((entry) => entry.tabs ?? [])
   assert.deepEqual(visibleTabs(assets, { supplementary: false }).map((tab) => tab.href), ['/net-worth'])
-  assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/pension'])
+  assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/net-worth/pension'])
   assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
   assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
   assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/cash-flow/spending', '/cash-flow/dividends-interest'])
@@ -111,10 +111,27 @@ test('visibleTabs gates tabs like sidebar links', () => {
 
 test('PageTabs renders nothing when fewer than two tabs are visible', () => {
   assert.equal(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: false }), '')
-  assert.match(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: true }), /href="\/pension"/)
+  assert.match(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: true }), /href="\/net-worth\/pension"/)
   const flow = renderTabs('/cash-flow', '/cash-flow', GATED, { supplementary: true })
   assert.doesNotMatch(flow, /href="\/cash-flow\/spending"/)
   assert.equal(flow.match(/<a /g)?.length, 2, flow)
+})
+
+// On the real sidebar: Total Assets keeps Trend alone without supplementary
+// data, so its page draws no tab row (the item itself hides too).
+test('Total Assets has one tab and no tab row without supplementary data', () => {
+  for (const language of LANGUAGES) {
+    const sections = getPageCopy('sidebar', language).sections
+    const tabs = navTabs(sections, '/net-worth')?.tabs ?? []
+    assert.deepEqual(visibleTabs(tabs, { supplementary: false }).map((tab) => tab.href), ['/net-worth'], language)
+    assert.deepEqual(visibleTabs(tabs, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/net-worth/pension'], language)
+    for (const current of ['/net-worth', '/net-worth/pension'] as const) {
+      const html = renderToStaticMarkup(
+        React.createElement(PageTabs, { page: '/net-worth', current, language, sections, options: { supplementary: false } })
+      )
+      assert.equal(html, '', `${language} ${current}`)
+    }
+  }
 })
 
 test('tabs never reach the sidebar', () => {
@@ -180,6 +197,7 @@ const PAGE_FILE: Record<string, string> = {
   '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
   '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
   '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
+  '/net-worth/pension': 'app/net-worth/pension/page.tsx',
 }
 
 /** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
@@ -199,7 +217,7 @@ test('every non-default tab renders its page tab row with itself current', () =>
 })
 
 test('every default tab with siblings renders its page tab row', () => {
-  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx' }
+  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx', '/net-worth': 'app/net-worth/page.tsx' }
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (!route.isDefault || route.tabLabel === null) continue
     const file = files[route.href]

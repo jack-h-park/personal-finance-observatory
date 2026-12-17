@@ -603,7 +603,7 @@ a display `ownerLabel`, for example `"owner": "child:a", "ownerLabel": "자녀(�
   `account_owners` for the label). Net worth, the total-assets trend, FBAR, the
   contribution limits and the tax review read `owner = 'self'` only. `/net-worth`
   and `/` show the children only behind the 자녀 포함 / Include children toggle, as
-  their own band, column and table, never inside a total. `/pension` lists them in
+  their own band, column and table, never inside a total. `/net-worth/pension` lists them in
   their own section. The stock pages, the briefing and the stock checks never see
   them (a pension wrapper is never a stock row).
 - `pdfPassword` opens that account's encrypted certificates: the filer tries no
