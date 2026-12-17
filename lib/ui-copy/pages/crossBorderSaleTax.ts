@@ -51,7 +51,6 @@ export const crossBorderSaleTax = defineCopy({
     usReference: 'IRS foreign tax credit and Form 1116 guidance',
     krReference: 'Korean Income Tax Act §§ 118 and 118-6',
     treatyReference: 'Korea–US tax treaty',
-    back: 'Back to investment planning',
     usWorksheet: 'US preferential-income worksheet',
   },
   ko: {
@@ -104,7 +103,6 @@ export const crossBorderSaleTax = defineCopy({
     usReference: 'IRS 외국납부세액공제 및 Form 1116 안내',
     krReference: '한국 소득세법 제118조·제118조의6',
     treatyReference: '한·미 조세조약',
-    back: '투자 계획으로 돌아가기',
     usWorksheet: '미국 우대세율 워크시트',
   },
 })

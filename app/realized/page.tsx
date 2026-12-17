@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
 import { Badge, Card, Disclosure, Label, Note, Panel, Signed, TextLink, marketTone } from '@/components/ui'
@@ -39,6 +40,7 @@ export default async function RealizedLotsPage({
   const params = await searchParams
   const language = await getLanguage()
   const copy = getPageCopy('realized', language)
+  const lots = getPageCopy('lots', language)
   const rows = getRealizedLots()
 
   const { years, defaultYear, year, selected, options, query, ticker, inYear, filtered } = queryRealized(
@@ -144,11 +146,12 @@ export default async function RealizedLotsPage({
     <>
       <PageHeader
         eyebrow={routeSection('/realized', language)}
-        title={copy.title}
-        emphasis={copy.emphasis}
+        title={lots.title}
+        emphasis={lots.emphasis}
         subtitle={copy.subtitle}
         actions={<TextLink href={`/realized/cross-border${year && year !== ALL_YEARS ? `?year=${encodeURIComponent(year)}` : ''}`}>{getPageCopy('realizedCrossBorder', language).link}</TextLink>}
       />
+      <PageTabs page="/lots" current="/realized" language={language} />
       <Card title={copy.card}>
         <div className="space-y-3">
           <FilterBar

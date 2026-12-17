@@ -3,8 +3,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const realized = defineCopy({
   en: {
-    title: 'Realized Lots',
-    emphasis: 'Lots',
     subtitle: 'Every closed lot across Korean and US stocks and crypto, in won and in dollars, with a Form 8949 worksheet download.',
     card: 'Closed lots',
     searchPlaceholder: 'ticker, name, account',
@@ -52,8 +50,6 @@ export const realized = defineCopy({
     bases: { replay: 'Replay', '1099b': '1099-B' } as Record<string, string>,
   },
   ko: {
-    title: '실현 손익 내역',
-    emphasis: '내역',
     subtitle: '한국·미국 주식과 암호화폐의 닫힌 단위를 원화와 달러로 보여 주고, Form 8949 작업용 CSV로 내려받을 수 있습니다.',
     card: '닫힌 세금 단위',
     searchPlaceholder: '종목코드, 종목명, 계좌',

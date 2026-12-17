@@ -24,6 +24,9 @@ export const taxPlanning = defineCopy({
       holdingBucket: { short: 'Short-term', long: 'Long-term' } satisfies Record<HoldingBucket, string>,
       filingScenario: { US_ONLY: 'US only', KR_ONLY: 'KR only', US_AND_KR: 'US + KR' } satisfies Record<FilingScenario, string>,
     },
+    /** The 2027 estimate tab's segments, one per tax country, and the group's accessible name. */
+    estimateSegments: { us: 'US', kr: 'Korea', both: 'Korea–US' },
+    estimateSegmentsLabel: 'Tax country',
     page: {
       title: 'Tax Planning',
       emphasis: 'Planning',
@@ -472,6 +475,8 @@ export const taxPlanning = defineCopy({
       holdingBucket: { short: '단기', long: '장기' } satisfies Record<HoldingBucket, string>,
       filingScenario: { US_ONLY: '미국만', KR_ONLY: '한국만', US_AND_KR: '미국 + 한국' } satisfies Record<FilingScenario, string>,
     },
+    estimateSegments: { us: '미국', kr: '한국', both: '한미' },
+    estimateSegmentsLabel: '과세 국가',
     page: {
       title: '세금 계획',
       emphasis: '계획',

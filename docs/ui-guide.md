@@ -101,7 +101,7 @@ a leading substring instead.
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
-| tabs between a page's sibling views | `<PageTabs page current language>` — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; keep `<Tabs>` for tabs that switch a view inside one page |
+| tabs between a page's sibling views | `<PageTabs page current language>` directly under the page header — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; tabs are gated like sidebar links (`supplementary`, `localPilot`), and the row renders nothing when fewer than two are visible; keep `<Tabs>` for tabs that switch a view inside one page |
 | an inset box inside a card | `<Panel>` — `pad` (sm / md / tall / lg / row / responsive), `text` (including `label`), `layout` (including `stack-3` and `row`), `fill` sunken / faint / none, `edge` subtle / default, `bordered`, `as="a"` for a link tile, `as="section"` with `label` (its accessible name) and `live="polite"`; `label` and `live` on any other `as` fail typecheck |
 | a toned message box | `<Callout>` — `tone` (including neutral), `emphasis` strong / soft / rule; `layout="page"` for a boundary page's box (error, not found); `as="aside"` with `label` |
 | a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
@@ -335,17 +335,27 @@ Two exceptions are already in the code and are not precedent:
 
 ## Information architecture
 
-The sidebar has five sections. `lib/nav.ts` holds the model (`navItems`, and
-`activeHref` with its aliases `/positions` to `/holdings` and `/taxes/records`
-to `/taxes/history`); the eyebrow above a heading is the top-level section.
-A page's tabs live on its sidebar entry (`tabs`, read by `navTabs` and
-`<PageTabs>`), so the sidebar and the tab row cannot disagree.
+The sidebar has five sections. `lib/nav.ts` holds the model (`navItems`,
+`navRoutes`, and `activeItem` over `activeHref` with its aliases `/positions` to
+`/holdings` and `/taxes/records` to `/taxes/history`); the eyebrow above a
+heading is the top-level section. A page's tabs live on its sidebar entry
+(`tabs`, read by `navTabs` and `<PageTabs>`), so the sidebar and the tab row
+cannot disagree.
+
+A tabbed page's sidebar href is its first tab, and every other tab is a route
+of its own. A tab route lives under its page's path, unless it already owns
+sub-routes, route handlers or server actions, in which case it keeps its path
+(`/realized` is the Realized tab of Tax Lots at `/lots`). The sidebar lights the
+page that owns a tab, through the longest item or tab href that prefixes the
+path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
+`<tab> · <page>` (`routeName`, so its browser title reads "Realized · Tax Lots
+· …"), and `routeLabel` gives the bare tab label for links inside the page.
 
 | section | what belongs in it |
 |---|---|
 | Overview | `/` and `/daily-briefing`: the summary a reader opens first; its own blocks, plus control-less summaries that link to the page owning them |
 | Assets & Cash Flow | `/holdings`, `/net-worth`, `/pension`, `/income`, `/cash-inflow`, and the collapsible Detailed Records group (`/transactions`, `/fx`, `/crypto-premium`). `/net-worth` and `/pension` are hidden when the database has no supplementary data |
-| Taxes | `/taxes`, `/taxes/history`, `/tax-planning`, `/lots`, `/realized`, `/fbar` |
+| Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
 | Review & Data | `/review`, `/rebalance`, `/data-ops`, `/reconciliation`, `/accounts`, `/health`, `/data-map` |
 | Settings | `/tax-settings`, `/rebalance/settings` |
 

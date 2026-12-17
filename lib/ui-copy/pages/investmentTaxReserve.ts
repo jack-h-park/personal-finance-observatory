@@ -65,7 +65,6 @@ export const investmentTaxReserve = defineCopy({
     },
     rules: 'Official rules',
     sources: (year: number) => [year === 2026 ? 'IRS Revenue Procedure 2025-32' : 'IRS Revenue Procedure 2026-35', '26 USC § 1(h)', 'IRS guidance on net investment income tax'],
-    back: 'Back to investment planning',
   },
   ko: {
     title: '2027년 미국 투자소득 관련 연방세 추산',
@@ -131,6 +130,5 @@ export const investmentTaxReserve = defineCopy({
     },
     rules: '공식 계산 근거',
     sources: (year: number) => [`IRS ${year}년 세율 지침`, '미국 연방법 제26편 제1조 (h)', 'IRS 순투자소득세 안내'],
-    back: '투자 계획으로 돌아가기',
   },
 })

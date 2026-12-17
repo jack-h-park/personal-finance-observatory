@@ -1,7 +1,5 @@
-import { crossBorderSaleTax } from '@/lib/ui-copy/pages/crossBorderSaleTax'
-import { investmentTaxReserve } from '@/lib/ui-copy/pages/investmentTaxReserve'
-import { krOverseasStockTax } from '@/lib/ui-copy/pages/krOverseasStockTax'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { TaxPlanTimeline } from '@/components/TaxPlanTimeline'
 import { Badge, Button, Card, Disclosure, FormError, Note, Panel, SectionHeading, Signed, TextLink, marketTone } from '@/components/ui'
 import { getOperationalHealth, getOverview, getTaxPlanningLots, getWashSaleReview, getWrapperReview } from '@/lib/adapters/portfolio-db'
@@ -122,18 +120,10 @@ export default async function TaxPlanningPage({
         emphasis={copy.page.emphasis}
         subtitle={copy.page.subtitle}
         status={warnings.status}
-        actions={
-          <>
-            <TextLink href="/tax-planning/reserve">{investmentTaxReserve[language].title}</TextLink>
-            <TextLink href="/tax-planning/reserve/korea">{krOverseasStockTax[language].title}</TextLink>
-            <TextLink href="/tax-planning/reserve/cross-border">{crossBorderSaleTax[language].title}</TextLink>
-            <TextLink href="/tax-planning/annual">{getPageCopy('hypotheticalTax', language).title}</TextLink>
-            <TextLink href="/tax-planning/cash-raise">{getPageCopy('cashRaise', language).title}</TextLink>
-            <TextLink href="/tax-settings">{copy.page.editAssumptions}</TextLink>
-          </>
-        }
+        actions={<TextLink href="/tax-settings">{copy.page.editAssumptions}</TextLink>}
         autoRefresh={false}
       />
+      <PageTabs page="/tax-planning" current="/tax-planning" language={language} />
 
       {/* The only way to land here with error=name is a form posted without
           one, which the browser normally blocks. Saying so beats bouncing

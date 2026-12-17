@@ -25,7 +25,6 @@ export const krOverseasStockTax = defineCopy({
     saleExclusions: 'Uses the dated price and exchange rate shown. Excludes trading costs of the proposed sale, special rates or relief, filing rounding, credits, treaty treatment, and US tax.',
     rules: 'Official rules',
     sources: { national: 'Income Tax Act §§ 94, 103 and 104', local: 'Local Tax Act § 103-3', guidance: 'National Tax Service stock capital gains guidance' },
-    back: 'Back to investment planning',
   },
   ko: {
     title: '2027년 해외주식 양도소득세·개인지방소득세 추산',
@@ -51,6 +50,5 @@ export const krOverseasStockTax = defineCopy({
     saleExclusions: '표시한 기준일의 가격과 환율을 사용합니다. 가정한 매도의 거래 비용, 특례세율·감면, 신고서 단수 처리, 세액공제, 조세조약, 미국 세금은 제외합니다.',
     rules: '공식 계산 근거',
     sources: { national: '소득세법 제94조·제103조·제104조', local: '지방세법 제103조의3', guidance: '국세청 주식 양도소득세 안내' },
-    back: '투자 계획으로 돌아가기',
   },
 })

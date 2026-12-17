@@ -2,6 +2,7 @@ import { AnnualTaxSummary } from '@/components/AnnualTaxSummary'
 import { EmptyCashHistory, RecordedSettlementPrincipal } from '@/components/TaxHistoryDisplay'
 import { getAnnualTaxSummary } from '@/lib/application/annual-tax-summary'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { LabeledControl, Input, Select } from '@/components/form'
 import { Button, Card, EmptyState, Table, Tbody, Td, TextLink, Th, Thead, Tr } from '@/components/ui'
 import { config } from '@/config'
@@ -47,21 +48,18 @@ export async function TaxHistoryScreen({
       error = caught instanceof Error ? caught.message : 'Invalid filters'
     }
   const annual = !cash && view ? getAnnualTaxSummary(store) : null
-  const href = cash ? '/taxes/history' : '/taxes'
   return (
     <>
       <PageHeader
-        eyebrow={routeSection(href, language)}
-        title={cash ? copy.historyTitle : copy.title}
+        eyebrow={routeSection('/taxes', language)}
+        title={copy.title}
+        emphasis={copy.emphasis}
         subtitle={copy.subtitle}
+        actions={<TextLink href="/tax-planning">{copy.planning}</TextLink>}
         autoRefresh={false}
       />
+      <PageTabs page="/taxes" current={cash ? '/taxes/history' : '/taxes'} language={language} />
       {config.finance.mode === 'sample' && <p className="mb-4 text-body text-ink-2">{copy.sample}</p>}
-      <nav className="mb-4 flex flex-wrap gap-4" aria-label={copy.title}>
-        <TextLink href="/taxes">{copy.yearView}</TextLink>
-        <TextLink href="/taxes/history">{copy.cashView}</TextLink>
-        <TextLink href="/tax-planning">{copy.planning}</TextLink>
-      </nav>
       <p className="mb-4 text-caption text-ink-2">
         {copy.revision}: {store.revision} · {copy.scope}
       </p>
