@@ -117,10 +117,17 @@ export const sidebar = defineCopy({
       },
       {
         label: 'Settings',
+        pinned: true,
         items: [
-          { href: '/tax-settings', label: 'Tax Settings' },
-          { href: '/rebalance/settings', label: 'Rebalancing Settings' },
-          { href: '/net-worth/settings', label: 'Total Assets Settings' },
+          {
+            href: '/tax-settings',
+            label: 'Settings',
+            tabs: [
+              { href: '/tax-settings', label: 'Tax' },
+              { href: '/rebalance/settings', label: 'Rebalancing' },
+              { href: '/net-worth/settings', label: 'Total Assets' },
+            ],
+          },
         ],
       },
     ]),
@@ -235,10 +242,17 @@ export const sidebar = defineCopy({
       },
       {
         label: '설정',
+        pinned: true,
         items: [
-          { href: '/tax-settings', label: '세금 설정' },
-          { href: '/rebalance/settings', label: '리밸런싱 설정' },
-          { href: '/net-worth/settings', label: '총자산 설정' },
+          {
+            href: '/tax-settings',
+            label: '설정',
+            tabs: [
+              { href: '/tax-settings', label: '세금' },
+              { href: '/rebalance/settings', label: '리밸런싱' },
+              { href: '/net-worth/settings', label: '총자산' },
+            ],
+          },
         ],
       },
     ]),

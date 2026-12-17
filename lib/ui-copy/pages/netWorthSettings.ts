@@ -2,9 +2,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const netWorthSettings = defineCopy({
   en: {
-    metaTitle: 'Total Assets Settings',
-    title: 'Total Assets Settings',
-    emphasis: 'Settings',
     subtitle: 'The sizes at which a month of the month-end table is flagged for a look. This writes only to a file on this host.',
     saved: 'Saved',
     resetDone: 'Back to the defaults',
@@ -39,12 +36,8 @@ export const netWorthSettings = defineCopy({
       custom: 'Custom sizes are in use.',
       standard: 'The defaults are in use.',
     },
-    back: 'Back to the month-end table',
   },
   ko: {
-    metaTitle: '총자산 설정',
-    title: '총자산 설정',
-    emphasis: '설정',
     subtitle: '월말 표에서 어떤 달에 "살펴볼 달" 표시를 붙일지 정하는 기준입니다. 이 서버의 파일에만 저장됩니다.',
     saved: '저장했습니다',
     resetDone: '기본값으로 되돌렸습니다',
@@ -79,6 +72,5 @@ export const netWorthSettings = defineCopy({
       custom: '직접 정한 기준을 쓰고 있습니다.',
       standard: '기본값을 쓰고 있습니다.',
     },
-    back: '월말 표로 돌아가기',
   },
 })

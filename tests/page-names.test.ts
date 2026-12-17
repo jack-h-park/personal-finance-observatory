@@ -55,6 +55,11 @@ test('a non-default tab is named by its tab label and its page', () => {
   assert.equal(routeName('/accounts/connections', 'en'), 'Connections · Accounts & Sources')
   assert.equal(routeName('/accounts/sources', 'ko'), '원본 · 보존 · 계좌 · 원본')
   assert.equal(routePage('/accounts/sources'), '/accounts')
+  assert.equal(routeName('/tax-settings', 'en'), 'Settings')
+  assert.equal(routeName('/rebalance/settings', 'en'), 'Rebalancing · Settings')
+  assert.equal(routeName('/net-worth/settings', 'en'), 'Total Assets · Settings')
+  assert.equal(routeName('/net-worth/settings', 'ko'), '총자산 · 설정')
+  assert.equal(routePage('/rebalance/settings'), '/tax-settings')
   assert.equal(routeSection('/realized', 'en'), 'Taxes')
 })
 

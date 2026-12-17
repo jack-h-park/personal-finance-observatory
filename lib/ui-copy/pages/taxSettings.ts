@@ -4,8 +4,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 export const taxSettings = defineCopy({
   en: {
     page: {
-      title: 'Tax Settings',
-      emphasis: 'Settings',
       subtitle: 'Local assumptions for realization planning. This writes only to ignored data/tax-policy.json.',
       saved: 'Saved',
       openPlanner: 'Open planner',
@@ -141,8 +139,6 @@ export const taxSettings = defineCopy({
   },
   ko: {
     page: {
-      title: '세금 설정',
-      emphasis: '설정',
       subtitle: '매도 실현 계획에 쓰는 로컬 가정입니다. 저장 시 git에 포함되지 않는 data/tax-policy.json 파일에만 기록됩니다.',
       saved: '저장됨',
       openPlanner: '플래너 열기',

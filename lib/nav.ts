@@ -17,7 +17,11 @@ export type NavLink = { href: RouteHref; label: string; supplementary?: true; lo
 
 export type NavEntry = NavLink
 
-/** A sidebar section. A `pinned` section is drawn last, under a divider, without its label. */
+/**
+ * A sidebar section. A `pinned` section is drawn last, at the bottom of the
+ * nav, under a divider and without its label (SidebarNav). Its label is still
+ * the section its pages name in their eyebrow.
+ */
 export type NavSection = { label: string; items: NavEntry[]; pinned?: true }
 
 /**

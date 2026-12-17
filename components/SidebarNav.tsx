@@ -9,6 +9,9 @@ import { activeItem, showNavLink, type NavSection } from '@/lib/nav'
  * - One item is active: the one `activeItem` picks for the pathname. A tab
  *   route lights the item that owns it.
  * - Supplementary items show only when the database holds supplementary data.
+ * - A pinned section (Settings) is drawn last, at the bottom of the nav, under
+ *   a divider and without its label: its one item already says what it is.
+ *   It stays inside the one nav landmark.
  */
 export function SidebarNav({
   sections,
@@ -51,14 +54,23 @@ export function SidebarNav({
     )
   }
 
+  const list = (section: NavSection, className: string) => (
+    <ul className={className}>
+      {section.items.map((entry) => (showNavLink(entry, options) ? link(entry) : null))}
+    </ul>
+  )
+
   return (
-    <nav className="mt-5 flex flex-col gap-4" aria-label={label}>
-      {sections.map((section) => (
+    <nav className="mt-5 flex flex-1 flex-col gap-4" aria-label={label}>
+      {sections.filter((section) => !section.pinned).map((section) => (
         <div key={section.label}>
           <div className="px-2 text-label font-medium text-ink-3">{section.label}</div>
-          <ul className="mt-1.5 flex flex-col gap-0.5">
-            {section.items.map((entry) => (showNavLink(entry, options) ? link(entry) : null))}
-          </ul>
+          {list(section, 'mt-1.5 flex flex-col gap-0.5')}
+        </div>
+      ))}
+      {sections.filter((section) => section.pinned).map((section) => (
+        <div key={section.label} className="mt-auto border-t border-line-subtle pt-3">
+          {list(section, 'flex flex-col gap-0.5')}
         </div>
       ))}
     </nav>

@@ -58,6 +58,32 @@ test('the Pension tab of Total Assets lights exactly one item, Total Assets', ()
   assert.doesNotMatch(html, /href="\/net-worth\/pension"/)
 })
 
+test('Settings and its tabs light exactly one item, Settings', () => {
+  for (const pathname of ['/tax-settings', '/rebalance/settings', '/net-worth/settings']) {
+    const html = render(pathname)
+    const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
+    assert.equal(current.length, 1, pathname)
+    assert.match(current[0], /href="\/tax-settings"/, pathname)
+  }
+  assert.doesNotMatch(render('/'), /href="\/(rebalance|net-worth)\/settings"/)
+})
+
+// D10: Settings is pinned to the bottom of the one nav, under a divider, with
+// no section label of its own.
+test('the Settings link is the last link in the nav, with no section label before it', () => {
+  const html = render('/')
+  assert.equal(html.match(/<nav[ >]/g)?.length, 1)
+  const nav = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'))
+  const links = nav.match(/<a [^>]*href="([^"]*)"/g) ?? []
+  assert.match(links[links.length - 1], /href="\/tax-settings"/)
+  const settings = nav.lastIndexOf('<a ')
+  const block = nav.lastIndexOf('<div', nav.lastIndexOf('<ul', settings))
+  const between = nav.slice(block, settings).replace(/<[^>]*>/g, '')
+  assert.equal(between, '', 'text between the pinned block and the Settings link')
+  assert.match(nav.slice(block, settings), /border-t/)
+  assert.ok(!nav.includes('>Settings</div>'), 'the Settings section label is drawn')
+})
+
 test('the sidebar has no collapsible group: every item is a plain link', () => {
   const html = render('/fx')
   assert.doesNotMatch(html, /<details|<summary/)

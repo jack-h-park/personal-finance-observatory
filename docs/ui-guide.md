@@ -358,7 +358,7 @@ path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
 | Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/spending` Spending, `/cash-flow/dividends-interest` Dividends & Interest), `/transactions`, `/fx`, `/crypto-premium`. The Spending tab shows only where the local spending pilot is on |
 | Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
 | Data | `/data-ops` (Action Center; tabs To do, `/data-ops/reconciliation` Reconciliation), `/accounts` (Accounts & Sources; tabs Accounts & Coverage, `/accounts/connections` Connections, `/accounts/sources` Source & Retention), `/health` |
-| Settings | `/tax-settings`, `/rebalance/settings` |
+| Settings | one item, Settings at `/tax-settings` (tabs Tax, `/rebalance/settings` Rebalancing, `/net-worth/settings` Total Assets), pinned to the bottom of the nav under a divider and drawn without its section label; its pages still show "Settings" as their eyebrow |
 
 `/cost-basis` redirects to `/holdings` with every parameter kept, and
 `/dividends` redirects to `/cash-flow/dividends-interest`, so old links still land.
@@ -367,6 +367,9 @@ their query kept, and `/pension` redirects to `/net-worth/pension` the same way.
 `/reconciliation`, `/data-connections` and `/data-map` redirect to
 `/data-ops/reconciliation`, `/accounts/connections` and `/accounts/sources`,
 also with their query (`?country=kr` survives).
+The Rebalancing and Total Assets settings tabs keep their old paths rather than
+moving under `/tax-settings`: each posts to a server action that revalidates
+and redirects to its own path, so moving them would move those targets too.
 
 ### Breadcrumbs
 

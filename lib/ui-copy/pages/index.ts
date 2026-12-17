@@ -40,8 +40,10 @@ import { assetEvents } from '@/lib/ui-copy/pages/assetEvents'
 import { fbar } from '@/lib/ui-copy/pages/fbar'
 import { washSale } from '@/lib/ui-copy/pages/washSale'
 import { cashRaise } from '@/lib/ui-copy/pages/cashRaise'
+import { settings } from '@/lib/ui-copy/pages/settings'
 
 export const PAGE_COPY = {
+  settings,
   netWorthSettings,
   hypotheticalTax,
   coverageSummary,
