@@ -7,7 +7,7 @@ import { getPageCopy } from '@/lib/ui-copy'
 /**
  * Each block renders on the page that owns it. The overview and the review
  * page used to repeat blocks that other pages own (the total-assets history on
- * /net-worth, dividends on /income, freshness on /health, positions on
+ * /net-worth, dividends on /cash-flow/dividends-interest, freshness on /health, positions on
  * /holdings); these source assertions keep them from drifting back.
  */
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
@@ -96,6 +96,28 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
     path: 'app/lots/page.tsx',
     absent: ['getRealizedLots'],
     present: ['<PageTabs page="/lots" current="/lots"'],
+  },
+  // S4: Cash Flow is one tabbed page. Each tab keeps the blocks of the page it
+  // was, and none is copied into the Summary tab.
+  {
+    path: 'app/cash-flow/inflow/page.tsx',
+    absent: [],
+    present: ['id="cash-inflow-lead"', '<PageTabs page="/cash-flow"'],
+  },
+  {
+    path: 'app/cash-flow/spending/page.tsx',
+    absent: ['<Tabs '],
+    present: ['id="spending-lead"', '<LinkSegmentedControl'],
+  },
+  {
+    path: 'app/cash-flow/dividends-interest/page.tsx',
+    absent: [],
+    present: ['getIncomeReview'],
+  },
+  {
+    path: 'app/cash-flow/page.tsx',
+    absent: ['getIncomeReview', 'id="cash-inflow-lead"'],
+    present: [],
   },
 ]
 
@@ -260,8 +282,8 @@ test('app/tax-planning/page.tsx gives the lot-candidates summary a 24px target',
   assert.doesNotMatch(text, /<summary/)
 })
 
-test('app/cash-inflow/page.tsx puts the view switch in the filter bar and folds the JSON rule', () => {
-  const text = source('app/cash-inflow/page.tsx')
+test('app/cash-flow/inflow/page.tsx puts the view switch in the filter bar and folds the JSON rule', () => {
+  const text = source('app/cash-flow/inflow/page.tsx')
   const actions = text.indexOf('actions=')
   assert.ok(actions < 0 || !text.slice(actions, actions + 600).includes('copy.monthly'))
   assert.match(text, /key: 'view'/)
@@ -275,8 +297,8 @@ test('app/cash-inflow/page.tsx puts the view switch in the filter bar and folds 
   assert.doesNotMatch(text.slice(nested, pre), /<summary/)
 })
 
-test('/cash-inflow leads with one card: the total, its change, the filters, then the chart', () => {
-  const text = source('app/cash-inflow/page.tsx')
+test('/cash-flow/inflow leads with one card: the total, its change, the filters, then the chart', () => {
+  const text = source('app/cash-flow/inflow/page.tsx')
   const lead = text.indexOf('id="cash-inflow-lead"')
   const filters = text.indexOf('<FilterBar')
   const chart = text.indexOf('<StackedBarChart')
@@ -287,8 +309,8 @@ test('/cash-inflow leads with one card: the total, its change, the filters, then
   assert.ok(text.indexOf("key: 'range'") < text.indexOf("key: 'view'"))
 })
 
-test('/cash-inflow shows the split by category between the lead card and the table, in place of the old KPI fields', () => {
-  const text = source('app/cash-inflow/page.tsx')
+test('/cash-flow/inflow shows the split by category between the lead card and the table, in place of the old KPI fields', () => {
+  const text = source('app/cash-flow/inflow/page.tsx')
   const lead = text.indexOf('id="cash-inflow-lead"')
   const composition = text.indexOf('id="cash-inflow-composition"')
   const table = text.indexOf('copy.tableCard')
@@ -297,8 +319,8 @@ test('/cash-inflow shows the split by category between the lead card and the tab
   assert.doesNotMatch(text, /copy\.kpi\.(salary|investment|investmentShare)/)
 })
 
-test('/cash-inflow period table: extra columns only when a row has some, and a footer from the range', () => {
-  const text = source('app/cash-inflow/page.tsx')
+test('/cash-flow/inflow period table: extra columns only when a row has some, and a footer from the range', () => {
+  const text = source('app/cash-flow/inflow/page.tsx')
   // Reimbursement and unclassified are no longer always added under All.
   assert.doesNotMatch(text, /\[\.\.\.categories, 'reimbursement', 'unclassified'\]/)
   assert.match(text, /data\.periods\.some\(\(p\) => p\[c\] !== 0\)/)

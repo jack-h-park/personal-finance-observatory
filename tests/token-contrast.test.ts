@@ -127,7 +127,7 @@ const PAIRS: Pair[] = [
   { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
   // PageSkeleton.tsx:10,16 bg-hover on the body
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
-  // app/spending/loading.tsx:12 bg-hover in a card
+  // app/cash-flow/spending/loading.tsx:12 bg-hover in a card
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
   // controls.tsx:32

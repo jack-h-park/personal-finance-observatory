@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 
-/** Dividends repeated Income's yearly view; Income is the one page for them. */
+/** Dividends repeated Income's yearly view; it is the Dividends & Interest tab of Cash Flow now. */
 export default function DividendsRedirect(): never {
-  redirect('/income')
+  redirect('/cash-flow/dividends-interest')
 }

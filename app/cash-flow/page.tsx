@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { DataTable } from '@/components/DataTable'
 import { ChipGroup, LinkChips } from '@/components/LinkChips'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { StackedBarChart } from '@/components/charts'
 import { CardRow, KpiBand } from '@/components/layout'
 import { Callout, Card, Disclosure, EmptyState, Label, MetricField, Note, Panel, Signed, TextLink } from '@/components/ui'
@@ -14,7 +15,7 @@ import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { fmtDate, fmtMonth, fmtNumber, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeName, routeSection } from '@/lib/page-names'
+import { routeLabel, routeMetadata, routeName, routeSection } from '@/lib/page-names'
 import { CASH_FLOW_COLOR } from '@/lib/palette'
 import { signTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -62,12 +63,15 @@ export default async function CashFlowPage({
   const copy = getPageCopy('cashFlow', language)
 
   const header = (
-    <PageHeader
-      eyebrow={routeSection(BASE, language)}
-      title={copy.title}
-      emphasis={copy.emphasis}
-      subtitle={copy.subtitle}
-    />
+    <>
+      <PageHeader
+        eyebrow={routeSection(BASE, language)}
+        title={copy.title}
+        emphasis={copy.emphasis}
+        subtitle={copy.subtitle}
+      />
+      <PageTabs page="/cash-flow" current="/cash-flow" language={language} />
+    </>
   )
 
   if (!dbAvailable()) {
@@ -219,7 +223,7 @@ export default async function CashFlowPage({
       </CardRow>
 
       <CardRow columns={2}>
-        <Card title={copy.incomeTitle} action={<TextLink href="/cash-inflow">{routeName('/cash-inflow', language)}</TextLink>}>
+        <Card title={copy.incomeTitle} action={<TextLink href="/cash-flow/inflow">{routeLabel('/cash-flow/inflow', language)}</TextLink>}>
           <dl className="text-body">
             <PartLine label={copy.incomeParts.earned} value={money(totals.incomeParts.earned)} />
             <PartLine label={copy.incomeParts.financial} value={money(totals.incomeParts.financial)} />
@@ -233,7 +237,7 @@ export default async function CashFlowPage({
         </Card>
         <Card
           title={copy.expenseTitle}
-          action={data.spendingState === 'notPublished' ? undefined : <TextLink href="/spending">{routeName('/spending', language)}</TextLink>}
+          action={data.spendingState === 'notPublished' ? undefined : <TextLink href="/cash-flow/spending">{routeLabel('/cash-flow/spending', language)}</TextLink>}
         >
           <dl className="text-body">
             <PartLine label={copy.expenseParts.tax} value={money(totals.expenseParts.tax ?? 0)} />

@@ -53,6 +53,14 @@ const ACTIVE_ITEM: [string, string | null][] = [
   ['/positions/KR/005930', '/holdings'],
   ['/rebalance/settings', '/rebalance/settings'],
   ['/rebalance/proposals/abc', '/rebalance'],
+  ['/cash-flow', '/cash-flow'],
+  ['/cash-flow/inflow', '/cash-flow'],
+  ['/cash-flow/spending', '/cash-flow'],
+  ['/cash-flow/dividends-interest', '/cash-flow'],
+  ['/fx', '/fx'],
+  ['/transactions', '/transactions'],
+  // A redirect page now, not a nav route.
+  ['/income', null],
   ['/nope', null],
 ]
 
@@ -77,6 +85,11 @@ test('without supplementary data, Total Assets and Pension drop and Holdings sta
     assert.ok(!hrefs.includes('/net-worth'), `${language}: /net-worth shown without supplementary data`)
     assert.ok(!hrefs.includes('/pension'), `${language}: /pension shown without supplementary data`)
     assert.ok(hrefs.includes('/holdings'), `${language}: /holdings missing`)
+    const assets = getPageCopy('sidebar', language).sections[1]
+    assert.ok(
+      navItems([assets], { supplementary: false }).length > 0,
+      `${language}: Assets is empty without supplementary data`
+    )
     const all = navItems(getPageCopy('sidebar', language).sections, { supplementary: true }).map((item) => item.href)
     assert.ok(all.includes('/net-worth') && all.includes('/pension'), `${language}: supplementary items missing`)
   }
@@ -97,20 +110,21 @@ test('no section is empty, with or without supplementary data', () => {
   }
 })
 
-test('a route inside a group resolves to its top-level section, not the group', () => {
-  assert.equal(routeSection('/fx', 'ko'), '자산 · 현금 흐름')
+test('the former Detailed Records routes are plain items of Cash Flow', () => {
+  assert.equal(routeSection('/fx', 'en'), 'Cash Flow')
+  assert.equal(routeSection('/fx', 'ko'), '현금 흐름')
+  assert.equal(routeSection('/cash-flow/spending', 'en'), 'Cash Flow')
+  assert.equal(routeSection('/holdings', 'en'), 'Assets')
   assert.equal(routeSection('/rebalance/settings', 'en'), 'Settings')
-  const fx = navItems(getPageCopy('sidebar', 'en').sections, { supplementary: true }).find((item) => item.href === '/fx')
-  assert.equal(fx?.group, 'Detailed Records')
 })
 
 test('the sections follow the product areas plus Settings', () => {
   assert.deepEqual(
     getPageCopy('sidebar', 'en').sections.map((section) => section.label),
-    ['Overview', 'Assets & Cash Flow', 'Taxes', 'Review & Data', 'Settings']
+    ['Overview', 'Assets', 'Cash Flow', 'Taxes', 'Review & Data', 'Settings']
   )
   assert.deepEqual(
     getPageCopy('sidebar', 'ko').sections.map((section) => section.label),
-    ['개요', '자산 · 현금 흐름', '세금', '검토 · 데이터', '설정']
+    ['개요', '자산', '현금 흐름', '세금', '검토 · 데이터', '설정']
   )
 })

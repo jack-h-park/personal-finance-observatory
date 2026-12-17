@@ -1124,7 +1124,7 @@ function statusBlock(source: string): string {
 const STATUS_ANCHORS: Array<{ page: string; pair: string; helper: string; id: string }> = [
   { page: 'app/reconciliation/page.tsx', pair: 'breaks', helper: 'reconciliationLinkedIssues', id: 'reconciliation-breaks' },
   { page: 'app/health/page.tsx', pair: 'operationalIssues', helper: 'healthLinkedIssues', id: 'health-operational-status' },
-  { page: 'app/income/page.tsx', pair: 'tickerless', helper: 'incomeLinkedIssues', id: 'income-tickerless' },
+  { page: 'app/cash-flow/dividends-interest/page.tsx', pair: 'tickerless', helper: 'incomeLinkedIssues', id: 'income-tickerless' },
   { page: 'app/data-ops/page.tsx', pair: 'priorityWork', helper: 'dataOpsLinkedIssues', id: 'data-ops-priority-work' },
   { page: 'app/rebalance/page.tsx', pair: 'holdWatch', helper: 'rebalanceLinkedIssues', id: 'rebalance-hold-watch' },
   { page: 'app/data-map/page.tsx', pair: 'reviewQueue', helper: 'dataMapLinkedIssues', id: 'data-map-review-queue' },
@@ -1160,8 +1160,8 @@ test('app/review/page.tsx: the header status is unlinked and no card reads its b
 // The exception: cash-inflow's target is not an issues card and renders only
 // under the unclassified filter. The pill's href is what switches that filter
 // on (tests/header-status.test.ts pins the #cash-inflow-unclassified part).
-test('app/cash-inflow/page.tsx: the header status opens the filter that renders its target', () => {
-  const source = readFileSync('app/cash-inflow/page.tsx', 'utf8')
+test('app/cash-flow/inflow/page.tsx: the header status opens the filter that renders its target', () => {
+  const source = readFileSync('app/cash-flow/inflow/page.tsx', 'utf8')
   assert.ok(statusBlock(source).includes("cashInflowHeaderStatus(copy, data.unclassifiedCount, data.undatedCount, href({ category: 'unclassified' }))"))
   const branch = source.indexOf("{filter === 'unclassified' ? (")
   const target = source.indexOf('id="cash-inflow-unclassified"')

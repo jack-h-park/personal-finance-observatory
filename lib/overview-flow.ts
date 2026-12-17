@@ -55,10 +55,10 @@ export function overviewFlow(input: {
   }
 }
 
-/** /spending on the same period as the card. */
+/** The Spending tab of Cash Flow on the same period as the card. */
 export function spendingHref(range: FlowRange): string {
   const period = range === '12m' ? '12' : range === '24m' ? '24' : range
-  return `/spending?period=${period}`
+  return `/cash-flow/spending?period=${period}`
 }
 
 /**

@@ -3,7 +3,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const cashInflow = defineCopy({
   en: {
-    title: 'Cash Inflow', emphasis: 'Inflow',
     subtitle: 'New money that arrived: earned income, dividends net of withholding, interest and other credits, at the rate of the day each arrived.',
     headlineEyebrow: 'Total inflow', notAvailable: EMPTY_VALUE,
     viewLabel: 'View', monthly: 'Monthly', yearly: 'Yearly',
@@ -93,7 +92,6 @@ export const cashInflow = defineCopy({
     columns: { period: 'Period', total: 'Total', date: 'Date', category: 'Category', label: 'Description', account: 'Account', native: 'Native', amount: 'Amount' },
   },
   ko: {
-    title: '현금 유입', emphasis: '유입',
     subtitle: '새로 들어온 돈입니다. 근로소득, 원천징수 후 배당, 이자, 기타 입금을 입금일 환율로 환산했습니다.',
     headlineEyebrow: '총 유입', notAvailable: EMPTY_VALUE,
     viewLabel: '보기', monthly: '월간', yearly: '연간',

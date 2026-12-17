@@ -30,10 +30,10 @@ export const ROUTE_HREFS = [
   '/review',
   '/rebalance',
   '/rebalance/settings',
-  '/income',
-  '/cash-inflow',
-  '/spending',
   '/cash-flow',
+  '/cash-flow/inflow',
+  '/cash-flow/spending',
+  '/cash-flow/dividends-interest',
   '/tax-planning',
   '/tax-planning/cash-raise',
   '/tax-planning/reserve',
@@ -98,9 +98,8 @@ export function routePage(href: RouteHref): RouteHref {
 }
 
 /**
- * The sidebar section a route sits in — "Overview", "Taxes", "자산 · 현금 흐름".
- * A route inside a group (Detailed Records) reports its section, not the group,
- * and a tab route reports the section of the page that owns it.
+ * The sidebar section a route sits in — "Overview", "Taxes", "Cash Flow". A tab
+ * route reports the section of the page that owns it.
  *
  * This is what the eyebrow above each heading says. It used to say whatever the
  * page happened to choose: sixteen of eighteen routes carried an overline that

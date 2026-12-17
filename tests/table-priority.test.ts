@@ -17,7 +17,7 @@ import { test } from 'node:test'
  */
 const PAGES = [
   'app/reconciliation/page.tsx',
-  'app/income/page.tsx',
+  'app/cash-flow/dividends-interest/page.tsx',
   'app/rebalance/page.tsx',
   'app/positions/[market]/[ticker]/page.tsx',
   'app/holdings/page.tsx',

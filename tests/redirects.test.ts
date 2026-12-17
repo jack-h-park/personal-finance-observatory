@@ -1,8 +1,11 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
+import CashInflowPage from '@/app/cash-inflow/page'
 import CostBasisPage from '@/app/cost-basis/page'
 import DividendsPage from '@/app/dividends/page'
+import IncomePage from '@/app/income/page'
+import SpendingPage from '@/app/spending/page'
 import { redirectWithQuery } from '@/lib/table-filter'
 
 /** Runs a page and returns the digest of the redirect it throws. */
@@ -37,7 +40,27 @@ test('/cost-basis redirects to /holdings with its query intact', async () => {
   assert.match(digest, /market=KR/)
 })
 
-test('/dividends redirects to /income', async () => {
+test('/dividends redirects to the Dividends & Interest tab of Cash Flow', async () => {
   const digest = await redirectDigest(() => DividendsPage())
-  assert.match(digest, /;\/income;/)
+  assert.match(digest, /;\/cash-flow\/dividends-interest;/)
+})
+
+test('/cash-inflow redirects to /cash-flow/inflow with its query intact', async () => {
+  const digest = await redirectDigest(() => CashInflowPage({ searchParams: Promise.resolve({ category: 'unclassified', year: '2026' }) }))
+  assert.match(digest, /\/cash-flow\/inflow\?/)
+  assert.match(digest, /category=unclassified/)
+  assert.match(digest, /year=2026/)
+})
+
+test('/spending redirects to /cash-flow/spending with its query intact', async () => {
+  const digest = await redirectDigest(() => SpendingPage({ searchParams: Promise.resolve({ view: 'transactions', month: '2026-01', account: 'x' }) }))
+  assert.match(digest, /\/cash-flow\/spending\?/)
+  assert.match(digest, /view=transactions/)
+  assert.match(digest, /month=2026-01/)
+  assert.match(digest, /account=x/)
+})
+
+test('/income redirects to /cash-flow/dividends-interest', async () => {
+  const digest = await redirectDigest(() => IncomePage({ searchParams: Promise.resolve({}) }))
+  assert.match(digest, /;\/cash-flow\/dividends-interest;/)
 })

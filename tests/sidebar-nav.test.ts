@@ -22,7 +22,6 @@ const render = (pathname: string, opts: { showAllAssets?: boolean; openGroups?: 
       label: copy.navLabel,
     })
   )
-const detailsTag = (html: string) => html.match(/<details[^>]*>/)?.[0] ?? ''
 
 test('a nested route lights exactly one item, its sidebar parent', () => {
   const html = render('/positions/KR/005930')
@@ -38,20 +37,25 @@ test('Data Connections remains in the sidebar without supplementary account data
   assert.match(current[0], /href="\/data-connections"/)
 })
 
-test('Detailed Records is open by default and keeps the state the reader left it in', () => {
-  assert.match(detailsTag(render('/holdings')), /\sopen=""/)
-  assert.doesNotMatch(detailsTag(render('/holdings', { openGroups: { 'Detailed Records': false } })), /\sopen=""/)
+test('a Cash Flow tab route lights exactly one item, Cash Flow', () => {
+  const html = render('/cash-flow/inflow')
+  const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
+  assert.equal(current.length, 1)
+  assert.match(current[0], /href="\/cash-flow"/)
 })
 
-test('a closed group is forced open when the active item sits inside it', () => {
-  assert.match(detailsTag(render('/fx', { openGroups: { 'Detailed Records': false } })), /\sopen=""/)
+test('the sidebar has no collapsible group: every item is a plain link', () => {
+  const html = render('/fx')
+  assert.doesNotMatch(html, /<details|<summary/)
+  assert.match(html, /href="\/fx"/)
 })
 
 test('supplementary items hide without supplementary data, and the rest of the section stays', () => {
   const html = render('/', { showAllAssets: false })
   assert.doesNotMatch(html, /href="\/net-worth"/)
   assert.doesNotMatch(html, /href="\/pension"/)
-  assert.match(html, /href="\/income"/)
+  assert.match(html, /href="\/holdings"/)
+  assert.match(html, /href="\/cash-flow"/)
   assert.match(render('/'), /href="\/net-worth"/)
 })
 
@@ -66,18 +70,4 @@ test('the sidebar leaves identity and language to the app bar and puts the switc
     assert.ok(source.indexOf(switcher) > nav, `${switcher} renders after the nav`)
   }
   assert.ok(source.indexOf('{copy.readOnly}') > source.indexOf('<AssetViewSwitcher'))
-})
-
-// The Detailed Records summary sits inside Assets & Cash Flow, so it reads as
-// an item (item indent, body text), not as a sixth section label.
-test('the group summary is styled as an item, not as a section label', () => {
-  const html = render('/fx')
-  const summary = html.match(/<summary[^>]*class="([^"]*)"/)?.[1] ?? ''
-  const sectionLabel = html.match(/<div class="([^"]*)">Assets &amp; Cash Flow<\/div>/)?.[1] ?? ''
-  assert.ok(summary && sectionLabel, 'found the summary and the section label')
-  const classes = summary.split(/\s+/)
-  for (const cls of ['pl-3', 'text-body', 'text-ink-2']) assert.ok(classes.includes(cls), `summary has ${cls}`)
-  for (const cls of sectionLabel.split(/\s+/)) {
-    if (cls.startsWith('text-') || cls === 'font-medium') assert.ok(!classes.includes(cls), `summary does not use the section label's ${cls}`)
-  }
 })

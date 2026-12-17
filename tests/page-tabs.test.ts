@@ -92,8 +92,8 @@ const GATED = navSections([
         label: 'Flow',
         tabs: [
           { href: '/cash-flow', label: 'Summary' },
-          { href: '/spending', label: 'Spending', localPilot: true },
-          { href: '/income', label: 'Income' },
+          { href: '/cash-flow/spending', label: 'Spending', localPilot: true },
+          { href: '/cash-flow/dividends-interest', label: 'Income' },
         ],
       },
     ],
@@ -104,16 +104,16 @@ test('visibleTabs gates tabs like sidebar links', () => {
   const [assets, flow] = GATED[0].items.map((entry) => ('group' in entry ? [] : (entry.tabs ?? [])))
   assert.deepEqual(visibleTabs(assets, { supplementary: false }).map((tab) => tab.href), ['/net-worth'])
   assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/pension'])
-  assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/income'])
-  assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/income'])
-  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/spending', '/income'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
+  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/cash-flow/spending', '/cash-flow/dividends-interest'])
 })
 
 test('PageTabs renders nothing when fewer than two tabs are visible', () => {
   assert.equal(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: false }), '')
   assert.match(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: true }), /href="\/pension"/)
   const flow = renderTabs('/cash-flow', '/cash-flow', GATED, { supplementary: true })
-  assert.doesNotMatch(flow, /href="\/spending"/)
+  assert.doesNotMatch(flow, /href="\/cash-flow\/spending"/)
   assert.equal(flow.match(/<a /g)?.length, 2, flow)
 })
 
@@ -178,6 +178,9 @@ const PAGE_FILE: Record<string, string> = {
   '/tax-planning/reserve': 'app/tax-planning/reserve/page.tsx',
   '/tax-planning/annual': 'app/tax-planning/annual/page.tsx',
   '/realized': 'app/realized/page.tsx',
+  '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
+  '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
+  '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
 }
 
 /** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
@@ -197,7 +200,7 @@ test('every non-default tab renders its page tab row with itself current', () =>
 })
 
 test('every default tab with siblings renders its page tab row', () => {
-  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx' }
+  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx' }
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (!route.isDefault || route.tabLabel === null) continue
     const file = files[route.href]

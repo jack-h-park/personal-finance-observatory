@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { spendingLinkedIssues } from '@/lib/header-status'
 import { getPageCopy } from '@/lib/ui-copy'
 
-const href = '/spending?view=review&period=12#spending-holds'
+const href = '/cash-flow/spending?view=review&period=12#spending-holds'
 
 for (const language of ['en', 'ko'] as const) {
   const copy = getPageCopy('spending', language)

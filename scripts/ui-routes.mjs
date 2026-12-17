@@ -17,7 +17,7 @@ export const UI_ROUTES = [
   '/holdings',
   '/review',
   '/rebalance',
-  '/income',
+  '/cash-flow/dividends-interest',
   '/tax-planning',
   '/tax-settings',
   '/lots',
@@ -42,9 +42,9 @@ export const UI_ROUTES = [
   // Its not-found page is the empty state, so it is in on purpose.
   '/tax-planning/plans/none',
   // The surfaces R2's primitives touch that the net never checked.
-  '/cash-inflow',
+  '/cash-flow/inflow',
   // A 404 where no spending ledger or snapshot is configured; captured as that page then.
-  '/spending',
+  '/cash-flow/spending',
   '/rebalance/settings',
   '/taxes',
   '/taxes/history',
@@ -64,7 +64,10 @@ export const UI_ROUTES = [
 export const NOT_VISITED = {
   '/positions': 'redirects to /holdings',
   '/positions/[market]': 'redirects to /holdings with the market filter',
-  '/dividends': 'redirects to /income',
+  '/dividends': 'redirects to /cash-flow/dividends-interest',
+  '/cash-inflow': 'redirects to /cash-flow/inflow',
+  '/spending': 'redirects to /cash-flow/spending',
+  '/income': 'redirects to /cash-flow/dividends-interest',
   '/cost-basis': 'redirects to /holdings',
   '/tax-planning/plans': 'redirects to /tax-planning',
   '/rebalance/proposals/[id]': 'no proposal in the sample state; markup pinned in tests/ui-primitives.test.ts',
