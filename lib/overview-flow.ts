@@ -2,8 +2,8 @@ import type { SpendingWindow } from '@/lib/domain/spending-window'
 
 /**
  * The Overview's income-and-spending card: the periods it offers, and the value
- * it renders. Income is counted cash inflow over the window (/cash-inflow);
- * spending is net purchases over the same months (/spending).
+ * it renders. Income is counted cash inflow over the window (/cash-flow/inflow);
+ * spending is net purchases over the same months (/cash-flow/spending).
  */
 export const FLOW_RANGES = ['12m', 'ytd', 'lastYear', '24m'] as const
 export type FlowRange = (typeof FLOW_RANGES)[number]

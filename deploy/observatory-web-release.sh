@@ -8,7 +8,7 @@ plist="/Library/LaunchDaemons/$label.plist"
 owner=https://stock.jackpark.me
 loopback=http://127.0.0.1:3101
 repository=https://api.github.com/repos/jack-h-park/personal-finance-observatory
-routes=(/health /holdings /cash-flow/spending /data-ops /taxes /tax-planning/annual)
+routes=(/health /holdings /cash-flow /data-ops /taxes /tax-planning/annual)
 bundle_parts=(.next node_modules)
 
 fail() {
