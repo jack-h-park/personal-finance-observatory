@@ -20,8 +20,7 @@ import { getCurrencyPreferences } from '@/lib/currency-server'
 import { APP_NAME } from '@/lib/page-names'
 import { themeColorFor } from '@/lib/theme-color'
 import { getUiCopy, UI_COPY_BY_LANG } from '@/lib/ui-copy'
-import { hasSupplementaryAssets } from '@/lib/adapters/portfolio-db'
-import { spendingPilotEnabled } from '@/lib/adapters/spending-view'
+import { navGates } from '@/lib/nav-gates'
 
 export const metadata: Metadata = {
   title: {
@@ -53,13 +52,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = await getThemeAttribute()
   const currencyPreferences = await getCurrencyPreferences()
   const assetView = await getAssetView()
-  // Never let a DB hiccup in this optional check take down every page.
-  let showAllAssets = false
-  try {
-    showAllAssets = hasSupplementaryAssets()
-  } catch {
-    showAllAssets = false
-  }
+  const gates = navGates()
   const skipLabel = getUiCopy(language).common.skipToContent
 
   return (
@@ -83,7 +76,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <StudioAppNavigation language={language} />
           <div className="finance-shell flex flex-col lg:flex-row">
             <Sidebar language={language} displayCurrency={currencyPreferences.displayCurrency} assetView={assetView}
-              showAllAssets={showAllAssets} showSpendingPilot={spendingPilotEnabled()} />
+              showAllAssets={gates.supplementary} showSpendingPilot={gates.localPilot} />
             {/*
               max-md:overflow-x-clip stops the page itself scrolling sideways on a
               narrow viewport. /tax-settings could be dragged 234px to the right onto blank

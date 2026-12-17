@@ -1,12 +1,13 @@
 import Link from 'next/link'
 import { clsx } from 'clsx'
-import { activeHref, navItems, showNavLink, type NavSection } from '@/lib/nav'
+import { activeItem, showNavLink, type NavSection } from '@/lib/nav'
 
 /**
  * The sidebar's link list. Hook-free so it renders without a router: the
  * pathname and the reader's open/closed groups come in as props.
  *
- * - One item is active: the one `activeHref` picks for the pathname.
+ * - One item is active: the one `activeItem` picks for the pathname. A tab
+ *   route lights the item that owns it.
  * - A collapsible group is keyed by its label only. It is open unless the
  *   reader closed it (`openGroups[group] === false`), and always open while
  *   the active item sits inside it.
@@ -30,7 +31,7 @@ export function SidebarNav({
   label: string
 }) {
   const options = { supplementary: showAllAssets, localPilot: showSpendingPilot }
-  const active = activeHref(pathname, navItems(sections, options).map((item) => item.href))
+  const active = activeItem(pathname, sections, options)
 
   const link = (item: { href: string; label: string }) => {
     const current = item.href === active
