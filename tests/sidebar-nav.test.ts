@@ -11,14 +11,12 @@ import { getPageCopy } from '../lib/ui-copy'
 
 const copy = getPageCopy('sidebar', 'en')
 const sections = copy.sections
-const render = (pathname: string, opts: { showAllAssets?: boolean; openGroups?: Record<string, boolean> } = {}) =>
+const render = (pathname: string, opts: { showAllAssets?: boolean } = {}) =>
   renderToStaticMarkup(
     React.createElement(SidebarNav, {
       sections,
       pathname,
       showAllAssets: opts.showAllAssets ?? true,
-      openGroups: opts.openGroups ?? {},
-      onToggle: () => {},
       label: copy.navLabel,
     })
   )

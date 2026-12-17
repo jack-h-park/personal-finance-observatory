@@ -944,8 +944,6 @@ test('the current sidebar item has a selected outline and no ring', () => {
       sections: sidebar.sections,
       pathname: '/holdings',
       showAllAssets: true,
-      openGroups: {},
-      onToggle: () => {},
       label: sidebar.navLabel,
     })
   )

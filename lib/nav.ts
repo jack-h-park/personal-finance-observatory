@@ -15,23 +15,20 @@ export type NavTab = { href: RouteHref; label: string; supplementary?: true; loc
 /** A sidebar link. `tabs` lists the page's sibling views, the page's own href first. */
 export type NavLink = { href: RouteHref; label: string; supplementary?: true; localPilot?: true; tabs?: readonly NavTab[] }
 
-/** A collapsible run of links inside a section. Its items carry no supplementary gate. */
-export type NavGroup = { group: string; collapsible: true; items: { href: RouteHref; label: string }[] }
-
-export type NavEntry = NavLink | NavGroup
+export type NavEntry = NavLink
 
 /** A sidebar section. A `pinned` section is drawn last, under a divider, without its label. */
 export type NavSection = { label: string; items: NavEntry[]; pinned?: true }
 
 /**
  * Types the sidebar copy's sections as the model rather than as the union of
- * their literals, so readers can narrow an entry with `'group' in entry`.
+ * their literals, so the optional gates and tabs read as optional on every item.
  */
 export function navSections(sections: NavSection[]): NavSection[] {
   return sections
 }
 
-export type NavItem = { href: RouteHref; label: string; section: string; group?: string }
+export type NavItem = { href: RouteHref; label: string; section: string }
 
 /** The reader's gates: supplementary data present, and the local spending pilot on. */
 export type NavOptions = { supplementary: boolean; localPilot?: boolean }
@@ -42,30 +39,25 @@ export function showNavLink(link: NavLink | NavTab, options: NavOptions) {
 }
 
 /**
- * Every link in the sidebar, in order, with the top-level section it sits in.
- * A link inside a group reports the section, not the group: the eyebrow above a
- * heading always names the section. `supplementary: false` drops the links
- * that only make sense when the database holds supplementary data.
+ * Every link in the sidebar, in order, with the section it sits in.
+ * `supplementary: false` drops the links that only make sense when the
+ * database holds supplementary data.
  */
 export function navItems(sections: readonly NavSection[], opts: NavOptions): NavItem[] {
   const items: NavItem[] = []
   for (const section of sections) {
     for (const entry of section.items) {
-      if ('group' in entry) {
-        for (const item of entry.items) items.push({ href: item.href, label: item.label, section: section.label, group: entry.group })
-      } else if (showNavLink(entry, opts)) {
-        items.push({ href: entry.href, label: entry.label, section: section.label })
-      }
+      if (showNavLink(entry, opts)) items.push({ href: entry.href, label: entry.label, section: section.label })
     }
   }
   return items
 }
 
-/** The page's name and tabs, or null when the page has none. Reads NavLinks only; group items carry no tabs. */
+/** The page's name and tabs, or null when the page has none. */
 export function navTabs(sections: readonly NavSection[], page: RouteHref): { label: string; tabs: readonly NavTab[] } | null {
   for (const section of sections) {
     for (const entry of section.items) {
-      if (!('group' in entry) && entry.href === page && entry.tabs) return { label: entry.label, tabs: entry.tabs }
+      if (entry.href === page && entry.tabs) return { label: entry.label, tabs: entry.tabs }
     }
   }
   return null
@@ -96,12 +88,6 @@ export function navRoutes(sections: readonly NavSection[]): NavRoute[] {
   const routes: NavRoute[] = []
   for (const section of sections) {
     for (const entry of section.items) {
-      if ('group' in entry) {
-        for (const item of entry.items) {
-          routes.push({ href: item.href, item: item.href, itemLabel: item.label, tabLabel: null, section: section.label, isDefault: true })
-        }
-        continue
-      }
       const tabs = entry.tabs ?? []
       routes.push({ href: entry.href, item: entry.href, itemLabel: entry.label, tabLabel: tabs[0]?.label ?? null, section: section.label, isDefault: true })
       for (const tab of tabs.slice(1)) {
@@ -154,12 +140,9 @@ export function activeItem(pathname: string, sections: readonly NavSection[], op
   const owner = new Map<string, RouteHref>()
   for (const section of sections) {
     for (const entry of section.items) {
-      if ('group' in entry) {
-        for (const item of entry.items) owner.set(item.href, item.href)
-      } else if (showNavLink(entry, options)) {
-        owner.set(entry.href, entry.href)
-        for (const tab of entry.tabs ?? []) owner.set(tab.href, entry.href)
-      }
+      if (!showNavLink(entry, options)) continue
+      owner.set(entry.href, entry.href)
+      for (const tab of entry.tabs ?? []) owner.set(tab.href, entry.href)
     }
   }
   const hit = activeHref(pathname, [...owner.keys()])

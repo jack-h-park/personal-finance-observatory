@@ -38,7 +38,7 @@ const FIXTURE = navSections([
 
 const WITHOUT_TABS: NavSection[] = FIXTURE.map((section) => ({
   ...section,
-  items: section.items.map((entry) => ('group' in entry ? entry : { href: entry.href, label: entry.label })),
+  items: section.items.map((entry) => ({ href: entry.href, label: entry.label })),
 }))
 
 const renderTabs = (page: RouteHref, current: RouteHref, sections: readonly NavSection[] = FIXTURE, options: NavOptions = ALL) =>
@@ -101,7 +101,7 @@ const GATED = navSections([
 ])
 
 test('visibleTabs gates tabs like sidebar links', () => {
-  const [assets, flow] = GATED[0].items.map((entry) => ('group' in entry ? [] : (entry.tabs ?? [])))
+  const [assets, flow] = GATED[0].items.map((entry) => entry.tabs ?? [])
   assert.deepEqual(visibleTabs(assets, { supplementary: false }).map((tab) => tab.href), ['/net-worth'])
   assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/pension'])
   assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
@@ -127,8 +127,6 @@ test('tabs never reach the sidebar', () => {
         sections,
         pathname: '/taxes',
         showAllAssets: true,
-        openGroups: {},
-        onToggle: () => {},
         label: 'Main navigation',
       })
     )
@@ -141,7 +139,7 @@ test('every real tab list starts with its item href', () => {
   for (const language of LANGUAGES) {
     for (const section of getPageCopy('sidebar', language).sections) {
       for (const entry of section.items) {
-        if ('group' in entry || !entry.tabs) continue
+        if (!entry.tabs) continue
         assert.ok(entry.tabs.length >= 2, `${language} ${entry.href}: a tab list needs at least two tabs`)
         assert.equal(entry.tabs[0].href, entry.href, `${language} ${entry.href}: the first tab is ${entry.tabs[0].href}`)
       }
@@ -159,11 +157,12 @@ test('no href appears twice across all items and tabs', () => {
 test('the en and ko sidebars hold the same hrefs in the same order, tabs included', () => {
   const shape = (language: (typeof LANGUAGES)[number]) =>
     getPageCopy('sidebar', language).sections.map((section) =>
-      section.items.map((entry) =>
-        'group' in entry
-          ? entry.items.map((item) => item.href)
-          : { href: entry.href, supplementary: entry.supplementary, localPilot: entry.localPilot, tabs: entry.tabs?.map((tab) => [tab.href, tab.supplementary, tab.localPilot]) }
-      )
+      section.items.map((entry) => ({
+        href: entry.href,
+        supplementary: entry.supplementary,
+        localPilot: entry.localPilot,
+        tabs: entry.tabs?.map((tab) => [tab.href, tab.supplementary, tab.localPilot]),
+      }))
     )
   assert.deepEqual(shape('ko'), shape('en'))
 })

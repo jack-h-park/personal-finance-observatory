@@ -684,7 +684,7 @@ What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
 
 G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
-`{/* guardrail:allow raw-details: the sidebar nav group */}` (or a
+`{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
 `//` comment in code) on the hit's line or the line above drops that one hit
 from the count. The marker names the check by its id, not its code, and must
 carry a reason after the colon; a marker with another check's id, no reason, or
@@ -700,7 +700,7 @@ takes one and gives a reason.
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
-or allowed on its own line with a reason; it is never re-baselined. Seven hits
+or allowed on its own line with a reason; it is never re-baselined. Six hits
 are allowed, each waiting on a later phase or a missing component variant:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
@@ -709,8 +709,6 @@ are allowed, each waiting on a later phase or a missing component variant:
   to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
   no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
   column, a chart bar tile with `aria-pressed`, not a button look.
-- G20, 1: the sidebar nav group (S4 removes the collapsible group). List rows
-  with a 44px target use `<Disclosure variant="row">`.
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 

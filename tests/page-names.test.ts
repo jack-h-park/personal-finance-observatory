@@ -83,7 +83,7 @@ test('every route resolves to its sidebar section', () => {
     const routes = navRoutes(getPageCopy('sidebar', language).sections)
     for (const href of ROUTE_HREFS) {
       const label = routeSection(href, language)
-      // A route is an item (directly in a section or in one of its groups) or one of an item's tabs.
+      // A route is an item of a section or one of an item's tabs.
       const owner = routes.find((route) => route.href === href)
       assert.ok(owner, `${href} is in ROUTE_HREFS but in no ${language} sidebar section`)
       assert.equal(label, owner.section, `${href} (${language}) resolved to "${label}", not "${owner.section}"`)
