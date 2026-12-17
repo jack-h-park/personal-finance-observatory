@@ -20,7 +20,7 @@ const mapValue = (map: string, key: string) => {
 
 test('the coverage matrix imports no CSS module', () => {
   assert.ok(!/module\.css/.test(source), `${PAGE} still imports a CSS module`)
-  assert.ok(!existsSync(new URL('../app/data-connections/coverage.module.css', import.meta.url)))
+  assert.ok(!existsSync(new URL('../app/accounts/connections/coverage.module.css', import.meta.url)))
 })
 
 test('a shadow cell takes the info tint and info text', () => {
