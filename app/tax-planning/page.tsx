@@ -25,7 +25,7 @@ import { multiYearScenarioDescription, multiYearScenarioName, sameKrw, taxPlanWa
 import { Input, LabeledControl, Select } from '@/components/form'
 import { DataTable } from '@/components/DataTable'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Columns, Split } from '@/components/layout'
 import { taxPlanningLinkedIssues } from '@/lib/header-status'
 import { TAX_DUE_SEVERITY, countTone } from '@/lib/tone'
@@ -115,7 +115,7 @@ export default async function TaxPlanningPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/tax-planning', language)}
+        route="/tax-planning" language={language}
         title={copy.page.title}
         emphasis={copy.page.emphasis}
         subtitle={copy.page.subtitle}

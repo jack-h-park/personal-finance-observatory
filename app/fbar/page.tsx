@@ -8,7 +8,7 @@ import { formatKrw, formatUsd } from '@/lib/currency'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { lastCompleteYear, type ForeignAccountRow } from '@/lib/fbar'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 import { maskAccountLabel } from '@/lib/account-label'
 
@@ -72,7 +72,7 @@ export default async function FbarPage({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/fbar', language)}
+        route="/fbar" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

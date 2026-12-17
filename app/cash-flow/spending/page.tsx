@@ -19,7 +19,7 @@ import { EMPTY_VALUE, fmtDate, fmtMonth, fmtPct, localeFor } from '@/lib/format'
 import { fractionPct } from '@/lib/cash-inflow-format'
 import { spendingLinkedIssues, type HeaderStatus } from '@/lib/header-status'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 
 export const dynamic = 'force-dynamic'
@@ -41,7 +41,7 @@ export default async function SpendingPage({ searchParams }: {
     <>
       <PageHeader
         status={status}
-        eyebrow={routeSection('/cash-flow/spending', language)}
+        route="/cash-flow/spending" language={language}
         title={cashFlow.title}
         emphasis={cashFlow.emphasis}
         subtitle={<>{copy.subtitle}<span className="mt-1 block text-caption text-ink-3">{source}</span></>}

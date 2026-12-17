@@ -32,7 +32,7 @@ import {
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { getAllocationPolicy } from '@/lib/rebalance/allocation-policy'
 import { getTaxPolicyState, type TaxPolicyState } from '@/lib/tax-policy'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -175,7 +175,7 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/tax-planning/cash-raise', language)}
+        route="/tax-planning/cash-raise" language={language}
         title={planning.page.title}
         emphasis={planning.page.emphasis}
         subtitle={copy.subtitle}

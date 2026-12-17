@@ -69,10 +69,10 @@ test('no inline linear-gradient outside the gradient tokens', () => {
 })
 
 test('the title spends one gradient', () => {
-  const withEmph = renderToStaticMarkup(React.createElement(PageHeader, { title: 'Pipeline Overview', emphasis: 'Overview', autoRefresh: false }))
+  const withEmph = renderToStaticMarkup(React.createElement(PageHeader, { route: '/', language: 'en', title: 'Pipeline Overview', emphasis: 'Overview', autoRefresh: false }))
   assert.match(withEmph, /t-emph-gradient/)
   assert.doesNotMatch(withEmph, /ai-page-header/)
-  const without = renderToStaticMarkup(React.createElement(PageHeader, { title: 'Pipeline Overview', autoRefresh: false }))
+  const without = renderToStaticMarkup(React.createElement(PageHeader, { route: '/', language: 'en', title: 'Pipeline Overview', autoRefresh: false }))
   assert.match(without, /ai-page-header/)
   assert.doesNotMatch(without, /t-emph-gradient/)
 })

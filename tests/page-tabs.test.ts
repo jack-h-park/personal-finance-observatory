@@ -9,6 +9,7 @@ import { SidebarNav } from '@/components/SidebarNav'
 import { navItems, navRoutes, navSections, navTabs, visibleTabs, type NavOptions, type NavSection } from '@/lib/nav'
 import type { RouteHref } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
+import { headerFile } from './helpers/route-files'
 
 // tsx compiles the component's JSX with the classic runtime, which reads a
 // global React; Next supplies it in the app, so the test does here.
@@ -184,27 +185,6 @@ test('the en and ko sidebars hold the same hrefs in the same order, tabs include
   assert.deepEqual(shape('ko'), shape('en'))
 })
 
-/**
- * The file that serves each non-default tab route. Each must render the page's
- * tab row with itself current, so the tab row is never written by hand.
- */
-const PAGE_FILE: Record<string, string> = {
-  '/taxes/history': 'app/taxes/view.tsx',
-  '/tax-planning/cash-raise': 'app/tax-planning/cash-raise/page.tsx',
-  '/tax-planning/reserve': 'app/tax-planning/reserve/page.tsx',
-  '/tax-planning/annual': 'app/tax-planning/annual/page.tsx',
-  '/realized': 'app/realized/page.tsx',
-  '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
-  '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
-  '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
-  '/net-worth/pension': 'app/net-worth/pension/page.tsx',
-  '/data-ops/reconciliation': 'app/data-ops/reconciliation/page.tsx',
-  '/accounts/connections': 'app/accounts/connections/page.tsx',
-  '/accounts/sources': 'app/accounts/sources/page.tsx',
-  '/rebalance/settings': 'app/rebalance/settings/page.tsx',
-  '/net-worth/settings': 'app/net-worth/settings/page.tsx',
-}
-
 /** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
 function namesCurrent(source: string, href: string) {
   return source.includes(`current="${href}"`) || new RegExp(`current=\\{[^}]*'${href.replace(/[/]/g, '\\/')}'[^}]*\\}`).test(source)
@@ -213,8 +193,7 @@ function namesCurrent(source: string, href: string) {
 test('every non-default tab renders its page tab row with itself current', () => {
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (route.isDefault) continue
-    const file = PAGE_FILE[route.href]
-    assert.ok(file, `${route.href} has no entry in PAGE_FILE`)
+    const file = headerFile(route.href)
     const source = readFileSync(file, 'utf8')
     assert.ok(source.includes(`<PageTabs page="${route.item}"`), `${file} does not render <PageTabs page="${route.item}"`)
     assert.ok(namesCurrent(source, route.href), `${file} does not mark ${route.href} current`)
@@ -222,11 +201,9 @@ test('every non-default tab renders its page tab row with itself current', () =>
 })
 
 test('every default tab with siblings renders its page tab row', () => {
-  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx', '/net-worth': 'app/net-worth/page.tsx', '/data-ops': 'app/data-ops/page.tsx', '/accounts': 'app/accounts/page.tsx', '/tax-settings': 'app/tax-settings/page.tsx' }
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (!route.isDefault || route.tabLabel === null) continue
-    const file = files[route.href]
-    assert.ok(file, `${route.href} has tabs but no entry in the default-tab file map`)
+    const file = headerFile(route.href)
     const source = readFileSync(file, 'utf8')
     assert.ok(source.includes(`<PageTabs page="${route.href}"`), `${file} does not render its tab row`)
     assert.ok(namesCurrent(source, route.href), `${file} does not mark ${route.href} current`)

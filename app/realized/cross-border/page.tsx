@@ -12,7 +12,6 @@ import { formatKrw, formatUsd } from '@/lib/currency'
 import { getUsdKrwRate } from '@/lib/currency-server'
 import { EMPTY_VALUE, fmtNumber, fmtPct, fmtQuantity } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeSection } from '@/lib/page-names'
 import { positionHref } from '@/lib/position-url'
 import { groupSales, saleScope, summarizeCrossBorder, type SaleGroup, type SaleScope } from '@/lib/realized-cross-border'
 import { defaultSoldYear, sumRealized, type RealizedLotView } from '@/lib/realized-lots'
@@ -282,11 +281,11 @@ export default async function RealizedCrossBorderPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/realized', language)}
+        parent="/realized"
+        language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}
-        actions={<TextLink href="/realized">{copy.back}</TextLink>}
       />
       <div className="space-y-4">
         <Card title={copy.summaryCard(Number(year))}>{summaryBody}</Card>

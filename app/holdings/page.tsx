@@ -34,7 +34,7 @@ import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { applyFilters, applySearch, filterOptions, readFilters, withParam, type FilterGroup } from '@/lib/table-filter'
 import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKeys, type TableSort } from '@/lib/table-sort'
 import { COST_BASIS_STATUS_TONE } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { AccountCell, AccountGroupCell } from '@/components/PositionCell'
 import { accountSortValue } from '@/lib/account-label'
 
@@ -76,7 +76,7 @@ export default async function HoldingsPage({
   const header = (
     <>
       <PageHeader
-        eyebrow={routeSection('/holdings', language)}
+        route="/holdings" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         // It offers a search, which only the holdings tab has.

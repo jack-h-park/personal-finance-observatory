@@ -10,7 +10,7 @@ import { getLanguage } from '@/lib/i18n-server'
 import { reviewLinkedIssues } from '@/lib/header-status'
 import { getPageCopy } from '@/lib/ui-copy'
 import { signTone } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Stat, StatStrip } from '@/components/layout'
 import { ProgressBar } from '@/components/bars'
 import { PositionCell } from '@/components/PositionCell'
@@ -76,7 +76,7 @@ export default async function ReviewPage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/review', language)}
+        route="/review" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

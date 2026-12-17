@@ -32,7 +32,7 @@ import type { Language } from '@/lib/i18n'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
 import { CHECK_RESULT_SEVERITY, COVERAGE_SEVERITY, FAULT_SEVERITY, MAPPING_STATUS_SEVERITY, POSITION_BREAK_SEVERITY, TO_REVIEW_SEVERITY, countTone, mappingStatusKey, priorityTone, statusTone } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { PositionCell } from '@/components/PositionCell'
 import { maskAccountLabel } from '@/lib/account-label'
@@ -81,7 +81,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/data-ops', language)}
+        route="/data-ops" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

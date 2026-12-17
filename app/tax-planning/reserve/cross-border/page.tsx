@@ -4,7 +4,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { SectionHeading } from '@/components/ui'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeName, routeSection } from '@/lib/page-names'
+import { routeName } from '@/lib/page-names'
 import { taxPlanning } from '@/lib/ui-copy/pages/taxPlanning'
 import { crossBorderSaleTax } from '@/lib/ui-copy/pages/crossBorderSaleTax'
 
@@ -18,7 +18,7 @@ export default async function CrossBorderSaleTaxPage() {
   const copy = crossBorderSaleTax[language]
   return <>
     <PageHeader
-      eyebrow={routeSection('/tax-planning/reserve', language)}
+      route="/tax-planning/reserve" language={language}
       title={taxPlanning[language].page.title}
       emphasis={taxPlanning[language].page.emphasis}
       subtitle={copy.subtitle}

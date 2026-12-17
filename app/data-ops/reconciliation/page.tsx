@@ -13,7 +13,7 @@ import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
 import { formatSort, parseSort, sortRows, type TableSort } from '@/lib/table-sort'
 import { FAULT_SEVERITY, RECONCILIATION_STATUS_TONE, TO_REVIEW_SEVERITY, categoryTone, countTone, reconciliationStatusKey } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { fmtCount, reconciliationLinkedIssues } from '@/lib/header-status'
 import { CardRow, KpiBand } from '@/components/layout'
 
@@ -45,7 +45,7 @@ export default async function ReconciliationPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/data-ops/reconciliation', language)}
+        route="/data-ops/reconciliation" language={language}
         title={dataOps.title}
         emphasis={dataOps.emphasis}
         subtitle={copy.subtitle}

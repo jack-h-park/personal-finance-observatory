@@ -37,7 +37,7 @@ import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { cashInflowHeaderStatus } from '@/lib/header-status'
 import { CardRow, KpiBand } from '@/components/layout'
 import { maskAccountLabel } from '@/lib/account-label'
@@ -397,7 +397,7 @@ export default async function CashInflowPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/cash-flow/inflow', language)}
+        route="/cash-flow/inflow" language={language}
         title={cashFlow.title}
         emphasis={cashFlow.emphasis}
         subtitle={copy.subtitle}

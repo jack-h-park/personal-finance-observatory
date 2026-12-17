@@ -16,7 +16,7 @@ import { fmtDate, fmtDateTime, fmtSigned } from '@/lib/format'
 import { compactAmount } from '@/lib/chart-format'
 import { signClass } from '@/lib/tone'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { ASSET_CLASSES, type NetWorth, type TotalAssetsPoint } from '@/lib/net-worth'
 import { chartMarkers, snapEventDates } from '@/lib/asset-events'
 import { AssetEventList } from '@/components/AssetEventList'
@@ -232,7 +232,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/net-worth', language)}
+        route="/net-worth" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}

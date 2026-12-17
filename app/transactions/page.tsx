@@ -13,7 +13,7 @@ import { TickerFilterChip } from '@/components/TickerFilterChip'
 import { applyFilters, applySearch, applyTicker, filterOptions, readFilters, readTicker, tickerWindowTruncated, withParam, type FilterGroup } from '@/lib/table-filter'
 import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKeys, type TableSort } from '@/lib/table-sort'
 import { TRANSACTION_TYPE_TONE, categoryTone } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { AccountCell } from '@/components/PositionCell'
 import { accountSortValue } from '@/lib/account-label'
 
@@ -75,7 +75,7 @@ export default async function TransactionsPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/transactions', language)}
+        route="/transactions" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

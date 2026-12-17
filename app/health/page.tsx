@@ -9,7 +9,7 @@ import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 
 type HealthCopy = ReturnType<typeof getPageCopy<'health'>>
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, MiniStat, MiniStatGrid } from '@/components/layout'
 import { CHECK_RESULT_SEVERITY, ISSUE_SEVERITY, RUN_SEVERITY, TAX_REPORT_TONE, categoryTone, checkResultKey, statusTone } from '@/lib/tone'
 import { healthLinkedIssues, positionBreaksCapped } from '@/lib/header-status'
@@ -101,7 +101,7 @@ export default async function HealthPage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/health', language)}
+        route="/health" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}

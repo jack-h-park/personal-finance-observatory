@@ -6,7 +6,7 @@ import { Field } from '@/components/form'
 import { Columns } from '@/components/layout'
 import { DEFAULT_NET_WORTH_SETTINGS, FIELD_LIMITS, getNetWorthSettingsState, type NetWorthSettings, type SettingsErrorCode } from '@/lib/net-worth-settings'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 import { resetNetWorthSettingsAction, saveNetWorthSettingsAction } from './actions'
 
@@ -38,7 +38,7 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/net-worth/settings', language)}
+        route="/net-worth/settings" language={language}
         title={settingsCopy.title}
         emphasis={settingsCopy.emphasis}
         subtitle={copy.subtitle}

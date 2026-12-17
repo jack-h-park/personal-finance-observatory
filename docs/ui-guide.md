@@ -227,8 +227,21 @@ Tick rules:
 ### Page header
 
 `PageHeader` has three slots in a fixed order: one `status` pill, then
-`actions` (back links, buttons), then the refresh clock. A page therefore never
-shows two verdicts, and the thing that is clickable is always in the same place.
+`actions` (buttons, a link to another section), then the refresh clock. A page
+therefore never shows two verdicts, and the thing that is clickable is always in
+the same place.
+
+- **The line above the title is read from the sidebar.** A sidebar route (an
+  item or one of its tabs) passes `route="<its href>" language={language}`, and
+  the eyebrow shows that route's section; a tab shows its page's section. A
+  page below another passes `parent` instead (see Breadcrumbs). Exactly one of
+  the two, and there is no free-form eyebrow prop.
+- **The browser title comes from the sidebar too.** Every sidebar route exports
+  `generateMetadata = routeMetadata('<its href>')`, so a default tab reads
+  `<page> · <app>` and any other tab `<tab> · <page> · <app>`. The 2027
+  estimate segments and the detail pages (a proposal, a saved plan, a position,
+  a tax record, the Korea–US realized view) name themselves, so several open at
+  once stay distinct.
 
 - **`status` is `{ severity, label, href? }`.** The pill's colour comes from the
   severity scale below. When it reports a problem and a card on the page lists
@@ -374,9 +387,17 @@ and redirects to its own path, so moving them would move those targets too.
 ### Breadcrumbs
 
 A page under another page passes `PageHeader parent={...} language={...}`
-instead of `eyebrow`; the two are exclusive. The header then reads
+instead of `route`; the two are exclusive. The header then reads
 `Section › Parent` above the heading, and the way back is that breadcrumb, never
-a back link in `actions`.
+a back link in `actions`. When the parent is a non-default tab, the trail reads
+`Section › Page › Tab`: the page links to its default tab and the tab to itself
+(`/realized/cross-border` reads Taxes › Tax Lots › Realized, and a tax record
+reads Taxes › Tax Records › By payment date).
+
+`tests/page-headings.test.ts` enforces these rules: every `PageHeader` passes
+exactly one of `route` or `parent`, every sidebar route passes its own `route`
+and takes its title from `routeMetadata`, every sidebar heading has an emphasis
+in both languages, and no source renders a back link or keeps a `back` copy key.
 
 ### One home per data block
 

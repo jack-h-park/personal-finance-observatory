@@ -5,7 +5,7 @@ import { Badge } from '@/components/controls'
 import { PageHeader as StudioPageHeader } from '@/components/studio-ui/console'
 import type { HeaderStatus } from '@/lib/header-status'
 import type { Language } from '@/lib/i18n'
-import { routeName, routeSection, type RouteHref } from '@/lib/page-names'
+import { routeLabel, routeName, routePage, routeSection, type RouteHref } from '@/lib/page-names'
 import { severityTone } from '@/lib/tone'
 import { getUiCopy } from '@/lib/ui-copy'
 
@@ -16,26 +16,31 @@ import { getUiCopy } from '@/lib/ui-copy'
 export type PageHeaderStatus = HeaderStatus
 
 /**
- * What sits on the line above the title: a plain overline, or, on a page that
- * hangs off another route, the way back to it. The two are exclusive because
- * they occupy the same line.
+ * What sits on the line above the title. A page in the sidebar (an item or one
+ * of its tabs) names its own `route`, and the line shows that route's sidebar
+ * section. A page that hangs off another route names that `parent`, and the
+ * line becomes a breadcrumb back to it. Exactly one of the two: they occupy the
+ * same line, and there is no free-form overline, so the line above every title
+ * is read from the sidebar and cannot say something the sidebar does not.
  */
 type HeaderTrail =
   | {
-      /** Small overline above the title, rendered in the secondary text colour. */
-      eyebrow?: string
+      /** The page's own sidebar route. Renders its section ("Taxes") as the eyebrow. */
+      route: RouteHref
       parent?: never
-      language?: never
+      /** The section label is the sidebar's, so it needs the language the page was rendered in. */
+      language: Language
     }
   | {
-      eyebrow?: never
+      route?: never
       /**
-       * The sidebar route this page hangs off. Renders `Section > Parent` in the
-       * eyebrow's place, the parent being a link. This replaces the "Back to ..."
-       * link that used to sit beside the heading.
+       * The sidebar route this page hangs off. Renders `Section › Page`, the
+       * page being a link; when the parent is a non-default tab, `Section ›
+       * Page › Tab`, the page linking to its default tab and the tab to itself.
+       * This replaces the "Back to ..." link that used to sit beside the heading.
        */
       parent: RouteHref
-      /** The label is the sidebar's, so it needs the language the page was rendered in. */
+      /** The labels are the sidebar's, so they need the language the page was rendered in. */
       language: Language
     }
 
@@ -54,7 +59,7 @@ export function PageHeader({
    *  e.g. title="Pipeline Overview" emphasis="Overview". */
   emphasis?: string
   status?: PageHeaderStatus
-  /** Back links and buttons. They follow the status, and the clock follows them. */
+  /** Buttons and cross-page links. They follow the status, and the clock follows them. */
   actions?: ReactNode
   /** Off on pages with a form to fill in, where a refresh every 30 seconds would reload it mid-entry. */
   autoRefresh?: boolean
@@ -79,9 +84,9 @@ export function PageHeader({
       subtitle={subtitle}
       trail={trail.parent ? (
         <Breadcrumb parent={trail.parent} language={trail.language} />
-      ) : (
-        trail.eyebrow && <div className="t-eyebrow mb-1">{trail.eyebrow}</div>
-      )}
+      ) : trail.route ? (
+        <div className="t-eyebrow mb-1">{routeSection(trail.route, trail.language)}</div>
+      ) : null}
       actions={status || actions || autoRefresh ? (
         <>
           {status ? <StatusPill {...status} /> : null}
@@ -93,17 +98,30 @@ export function PageHeader({
   )
 }
 
+const CRUMB_LINK = 'inline-flex min-h-6 items-center whitespace-nowrap rounded-sm text-info hover:underline'
+
+/**
+ * `Section › Page`, or `Section › Page › Tab` when the parent is a non-default
+ * tab. The page is named and linked by its sidebar item (its default tab), the
+ * tab by its short tab label, since the page name already precedes it.
+ */
 function Breadcrumb({ parent, language }: { parent: RouteHref; language: Language }) {
+  const page = routePage(parent)
   return (
     <nav aria-label={getUiCopy(language).common.breadcrumb} className="t-eyebrow mb-1 flex flex-wrap items-center gap-x-1.5">
       <span className="whitespace-nowrap">{routeSection(parent, language)}</span>
       <span aria-hidden="true">›</span>
-      <Link
-        href={parent}
-        className="inline-flex min-h-6 items-center whitespace-nowrap rounded-sm text-info hover:underline"
-      >
-        {routeName(parent, language)}
+      <Link href={page} className={CRUMB_LINK}>
+        {routeName(page, language)}
       </Link>
+      {page !== parent ? (
+        <>
+          <span aria-hidden="true">›</span>
+          <Link href={parent} className={CRUMB_LINK}>
+            {routeLabel(parent, language)}
+          </Link>
+        </>
+      ) : null}
     </nav>
   )
 }
