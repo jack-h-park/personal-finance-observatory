@@ -813,6 +813,8 @@ def apply_batch_review(root, config, active, directory, result):
     folder = batch_review_folder(config)
     if folder is None or result['issues']:
         return result
+    if config.get('kind') not in (None, 'snaptrade-fallback'):
+        return result
     key = batch_review_key(config['sourceKey'], directory.name, result['reviewToken'])
     request = folder / ('batch-' + key + '.json')
     if not request.is_file() or request.is_symlink() or request.stat().st_size > 16384:
@@ -822,6 +824,11 @@ def apply_batch_review(root, config, active, directory, result):
     require(request_data['key'] == key and isinstance(picked, dict), 'invalid_batch_approval')
     if not picked and not (result['inserted'] or result['matched'] or result.get('evidenceLinked')):
         return result
+    approval = directory / 'approval.json'
+    if approval.is_file():
+        previous = approval.read_bytes()
+        atomic(directory / ('previous-approval-' + digest(previous) + '.json'), previous)
+        approval.unlink()
     if not picked:
         result = {**result, 'keepHoldsAllowed': True}
         atomic(directory / 'preview.json', encode(result))
@@ -883,6 +890,8 @@ def publish_review_queue(root, config, results):
         if status['status'] != 'awaiting_review':
             continue
         scoped = {**config, **config['sources'][source], 'sourceKey': source}
+        if scoped.get('kind') not in (None, 'snaptrade-fallback'):
+            continue
         directory = root / 'runs' / status['run']
         result = read(directory / 'preview.json')
         key = batch_review_key(source, directory.name, result['reviewToken'])
@@ -893,7 +902,7 @@ def publish_review_queue(root, config, results):
                             ready=result.get('reviewRows', []),
                             conflict=status.get('batchReviewConflict', False), rows=[
                                 {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
-                            canApprove=not result['issues'] and bool(
+                            canApprove=scoped.get('kind') in (None, 'snaptrade-fallback') and not result['issues'] and bool(
                                 result['inserted'] or result['matched'] or result.get('evidenceLinked'))))
     atomic(folder / 'batch-queue.json', encode(dict(batches=batches,
         checkedAt=datetime.now(ZoneInfo('UTC')).isoformat())))
@@ -942,8 +951,8 @@ def tick_source(root, config, runs, active, key=None):
             approve(root, run, result['reviewToken'])
         elif 'autoCardPolicy' in config:
             result = apply_auto_card_policy(root, config, active, directory, result)
-        if key is not None and not (directory / 'approval.json').is_file():
-            result = apply_batch_review(root, config, active, directory, result)
+    if key is not None and not accepted(directory, result):
+        result = apply_batch_review(root, config, active, directory, result)
     if accepted(directory, result):
         return apply(root, config, active, directory, result)
     return dict(status='awaiting_review', run=run, held=len(result['held']), inserted=result['inserted'], matched=result['matched'],

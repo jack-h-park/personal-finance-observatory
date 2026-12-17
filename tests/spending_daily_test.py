@@ -499,8 +499,12 @@ else:
             self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'awaiting_review')
             queue = daily.read(folder / 'batch-queue.json')
             key = queue['batches'][0]['key']
+            run = self.root / 'runs/day-one'
+            prior = daily.encode(dict(reviewToken='b' * 64))
+            (run / 'approval.json').write_bytes(prior)
             (folder / ('batch-' + key + '.json')).write_bytes(daily.encode(dict(key=key, choices={})))
             self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'published')
+            self.assertEqual((run / ('previous-approval-' + daily.digest(prior) + '.json')).read_bytes(), prior)
             self.assertEqual(daily.read(folder / 'batch-queue.json')['batches'], [])
             after = self.remote.read_bytes()
             self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'already_published')
