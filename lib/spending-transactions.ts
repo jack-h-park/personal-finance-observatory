@@ -1,7 +1,7 @@
 import type { SpendingViewRow } from '@/lib/domain/spending-view'
 
 /**
- * The /spending Transactions tab: which ledger rows it lists and in what order.
+ * The /cash-flow/spending Transactions tab: which ledger rows it lists and in what order.
  * The totals above it count purchases, refunds and fees only, so by default the
  * list does too; card payments, own-account transfers and other rows are a
  * toggle away and their count is shown.

@@ -6012,7 +6012,7 @@ for (const entry of activePensionEntries(accountMap)) {
     // A fund or cash row is keyed by a slug of its name (scripts/pension-ids.mjs),
     // so reordering the snapshot keeps every id. Cash carries its kind in the id
     // so nothing downstream counts it as a fund (the US review's likely-PFIC
-    // count, the /pension ETF/FUND/CASH split). Two rows of one snapshot with the
+    // count, the /net-worth/pension ETF/FUND/CASH split). Two rows of one snapshot with the
     // same name get `-2`, `-3`, in row order.
     let ticker = isEtf && product.ticker ? normalizeTicker(product.ticker) : pensionProductId(token, product.name, product.type === 'CASH')
     if (!(isEtf && product.ticker)) {

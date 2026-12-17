@@ -231,7 +231,7 @@ const shiftMonth = (key: string, back: number) => {
 /**
  * The lead card's supporting figures for a period: the monthly average over its
  * calendar months, and the change against the window before it. Like
- * /cash-inflow, the comparison counts completed months only: when the period
+ * /cash-flow/inflow, the comparison counts completed months only: when the period
  * ends in the month in progress, that month and its counterpart drop out, so a
  * half month never reads as a fall. The window before is 24 months back for
  * the 24-month period and a year back otherwise. Nothing (or a net refund)

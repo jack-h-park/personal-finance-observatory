@@ -247,7 +247,7 @@ function issueStatus(
 }
 
 /**
- * /spending: holds lead the pill and link to the holds card, whose badge shows
+ * /cash-flow/spending: holds lead the pill and link to the holds card, whose badge shows
  * the same count. An incomplete review links there too; transactions without
  * an exchange rate join the holds or stand alone without a link, since no
  * card lists them.
@@ -282,7 +282,7 @@ export function incomeHeaderStatus(copy: ReturnType<typeof getPageCopy<'income'>
   )!
 }
 
-/** /income: the pill counts tickerless rows, and so does the card's badge (the card lists them grouped, at most 20 groups). */
+/** /cash-flow/dividends-interest: the pill counts tickerless rows, and so does the card's badge (the card lists them grouped, at most 20 groups). */
 export function incomeLinkedIssues(copy: ReturnType<typeof getPageCopy<'income'>>, tickerless: number, undated: number): LinkedIssues {
   return { status: incomeHeaderStatus(copy, tickerless, undated), issues: { count: tickerless, severity: TO_REVIEW } }
 }
