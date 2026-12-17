@@ -28,6 +28,27 @@ test('a nested route lights exactly one item, its sidebar parent', () => {
   assert.match(current[0], /href="\/holdings"/)
 })
 
+// D4 through the rendered sidebar, not only activeHref: a non-nested tab
+// (/realized), a route below it (/realized/cross-border) and a detail route
+// under a tab (/taxes/records/[id]) each light the item that owns the tab.
+test('a tab route and the routes below it light the item that owns the tab', () => {
+  const owner: Record<string, string> = {
+    '/realized': '/lots',
+    '/realized/cross-border': '/lots',
+    '/taxes/history': '/taxes',
+    '/taxes/records/us-2025': '/taxes',
+    '/tax-planning/reserve/korea': '/tax-planning',
+  }
+  for (const [pathname, item] of Object.entries(owner)) {
+    const html = render(pathname)
+    const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
+    assert.equal(current.length, 1, pathname)
+    assert.ok(current[0].includes(`href="${item}"`), `${pathname} lights ${current[0]}`)
+    // The tab itself never appears in the sidebar.
+    if (pathname !== item) assert.ok(!html.includes(`href="${pathname}"`), pathname)
+  }
+})
+
 test('the Connections tab lights exactly Accounts & Sources without supplementary account data', () => {
   const html = render('/accounts/connections', { showAllAssets: false })
   const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
