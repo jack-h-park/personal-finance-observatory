@@ -484,6 +484,11 @@ function processBatch(db: Database.Database | null, input: ImportInput) {
   const result = {
     reviewToken, inserted: inserted.length, matched: pending.length - inserted.length,
     observations: pending.length, issues,
+    ...(input.reviewToken === undefined && (savedBank || snaptrade) ? {
+      reviewRows: inserted.map(({ row }) => ({
+        date: row.postedDate, amount: row.amountMinor, description: row.description, kind: row.kind,
+      })),
+    } : {}),
     ...(workbook ? { evidenceLinked: linked.length, held } : {}),
     ...(savedBank ? { pendingIgnored: savedBank.pendingIgnored, held: bankHeld } : {}),
     ...(snaptrade ? { held: cardHeld, fallbackMatches: snaptrade.fallbackMatches } : {}),
