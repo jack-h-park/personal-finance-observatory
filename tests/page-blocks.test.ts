@@ -303,10 +303,9 @@ test('app/rebalance/actions.ts no longer saves a market split', () => {
   assert.ok(!source('lib/rebalance-policy.ts').includes('saveRebalancePolicy'))
 })
 
-// A phone tap needs a 24px target; the summary stays a block (flex drops the
-// disclosure marker in Chromium), so the height comes from min-h-6 and leading-6.
+// A phone tap needs a 24px target; the kit's disclosure summary holds it.
 test('app/tax-planning/page.tsx gives the lot-candidates summary a 24px target', () => {
-  // The 24px recipe lives in Disclosure (pinned by `Disclosure summary has a 24px target`);
+  // The target lives in the kit's Disclosure (reached through components/Disclosure.tsx);
   // this guards that the summary goes through it rather than a hand-styled <summary>.
   const text = source('app/tax-planning/page.tsx')
   const at = text.indexOf('summary={copy.page.allOpenLotCandidates}')

@@ -1222,109 +1222,101 @@ test('OperatorDetails renders a closed details with the operator summary', () =>
   const en = renderToStaticMarkup(h(OperatorDetails, { language: 'en', children: h('p', null, 'x') }))
   assert.ok(en.startsWith('<details'))
   assert.ok(!en.includes(' open'))
-  assert.ok(en.includes('>Operator details</summary>'))
+  assert.ok(en.includes('>Operator details</span></summary>'))
   const ko = renderToStaticMarkup(h(OperatorDetails, { language: 'ko', children: h('p', null, 'x') }))
-  assert.ok(ko.includes('>운영 정보</summary>'))
+  assert.ok(ko.includes('>운영 정보</span></summary>'))
 })
 
-test('OperatorDetails summary has a 24px target', () => {
-  const html = renderToStaticMarkup(h(OperatorDetails, { language: 'en', children: h('p', null, 'x') }))
-  const summary = html.match(/<summary [^>]*>/)
-  assert.ok(summary, html)
-  // A list-item, not flex: flex drops the disclosure triangle in Chromium. The
-  // 24px line box centres the text; min-h-6 holds the target if it wraps oddly.
-  assert.match(summary[0], /class="[^"]*\bmin-h-6\b/)
-  assert.match(summary[0], /class="[^"]*\bleading-6\b/)
-  assert.doesNotMatch(summary[0], /class="[^"]*\b(inline-)?flex\b/)
-})
-
-test('OperatorDetails markup is unchanged by the Disclosure wrapper', () => {
+test('OperatorDetails is a kit boxed disclosure with the label summary it inherited before', () => {
   assert.equal(
     renderToStaticMarkup(h(OperatorDetails, { language: 'en', children: h('p', null, 'x') })),
-    '<details class="rounded-md border border-line-subtle p-3 text-label text-ink-3"><summary class="min-h-6 cursor-pointer font-medium leading-6 text-ink-2">Operator details</summary><div class="mt-3 space-y-3"><p>x</p></div></details>'
-  )
-  assert.equal(
-    renderToStaticMarkup(h(OperatorDetails, { language: 'ko', children: h('p', null, 'x') })),
-    '<details class="rounded-md border border-line-subtle p-3 text-label text-ink-3"><summary class="min-h-6 cursor-pointer font-medium leading-6 text-ink-2">운영 정보</summary><div class="mt-3 space-y-3"><p>x</p></div></details>'
+    '<details class="jhp-disclosure jhp-disclosure--boxed text-label text-ink-3"><summary class="jhp-disclosure__summary"><span class="min-w-0 flex-1 text-label font-medium text-ink-2">Operator details</span></summary><div class="mt-3 space-y-3"><p>x</p></div></details>'
   )
 })
 
 const disclosureTags = (html: string) => ({
   details: html.match(/<details[^>]*>/)?.[0] ?? '',
   summary: html.match(/<summary[^>]*>/)?.[0] ?? '',
+  span: html.match(/<summary[^>]*><span[^>]*>/)?.[0].replace(/^<summary[^>]*>/, '') ?? '',
 })
 
-test('Disclosure plain with nothing set has no details class and the bare summary recipe', () => {
-  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { summary: 'S', children: 'b' })))
-  assert.equal(details, '<details>')
-  assert.equal(summary, '<summary class="min-h-6 cursor-pointer leading-6">')
-})
-
-test('Disclosure boxed draws the subtle box and a medium summary', () => {
-  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'boxed', summary: 'S', children: 'b' })))
-  assert.equal(details, '<details class="rounded-md border border-line-subtle p-3">')
-  assert.equal(summary, '<summary class="min-h-6 cursor-pointer font-medium leading-6">')
-})
-
-test('Disclosure link is always info ink, whatever tone says', () => {
-  const { details, summary } = disclosureTags(
-    renderToStaticMarkup(h(Disclosure, { variant: 'link', size: 'label', tone: 'ink', summary: 'S', children: 'b' }))
-  )
-  assert.equal(details, '<details>')
-  assert.equal(summary, '<summary class="min-h-6 cursor-pointer text-label font-medium leading-6 text-info">')
-})
-
-test('Disclosure card draws the card box and pads its summary', () => {
-  const { details, summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'card', summary: 'S', children: 'b' })))
-  assert.equal(details, '<details class="rounded-md border border-line bg-card">')
-  assert.equal(summary, '<summary class="min-h-6 cursor-pointer px-4 py-2.5 font-medium leading-6">')
-})
-
-test('Disclosure summary has a 24px target', () => {
-  for (const variant of ['plain', 'boxed', 'link', 'card'] as const) {
-    for (const size of [undefined, 'body', 'caption', 'label', 'micro'] as const) {
-      const { summary } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant, size, summary: 'S', children: 'b' })))
-      assert.match(summary, /class="[^"]*\bmin-h-6\b/, `${variant} ${size}`)
-      assert.match(summary, /class="[^"]*\bleading-6\b/, `${variant} ${size}`)
-      assert.doesNotMatch(summary, /class="[^"]*\b(inline-)?flex\b/, `${variant} ${size}`)
-    }
+test('Disclosure maps each app variant onto a kit variant', () => {
+  const expected = {
+    plain: 'jhp-disclosure jhp-disclosure--inline',
+    link: 'jhp-disclosure jhp-disclosure--inline',
+    boxed: 'jhp-disclosure jhp-disclosure--boxed',
+    card: 'jhp-disclosure jhp-disclosure--boxed',
+    row: 'jhp-disclosure',
+  } as const
+  for (const [variant, classes] of Object.entries(expected)) {
+    const { details, summary } = disclosureTags(
+      renderToStaticMarkup(h(Disclosure, { variant: variant as keyof typeof expected, summary: 'S', children: 'b' }))
+    )
+    assert.equal(details, `<details class="${classes}">`, variant)
+    // The kit owns the summary: its class only, no app utility on it.
+    assert.equal(summary, '<summary class="jhp-disclosure__summary">', variant)
   }
 })
 
-test('Disclosure row is a full-width 44px flex summary with its own chevron and no native marker', () => {
+test('Disclosure row keeps the kit 44px summary and draws no chevron of its own', () => {
   const html = renderToStaticMarkup(h(Disclosure, { variant: 'row', summary: 'S', children: 'b' }))
-  const { details, summary } = disclosureTags(html)
-  assert.equal(details, '<details>')
-  assert.equal(summary, '<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&amp;::-webkit-details-marker]:hidden">')
-  // The caller's node fills the row; the chevron sits at the end and turns only with this row's own details.
-  assert.ok(
-    html.includes(
-      '<span class="min-w-0 flex-1">S</span><span aria-hidden="true" class="shrink-0 text-ink-3 transition-transform motion-reduce:transition-none [details[open]&gt;summary&gt;&amp;]:rotate-90">›</span></summary>b</details>'
-    ),
-    html
-  )
+  // Default kit variant: no modifier, so the 44px summary and the rule above apply.
+  assert.doesNotMatch(html, /jhp-disclosure--/)
+  assert.ok(!html.includes('›'), html)
+  assert.ok(!html.includes('aria-hidden'), html)
+  const css = readFileSync('styles/jhp-ui.css', 'utf8')
+  assert.match(css, /\.jhp-disclosure__summary \{[^}]*min-block-size: 44px;/)
 })
 
-test('Disclosure row composes size, tone and weight once each, and leaves focus to the kit ring', () => {
-  const { summary } = disclosureTags(
+test('Disclosure puts size, tone and weight on a span around the summary', () => {
+  const { span } = disclosureTags(
     renderToStaticMarkup(h(Disclosure, { variant: 'row', size: 'caption', tone: 'ink-2', weight: 'medium', summary: 'S', children: 'b' }))
   )
-  assert.equal(summary, '<summary class="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&amp;::-webkit-details-marker]:hidden text-caption font-medium text-ink-2">')
-  const classes = summary.match(/class="([^"]*)"/)?.[1].split(' ') ?? []
-  // One utility per property: no leading-6 beside the row's own height, no second min-height or display.
-  assert.ok(!classes.includes('leading-6'), summary)
-  assert.equal(classes.filter((c) => c.startsWith('min-h-')).length, 1, summary)
-  assert.ok(!classes.some((c) => /(^|:)(ring|outline)/.test(c)), summary)
+  assert.equal(span, '<span class="min-w-0 flex-1 text-caption font-medium text-ink-2">')
+  // Nothing set: plain and row default to regular weight, boxed, link and card to medium.
+  assert.equal(disclosureTags(renderToStaticMarkup(h(Disclosure, { summary: 'S', children: 'b' }))).span, '<span class="min-w-0 flex-1 font-normal">')
+  for (const variant of ['boxed', 'link', 'card'] as const) {
+    assert.match(disclosureTags(renderToStaticMarkup(h(Disclosure, { variant, summary: 'S', children: 'b' }))).span, /\bfont-medium\b/, variant)
+  }
+  const regular = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'boxed', weight: 'regular', summary: 'S', children: 'b' })))
+  assert.equal(regular.span, '<span class="min-w-0 flex-1 font-normal">')
 })
 
-test('Disclosure weight, text and plain tone compose in order', () => {
-  const { details, summary } = disclosureTags(
-    renderToStaticMarkup(h(Disclosure, { summary: 'S', size: 'body', tone: 'ink', weight: 'medium', text: 'caption-3', spacing: 'mt-4', children: 'b' }))
+test('Disclosure link is always info ink, whatever tone says', () => {
+  const { details, span } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { variant: 'link', size: 'label', tone: 'ink', summary: 'S', children: 'b' }))
   )
-  assert.equal(details, '<details class="mt-4 text-caption text-ink-3">')
-  assert.equal(summary, '<summary class="min-h-6 cursor-pointer text-body font-medium leading-6 text-ink">')
-  const regular = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant: 'boxed', weight: 'regular', summary: 'S', children: 'b' })))
-  assert.equal(regular.summary, '<summary class="min-h-6 cursor-pointer leading-6">')
+  assert.equal(details, '<details class="jhp-disclosure jhp-disclosure--inline">')
+  assert.equal(span, '<span class="min-w-0 flex-1 text-label font-medium text-info">')
+})
+
+test('Disclosure text and spacing go on the details; the summary span restates the size and ink text gave it', () => {
+  const { details, span } = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { summary: 'S', text: 'caption-3', spacing: 'mt-4', children: 'b' }))
+  )
+  assert.equal(details, '<details class="jhp-disclosure jhp-disclosure--inline mt-4 text-caption text-ink-3">')
+  assert.equal(span, '<span class="min-w-0 flex-1 text-caption font-normal text-ink-3">')
+  // An explicit size or tone wins over the one text implies.
+  const own = disclosureTags(
+    renderToStaticMarkup(h(Disclosure, { summary: 'S', size: 'body', tone: 'ink', weight: 'medium', text: 'caption-3', children: 'b' }))
+  )
+  assert.equal(own.span, '<span class="min-w-0 flex-1 text-body font-medium text-ink">')
+})
+
+// R6: the wrapper hands the kit placement and body text only, never a utility
+// that would beat a kit property (padding, border, radius, fill, height).
+test('Disclosure passes the kit only placement and body text', () => {
+  const texts = [undefined, 'label-2', 'label-3', 'caption', 'caption-3'] as const
+  const spacings = [undefined, 'mt-1', 'mt-2', 'mt-3', 'mt-4', 'mb-3', 'mb-5', 'inset'] as const
+  for (const variant of ['plain', 'boxed', 'link', 'card', 'row'] as const) {
+    for (const text of texts) {
+      for (const spacing of spacings) {
+        const { details } = disclosureTags(renderToStaticMarkup(h(Disclosure, { variant, text, spacing, summary: 'S', children: 'b' })))
+        const classes = (details.match(/class="([^"]*)"/)?.[1] ?? '').split(' ').filter((c) => !c.startsWith('jhp-disclosure'))
+        for (const c of classes) assert.match(c, /^(m[tbxy]?-\d|text-(label|caption|ink-2|ink-3)$)/, `${variant} ${text} ${spacing}: ${c}`)
+      }
+    }
+  }
 })
 
 test('Disclosure defaultOpen sets the open attribute, and its absence emits none', () => {
@@ -1333,16 +1325,16 @@ test('Disclosure defaultOpen sets the open attribute, and its absence emits none
   assert.doesNotMatch(renderToStaticMarkup(h(Disclosure, { defaultOpen: false, summary: 'S', children: 'b' })), /\sopen/)
 })
 
-test('Disclosure forwards id and the inset spacing', () => {
+test('Disclosure puts id on the details, beside the inset spacing', () => {
   const { details } = disclosureTags(
     renderToStaticMarkup(h(Disclosure, { id: 'anchor', variant: 'boxed', spacing: 'inset', text: 'label-2', summary: 'S', children: 'b' }))
   )
-  assert.equal(details, '<details class="mx-4 mb-3 rounded-md border border-line-subtle p-3 text-label text-ink-2" id="anchor">')
+  assert.equal(details, '<details id="anchor" class="jhp-disclosure jhp-disclosure--boxed mx-4 mb-3 text-label text-ink-2">')
 })
 
 test('Disclosure renders children directly after the summary with no wrapper', () => {
   const html = renderToStaticMarkup(h(Disclosure, { summary: 'S', children: [h('p', { key: 'a' }, 'one'), 'two'] }))
-  assert.ok(html.endsWith('>S</summary><p>one</p>two</details>'), html)
+  assert.ok(html.endsWith('>S</span></summary><p>one</p>two</details>'), html)
 })
 
 const classOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}[^>]*class="([^"]*)"`))?.[1] ?? ''
@@ -1484,7 +1476,10 @@ test('AssetCoverageNote summaries and links have a 24px target', () => {
   const html = renderToStaticMarkup(h(AssetCoverageNote, { summary: s, language: 'en', review }))
   const summaries = html.match(/<summary [^>]*>/g) ?? []
   assert.equal(summaries.length, 2)
-  for (const tag of summaries) assert.ok(tag.includes('min-h-6') && tag.includes('leading-6'), tag)
+  // The kit summary holds the target: 44px in the boxed note, 24px in the inline evidence fold.
+  for (const tag of summaries) assert.equal(tag, '<summary class="jhp-disclosure__summary">')
+  assert.match(html, /<details class="jhp-disclosure jhp-disclosure--boxed[^"]*"/)
+  assert.match(html, /<details class="jhp-disclosure jhp-disclosure--inline[^"]*"/)
   const links = html.match(/<a [^>]*>/g) ?? []
   assert.equal(links.length, 4)
   for (const tag of links) assert.ok(tag.includes('min-h-6') && tag.includes('inline-flex'), tag)
