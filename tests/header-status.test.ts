@@ -42,8 +42,8 @@ for (const language of ['en', 'ko'] as const) {
     })
 
     test(`cash-inflow (${language}) header status, unclassified ${issue}, undated ${undated}`, () => {
-      const status = cashInflowHeaderStatus(cash, issue, undated, '/cash-inflow?category=unclassified')
-      const href = '/cash-inflow?category=unclassified#cash-inflow-unclassified'
+      const status = cashInflowHeaderStatus(cash, issue, undated, '/cash-flow/inflow?category=unclassified')
+      const href = '/cash-flow/inflow?category=unclassified#cash-inflow-unclassified'
       const expected =
         issue && undated
           ? { severity: 'attention', label: cash.unclassifiedAndUndated('3', '2'), href }

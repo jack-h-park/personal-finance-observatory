@@ -2,8 +2,6 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const income = defineCopy({
   en: {
-    title: 'Dividends & Interest',
-    emphasis: 'Interest',
     subtitle: (rows: string, month: string) => `Dividends, distributions, interest and other payouts from brokerage accounts, pensions excluded. ${rows} rows, latest month ${month}.`,
     seeAlso: { realized: 'Gains from selling', cashInflow: 'Cash received, net of withholding, with salary and bank interest' },
     tickerlessRows: (count: string) => `${count} tickerless row(s)`,
@@ -67,8 +65,6 @@ export const income = defineCopy({
     },
   },
   ko: {
-    title: '배당·이자',
-    emphasis: '이자',
     subtitle: (rows: string, month: string) => `연금을 제외한 증권 계좌에서 받은 배당, 분배금, 이자와 기타 지급액입니다. ${rows}건, 최신 월 ${month}.`,
     seeAlso: { realized: '매도 차익', cashInflow: '원천징수 후 실수령액과 급여·은행 이자' },
     tickerlessRows: (count: string) => `종목 미연결 ${count}건`,

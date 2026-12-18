@@ -26,24 +26,29 @@ export const sidebar = defineCopy({
         ],
       },
       {
-        label: 'Assets & Cash Flow',
+        label: 'Assets',
         items: [
           { href: '/holdings', label: 'Holdings' },
           { href: '/net-worth', label: 'Total Assets', supplementary: true },
           { href: '/pension', label: 'Pension', supplementary: true },
-          { href: '/income', label: 'Dividends & Interest' },
-          { href: '/cash-inflow', label: 'Cash Inflow' },
-          { href: '/spending', label: spendingTitles.en, localPilot: true },
-          { href: '/cash-flow', label: 'Cash Flow' },
+        ],
+      },
+      {
+        label: 'Cash Flow',
+        items: [
           {
-            group: 'Detailed Records',
-            collapsible: true,
-            items: [
-              { href: '/transactions', label: 'Transactions' },
-              { href: '/fx', label: 'FX Exchange & Gain' },
-              { href: '/crypto-premium', label: 'Korea Premium' },
+            href: '/cash-flow',
+            label: 'Cash Flow',
+            tabs: [
+              { href: '/cash-flow', label: 'Summary' },
+              { href: '/cash-flow/inflow', label: 'Inflow' },
+              { href: '/cash-flow/spending', label: spendingTitles.en, localPilot: true },
+              { href: '/cash-flow/dividends-interest', label: 'Dividends & Interest' },
             ],
           },
+          { href: '/transactions', label: 'Transactions' },
+          { href: '/fx', label: 'FX Exchange & Gain' },
+          { href: '/crypto-premium', label: 'Korea Premium' },
         ],
       },
       {
@@ -120,24 +125,29 @@ export const sidebar = defineCopy({
         ],
       },
       {
-        label: '자산 · 현금 흐름',
+        label: '자산',
         items: [
           { href: '/holdings', label: '보유종목' },
           { href: '/net-worth', label: '총자산', supplementary: true },
           { href: '/pension', label: '연금', supplementary: true },
-          { href: '/income', label: '배당·이자' },
-          { href: '/cash-inflow', label: '현금 유입' },
-          { href: '/spending', label: spendingTitles.ko, localPilot: true },
-          { href: '/cash-flow', label: '현금 흐름' },
+        ],
+      },
+      {
+        label: '현금 흐름',
+        items: [
           {
-            group: '상세 기록',
-            collapsible: true,
-            items: [
-              { href: '/transactions', label: '거래 내역' },
-              { href: '/fx', label: '환전 · 환차익' },
-              { href: '/crypto-premium', label: '코리아 프리미엄' },
+            href: '/cash-flow',
+            label: '현금 흐름',
+            tabs: [
+              { href: '/cash-flow', label: '요약' },
+              { href: '/cash-flow/inflow', label: '유입' },
+              { href: '/cash-flow/spending', label: spendingTitles.ko, localPilot: true },
+              { href: '/cash-flow/dividends-interest', label: '배당·이자' },
             ],
           },
+          { href: '/transactions', label: '거래 내역' },
+          { href: '/fx', label: '환전 · 환차익' },
+          { href: '/crypto-premium', label: '코리아 프리미엄' },
         ],
       },
       {

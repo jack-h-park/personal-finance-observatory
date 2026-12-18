@@ -322,8 +322,8 @@ so its title and figure are on the first screen.
 `pnpm ui:shape --base <url>` measures both limits. Its routes and their lead ids
 are `SHAPE_ROUTES` in `scripts/page-shape.mjs`: `/tax-planning`
 (`#tax-plan-overview`), `/rebalance` (`#rebalance-lead`), `/positions/KR/005930`
-(`#position-lead`), `/cash-inflow` (`#cash-inflow-lead`), `/review`
-(`#review-summary`), `/net-worth` (`#net-worth-trend`) and `/spending` (`#spending-lead`; skipped where no
+(`#position-lead`), `/cash-flow/inflow` (`#cash-inflow-lead`), `/review`
+(`#review-summary`), `/net-worth` (`#net-worth-trend`) and `/cash-flow/spending` (`#spending-lead`; skipped where no
 spending ledger or snapshot is configured, since the route is a 404 there).
 A new page joins the budget by adding a row there.
 
@@ -335,7 +335,7 @@ Two exceptions are already in the code and are not precedent:
 
 ## Information architecture
 
-The sidebar has five sections. `lib/nav.ts` holds the model (`navItems`,
+The sidebar has six sections. `lib/nav.ts` holds the model (`navItems`,
 `navRoutes`, and `activeItem` over `activeHref` with its aliases `/positions` to
 `/holdings` and `/taxes/records` to `/taxes/history`); the eyebrow above a
 heading is the top-level section. A page's tabs live on its sidebar entry
@@ -354,13 +354,16 @@ path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
 | section | what belongs in it |
 |---|---|
 | Overview | `/` and `/daily-briefing`: the summary a reader opens first; its own blocks, plus control-less summaries that link to the page owning them |
-| Assets & Cash Flow | `/holdings`, `/net-worth`, `/pension`, `/income`, `/cash-inflow`, and the collapsible Detailed Records group (`/transactions`, `/fx`, `/crypto-premium`). `/net-worth` and `/pension` are hidden when the database has no supplementary data |
+| Assets | `/holdings`, `/net-worth`, `/pension`. `/net-worth` and `/pension` are hidden when the database has no supplementary data |
+| Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/spending` Spending, `/cash-flow/dividends-interest` Dividends & Interest), `/transactions`, `/fx`, `/crypto-premium`. The Spending tab shows only where the local spending pilot is on |
 | Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
 | Review & Data | `/review`, `/rebalance`, `/data-ops`, `/reconciliation`, `/accounts`, `/health`, `/data-map` |
 | Settings | `/tax-settings`, `/rebalance/settings` |
 
 `/cost-basis` redirects to `/holdings` with every parameter kept, and
-`/dividends` redirects to `/income`, so old links still land.
+`/dividends` redirects to `/cash-flow/dividends-interest`, so old links still land.
+`/cash-inflow`, `/spending` and `/income` redirect to their Cash Flow tabs with
+their query kept.
 
 ### Breadcrumbs
 
@@ -681,7 +684,7 @@ What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
 
 G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
-`{/* guardrail:allow raw-details: the sidebar nav group */}` (or a
+`{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
 `//` comment in code) on the hit's line or the line above drops that one hit
 from the count. The marker names the check by its id, not its code, and must
 carry a reason after the colon; a marker with another check's id, no reason, or
@@ -697,7 +700,7 @@ takes one and gives a reason.
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
-or allowed on its own line with a reason; it is never re-baselined. Seven hits
+or allowed on its own line with a reason; it is never re-baselined. Six hits
 are allowed, each waiting on a later phase or a missing component variant:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
@@ -706,8 +709,6 @@ are allowed, each waiting on a later phase or a missing component variant:
   to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
   no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
   column, a chart bar tile with `aria-pressed`, not a button look.
-- G20, 1: the sidebar nav group (S4 removes the collapsible group). List rows
-  with a 44px target use `<Disclosure variant="row">`.
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 
@@ -764,7 +765,7 @@ The list lives in `scripts/ui-routes.mjs` (`UI_ROUTES`): every page that
 renders its own content on the sample database (`/tax-planning/plans/none` is
 in on purpose: its not-found page is the empty state). Routes not visited live
 in `NOT_VISITED` with their reason: the ones that only redirect (they would
-capture `/holdings`, `/income` and `/tax-planning` twice) and the rebalance
+capture `/holdings`, `/cash-flow/dividends-interest` and `/tax-planning` twice) and the rebalance
 proposal detail (`/rebalance/proposals/[id]`), which has nothing to render
 because the sample state holds no proposal; its markup is pinned instead by the
 class-string assertions in `tests/ui-primitives.test.ts`, added in R2. The

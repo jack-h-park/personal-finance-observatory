@@ -28,9 +28,6 @@ export function Sidebar({
   const copy = getPageCopy('sidebar', language)
   const pathname = usePathname()
   const [open, setOpen] = useState(false)
-  // The reader's open/closed collapsible groups, keyed by label. Held here, not
-  // keyed by pathname, so a group stays as the reader left it across navigation.
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     setOpen(false)
@@ -100,8 +97,6 @@ export function Sidebar({
           pathname={pathname}
           showAllAssets={showAllAssets}
           showSpendingPilot={showSpendingPilot}
-          openGroups={openGroups}
-          onToggle={(group, isOpen) => setOpenGroups((prev) => (prev[group] === isOpen ? prev : { ...prev, [group]: isOpen }))}
           label={copy.navLabel}
         />
 

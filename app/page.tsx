@@ -134,7 +134,7 @@ export default async function OverviewPage({
         })
       })()
     : null
-  // Income and spending over the chosen period, all view only: /cash-inflow and /spending summarized.
+  // Income and spending over the chosen period, all view only: the Inflow and Spending tabs of Cash Flow summarized.
   const flowRange = resolveFlowRange(params.flow)
   const overviewState = { ...snapshotSelection, flow: flowRange }
   const flow = netWorth && inflow12m
@@ -401,13 +401,13 @@ export default async function OverviewPage({
             <Stat
               label={copy.inflowMonth}
               value={tiles.inflowMonth == null ? EMPTY_VALUE : money(tiles.inflowMonth, display)}
-              sub={<>{tiles.inflowMonthlyAverage == null ? copy.noRecordsYet : copy.inflowMonthHint(money(tiles.inflowMonthlyAverage, display))}{tiles.inflowLastMonth ? ` · ${copy.inflowLastRecord(tiles.inflowLastMonth)}` : ''} · <TextLink href="/cash-inflow">{copy.openCashInflow}</TextLink></>}
+              sub={<>{tiles.inflowMonthlyAverage == null ? copy.noRecordsYet : copy.inflowMonthHint(money(tiles.inflowMonthlyAverage, display))}{tiles.inflowLastMonth ? ` · ${copy.inflowLastRecord(tiles.inflowLastMonth)}` : ''} · <TextLink href="/cash-flow/inflow">{copy.openCashInflow}</TextLink></>}
             />
             <Stat
               label={copy.incomeYtd}
               value={tiles.incomeYtd == null ? EMPTY_VALUE : money(tiles.incomeYtd, display)}
               tone={deltaTone(tiles.incomeYtd)}
-              sub={<>{tiles.incomeTrailing12m == null ? copy.noRecordsYet : copy.incomeYtdHint(money(tiles.incomeTrailing12m, display))} · <TextLink href="/income">{copy.openIncome}</TextLink></>}
+              sub={<>{tiles.incomeTrailing12m == null ? copy.noRecordsYet : copy.incomeYtdHint(money(tiles.incomeTrailing12m, display))} · <TextLink href="/cash-flow/dividends-interest">{copy.openIncome}</TextLink></>}
             />
             <Stat
               label={copy.realizedYtd}
@@ -441,7 +441,7 @@ export default async function OverviewPage({
             <Stat
               label={copy.flowIncome}
               value={flow.income == null ? EMPTY_VALUE : money(flow.income, display)}
-              sub={<>{flow.income == null ? `${copy.noRecordsYet} · ` : null}{fmtMonth(flow.window.start, language, { year: true })} – {fmtMonth(flow.window.end, language, { year: true })} · <TextLink href={`/cash-inflow?range=${flow.range}`}>{copy.openCashInflow}</TextLink></>}
+              sub={<>{flow.income == null ? `${copy.noRecordsYet} · ` : null}{fmtMonth(flow.window.start, language, { year: true })} – {fmtMonth(flow.window.end, language, { year: true })} · <TextLink href={`/cash-flow/inflow?range=${flow.range}`}>{copy.openCashInflow}</TextLink></>}
             />
             <Stat
               label={copy.flowSpending}

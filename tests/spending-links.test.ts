@@ -6,13 +6,13 @@ import { resolveSpendingView, spendingFilterParams, spendingHref } from '../lib/
 test('a link keeps the period and account and drops empty options', () => {
   assert.equal(
     spendingHref('transactions', { period: 'ytd', account: 'card' }, { month: '2026-03', currency: undefined }),
-    '/spending?view=transactions&period=ytd&account=card&month=2026-03',
+    '/cash-flow/spending?view=transactions&period=ytd&account=card&month=2026-03',
   )
-  assert.equal(spendingHref('summary', { period: 12 }), '/spending?view=summary&period=12')
+  assert.equal(spendingHref('summary', { period: 12 }), '/cash-flow/spending?view=summary&period=12')
 })
 
 test('an empty account option clears the account', () => {
-  assert.equal(spendingHref('summary', { period: 24, account: 'card' }, { account: '' }), '/spending?view=summary&period=24')
+  assert.equal(spendingHref('summary', { period: 24, account: 'card' }, { account: '' }), '/cash-flow/spending?view=summary&period=24')
 })
 
 test('filter params carry the tab and every filter but not the page or the selected transaction', () => {
@@ -25,8 +25,8 @@ test('filter params carry the tab and every filter but not the page or the selec
 
 test('changing one filter through FilterBar keeps the tab and the others', () => {
   const params = spendingFilterParams({ view: 'transactions', period: 'ytd', account: 'card' })
-  assert.equal(withParam('/spending', params, 'period', 'lastYear'), '/spending?view=transactions&account=card&period=lastYear')
-  assert.equal(withParam('/spending', params, 'account', null), '/spending?view=transactions&period=ytd')
+  assert.equal(withParam('/cash-flow/spending', params, 'period', 'lastYear'), '/cash-flow/spending?view=transactions&account=card&period=lastYear')
+  assert.equal(withParam('/cash-flow/spending', params, 'account', null), '/cash-flow/spending?view=transactions&period=ytd')
 })
 
 test('the tab follows the request, and a month or page opens transactions', () => {

@@ -1,10 +1,10 @@
 import type { SpendingPeriod } from '@/lib/domain/spending-view'
 
-/** The tabs of /spending. */
+/** The views of the Spending tab (/cash-flow/spending). */
 export const SPENDING_VIEWS = ['summary', 'transactions', 'review'] as const
 export type SpendingView = (typeof SPENDING_VIEWS)[number]
 
-const BASE = '/spending'
+const BASE = '/cash-flow/spending'
 
 /** The tab a request opens: the one asked for, or Transactions when a month or page is given. */
 export function resolveSpendingView(requested: string | undefined, options: { month?: string; page?: string }): SpendingView {
@@ -14,7 +14,7 @@ export function resolveSpendingView(requested: string | undefined, options: { mo
 }
 
 /**
- * A /spending link that keeps the period and account. Each option sets a
+ * A Spending tab link that keeps the period and account. Each option sets a
  * parameter; an empty or undefined option removes it.
  */
 export function spendingHref(

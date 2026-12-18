@@ -24,12 +24,12 @@ export const SHAPE_ROUTES = [
   { path: '/tax-planning', lead: '#tax-plan-overview' },
   { path: '/rebalance', lead: '#rebalance-lead' },
   { path: '/positions/KR/005930', lead: '#position-lead' },
-  { path: '/cash-inflow', lead: '#cash-inflow-lead' },
+  { path: '/cash-flow/inflow', lead: '#cash-inflow-lead' },
   { path: '/review', lead: '#review-summary' },
   // The trend card leads; the coverage panel that used to sit above it is on /health now.
   { path: '/net-worth', lead: '#net-worth-trend' },
   // Served only where a spending ledger or snapshot is configured; a 404 is skipped, not failed.
-  { path: '/spending', lead: '#spending-lead', optional: true },
+  { path: '/cash-flow/spending', lead: '#spending-lead', optional: true },
 ]
 
 const DEFAULT_LIMITS = { maxCards: 10, maxLeadTop: 840 }

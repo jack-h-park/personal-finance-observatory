@@ -120,7 +120,7 @@ test('every chart series carries a name, so no tooltip falls back to a data key'
   assert.ok(series.length >= 5)
   for (const tag of series) assert.match(tag, /\sname=\{/, tag)
   assert.match(src, /valueName: string/)
-  const income = readFileSync(join(process.cwd(), 'app/income/page.tsx'), 'utf8')
+  const income = readFileSync(join(process.cwd(), 'app/cash-flow/dividends-interest/page.tsx'), 'utf8')
   assert.match(income, /<TrendBarChart[^]*?valueName=\{copy\.[A-Za-z]+\}/)
 })
 

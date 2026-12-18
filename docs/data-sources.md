@@ -209,7 +209,7 @@ card read `cash_balances` alone.
 
 #### Bank inflows
 
-`/cash-inflow` answers "what money came in, by month and year": earned income
+`/cash-flow/inflow` answers "what money came in, by month and year": earned income
 (salary, bonus and expense), dividends, interest and other. The extractor keeps every incoming transaction of the
 statements it already reads and writes them as `inflows` in `bank-balances.json`
 (institution, account, currency, date, amount, description, counterparty and an
@@ -329,7 +329,7 @@ Matching against `counterpartyMatch` is a case-sensitive substring test on the
 trimmed entries (non-string and blank entries are dropped), the same test
 `householdTransitSeries` uses, so `HONG GILSOON` does not match `Hong Gilsoon`.
 The same rule files a `bank_inflows` row as `household` (before
-`bankInflowRules`), and `/cash-inflow` leaves those rows out, as it does
+`bankInflowRules`), and `/cash-flow/inflow` leaves those rows out, as it does
 transfers.
 
 The ingest also writes `household_flows` (`currency`, `date`, `direction`
@@ -351,7 +351,7 @@ received from the spouse, from three sources:
 first (FIFO). A send not paid back within 60 days is an expense in the month it
 was sent; a younger one is shown as money that may still come back and is not
 counted; money received beyond what the pool holds counts as income on
-`/cash-flow` only. `/cash-inflow` and `/spending` do not read the pool.
+`/cash-flow` only. `/cash-flow/inflow` and `/cash-flow/spending` do not read the pool.
 
 #### Money that arrived from outside, and the asset events list
 
@@ -730,7 +730,7 @@ Korean certificates carry the won amount actually paid, so both columns hold it.
 A lot acquired before the rate history starts has no acquisition cost, and the
 planner falls back to `cost_basis_krw` for it.
 
-**Dated FX for income.** `/income` still shows gross amounts, but each dividend
+**Dated FX for income.** `/cash-flow/dividends-interest` still shows gross amounts, but each dividend
 row now converts at the USD/KRW rate of its own date, stored as `usd_krw_rate`
 on `dividends` (and on `bank_inflows`), not at today's rate. A date with no rate
 of its own takes the nearest earlier one in `historical_fx_rates`; a row that

@@ -38,7 +38,7 @@ const FIXTURE = navSections([
 
 const WITHOUT_TABS: NavSection[] = FIXTURE.map((section) => ({
   ...section,
-  items: section.items.map((entry) => ('group' in entry ? entry : { href: entry.href, label: entry.label })),
+  items: section.items.map((entry) => ({ href: entry.href, label: entry.label })),
 }))
 
 const renderTabs = (page: RouteHref, current: RouteHref, sections: readonly NavSection[] = FIXTURE, options: NavOptions = ALL) =>
@@ -92,8 +92,8 @@ const GATED = navSections([
         label: 'Flow',
         tabs: [
           { href: '/cash-flow', label: 'Summary' },
-          { href: '/spending', label: 'Spending', localPilot: true },
-          { href: '/income', label: 'Income' },
+          { href: '/cash-flow/spending', label: 'Spending', localPilot: true },
+          { href: '/cash-flow/dividends-interest', label: 'Income' },
         ],
       },
     ],
@@ -101,19 +101,19 @@ const GATED = navSections([
 ])
 
 test('visibleTabs gates tabs like sidebar links', () => {
-  const [assets, flow] = GATED[0].items.map((entry) => ('group' in entry ? [] : (entry.tabs ?? [])))
+  const [assets, flow] = GATED[0].items.map((entry) => entry.tabs ?? [])
   assert.deepEqual(visibleTabs(assets, { supplementary: false }).map((tab) => tab.href), ['/net-worth'])
   assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/pension'])
-  assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/income'])
-  assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/income'])
-  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/spending', '/income'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
+  assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
+  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/cash-flow/spending', '/cash-flow/dividends-interest'])
 })
 
 test('PageTabs renders nothing when fewer than two tabs are visible', () => {
   assert.equal(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: false }), '')
   assert.match(renderTabs('/net-worth', '/net-worth', GATED, { supplementary: true }), /href="\/pension"/)
   const flow = renderTabs('/cash-flow', '/cash-flow', GATED, { supplementary: true })
-  assert.doesNotMatch(flow, /href="\/spending"/)
+  assert.doesNotMatch(flow, /href="\/cash-flow\/spending"/)
   assert.equal(flow.match(/<a /g)?.length, 2, flow)
 })
 
@@ -127,8 +127,6 @@ test('tabs never reach the sidebar', () => {
         sections,
         pathname: '/taxes',
         showAllAssets: true,
-        openGroups: {},
-        onToggle: () => {},
         label: 'Main navigation',
       })
     )
@@ -141,7 +139,7 @@ test('every real tab list starts with its item href', () => {
   for (const language of LANGUAGES) {
     for (const section of getPageCopy('sidebar', language).sections) {
       for (const entry of section.items) {
-        if ('group' in entry || !entry.tabs) continue
+        if (!entry.tabs) continue
         assert.ok(entry.tabs.length >= 2, `${language} ${entry.href}: a tab list needs at least two tabs`)
         assert.equal(entry.tabs[0].href, entry.href, `${language} ${entry.href}: the first tab is ${entry.tabs[0].href}`)
       }
@@ -159,11 +157,12 @@ test('no href appears twice across all items and tabs', () => {
 test('the en and ko sidebars hold the same hrefs in the same order, tabs included', () => {
   const shape = (language: (typeof LANGUAGES)[number]) =>
     getPageCopy('sidebar', language).sections.map((section) =>
-      section.items.map((entry) =>
-        'group' in entry
-          ? entry.items.map((item) => item.href)
-          : { href: entry.href, supplementary: entry.supplementary, localPilot: entry.localPilot, tabs: entry.tabs?.map((tab) => [tab.href, tab.supplementary, tab.localPilot]) }
-      )
+      section.items.map((entry) => ({
+        href: entry.href,
+        supplementary: entry.supplementary,
+        localPilot: entry.localPilot,
+        tabs: entry.tabs?.map((tab) => [tab.href, tab.supplementary, tab.localPilot]),
+      }))
     )
   assert.deepEqual(shape('ko'), shape('en'))
 })
@@ -178,6 +177,9 @@ const PAGE_FILE: Record<string, string> = {
   '/tax-planning/reserve': 'app/tax-planning/reserve/page.tsx',
   '/tax-planning/annual': 'app/tax-planning/annual/page.tsx',
   '/realized': 'app/realized/page.tsx',
+  '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
+  '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
+  '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
 }
 
 /** `current="<href>"`, or a `current={...}` expression that names it (Tax Records picks its tab from a prop). */
@@ -197,7 +199,7 @@ test('every non-default tab renders its page tab row with itself current', () =>
 })
 
 test('every default tab with siblings renders its page tab row', () => {
-  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx' }
+  const files: Record<string, string> = { '/taxes': 'app/taxes/view.tsx', '/tax-planning': 'app/tax-planning/page.tsx', '/lots': 'app/lots/page.tsx', '/cash-flow': 'app/cash-flow/page.tsx' }
   for (const route of navRoutes(getPageCopy('sidebar', 'en').sections)) {
     if (!route.isDefault || route.tabLabel === null) continue
     const file = files[route.href]

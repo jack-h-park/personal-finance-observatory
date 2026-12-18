@@ -48,7 +48,7 @@ If `.env.local` already exists, `pnpm seed:sample` refuses to run so private-mod
 
 ## Supplementary assets
 
-Deposits, CMA balances, pension accounts and physical gold are supplementary: they exist to show total assets, and the stock views never include them. A Stocks / All assets switch in the sidebar (All assets is the default) controls whether the Overview also shows a Total assets card, which links to `/net-worth`; only `/net-worth` draws the stacked total-assets trend, above its balances. The foreign-account maximum-balance table for FBAR and Form 8938 preparation is on `/fbar`, which is always in the sidebar. `/net-worth` and `/pension` sit in the sidebar's Assets & Cash Flow section as supplementary items, each hidden when the database holds no supplementary data; the rest of the section stays. Their validation checks are scoped apart from the stock checks, and their freshness is reported in the weekly reminder only. They are excluded from the holdings sheets and the daily briefing.
+Deposits, CMA balances, pension accounts and physical gold are supplementary: they exist to show total assets, and the stock views never include them. A Stocks / All assets switch in the sidebar (All assets is the default) controls whether the Overview also shows a Total assets card, which links to `/net-worth`; only `/net-worth` draws the stacked total-assets trend, above its balances. The foreign-account maximum-balance table for FBAR and Form 8938 preparation is on `/fbar`, which is always in the sidebar. `/net-worth` and `/pension` sit in the sidebar's Assets section as supplementary items, each hidden when the database holds no supplementary data; the rest of the section stays. Their validation checks are scoped apart from the stock checks, and their freshness is reported in the weekly reminder only. They are excluded from the holdings sheets and the daily briefing.
 
 ## Screenshots
 
@@ -688,10 +688,10 @@ schedule alone. Hermes executes an **installed copy** of the wrapper under
 re-run the installer after editing the wrapper.
 
 Then open `/health` and confirm that validation checks pass, price/FX snapshots are fresh, source drift is clear, and the latest refresh run succeeded.
-Open `/data-ops` when `/health` or `/income` surfaces tickerless rows, missing valuation, stale inputs, or source drift.
+Open `/data-ops` when `/health` or `/cash-flow/dividends-interest` surfaces tickerless rows, missing valuation, stale inputs, or source drift.
 Open `/review` after `/health` for the portfolio decision pass: concentration, top gains/losses, short-term exposure, and missing valuation rows.
 Open `/rebalance` for the allocation pass: market target gaps, single-position cap checks, reduce candidates, and tax-sensitive watchlists.
-Open `/income` for the cashflow pass: trailing income, YTD income, yield on market/cost, monthly trend, top income positions, and tickerless income rows.
+Open `/cash-flow/dividends-interest` for the cashflow pass: trailing income, YTD income, yield on market/cost, monthly trend, top income positions, and tickerless income rows.
 
 ## Daily briefing archive
 
