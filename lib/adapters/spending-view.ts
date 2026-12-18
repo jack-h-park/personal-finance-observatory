@@ -2,24 +2,14 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
-import { resolveFinancePaths } from '../../scripts/finance-paths.mjs'
+import { spendingPilotEnabled, spendingPublicationPath } from './spending-gate'
 import { strictIsoDate } from '../domain/assets/query-coverage'
 import { object } from '../domain/assets/account-inventory/validation'
 import { spendingMerchantKey, type SpendingCoverage, type SpendingHold, type SpendingSnapshot, type SpendingViewRow } from '../domain/spending-view'
 
+export { spendingPilotEnabled, spendingPublicationPath }
+
 const sha = (input: Buffer) => createHash('sha256').update(input).digest('hex')
-
-export function spendingPublicationPath(env = process.env) {
-  if (env.NODE_ENV !== 'production') return undefined
-  const roots = resolveFinancePaths(env)
-  if (roots.mode === 'private') return path.join(roots.stateDir, 'spending-readonly', 'snapshot.json')
-}
-
-export function spendingPilotEnabled(env = process.env) {
-  if (env.NODE_ENV === 'development') return !!env.SPENDING_PILOT_DB
-  const published = spendingPublicationPath(env)
-  return !!published && fs.existsSync(published)
-}
 
 export function loadSpendingPilot() {
   if (!spendingPilotEnabled()) return { status: 'disabled' } as const
