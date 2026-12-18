@@ -20,6 +20,7 @@ import {
   TONE_VAR,
   WRAPPER_COLOR,
 } from '@/lib/palette'
+import { stylesheetOrder } from './helpers/stylesheets'
 
 // components/charts.tsx compiles JSX to React.createElement (tsconfig jsx: preserve).
 ;(globalThis as { React?: typeof React }).React = React
@@ -151,8 +152,8 @@ test('line dots and cursors are explicit', () => {
   }
 })
 
-// The token files, in the order app/layout.tsx imports them.
-const cssFiles = [...read('app/layout.tsx').matchAll(/^import '@\/(styles\/[\w.-]+\.css)'/gm)].map((m) => m[1])
+// The token files, in the order styles/app.css imports them.
+const cssFiles = stylesheetOrder()
 const themes = themeVariables(cssFiles.map((file) => read(file)))
 
 /** Every string in a palette export, keyed by its path. */

@@ -495,6 +495,11 @@ is accepted. The app's colour tokens, the chart series (`--series-1` to
 `--series-8`) and chart shades (`--chart-*`) included, live there and nowhere
 else; `tests/chart-colors.test.ts` fails on a hex value in any other app
 stylesheet.
+All stylesheets load through one entry, `styles/app.css`, which `@import`s them in
+cascade order (kit theme, Tailwind preflight, kit primitives, app tokens, Tailwind
+components and utilities, nav kit); add a stylesheet there, never as another import
+in `app/layout.tsx`, because Next.js orders separate global CSS chunks by its own
+rules. `tests/css-order.test.ts` pins this.
 `tailwind.config.ts` binds the names through `themeColor()`, which uses
 `color-mix`, so an opacity modifier such as `/10` works on a `var()` colour.
 

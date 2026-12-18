@@ -1,3 +1,3 @@
-/* Tailwind's preflight, loaded before the kit's primitives (app/layout.tsx; S5 ruling R5).
+/* Tailwind's preflight, loaded before the kit's primitives (styles/app.css; S5 ruling R5).
    Its [type='button'] rule ties .jhp-btn on specificity, so it must come first for the kit to win. */
 @tailwind base;

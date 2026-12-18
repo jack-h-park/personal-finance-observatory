@@ -19,13 +19,13 @@ import {
   type ThemeVars,
 } from '@/lib/contrast'
 import { CASH_INFLOW_CATEGORY_COLOR, CASH_INFLOW_SPLIT_COLOR, SPENDING_SHARE_COLORS } from '@/lib/palette'
+import { stylesheetOrder } from './helpers/stylesheets'
 
-// The token files, in the order app/layout.tsx imports them, read from its
-// import lines so the order cannot drift from what the browser loads.
+// The token files, in the order styles/app.css imports them, read from its
+// @import lines so the order cannot drift from what the browser loads.
 const ROOT = path.resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8')
-const layoutSource = read('app/layout.tsx')
-const cssFiles = [...layoutSource.matchAll(/^import '@\/(styles\/[\w.-]+\.css)'/gm)].map((m) => m[1])
+const cssFiles = stylesheetOrder()
 const themes = themeVariables(cssFiles.map((file) => read(file)))
 const map = tailwindColorVars(read('tailwind.config.ts'))
 
@@ -219,8 +219,8 @@ const results = PAIRS.flatMap((pair) =>
 
 const fmt = (ratio: number) => ratio.toFixed(2)
 
-test('the layout imports six stylesheets, the kit theme and globals.css among them', () => {
-  assert.equal(cssFiles.length, 6, `expected six stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
+test('the app entry imports six stylesheets, the kit theme and globals.css among them', () => {
+  assert.equal(cssFiles.length, 6, `expected six @imports in styles/app.css, found ${cssFiles.join(', ')}`)
   assert.ok(cssFiles.includes('styles/jhp-app-theme.css'))
   assert.ok(cssFiles.includes('styles/globals.css'))
 })
