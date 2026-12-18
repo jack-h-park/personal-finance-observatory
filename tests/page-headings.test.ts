@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 
 import { PageHeader } from '@/components/PageHeader'
 import { positionHeading, proposalHeading, savedPlanHeading, taxRecordHeading, type Heading } from '@/lib/page-headings'
-import { ROUTE_HREFS, routeName, type RouteHref } from '@/lib/page-names'
+import { ROUTE_HREFS, routeName, routePage, type RouteHref } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 import { PAGE_COPY } from '@/lib/ui-copy/pages'
 
@@ -20,9 +20,9 @@ type PageKey = keyof typeof PAGE_COPY
 
 /**
  * The copy module behind each sidebar route. A `Record`, not a `Partial`, so a
- * route added to ROUTE_HREFS without an entry here is a compile error. The
- * object form names the key when the heading is not the module's `title`
- * (/taxes and /taxes/history share one module and one screen).
+ * route added to ROUTE_HREFS without an entry here is a compile error. Every tab
+ * route renders its page's heading, so it names its page's module. The object
+ * form names the key when the heading is not the module's `title`.
  */
 const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = {
   '/': 'overview',
@@ -38,11 +38,14 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/spending': 'spending',
   '/cash-flow': 'cashFlow',
   '/tax-planning': 'taxPlanning',
+  '/tax-planning/cash-raise': 'taxPlanning',
+  '/tax-planning/reserve': 'taxPlanning',
+  '/tax-planning/annual': 'taxPlanning',
   '/taxes': 'taxHistory',
-  '/taxes/history': { page: 'taxHistory', title: 'historyTitle' },
+  '/taxes/history': 'taxHistory',
   '/tax-settings': 'taxSettings',
   '/lots': 'lots',
-  '/realized': 'realized',
+  '/realized': 'lots',
   '/fbar': 'fbar',
   '/pension': 'pension',
   '/transactions': 'transactions',
@@ -110,17 +113,15 @@ test('every emphasis is a trailing substring of its title', () => {
 // The name in the sidebar is the name you clicked to get here. When the heading
 // says something else, the page you land on appears to be a different one —
 // which is what /data-ops ("Action Center" in the sidebar, "Operations" in the
-// heading) and five other routes did.
+// heading) and five other routes did. A tab route carries its page's heading,
+// so it is compared with the page's name, not the tab's.
 test('the heading matches the sidebar label', () => {
   for (const language of LANGUAGES) {
     for (const href of ROUTE_HREFS) {
       const { page, title } = heading(href, language)
+      const name = routeName(routePage(href), language)
       assert.ok(title != null, `${href} (${language}): copy module "${page}" has no string title`)
-      assert.equal(
-        title,
-        routeName(href, language),
-        `${href} (${language}): the sidebar says "${routeName(href, language)}" but the heading says "${title}"`
-      )
+      assert.equal(title, name, `${href} (${language}): the sidebar says "${name}" but the heading says "${title}"`)
     }
   }
 })

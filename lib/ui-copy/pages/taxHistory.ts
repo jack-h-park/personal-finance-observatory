@@ -13,8 +13,8 @@ export type TaxEventKind = Settlement['kind']
 
 export const taxHistory = defineCopy({
   en: {
-    title: 'Tax Overview',
-    historyTitle: 'Tax History',
+    title: 'Tax Records',
+    emphasis: 'Records',
     recordTitle: 'Tax Record',
     subtitle: 'Reported liability, actual settlements, and their evidence remain separate from planning estimates.',
     sample: 'Synthetic sample records',
@@ -90,8 +90,8 @@ export const taxHistory = defineCopy({
     } satisfies Record<TaxEventKind, string>,
   },
   ko: {
-    title: '세금 개요',
-    historyTitle: '세금 이력',
+    title: '세금 기록',
+    emphasis: '기록',
     recordTitle: '세금 기록',
     subtitle: '신고·결정 세액과 실제 납부·환급, 그 근거를 추산과 구분해 봅니다.',
     sample: '합성 샘플 기록',

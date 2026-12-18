@@ -1,7 +1,7 @@
 # Sales and tax by country
 
 `/realized/cross-border` shows one year's closed lots beside what Korea and the
-US each charged on them. It is reached from **Realized Lots → Tax by country**.
+US each charged on them. It is reached from **Tax Lots → Realized → Tax by country**.
 
 ## What it reads
 

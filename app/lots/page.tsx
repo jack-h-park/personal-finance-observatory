@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
 import { Badge, Card, TextLink, marketTone } from '@/components/ui'
@@ -102,6 +103,7 @@ export default async function LotsPage({
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}
       />
+      <PageTabs page="/lots" current="/lots" language={language} />
       <Card title={copy.card}>
         <div className="space-y-3">
           <FilterBar

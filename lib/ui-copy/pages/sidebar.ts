@@ -1,6 +1,7 @@
 import { navSections } from '@/lib/nav'
 import { defineCopy } from '@/lib/ui-copy/define'
 import { spendingTitles } from '@/lib/ui-copy/pages/spending'
+import { taxHistory } from '@/lib/ui-copy/pages/taxHistory'
 
 export const sidebar = defineCopy({
   en: {
@@ -48,11 +49,32 @@ export const sidebar = defineCopy({
       {
         label: 'Taxes',
         items: [
-          { href: '/taxes', label: 'Tax Overview' },
-          { href: '/taxes/history', label: 'Tax History' },
-          { href: '/tax-planning', label: 'Tax Planning' },
-          { href: '/lots', label: 'Tax Lots' },
-          { href: '/realized', label: 'Realized Lots' },
+          {
+            href: '/taxes',
+            label: 'Tax Records',
+            tabs: [
+              { href: '/taxes', label: taxHistory.en.yearView },
+              { href: '/taxes/history', label: taxHistory.en.cashView },
+            ],
+          },
+          {
+            href: '/tax-planning',
+            label: 'Tax Planning',
+            tabs: [
+              { href: '/tax-planning', label: 'Sell plan' },
+              { href: '/tax-planning/cash-raise', label: 'Cash raise' },
+              { href: '/tax-planning/reserve', label: '2027 estimate' },
+              { href: '/tax-planning/annual', label: 'Annual hypothetical estimate' },
+            ],
+          },
+          {
+            href: '/lots',
+            label: 'Tax Lots',
+            tabs: [
+              { href: '/lots', label: 'Holding' },
+              { href: '/realized', label: 'Realized' },
+            ],
+          },
           { href: '/fbar', label: 'FBAR / Form 8938' },
         ],
       },
@@ -121,11 +143,32 @@ export const sidebar = defineCopy({
       {
         label: '세금',
         items: [
-          { href: '/taxes', label: '세금 개요' },
-          { href: '/taxes/history', label: '세금 이력' },
-          { href: '/tax-planning', label: '세금 계획' },
-          { href: '/lots', label: '세금 단위' },
-          { href: '/realized', label: '실현 손익 내역' },
+          {
+            href: '/taxes',
+            label: '세금 기록',
+            tabs: [
+              { href: '/taxes', label: taxHistory.ko.yearView },
+              { href: '/taxes/history', label: taxHistory.ko.cashView },
+            ],
+          },
+          {
+            href: '/tax-planning',
+            label: '세금 계획',
+            tabs: [
+              { href: '/tax-planning', label: '매도 계획' },
+              { href: '/tax-planning/cash-raise', label: '현금 마련' },
+              { href: '/tax-planning/reserve', label: '2027년 추산' },
+              { href: '/tax-planning/annual', label: '연간 가상 추산' },
+            ],
+          },
+          {
+            href: '/lots',
+            label: '세금 단위',
+            tabs: [
+              { href: '/lots', label: '보유 중' },
+              { href: '/realized', label: '실현' },
+            ],
+          },
           { href: '/fbar', label: '해외 계좌 신고 (FBAR)' },
         ],
       },

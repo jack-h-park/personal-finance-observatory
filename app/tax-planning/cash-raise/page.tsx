@@ -5,6 +5,7 @@ import { Checkbox, Input, LabeledControl } from '@/components/form'
 import { CardRow, KpiBand } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { AccountCell, PositionCell } from '@/components/PositionCell'
 import { Badge, Button, Callout, Card, Disclosure, EmptyState, Label, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRaisePosition, type HeldBack } from '@/lib/adapters/cash-raise-input'
@@ -31,6 +32,7 @@ import {
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
+import { routeMetadata, routeSection } from '@/lib/page-names'
 import { getAllocationPolicy } from '@/lib/rebalance/allocation-policy'
 import { getTaxPolicyState, type TaxPolicyState } from '@/lib/tax-policy'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -39,9 +41,7 @@ export const dynamic = 'force-dynamic'
 
 type Copy = ReturnType<typeof getPageCopy<'cashRaise'>>
 
-export async function generateMetadata() {
-  return { title: getPageCopy('cashRaise', await getLanguage()).title }
-}
+export const generateMetadata = routeMetadata('/tax-planning/cash-raise')
 
 const QUANTITY_DIGITS = 6
 
@@ -106,6 +106,7 @@ function Fold({ id, title, count, open, children }: { id?: string; title: string
 export default async function CashRaisePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const language = await getLanguage()
   const copy = getPageCopy('cashRaise', language)
+  const planning = getPageCopy('taxPlanning', language)
   const today = portfolioToday()
   const params = parseCashRaiseParams(await searchParams, today)
   const taxPolicy = getTaxPolicyState()
@@ -173,7 +174,15 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
 
   return (
     <>
-      <PageHeader parent="/tax-planning" language={language} title={copy.title} subtitle={copy.subtitle} autoRefresh={false} />
+      <PageHeader
+        eyebrow={routeSection('/tax-planning/cash-raise', language)}
+        title={planning.page.title}
+        emphasis={planning.page.emphasis}
+        subtitle={copy.subtitle}
+        autoRefresh={false}
+      />
+      <PageTabs page="/tax-planning" current="/tax-planning/cash-raise" language={language} />
+      <SectionHeading spacing="mb-2">{copy.title}</SectionHeading>
       <PlanForm copy={copy} params={params} />
       {amountErrors.length > 0 && <FormError messages={amountErrors} />}
       {body}

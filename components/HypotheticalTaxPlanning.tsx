@@ -69,6 +69,5 @@ export function HypotheticalTaxPlanning({ selection, language }: { selection: un
         </>}
       </div>
     </Card>
-    <TextLink href="/tax-planning">{copy.back}</TextLink>
   </div>
 }

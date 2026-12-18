@@ -1,14 +1,15 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { activeHref, navItems } from '@/lib/nav'
-import { ROUTE_HREFS, routeSection } from '@/lib/page-names'
+import { activeHref, activeItem, navItems } from '@/lib/nav'
+import { routeSection } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 
 const LANGUAGES = ['en', 'ko'] as const
 
-// One active sidebar item for any path, including nested pages reached by a
-// pasted URL. The paths are invented.
+// activeHref is the plain prefix match over whatever list it is given, after
+// ACTIVE_ALIASES. The hrefs are invented.
+const HREFS = ['/', '/taxes', '/taxes/history', '/holdings', '/rebalance', '/rebalance/settings', '/tax-planning'] as const
 const ACTIVE: [string, string | null][] = [
   ['/', '/'],
   ['/taxes', '/taxes'],
@@ -21,9 +22,9 @@ const ACTIVE: [string, string | null][] = [
   ['/nope', null],
 ]
 
-test('activeHref picks the longest sidebar href that prefixes the path, or an alias', () => {
+test('activeHref picks the longest href that prefixes the path, or an alias', () => {
   for (const [pathname, expected] of ACTIVE) {
-    assert.equal(activeHref(pathname, ROUTE_HREFS), expected, pathname)
+    assert.equal(activeHref(pathname, HREFS), expected, pathname)
   }
 })
 
@@ -34,6 +35,40 @@ test('the root href is active only on the root', () => {
 
 test('a prefix only matches at a path segment boundary', () => {
   assert.equal(activeHref('/taxes-old', ['/taxes']), null)
+})
+
+// One active sidebar item for any path on the real sidebar: a tab route, or a
+// route nested under one, lights the item that owns the tab.
+const ACTIVE_ITEM: [string, string | null][] = [
+  ['/', '/'],
+  ['/taxes', '/taxes'],
+  ['/taxes/history', '/taxes'],
+  ['/taxes/records/us-2025', '/taxes'],
+  ['/tax-planning/cash-raise', '/tax-planning'],
+  ['/tax-planning/reserve/korea', '/tax-planning'],
+  ['/tax-planning/annual', '/tax-planning'],
+  ['/tax-planning/plans/x', '/tax-planning'],
+  ['/realized', '/lots'],
+  ['/realized/cross-border', '/lots'],
+  ['/positions/KR/005930', '/holdings'],
+  ['/rebalance/settings', '/rebalance/settings'],
+  ['/rebalance/proposals/abc', '/rebalance'],
+  ['/nope', null],
+]
+
+test('activeItem maps a tab route to the sidebar item that owns it', () => {
+  for (const language of LANGUAGES) {
+    const sections = getPageCopy('sidebar', language).sections
+    for (const [pathname, expected] of ACTIVE_ITEM) {
+      assert.equal(activeItem(pathname, sections, { supplementary: true, localPilot: true }), expected, `${language} ${pathname}`)
+    }
+  }
+})
+
+test('activeItem only lights an item the reader can see', () => {
+  const sections = getPageCopy('sidebar', 'en').sections
+  assert.equal(activeItem('/net-worth', sections, { supplementary: true }), '/net-worth')
+  assert.equal(activeItem('/net-worth', sections, { supplementary: false }), null)
 })
 
 test('without supplementary data, Total Assets and Pension drop and Holdings stays', () => {

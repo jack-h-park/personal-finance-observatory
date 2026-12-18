@@ -1,8 +1,8 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { APP_NAME, BRAND, ROUTE_HREFS, routeName, routeSection } from '@/lib/page-names'
-import { navItems } from '@/lib/nav'
+import { APP_NAME, BRAND, ROUTE_HREFS, routeLabel, routeName, routePage, routeSection } from '@/lib/page-names'
+import { navRoutes } from '@/lib/nav'
 import { getPageCopy } from '@/lib/ui-copy'
 
 const LANGUAGES = ['en', 'ko'] as const
@@ -20,16 +20,42 @@ test('every route has a sidebar label in both languages', () => {
   }
 })
 
-// The other direction: a route added to the sidebar but never given a tab title
-// would be invisible here, since routeName only reads what ROUTE_HREFS asks for.
-test('every sidebar entry is covered by ROUTE_HREFS', () => {
+// The other direction: a route added to the sidebar (an item or a tab) but
+// never given a tab title would be invisible here, since routeName only reads
+// what ROUTE_HREFS asks for.
+test('every sidebar entry and tab is covered by ROUTE_HREFS', () => {
   for (const language of LANGUAGES) {
-    const linked = navItems(getPageCopy('sidebar', language).sections, { supplementary: true, localPilot: true }).map((item) => item.href)
-    for (const href of linked) {
+    for (const { href } of navRoutes(getPageCopy('sidebar', language).sections)) {
       assert.ok(
         (ROUTE_HREFS as readonly string[]).includes(href),
         `${href} is in the ${language} sidebar but has no entry in ROUTE_HREFS, so its tab is unnamed`
       )
+    }
+  }
+})
+
+// A tab route is named by its tab and its page, so the browser tab reads
+// "<tab> · <page> · <app>"; its link text inside the page is the tab label alone.
+test('a non-default tab is named by its tab label and its page', () => {
+  assert.equal(routeName('/realized', 'en'), 'Realized · Tax Lots')
+  assert.equal(routeLabel('/realized', 'en'), 'Realized')
+  assert.equal(routeName('/taxes/history', 'en'), 'By payment date · Tax Records')
+  assert.equal(routeName('/taxes', 'en'), 'Tax Records')
+  assert.equal(routeLabel('/taxes', 'en'), 'By tax year')
+  assert.equal(routeLabel('/fbar', 'en'), routeName('/fbar', 'en'))
+  assert.equal(routePage('/realized'), '/lots')
+  assert.equal(routePage('/tax-planning/annual'), '/tax-planning')
+  assert.equal(routePage('/lots'), '/lots')
+  assert.equal(routeSection('/realized', 'en'), 'Taxes')
+})
+
+test('every tab route has a name, a label and a section in both languages', () => {
+  for (const language of LANGUAGES) {
+    for (const route of navRoutes(getPageCopy('sidebar', language).sections)) {
+      assert.ok(routeName(route.href, language).trim().length > 0, `${route.href} (${language}) has an empty name`)
+      assert.ok(routeLabel(route.href, language).trim().length > 0, `${route.href} (${language}) has an empty label`)
+      assert.equal(routeSection(route.href, language), route.section, `${route.href} (${language}) section`)
+      assert.equal(routePage(route.href), route.item, `${route.href} page`)
     }
   }
 })
@@ -54,15 +80,13 @@ test('route names are distinct within a language', () => {
 // section — including one, "System & Advanced", that was not a section at all.
 test('every route resolves to its sidebar section', () => {
   for (const language of LANGUAGES) {
-    const sections = getPageCopy('sidebar', language).sections
+    const routes = navRoutes(getPageCopy('sidebar', language).sections)
     for (const href of ROUTE_HREFS) {
       const label = routeSection(href, language)
-      // A link sits either directly in a section or inside one of its groups.
-      const owner = sections.find((section) =>
-        section.items.some((entry) => ('group' in entry ? entry.items.some((item) => item.href === href) : entry.href === href))
-      )
+      // A route is an item (directly in a section or in one of its groups) or one of an item's tabs.
+      const owner = routes.find((route) => route.href === href)
       assert.ok(owner, `${href} is in ROUTE_HREFS but in no ${language} sidebar section`)
-      assert.equal(label, owner.label, `${href} (${language}) resolved to "${label}", not "${owner.label}"`)
+      assert.equal(label, owner.section, `${href} (${language}) resolved to "${label}", not "${owner.section}"`)
     }
   }
 })
