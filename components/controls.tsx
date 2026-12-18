@@ -2,7 +2,7 @@ import { clsx } from 'clsx'
 import Link from 'next/link'
 import { useId } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
-import { IconButton as KitIconButton, SegmentedControl as KitSegmentedControl } from '@/components/studio-ui/ui'
+import { Badge as KitBadge, IconButton as KitIconButton, SegmentedControl as KitSegmentedControl } from '@/components/studio-ui/ui'
 import type { Tone } from '@/lib/tone'
 
 const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
@@ -144,28 +144,9 @@ export function TextLink({
   )
 }
 
-export const TONE_STYLES: Record<Tone, string> = {
-  neutral: 'bg-sunken text-ink-2 border-line',
-  info: 'border-info/30 bg-info/10 text-info-text',
-  success:
-    'border-success/30 bg-success/10 text-success',
-  warning:
-    'border-warning/30 bg-warning/10 text-warning',
-  danger:
-    'border-danger/30 bg-danger/10 text-danger',
-}
-
+/** A status chip: the kit's Badge (transparent fill, a border in the tone's accent; owner decision Q8). Tone only: no className. */
 export function Badge({ children, tone = 'neutral' }: { children: ReactNode; tone?: Tone }) {
-  return (
-    <span
-      className={clsx(
-        'inline-flex items-center gap-1 whitespace-nowrap rounded-pill border px-2 py-0.5 text-label font-medium',
-        TONE_STYLES[tone]
-      )}
-    >
-      {children}
-    </span>
-  )
+  return <KitBadge tone={tone}>{children}</KitBadge>
 }
 
 // — Button ——————————————————————————————————————————————————————————————————

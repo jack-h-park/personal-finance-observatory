@@ -131,9 +131,9 @@ test('source freshness uses deployed warning tones while combined status and gap
       Object.freeze(row.historyGap); Object.freeze(row)
       const html = renderToStaticMarkup(React.createElement(SupplementaryCoverageTable, { rows: [row], language }))
       const rawCells = [...html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1])
-      assert.match(rawCells[2], new RegExp(`text-${tone}(?:[ "]|$)`))
-      assert.doesNotMatch(rawCells[2], /text-danger/)
-      assert.match(rawCells[4], /text-danger/)
+      assert.match(rawCells[2], new RegExp(`data-tone="${tone}"`))
+      assert.doesNotMatch(rawCells[2], /data-tone="danger"/)
+      assert.match(rawCells[4], /data-tone="danger"/)
       assert.equal(cells(html)[4], language === 'en' ? 'Update needed' : '업데이트 필요')
       assert.match(cells(html)[5], language === 'en' ? /Download account transaction history/ : /누락된 계좌 거래내역/)
       assert.match(cells(html)[3], /2024-04-01 ~ 2024-04-09/)
@@ -147,9 +147,9 @@ test('missing or invalid explicit freshness metadata never receives a success or
     for (const row of [fixture(), fixture(undefined, { freshnessStatus: 'invalid', staleWithHistoryGap: false })]) {
       const html = renderToStaticMarkup(React.createElement(SupplementaryCoverageTable, { rows: [row], language }))
       const rawCells = [...html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(m => m[1])
-      assert.doesNotMatch(rawCells[2], /text-(success|warning|danger)/)
+      assert.doesNotMatch(rawCells[2], /data-tone="(success|warning|danger)"|text-(success|warning|danger)/)
       assert.equal(cells(html)[2], language === 'en' ? 'Freshness metadata unavailable' : '최신성 정보 없음')
-      assert.match(rawCells[4], /text-danger/)
+      assert.match(rawCells[4], /data-tone="danger"/)
     }
   }
 })
