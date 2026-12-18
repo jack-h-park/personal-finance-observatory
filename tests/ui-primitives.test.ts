@@ -34,7 +34,7 @@ import { summarizeNetWorth } from '@/lib/net-worth'
 import { validateTaxHistory } from '@/lib/domain/taxes/history'
 import taxExample from '@/examples/tax-history.synthetic.json'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
-import { Button } from '@/components/controls'
+import { Button, IconButton, SegmentedControl } from '@/components/controls'
 import { Field, Input, Textarea } from '@/components/form'
 import { squareClass } from '@/components/CoverageCalendar'
 import { SidebarNav } from '@/components/SidebarNav'
@@ -1488,20 +1488,73 @@ test('AssetCoverageNote summaries and links have a 24px target', () => {
   for (const tag of links) assert.ok(tag.includes('min-h-6') && tag.includes('inline-flex'), tag)
 })
 
-test('PageSkeleton announces loading without motion by default', () => {
-  const html = renderToStaticMarkup(h(PageSkeleton, { language: 'ko' }))
-  assert.ok(html.includes('role="status"') && html.includes('aria-busy="true"'))
-  assert.match(html, new RegExp(`<[a-z]+ class="sr-only">${getUiCopy('ko').common.loading}</`))
-  assert.ok(html.includes('motion-safe:animate-pulse'))
-  assert.ok(!/(^|[\s"])animate-pulse/.test(html))
-  assert.equal((html.match(/rounded-md/g) ?? []).length, 3)
+test('PageSkeleton is one kit skeleton', () => {
+  for (const language of ['en', 'ko'] as const) {
+    const html = renderToStaticMarkup(h(PageSkeleton, { language }))
+    // One status, named by the loading copy; no second status region inside it.
+    assert.equal((html.match(/role="status"/g) ?? []).length, 1, html)
+    const { tag, attrs, className } = outer(html)
+    assert.equal(tag, 'div')
+    assert.equal(className, 'jhp-skeleton')
+    assert.ok(attrs.includes('role="status"'), attrs)
+    assert.ok(attrs.includes(`aria-label="${getUiCopy(language).common.loading}"`), attrs)
+    // Four shimmer lines, each hidden from assistive technology.
+    const lines = html.match(/<span[^>]*>/g) ?? []
+    assert.equal(lines.length, 4, html)
+    for (const line of lines) assert.equal(line, '<span class="jhp-skeleton__line" aria-hidden="true">')
+    // The kit draws the fill and the motion; no app utility does.
+    assert.ok(!html.includes('animate-pulse'), html)
+    assert.ok(!/class="[^"]*\bbg-/.test(html), html)
+  }
 })
 
-test('PageSkeleton blocks use bg-hover, never bg-surface', () => {
-  const html = renderToStaticMarkup(h(PageSkeleton, { language: 'ko' }))
-  // The header bar and the three cards: on the body, bg-surface would match the page.
-  assert.equal((html.match(/bg-hover motion-safe:animate-pulse/g) ?? []).length, 4)
-  assert.ok(!html.includes('bg-surface'), html)
+const MENU_ICON = h('svg', { width: 20, height: 20, 'aria-hidden': true }, h('line', { x1: 3, y1: 6, x2: 21, y2: 6 }))
+
+test('IconButton renders the kit icon button', () => {
+  const html = renderToStaticMarkup(h(IconButton, { label: 'Open menu', className: '-ml-2', 'aria-controls': 'app-sidebar', children: MENU_ICON }))
+  const { tag, attrs, className } = outer(html)
+  assert.equal(tag, 'button')
+  assert.ok(attrs.includes('type="button"'), attrs)
+  assert.ok(attrs.includes('aria-label="Open menu"'), attrs)
+  assert.ok(attrs.includes('aria-controls="app-sidebar"'), attrs)
+  assert.equal(className, 'jhp-btn jhp-btn--icon jhp-btn--ghost -ml-2')
+  assert.match(html, /^<button[^>]*><svg [^>]*aria-hidden="true"[^>]*>.*<\/svg><\/button>$/)
+
+  const bordered = outer(renderToStaticMarkup(h(IconButton, { label: 'Close', variant: 'default', children: MENU_ICON })))
+  assert.equal(bordered.className, 'jhp-btn jhp-btn--icon')
+})
+
+test('SegmentedControl is a kit radio group', () => {
+  const html = renderToStaticMarkup(
+    h(SegmentedControl<'krw' | 'usd' | 'both'>, {
+      label: 'Currency',
+      value: 'usd',
+      options: [
+        { value: 'krw', label: 'KRW' },
+        { value: 'usd', label: 'USD' },
+        { value: 'both', label: 'Both' },
+      ],
+      onChange: () => {},
+    })
+  )
+  const { tag, attrs, className } = outer(html)
+  assert.equal(tag, 'div')
+  assert.equal(className, 'jhp-segmented')
+  assert.ok(attrs.includes('role="radiogroup"'), attrs)
+  assert.ok(attrs.includes('aria-label="Currency"'), attrs)
+  const radios = html.match(/<input[^>]*>/g) ?? []
+  assert.equal(radios.length, 3, html)
+  for (const radio of radios) assert.ok(radio.includes('type="radio"'), radio)
+  const names = new Set(radios.map((radio) => radio.match(/ name="([^"]+)"/)?.[1]))
+  assert.equal(names.size, 1, `one shared name: ${[...names].join(', ')}`)
+  assert.ok([...names][0], 'the shared name is set')
+  assert.deepEqual(
+    radios.filter((radio) => /\schecked=""/.test(radio)).map((radio) => radio.match(/ value="([^"]+)"/)?.[1]),
+    ['usd']
+  )
+  assert.equal((html.match(/class="jhp-segmented__option"/g) ?? []).length, 3)
+  assert.ok(!html.includes('aria-pressed'), html)
+  assert.ok(!html.includes('<button'), html)
 })
 
 test('Tr hovers with the row-hover token', () => {

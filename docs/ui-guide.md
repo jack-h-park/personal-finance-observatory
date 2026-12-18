@@ -114,7 +114,8 @@ a leading substring instead.
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
 | a broker and account in a table cell | `<AccountCell>` (`components/PositionCell.tsx`) — broker over `maskAccountLabel(account)`, each line truncated |
 | a help note beside a label or figure | `<HelpPopover>`; `<Stat info>` renders one for you (`Stat renders an info popover when given info`) |
-| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>` |
+| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>`, the kit's `Skeleton` |
+| an icon-only button | `<IconButton label>` — the kit's, 44px; `variant` ghost (default) or default; `className` is placement only |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
 | a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary, and `row`'s full-width 44px one |
@@ -132,7 +133,7 @@ re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 `components/metric.tsx` (`MetricField`, `Signed`, `Label`, `LabeledValue`,
 `MetaRow`, `MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
 `Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
-(`Button`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
+(`Button`, `IconButton`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
 (`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
 (`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
 internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
@@ -147,7 +148,8 @@ file allowed to write `grid-cols-*`), `components/bars.tsx`,
 
 Guidelines D22 asks React apps to take these primitives from the kit's
 `react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
-of the third refactor. Until then the rule above stands.
+of the third refactor. Until then the rule above stands. S5 is moving the
+primitives to the kit; IconButton, SegmentedControl and Skeleton are the kit's.
 
 ### Phone width
 
@@ -172,11 +174,11 @@ links…`, `AssetCoverageNote summaries and links…`).
 
 ### Loading
 
-`app/loading.tsx` renders `PageSkeleton`: a `role="status" aria-busy="true"`
-region whose only text is `common.loading` in `sr-only`, with the blocks
-`aria-hidden`. It pulses with `motion-safe:animate-pulse` and not otherwise. `PageSkeleton
-announces loading without motion by default` in `tests/ui-primitives.test.ts`
-pins it.
+`app/loading.tsx` renders `PageSkeleton`, which is the kit's `Skeleton`: one
+`role="status"` region named by `common.loading` (its `aria-label`), holding
+four shimmer lines, each `aria-hidden`, the last one shorter. The theme's
+reduced-motion rule stops the shimmer. `PageSkeleton is one kit skeleton` in
+`tests/ui-primitives.test.ts` pins it.
 
 ### Tables
 
@@ -739,15 +741,14 @@ takes one and gives a reason.
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G30: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
-or allowed on its own line with a reason; it is never re-baselined. Six hits
-are allowed, each waiting on a later phase or a missing component variant:
+or allowed on its own line with a reason; it is never re-baselined. Four hits
+are allowed, each waiting on a later phase or kept as a domain control:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
   a footnote; S4 restructures the sidebar.
-- G17, 4: the sidebar drawer's icon-only open and close buttons (S5 moves them
-  to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
-  no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
-  column, a chart bar tile with `aria-pressed`, not a button look.
+- G17, 2: the auto-refresh toggle, a status readout that toggles; and a
+  tax-plan timeline month column, a chart bar tile with `aria-pressed`. Both
+  are domain controls, not kit buttons, and stay raw buttons (S5 ruling R19).
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 
