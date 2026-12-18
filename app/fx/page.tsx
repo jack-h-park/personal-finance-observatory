@@ -9,7 +9,7 @@ import { EMPTY_VALUE, fmtNumber } from '@/lib/format'
 import { formatKrw, formatUsd } from '@/lib/currency'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { signTone } from '@/lib/tone'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 
@@ -55,7 +55,7 @@ export default async function FxPage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/fx', language)}
+        route="/fx" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtNumber(data.summary.exchangeCount))}

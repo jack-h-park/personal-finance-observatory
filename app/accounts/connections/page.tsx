@@ -7,7 +7,7 @@ import { config } from '@/config'
 import { readAccountConnectionScope, type ConnectionSource, type ConnectionStatus } from '@/lib/adapters/account-connection-scope'
 import { fmtDate } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeLabel, routeMetadata, routeSection } from '@/lib/page-names'
+import { routeLabel, routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 
 const HREF = '/accounts/connections'
@@ -55,7 +55,7 @@ const STATUS_FILL: Record<ConnectionStatus, string> = {
   required: 'bg-warning/[0.07]',
 }
 
-export const generateMetadata = routeMetadata(HREF)
+export const generateMetadata = routeMetadata('/accounts/connections')
 
 export default async function DataConnectionsPage({ searchParams }: {
   searchParams: Promise<{ country?: string | string[] }>
@@ -72,7 +72,7 @@ export default async function DataConnectionsPage({ searchParams }: {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection(HREF, language)}
+        route="/accounts/connections" language={language}
         title={accountsCopy.title}
         emphasis={accountsCopy.emphasis}
         subtitle={copy.subtitle}

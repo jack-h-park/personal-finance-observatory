@@ -12,7 +12,7 @@ import { formatSort, parseSort, sortRows, type TableSort } from '@/lib/table-sor
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, KpiBand } from '@/components/layout'
 import { dataMapLinkedIssues } from '@/lib/header-status'
 import { FAULT_SEVERITY, INVENTORY_STATUS_TONE, RETENTION_TONE, TO_REVIEW_SEVERITY, categoryTone, countTone } from '@/lib/tone'
@@ -43,7 +43,7 @@ export default async function DataMapPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/accounts/sources', language)}
+        route="/accounts/sources" language={language}
         title={accounts.title}
         emphasis={accounts.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}

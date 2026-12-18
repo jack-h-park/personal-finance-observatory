@@ -2,7 +2,7 @@ export type DisplayCurrency = 'KRW' | 'USD'
 
 /**
  * A native amount in the display currency, at the USD/KRW rate of the row's own
- * date (`usd_krw_rate`, stamped at ingest). Both /income and /cash-inflow use
+ * date (`usd_krw_rate`, stamped at ingest). Both /cash-flow/dividends-interest and /cash-flow/inflow use
  * this one expression so the two pages cannot convert differently.
  */
 export function datedAmountSql(display: DisplayCurrency, amount = 'native_amount') {

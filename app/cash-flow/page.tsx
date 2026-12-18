@@ -15,7 +15,7 @@ import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { fmtDate, fmtMonth, fmtNumber, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeLabel, routeMetadata, routeName, routeSection } from '@/lib/page-names'
+import { routeLabel, routeMetadata, routeName } from '@/lib/page-names'
 import { CASH_FLOW_COLOR } from '@/lib/palette'
 import { signTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -65,7 +65,7 @@ export default async function CashFlowPage({
   const header = (
     <>
       <PageHeader
-        eyebrow={routeSection(BASE, language)}
+        route="/cash-flow" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

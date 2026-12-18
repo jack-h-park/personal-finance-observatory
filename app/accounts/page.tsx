@@ -17,7 +17,7 @@ import { maskAccountLabel } from '@/lib/account-label'
 import { summarizeAccountRanges, type AccountDataRange, type DateRange } from '@/lib/account-ranges'
 import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
 
@@ -64,7 +64,7 @@ export default async function AccountsPage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/accounts', language)}
+        route="/accounts" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}

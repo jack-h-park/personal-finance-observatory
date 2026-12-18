@@ -923,7 +923,7 @@ test('FormError with no messages renders the title alone', () => {
 /** A stand-in for the App Router, which AutoRefresh needs mounted to render. */
 const ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} }
 
-// Loose on purpose: Partial of the trail union would let eyebrow and parent mix, which the type forbids.
+// Loose on purpose: Partial of the trail union would let route and parent mix, which the type forbids.
 function renderHeader(props: Record<string, unknown>): string {
   return renderToStaticMarkup(
     h(AppRouterContext.Provider, { value: ROUTER as never }, h(PageHeader, { title: 'T', ...props } as React.ComponentProps<typeof PageHeader>))
@@ -1083,10 +1083,59 @@ test('PageHeader parent names the nav in Korean', () => {
   assert.ok(html.includes(routeName('/rebalance', 'ko')), html)
 })
 
-test('PageHeader parent and eyebrow are exclusive', () => {
-  // @ts-expect-error a header names its parent or carries an eyebrow, not both
-  const props: React.ComponentProps<typeof PageHeader> = { title: 'T', parent: '/holdings', language: 'en', eyebrow: 'E' }
-  assert.ok(props)
+test('PageHeader route and parent are exclusive, and there is no free-form eyebrow', () => {
+  // @ts-expect-error a header names its route or its parent, not both
+  const both: React.ComponentProps<typeof PageHeader> = { title: 'T', route: '/holdings', parent: '/holdings', language: 'en' }
+  // @ts-expect-error the eyebrow is read from the sidebar, never passed
+  const eyebrow: React.ComponentProps<typeof PageHeader> = { title: 'T', route: '/holdings', language: 'en', eyebrow: 'E' }
+  assert.ok(both && eyebrow)
+})
+
+test('PageHeader route renders its section as the eyebrow, a tab route its page\'s section', () => {
+  const html = renderHeader({ route: '/cash-flow/inflow', language: 'en', autoRefresh: false })
+  assert.match(html, /<div class="t-eyebrow mb-1">Cash Flow<\/div>/)
+  assert.ok(!html.includes('<nav'), html)
+  const ko = renderHeader({ route: '/realized', language: 'ko', autoRefresh: false })
+  assert.ok(ko.includes(`<div class="t-eyebrow mb-1">${routeSection('/lots', 'ko')}</div>`), ko)
+})
+
+/** The crumbs of a breadcrumb in order: plain text for a span, `text -> href` for a link. */
+function crumbs(html: string): string[] {
+  const nav = html.match(/<nav aria-label="Breadcrumb"[^>]*>(.*?)<\/nav>/)?.[1] ?? ''
+  return [...nav.matchAll(/<(span|a)\b(?![^>]*aria-hidden)([^>]*)>([^<]*)<\/\1>/g)].map(([, tag, attrs, text]) =>
+    tag === 'a' ? `${text} -> ${attr(`<a${attrs}>`, 'href')}` : text
+  )
+}
+
+// D13: a parent that is a non-default tab reads Section › Page › Tab, the page
+// linking to its default tab and the tab to itself.
+test('PageHeader breadcrumb names the page and the tab when the parent is a tab', () => {
+  assert.deepEqual(crumbs(renderHeader({ parent: '/realized', language: 'en', autoRefresh: false })), [
+    'Taxes',
+    'Tax Lots -> /lots',
+    'Realized -> /realized',
+  ])
+  assert.deepEqual(crumbs(renderHeader({ parent: '/taxes/history', language: 'en', autoRefresh: false })), [
+    'Taxes',
+    'Tax Records -> /taxes',
+    'By payment date -> /taxes/history',
+  ])
+  // A plain item keeps the two-part shape.
+  assert.deepEqual(crumbs(renderHeader({ parent: '/holdings', language: 'en', autoRefresh: false })), ['Assets', 'Holdings -> /holdings'])
+})
+
+test('PageHeader three-part breadcrumb keeps a separator between crumbs and a 24px target on each link', () => {
+  const html = renderHeader({ parent: '/realized', language: 'ko', autoRefresh: false })
+  const nav = html.match(/<nav [^>]*>(.*?)<\/nav>/)
+  assert.ok(nav, html)
+  assert.match(nav[0], /flex-wrap/)
+  assert.equal((nav[1].match(/<span aria-hidden="true"[^>]*>\u203a<\/span>/g) ?? []).length, 2, nav[1])
+  const links = nav[1].match(/<a [^>]*>/g) ?? []
+  assert.equal(links.length, 2, nav[1])
+  for (const link of links) {
+    assert.match(link, /class="[^"]*\binline-flex\b[^"]*\bmin-h-6\b[^"]*\bitems-center\b/)
+    assert.match(link, /whitespace-nowrap/)
+  }
 })
 
 test('Card forwards id to its section', () => {

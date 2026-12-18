@@ -4,7 +4,7 @@ import { PageTabs } from '@/components/PageTabs'
 import { SectionHeading } from '@/components/ui'
 import { InvestmentTaxReserve } from '@/components/InvestmentTaxReserve'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { taxPlanning } from '@/lib/ui-copy/pages/taxPlanning'
 import { investmentTaxReserve } from '@/lib/ui-copy/pages/investmentTaxReserve'
 
@@ -15,7 +15,7 @@ export default async function TaxReservePage() {
   const copy = investmentTaxReserve[language]
   return <>
     <PageHeader
-      eyebrow={routeSection('/tax-planning/reserve', language)}
+      route="/tax-planning/reserve" language={language}
       title={taxPlanning[language].page.title}
       emphasis={taxPlanning[language].page.emphasis}
       subtitle={copy.subtitle}

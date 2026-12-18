@@ -15,7 +15,7 @@ import { TickerFilterChip } from '@/components/TickerFilterChip'
 import { applyFilters, applySearch, applyTicker, filterOptions, readFilters, readTicker, withParam, type FilterGroup } from '@/lib/table-filter'
 import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKeys, type TableSort } from '@/lib/table-sort'
 import { bucketTone } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { AccountCell } from '@/components/PositionCell'
 import { accountSortValue } from '@/lib/account-label'
 
@@ -98,7 +98,7 @@ export default async function LotsPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/lots', language)}
+        route="/lots" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

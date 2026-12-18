@@ -20,7 +20,7 @@ import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKe
 import { withParam } from '@/lib/table-filter'
 import { TickerFilterChip } from '@/components/TickerFilterChip'
 import { bucketTone } from '@/lib/tone'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { AccountCell } from '@/components/PositionCell'
 import { accountSortValue } from '@/lib/account-label'
 
@@ -145,7 +145,7 @@ export default async function RealizedLotsPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/realized', language)}
+        route="/realized" language={language}
         title={lots.title}
         emphasis={lots.emphasis}
         subtitle={copy.subtitle}

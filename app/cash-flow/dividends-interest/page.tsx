@@ -11,7 +11,7 @@ import { getGlossary } from '@/lib/glossary'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
-import { routeLabel, routeMetadata, routeName, routeSection } from '@/lib/page-names'
+import { routeLabel, routeMetadata, routeName } from '@/lib/page-names'
 import { incomeLinkedIssues } from '@/lib/header-status'
 import { CardRow, KpiBand } from '@/components/layout'
 import { PositionCell } from '@/components/PositionCell'
@@ -38,7 +38,7 @@ export default async function IncomePage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/cash-flow/dividends-interest', language)}
+        route="/cash-flow/dividends-interest" language={language}
         title={cashFlow.title}
         emphasis={cashFlow.emphasis}
         subtitle={

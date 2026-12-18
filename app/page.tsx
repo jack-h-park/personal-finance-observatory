@@ -49,7 +49,7 @@ import { getGlossary } from '@/lib/glossary'
 import { getLanguage } from '@/lib/i18n-server'
 import { deltaTone, signClass, signTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { TotalAssetsChangeField } from '@/components/TotalAssetsChangeField'
 import { CardRow, KpiBand, MiniStat, MiniStatGrid, Stat, StatStrip } from '@/components/layout'
 import { ShareBar } from '@/components/bars'
@@ -81,7 +81,7 @@ export default async function OverviewPage({
   if (!dbAvailable()) {
     return (
       <>
-        <PageHeader eyebrow={routeSection('/', language)} title={copy.title} emphasis={copy.emphasis} />
+        <PageHeader route="/" language={language} title={copy.title} emphasis={copy.emphasis} />
         <Card title={copy.dbMissingTitle}>
           <p className="text-body text-ink-2">
             {copy.dbMissingHint(config.stockDbPath)}
@@ -265,7 +265,7 @@ export default async function OverviewPage({
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/', language)}
+        route="/" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language), fxLabel)}

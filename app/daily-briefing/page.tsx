@@ -17,7 +17,7 @@ import { BRIEFING_SEVERITY, TRADE_SIDE_TONE, categoryTone, signTone, statusTone 
 import { Select } from '@/components/form'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { Stat, StatStrip } from '@/components/layout'
 import { reviewMarket, type MarketReview } from '@/lib/briefing-review'
 import { maskAccountLabel } from '@/lib/account-label'
@@ -227,7 +227,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
     return (
       <>
         <PageHeader
-          eyebrow={routeSection('/daily-briefing', language)}
+          route="/daily-briefing" language={language}
           title={copy.title}
           emphasis={copy.emphasis}
           subtitle={copy.subtitle}
@@ -259,7 +259,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/daily-briefing', language)}
+        route="/daily-briefing" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.docSubtitle(fmtDateShort(doc.date, language), fmtDate(doc.generatedAt, language))}

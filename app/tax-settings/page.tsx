@@ -13,7 +13,7 @@ import { CheckField, CompactCheck, Field, LabeledControl, Select } from '@/compo
 import { DataTable } from '@/components/DataTable'
 import { DEFAULT_KR_COMMISSION_PCT, DEFAULT_KR_TRANSACTION_TAX_PCT, DEFAULT_US_COMMISSION_PCT } from '@/lib/cash-raise/cost-defaults'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { SubmitButton } from '@/components/SubmitButton'
 
@@ -79,7 +79,7 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/tax-settings', language)}
+        route="/tax-settings" language={language}
         title={settingsCopy.title}
         emphasis={settingsCopy.emphasis}
         subtitle={copy.page.subtitle}

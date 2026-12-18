@@ -14,7 +14,7 @@ import { classify, getInstrumentClasses, instrumentKey, type InstrumentClasses }
 import { ERROR_CODES, emptyAllocationPolicy, type SettingsErrorCode } from '@/lib/rebalance/settings-form'
 import { fmtNumber } from '@/lib/format'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import {
   saveAccountRules,
   saveBoundsAndTargets,
@@ -105,7 +105,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/rebalance/settings', language)}
+        route="/rebalance/settings" language={language}
         title={settingsCopy.title}
         emphasis={settingsCopy.emphasis}
         subtitle={copy.subtitle}

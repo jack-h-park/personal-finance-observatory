@@ -8,7 +8,7 @@ import { getCurrencyPreferences } from '@/lib/currency-server'
 import { getGlossary } from '@/lib/glossary'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { PositionCell } from '@/components/PositionCell'
 import { SubmitButton } from '@/components/SubmitButton'
@@ -97,7 +97,7 @@ export default async function RebalancePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/rebalance', language)}
+        route="/rebalance" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(rebalance.policy.marketTargets.map((row) => `${row.market} ${fmtPct(row.targetPct, { digits: 0 })}`).join(' / '), fmtNumber(rebalance.policy.positionCapPct))}

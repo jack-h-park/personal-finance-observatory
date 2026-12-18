@@ -9,7 +9,7 @@ import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { fmtDate, fmtDateTime, fmtKrw, fmtPct } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 import { contributionsAgainstLimits, type ContributionLimitRow } from '@/lib/pension'
 import { getTaxPolicyState } from '@/lib/tax-policy'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -101,7 +101,7 @@ export default async function PensionPage() {
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/net-worth/pension', language)}
+        route="/net-worth/pension" language={language}
         title={netWorthCopy.title}
         emphasis={netWorthCopy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}

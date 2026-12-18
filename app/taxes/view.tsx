@@ -13,7 +13,7 @@ import { live } from '@/lib/domain/taxes/history'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
-import { routeSection } from '@/lib/page-names'
+import type { RouteHref } from '@/lib/page-names'
 import { EMPTY_VALUE } from '@/lib/format'
 
 export type TaxSearch = Record<string, string | string[] | undefined>
@@ -48,10 +48,12 @@ export async function TaxHistoryScreen({
       error = caught instanceof Error ? caught.message : 'Invalid filters'
     }
   const annual = !cash && view ? getAnnualTaxSummary(store) : null
+  const href: RouteHref = cash ? '/taxes/history' : '/taxes'
   return (
     <>
       <PageHeader
-        eyebrow={routeSection('/taxes', language)}
+        route={href}
+        language={language}
         title={copy.title}
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}

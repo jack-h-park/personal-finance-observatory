@@ -9,7 +9,7 @@ import { WRAPPER_TREATMENT_TONE, categoryTone } from '@/lib/tone'
 type WrapperReviewCopy = ReturnType<typeof getPageCopy<'taxPlanning'>>['wrapperReview']
 
 /**
- * The tax pages' pointer to /pension: one line counting the accounts the US
+ * The tax pages' pointer to /net-worth/pension: one line counting the accounts the US
  * estimate leaves out (any treatment but `taxable`). Renders nothing when none is.
  */
 export function WrapperEstimateNote({ rows, copy }: { rows: WrapperReviewRow[]; copy: WrapperReviewCopy }) {

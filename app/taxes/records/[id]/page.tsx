@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { ReturnReportedAmounts } from '@/components/ReturnReportedAmounts'
 import { RecordedSettlementPrincipal, TaxEvidenceLink } from '@/components/TaxHistoryDisplay'
 import { getReturnReportedAmounts } from '@/lib/application/return-reported-amounts'
@@ -14,7 +15,6 @@ import { getTaxRecordDetail } from '@/lib/application/tax-record-detail'
 import { live } from '@/lib/domain/taxes/history'
 import { formatMoney } from '@/lib/domain/taxes/reconcile'
 import { getLanguage } from '@/lib/i18n-server'
-import { routeMetadata } from '@/lib/page-names'
 import { taxRecordHeading } from '@/lib/page-headings'
 import { getPageCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
@@ -22,7 +22,16 @@ import { reviewTaxHistory } from '../../actions'
 import { EMPTY_VALUE } from '@/lib/format'
 
 export const dynamic = 'force-dynamic'
-export const generateMetadata = routeMetadata('/taxes/history')
+// A detail page under the By payment date tab names itself, as
+// /realized/cross-border does: under the tab's name every open record would
+// read like the tab it came from, and like each other.
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const copy = getPageCopy('taxHistory', await getLanguage())
+  const detail = getTaxRecordDetail(readTaxHistory(), id)
+  if (!detail) return { title: copy.recordTitle }
+  return { title: `${copy.recordTitle} · ${labelFor(copy.authorities, detail.obligation.authority)} ${detail.obligation.taxYear}` }
+}
 
 export default async function TaxRecordPage({
   params,

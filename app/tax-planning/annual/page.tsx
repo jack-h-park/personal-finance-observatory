@@ -4,7 +4,7 @@ import { HypotheticalTaxPlanning } from '@/components/HypotheticalTaxPlanning'
 import { SectionHeading } from '@/components/ui'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeMetadata, routeSection } from '@/lib/page-names'
+import { routeMetadata } from '@/lib/page-names'
 
 export const dynamic = 'force-dynamic'
 export const generateMetadata = routeMetadata('/tax-planning/annual')
@@ -18,7 +18,7 @@ export default async function AnnualPlanningPage({ searchParams }: {
   const params = await searchParams
   return <>
     <PageHeader
-      eyebrow={routeSection('/tax-planning/annual', language)}
+      route="/tax-planning/annual" language={language}
       title={planning.page.title}
       emphasis={planning.page.emphasis}
       subtitle={copy.subtitle}
