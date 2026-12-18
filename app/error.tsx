@@ -36,7 +36,7 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
         </Note>
       ) : null}
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button onClick={reset} variant="solid" tone="info">
+        <Button onClick={reset} variant="solid">
           {copy.retry}
         </Button>
         <Button href="/">{copy.home}</Button>
