@@ -590,7 +590,7 @@ function TargetsTab({ proposal, copy }: { proposal: Proposal; copy: Copy }) {
           </form>
           <form action={approveTargets} className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
             <input type="hidden" name="proposalId" value={proposal.id} />
-            <ConfirmSubmitButton variant="solid">{copy.targets.approve}</ConfirmSubmitButton>
+            <ConfirmSubmitButton question={copy.targets.approveQuestion}>{copy.targets.approve}</ConfirmSubmitButton>
             <span className="text-label text-ink-3">{copy.targets.approveNote}</span>
           </form>
         </>
@@ -789,14 +789,14 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
         {canApprove && (
           <form action={approvePlan} className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
             <input type="hidden" name="proposalId" value={proposal.id} />
-            <ConfirmSubmitButton variant="solid">{copy.plan.approve}</ConfirmSubmitButton>
+            <ConfirmSubmitButton question={copy.plan.approveQuestion}>{copy.plan.approve}</ConfirmSubmitButton>
             <span className="text-label text-ink-3">{copy.plan.approveNote}</span>
           </form>
         )}
         {closeInstead && (
           <form action={closeWithoutTrades} className="mt-4 flex flex-wrap items-center gap-3 border-t border-line-subtle pt-4">
             <input type="hidden" name="proposalId" value={proposal.id} />
-            <ConfirmSubmitButton variant="solid">{copy.plan.closeNoTrades}</ConfirmSubmitButton>
+            <ConfirmSubmitButton question={copy.plan.closeNoTradesQuestion} tone="danger">{copy.plan.closeNoTrades}</ConfirmSubmitButton>
             <span className="text-label text-ink-3">{copy.plan.closeNoTradesNote}</span>
           </form>
         )}
@@ -1005,7 +1005,7 @@ export default async function RebalanceProposalPage({
             {proposal.status === 'reconciled' && (
               <form action={closeProposal}>
                 <input type="hidden" name="proposalId" value={proposal.id} />
-                <ConfirmSubmitButton variant="solid">{copy.statusCard.close}</ConfirmSubmitButton>
+                <ConfirmSubmitButton question={copy.statusCard.closeQuestion} tone="danger">{copy.statusCard.close}</ConfirmSubmitButton>
               </form>
             )}
             {REJECTABLE.includes(proposal.status) && (
@@ -1016,7 +1016,7 @@ export default async function RebalanceProposalPage({
                   <Input size="sm" type="text" name="reason" required maxLength={500} placeholder={copy.statusCard.rejectPlaceholder} className="w-full" />
                 </LabeledControl>
                 {targetsWritten && <p className="text-label text-warning">{copy.statusCard.rejectKeepsTargets}</p>}
-                <ConfirmSubmitButton>{copy.statusCard.reject}</ConfirmSubmitButton>
+                <ConfirmSubmitButton question={copy.statusCard.rejectQuestion} tone="danger">{copy.statusCard.reject}</ConfirmSubmitButton>
               </form>
             )}
           </div>

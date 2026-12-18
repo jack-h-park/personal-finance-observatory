@@ -108,7 +108,7 @@ a leading substring instead.
 | a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
 | a card's distance from the next block | `Card spacing` below / above / none — the same values as `CardRow` |
 | the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` above the first card |
-| a button that changes policy | `<ConfirmSubmitButton>` instead of `<SubmitButton>` |
+| a button that changes policy | `<ConfirmSubmitButton question>` instead of `<SubmitButton>` — the kit's `ConfirmButton`; `tone` danger for an action that ends a proposal, info (default) otherwise; `size` sm (default) or md |
 | a muted footnote | `<Note>` — `size`, `spacing` (above-0.5 to above-3, below-2 to below-5), `relaxed`, `title`, `row`, `band`; phrasing content only; a width or a footnote's own rule goes on a wrapper `<div>` |
 | a heading inside a page or card body | `<SectionHeading>` — `level`, `size` page / section / sub / minor / caption, `tone` default / muted (ink-2) / ink-3 / danger / inherit, `spacing`, `tracking`, `eyebrow`, `subtitle`, `layout`, `id` |
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
@@ -153,9 +153,8 @@ of the third refactor. Until then the rule above stands. S5 is moving the
 primitives to the kit; IconButton, SegmentedControl, Skeleton, Badge and Button
 (both sizes, and `Button href` as the kit classes on the app's `Link`) are the
 kit's. `Button variant="link"` stays local as `TextLink`'s twin.
-`ConfirmSubmitButton` renders the kit's compact Button; only its two-press
-confirm (the label swap and the form guard) stays local until it moves to the
-kit's `ConfirmButton`.
+`ConfirmSubmitButton` renders the kit's `ConfirmButton`; only its form guards
+stay local.
 
 ### Phone width
 
@@ -270,15 +269,19 @@ the same place.
 ### Confirming an action
 
 An action that rewrites policy (approving targets or a plan, closing or
-rejecting a proposal) uses `ConfirmSubmitButton`, which asks for a second press
-inline, in the button, with no dialog. The first press arms it and swaps the
-label for the confirm wording; a second press submits. It disarms after six
-seconds or on blur, and a press within 400 ms of arming, or the second click of
-a double-click, is ignored, so one gesture cannot arm and confirm before the
-reader has read the new label. Enter in a text field never confirms: idle, the
-button is `type="button"`, and a submission without a submitter is cancelled.
-`confirmStep` is pure and tested; the click, timer and blur wiring has no DOM
-test, so check it by hand.
+rejecting a proposal) uses `ConfirmSubmitButton`, the kit's `ConfirmButton` in
+submit mode, which asks once, in place, with no dialog. The first press arms
+it and shows the `question` beside Confirm and Cancel; Confirm submits the
+form, Cancel or Escape returns to rest with focus on the button. It has no
+timer (guidelines §5). The kit ignores a confirm press within 400 ms of arming,
+a multi-click and a repeated key, and ignores presses from the form's submit
+event until the action has finished, so one gesture cannot arm and confirm, or
+submit twice. Enter in a text field never confirms: at rest the button is
+`type="button"`; the wrapper cancels any submission of its form whose
+submitter is not the armed confirm button, and cancels the synthetic click
+Enter in a field fires at the armed confirm button. The kit's behaviour is
+tested in governance with a DOM; the wrapper's guards are tested as pure
+functions here, and their wiring in the browser is checked by hand.
 
 ## Page order
 
@@ -708,7 +711,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
-| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -730,8 +733,8 @@ G30.
 G30 is the other way round: it keeps the kit's primitives behind the app's
 wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
 excludes the wrapper files, listed as `KIT_WRAPPERS` in
-`scripts/ui-guardrails.mjs` (`components/controls.tsx` and
-`components/PageSkeleton.tsx`), and grows that list as S5 moves more
+`scripts/ui-guardrails.mjs` (`components/controls.tsx`,
+`components/PageSkeleton.tsx` and `components/ConfirmSubmitButton.tsx`), and grows that list as S5 moves more
 primitives. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.

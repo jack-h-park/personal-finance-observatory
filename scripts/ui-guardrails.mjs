@@ -990,7 +990,7 @@ export function findCardMargin(source, file = '<source>') {
  * enters app code (S5 ruling R3). A wrapper keeps the app's API, so when the
  * kit moves, only its wrapper changes.
  */
-const KIT_WRAPPERS = ['components/controls.tsx', 'components/PageSkeleton.tsx']
+const KIT_WRAPPERS = ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/ConfirmSubmitButton.tsx']
 
 /** An import or re-export of the kit's primitives module, by alias or relative path. */
 const KIT_UI_IMPORT = /(?:\bfrom|\bimport\s*\()\s*(['"])(?:@\/components\/|(?:\.{1,2}\/)+(?:components\/)?)studio-ui\/ui\1/
