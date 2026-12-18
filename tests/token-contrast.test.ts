@@ -219,8 +219,8 @@ const results = PAIRS.flatMap((pair) =>
 
 const fmt = (ratio: number) => ratio.toFixed(2)
 
-test('the layout imports five stylesheets, the kit theme and globals.css among them', () => {
-  assert.equal(cssFiles.length, 5, `expected five stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
+test('the layout imports six stylesheets, the kit theme and globals.css among them', () => {
+  assert.equal(cssFiles.length, 6, `expected six stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
   assert.ok(cssFiles.includes('styles/jhp-app-theme.css'))
   assert.ok(cssFiles.includes('styles/globals.css'))
 })
