@@ -986,6 +986,40 @@ export function findCardMargin(source, file = '<source>') {
 }
 
 /**
+ * The app files that wrap a Studio kit primitive: the one place each primitive
+ * enters app code (S5 ruling R3). A wrapper keeps the app's API, so when the
+ * kit moves, only its wrapper changes.
+ */
+const KIT_WRAPPERS = ['components/controls.tsx', 'components/PageSkeleton.tsx']
+
+/** An import or re-export of the kit's primitives module, by alias or relative path. */
+const KIT_UI_IMPORT = /(?:\bfrom|\bimport\s*\()\s*(['"])(?:@\/components\/|(?:\.{1,2}\/)+(?:components\/)?)studio-ui\/ui\1/
+
+/**
+ * A kit primitive class. The console and navigation kit pieces (`jhp-nav`,
+ * `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not primitives
+ * and are not listed.
+ */
+const KIT_PRIMITIVE_CLASS = /\bjhp-(?:btn|badge|segmented|skeleton|status|field|input|check|disclosure|confirm|dialog)(?![a-z0-9])/
+
+/**
+ * G30. A kit primitive reached outside its wrapper: an import from
+ * `components/studio-ui/ui`, or a string or template literal holding a kit
+ * primitive class. Either one gives a second place to change when the kit
+ * moves. One hit per line; comments are not read.
+ */
+export function findKitBypass(source, file = '<source>') {
+  const hits = []
+  eachLine(source, (text, line) => {
+    const literals = literalsIn(text)
+    const head = openTemplateHead(text)
+    if (head) literals.push(head)
+    if (KIT_UI_IMPORT.test(text) || literals.some((literal) => KIT_PRIMITIVE_CLASS.test(literal))) hits.push(hit(file, line, text))
+  })
+  return hits
+}
+
+/**
  * Latin words a Korean sentence may carry as they are: codes, units and
  * acronyms a Korean reader sees in English anyway. Case-sensitive.
  */
@@ -1399,7 +1433,7 @@ function outside(owners) {
 const BILINGUAL_BY_DESIGN = ['app/global-error.tsx']
 
 /** The Studio kit copies: maintained upstream, never edited here, so never counted. */
-const KIT_COPIES = ['components/studio-ui/']
+const KIT_COPIES = ['components/studio-ui/', 'lib/studio-ui/']
 
 /**
  * Whether a check's `exclude` list skips `rel`: an entry ending in `/` skips
@@ -1454,7 +1488,7 @@ export function withoutAllowed(hits, source, id) {
  * `allow: true` lets a hit be allowed on its own line: a `guardrail:allow <id>:
  * <reason>` comment on the hit's line or the line above drops it from the count
  * (withoutAllowed), and the summary reports how many were allowed. Only the
- * bypass-markup checks (G11, G17-G29) take it; G4's `grid` and G15's
+ * bypass-markup checks (G11, G17-G30) take it; G4's `grid` and G15's
  * `data-text` markers are their own.
  *
  * `group: 'route'` changes what `find` receives: instead of one file's source,
@@ -1682,6 +1716,16 @@ export const CHECKS = [
     title: 'Card spaced by a bare mb-5 or mt-5 class instead of its container',
     exclude: [...KIT_COPIES],
     find: findCardMargin,
+  },
+  {
+    code: 'G30',
+    allow: true,
+    id: 'kit-bypass',
+    title: 'kit primitive imported or its class written outside the app wrappers',
+    roots: ['app', 'components', 'lib'],
+    // The wrappers are the one place each kit primitive enters app code (S5, R3).
+    exclude: [...KIT_WRAPPERS, ...KIT_COPIES],
+    find: findKitBypass,
   },
 ].map((check) => ({ roots: ['app', 'components'], exclude: [], include: null, ...check }))
 

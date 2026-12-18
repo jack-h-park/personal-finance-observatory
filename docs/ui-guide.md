@@ -672,6 +672,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `PageSkeleton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -686,8 +687,18 @@ the owning component's own file is excluded: `components/controls.tsx`,
 and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
 `components/PageHeader.tsx` for G26; `components/card.tsx` and
 `components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
-G24 and G29 have no file exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
-upstream, and is never scanned by G17 to G29.
+G24 and G29 have no file exclusion. `components/studio-ui/` and `lib/studio-ui/`
+hold the Studio kit copies, maintained upstream, and are never scanned by G17 to
+G30.
+
+G30 is the other way round: it keeps the kit's primitives behind the app's
+wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
+excludes the wrapper files, listed as `KIT_WRAPPERS` in
+`scripts/ui-guardrails.mjs` (`components/controls.tsx` and
+`components/PageSkeleton.tsx`), and grows that list as S5 moves more
+primitives. The kit copies themselves are pinned by hash in
+`tests/kit-copies.test.ts`; the pins change only in a commit that copies
+released kit files unchanged from governance `origin/main`.
 
 The counts live in `scripts/ui-guardrails.baseline.json`, as check id → file →
 count. A run fails when any file has more hits than its recorded count, and a
@@ -711,7 +722,7 @@ the line above, and G4 skips it. Say why in the same comment.
 What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
 
-G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
+G11 and G17 to G30 take a per-line marker for a hit that has a reason to stay:
 `{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
 `//` comment in code) on the hit's line or the line above drops that one hit
 from the count. The marker names the check by its id, not its code, and must
@@ -726,7 +737,7 @@ every `guardrail:allow` marker in `app` and `components` names a check that
 takes one and gives a reason.
 
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
-G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
+G30: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
 or allowed on its own line with a reason; it is never re-baselined. Six hits
 are allowed, each waiting on a later phase or a missing component variant:

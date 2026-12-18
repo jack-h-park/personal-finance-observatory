@@ -28,6 +28,7 @@ import {
   findInlineLanguageBranch,
   findInlineSignTone,
   findInlineSwatch,
+  findKitBypass,
   findNullLiteral,
   findRawButton,
   findRawDetails,
@@ -826,6 +827,7 @@ test('the counted checks are registered in order with their scopes', () => {
       'G27 hand-built-box',
       'G28 inline-swatch',
       'G29 card-margin',
+      'G30 kit-bypass',
     ],
   )
   const byCode = Object.fromEntries(checks.map((c) => [c.code, c]))
@@ -1120,6 +1122,48 @@ test('G29 counts a Card spaced by a bare mb-5 or mt-5', () => {
   assert.deepEqual(findCardMargin('<Card className="mb-50">'), [])
 })
 
+test('G30 counts a kit primitive reached outside its wrapper', () => {
+  type Check = { code: string; roots: string[]; exclude: string[]; allow?: boolean }
+  const g30 = (CHECKS as Check[]).find((c) => c.code === 'G30')
+  assert.ok(g30)
+  assert.equal(g30.allow, true)
+  assert.deepEqual(g30.roots, ['app', 'components', 'lib'])
+  for (const path of ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/studio-ui/', 'lib/studio-ui/']) {
+    assert.ok(g30.exclude.includes(path), path)
+  }
+
+  // An import of the kit module, by alias or relative path, or a re-export of it.
+  assert.equal(findKitBypass("import { Badge } from '@/components/studio-ui/ui'").length, 1)
+  assert.equal(findKitBypass('import { Skeleton } from "./studio-ui/ui"').length, 1)
+  assert.equal(findKitBypass("import { Button } from '../../components/studio-ui/ui'").length, 1)
+  assert.equal(findKitBypass("export { Badge } from '@/components/studio-ui/ui'").length, 1)
+  // The console and navigation kit modules are not the primitives module.
+  assert.deepEqual(findKitBypass("import { PageHeader } from '@/components/studio-ui/console'"), [])
+  assert.deepEqual(findKitBypass("import { formatDate } from '@/lib/studio-ui/format'"), [])
+
+  // A kit primitive class in a string or template literal.
+  assert.equal(findKitBypass('<button className="jhp-btn jhp-btn--ghost">').length, 1)
+  assert.equal(findKitBypass("const cls = 'jhp-badge'").length, 1)
+  assert.equal(findKitBypass('<div className={`jhp-segmented ${className}`}>').length, 1)
+  assert.equal(findKitBypass('<span className={clsx(open && "jhp-status")}>').length, 1)
+  // A template literal that opens on the line and closes on a later one.
+  assert.equal(findKitBypass('<div className={`jhp-skeleton ${\n  x\n}`}>').length, 1)
+  // Console and navigation kit classes are not primitives.
+  assert.deepEqual(findKitBypass('<nav className="jhp-nav jhp-nav__item">'), [])
+  assert.deepEqual(findKitBypass("const c = 'jhp-filter-control jhp-page-header jhp-empty jhp-app-bar'"), [])
+  // Lookalike names and comments are not counted.
+  assert.deepEqual(findKitBypass("const c = 'jhp-btnx my-jhp-buttons'"), [])
+  assert.deepEqual(findKitBypass("// the kit's .jhp-btn:disabled recipe\n/* jhp-badge */"), [])
+
+  // A marker with a reason allows one hit; a bare marker does not.
+  const marked = "// guardrail:allow kit-bypass: a test double of the kit look\nconst cls = 'jhp-btn'\nconst other = 'jhp-badge'"
+  const { kept, allowed } = withoutAllowed(findKitBypass(marked), marked, 'kit-bypass') as { kept: Hit[]; allowed: Hit[] }
+  assert.deepEqual(allowed.map((h) => h.line), [2])
+  assert.deepEqual(kept.map((h) => h.line), [3])
+  const bare = "// guardrail:allow kit-bypass:\nconst cls = 'jhp-btn'"
+  assert.equal((withoutAllowed(findKitBypass(bare), bare, 'kit-bypass') as { kept: Hit[] }).kept.length, 1)
+})
+
 test('tag checks read only the tag\'s own className, never one inside a JSX prop', () => {
   // A className in a prop that comes before the tag's own className used to be read instead of it.
   const trendCard = '<Card\n  title={copy.title}\n  info={<span className="flex gap-1">{copy.info}</span>}\n  className="mb-5"\n>'
@@ -1289,6 +1333,7 @@ test('the S0 bypass checks carry no baseline', () => {
     'hand-built-box',
     'inline-swatch',
     'card-margin',
+    'kit-bypass',
   ]
   const ids = new Set((CHECKS as Array<{ id: string }>).map((c) => c.id))
   for (const id of pinned) assert.ok(ids.has(id), `${id} is not a check id`)
