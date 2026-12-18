@@ -152,9 +152,10 @@ Guidelines D22 asks React apps to take these primitives from the kit's
 of the third refactor. Until then the rule above stands. S5 is moving the
 primitives to the kit; IconButton, SegmentedControl, Skeleton, Badge and Button
 (both sizes, and `Button href` as the kit classes on the app's `Link`) are the
-kit's. `Button variant="link"` stays local as `TextLink`'s twin, and
-`ConfirmSubmitButton` stays on the app's markup until it moves to the kit's
-`ConfirmButton`.
+kit's. `Button variant="link"` stays local as `TextLink`'s twin.
+`ConfirmSubmitButton` renders the kit's compact Button; only its two-press
+confirm (the label swap and the form guard) stays local until it moves to the
+kit's `ConfirmButton`.
 
 ### Phone width
 
