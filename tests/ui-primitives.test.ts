@@ -602,7 +602,11 @@ test('a Callout pairs its role with the tone the kit announces it as', () => {
   // @ts-expect-error the kit announces danger as an alert, never as a status
   const dangerStatus: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'status', children: 'x' }
   const note: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'note', children: 'x' }
-  assert.ok(warningAlert && dangerStatus && note)
+  // @ts-expect-error a notice is the kit's status line: no landmark element and no accessible name
+  const asideStatus: React.ComponentProps<typeof Callout> = { tone: 'info', role: 'status', as: 'aside', label: 'X', children: 'x' }
+  // @ts-expect-error nor an `as` element alone
+  const paragraphAlert: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'alert', as: 'p', children: 'x' }
+  assert.ok(warningAlert && dangerStatus && note && asideStatus && paragraphAlert)
 })
 
 test('a role\'d Callout with the rule emphasis or the page layout stays a content box', () => {

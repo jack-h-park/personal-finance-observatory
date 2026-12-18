@@ -996,7 +996,6 @@ const KIT_WRAPPERS = [
   'components/ConfirmSubmitButton.tsx',
   'components/Disclosure.tsx',
   'components/FormNotice.tsx',
-  'components/card.tsx',
 ]
 
 /** An import or re-export of the kit's primitives module, by alias or relative path. */

@@ -1128,9 +1128,11 @@ test('G30 counts a kit primitive reached outside its wrapper', () => {
   assert.ok(g30)
   assert.equal(g30.allow, true)
   assert.deepEqual(g30.roots, ['app', 'components', 'lib'])
-  for (const path of ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/ConfirmSubmitButton.tsx', 'components/Disclosure.tsx', 'components/FormNotice.tsx', 'components/card.tsx', 'components/studio-ui/', 'lib/studio-ui/']) {
+  for (const path of ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/ConfirmSubmitButton.tsx', 'components/Disclosure.tsx', 'components/FormNotice.tsx', 'components/studio-ui/', 'lib/studio-ui/']) {
     assert.ok(g30.exclude.includes(path), path)
   }
+  // Callout reaches the kit's status line through FormNotice.tsx, so card.tsx stays scanned.
+  assert.ok(!g30.exclude.includes('components/card.tsx'))
 
   // An import of the kit module, by alias or relative path, or a re-export of it.
   assert.equal(findKitBypass("import { Badge } from '@/components/studio-ui/ui'").length, 1)

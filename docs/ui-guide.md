@@ -661,8 +661,9 @@ conformance config, and the only app CSS file where a hex value is allowed.
 ### Notices
 
 A notice is the kit's `StatusLine` (`<div class="jhp-status" data-tone>`): a
-tone icon, a 3px accent bar at the start, the card fill and 12px text. Two
-components render it. `FormError` is the danger line a form page shows after a
+tone icon, a 3px accent bar at the start, the card fill and 12px text.
+`NoticeLine` in `components/FormNotice.tsx` is the only place it enters the
+app, and two components render through it. `FormError` is the danger line a form page shows after a
 failed post: an optional title, then the messages. A `Callout` with a `role`
 of `status` or `alert` is a notice too, with `children` as its text; without a
 role it stays the app's content box. The kit sets the role from the tone
@@ -750,9 +751,9 @@ wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
 excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `scripts/ui-guardrails.mjs` (`components/controls.tsx`,
 `components/PageSkeleton.tsx`, `components/ConfirmSubmitButton.tsx`,
-`components/Disclosure.tsx`, `components/FormNotice.tsx` and
-`components/card.tsx`, whose `Callout` renders the kit's status line), and
-grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
+`components/Disclosure.tsx` and `components/FormNotice.tsx`, whose
+`NoticeLine` is the one door to the kit's status line, for `FormError` and a
+role'd `Callout` alike), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.
 

@@ -3,8 +3,8 @@ import { Children, Fragment, createElement, isValidElement, type ComponentProps,
 import { HelpPopover } from '@/components/HelpPopover'
 import { IssueCountLabel } from '@/components/LanguageProvider'
 import { severityTone, type IssueSeverity, type Tone } from '@/lib/tone'
-import { StatusLine } from '@/components/studio-ui/ui'
 import { Badge } from './controls'
+import { NoticeLine } from './FormNotice'
 import { Label } from './metric'
 import { BLOCK_SPACING } from './spacing'
 
@@ -242,12 +242,13 @@ const CALLOUT_LAYOUT = {
  * the default pair, never in addition to it.
  *
  * A Callout with `role="status"` or `role="alert"` is a notice, not a content
- * box: it renders the kit's `StatusLine` in the same tone (the five tone names
- * are the kit's), with `children` as its text and `spacing` as the only class
- * (placement, S5 ruling R6). The kit sets the role from the tone, `alert` for
+ * box: it renders `NoticeLine` (components/FormNotice.tsx, the kit's
+ * `StatusLine`) in the same tone (the five tone names are the kit's), with
+ * `children` as its text and `spacing` as the only class (placement, S5
+ * ruling R6). The kit sets the role from the tone, `alert` for
  * danger and `status` for every other tone, so the type pairs them: an alert
- * is danger, and a status is any other tone. `emphasis`, `size`, `relaxed` and
- * `as` do not apply to a notice. A role'd Callout with `emphasis="rule"` or
+ * is danger, and a status is any other tone. `emphasis`, `size` and `relaxed`
+ * do not apply to a notice, and it takes no `as` or `label`. A role'd Callout with `emphasis="rule"` or
  * `layout="page"` stays a content box (no site has one).
  */
 export function Callout({
@@ -271,16 +272,15 @@ export function Callout({
 } & (
   | { tone: CalloutTone; role?: 'note' }
   /** The kit announces danger as an alert and every other tone as a status. */
-  | { tone: 'danger'; role: 'alert' }
-  | { tone: Exclude<CalloutTone, 'danger'>; role: 'status' }
+  | { tone: 'danger'; role: 'alert'; as?: never; label?: never }
+  | { tone: Exclude<CalloutTone, 'danger'>; role: 'status'; as?: never; label?: never }
 ) & (
   | { as?: 'div' | 'p'; label?: never }
   /** The accessible name: only an `aside` (a landmark) may carry one. */
   | { as: 'aside'; label?: string }
 )) {
   if ((role === 'status' || role === 'alert') && emphasis !== 'rule' && layout !== 'page') {
-    // The kit's Notice type requires an id; StatusLine renders none (it is the key in StatusLines).
-    return createElement(StatusLine, { id: 'callout', tone, text: children, className: spacing })
+    return createElement(NoticeLine, { tone, className: spacing }, children)
   }
   const className =
     emphasis === 'rule'
