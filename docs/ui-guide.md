@@ -120,8 +120,9 @@ a leading substring instead.
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
 | a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; the kit's `Disclosure` through this wrapper (plain and link → kit inline, 24px summary; boxed and card → kit boxed; row → kit default, 44px summary with a rule above) |
-| a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby`; a stacked label's `labelStyle` is caps (default: the uppercase ink-3 field label) / caps-micro (the same at micro size) / plain (label size, as written, in body ink) / muted (label size, as written, in ink-3) |
-| a multi-line text field | `<Textarea>` |
+| a labelled control with a hint or an error | `<LabeledControl>` — the kit's field: `layout` stacked (label, hint, control, error) / inline / checkbox (the kit's check), any single control child, hint and error tied by `aria-describedby`, an error sets `aria-invalid`; every layout takes the kit's label (owner ruling QB), so `labelStyle` and `size` are accepted and ignored |
+| a text input, a select | `<Input>`, `<Select>` — the kit's controls: `size` sm and md are the kit's compact 32px control, lg (default) its 44px control; they fill their container, so pass `w-auto` (or a width) where one keeps its content width; `className` is placement only |
+| a multi-line text field | `<Textarea>` — the kit's textarea, sized as `Input`; `mono` for pasted ticker lists |
 | equal columns of fields, panels or cards inside a card | `<Columns>` — `columns` (a recipe key such as `sm-2`, `2-md-4`), `gap`, `as` div / dl; `className` never carries `grid-cols-*` or `gap-*` |
 
 Do not write the grid class by hand. Fifty-one copies of five arrangements
@@ -140,8 +141,8 @@ kit's, through this wrapper), plus `Disclosure`
 (`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
 internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
 are imported from their own files: `components/form.tsx` (`Input`, `Select`,
-`Textarea`, `Checkbox`, `LabeledControl`, `Field`), which the barrel cannot
-re-export because `form.tsx` imports `Label` from it,
+`Textarea`, `Checkbox`, `LabeledControl`, `Field`, `CheckField`,
+`CompactCheck`; the kit's field and controls, through these wrappers),
 `components/layout.tsx` (`CardRow`, `Split`, `Columns`, `KpiBand` and the strips, the one
 file allowed to write `grid-cols-*`), `components/bars.tsx`,
 `components/PositionCell.tsx`, `components/LinkChips.tsx`,
@@ -727,7 +728,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
-| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`, `Disclosure`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`, `Disclosure`, `FormError`, the form controls); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -751,9 +752,10 @@ wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
 excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `scripts/ui-guardrails.mjs` (`components/controls.tsx`,
 `components/PageSkeleton.tsx`, `components/ConfirmSubmitButton.tsx`,
-`components/Disclosure.tsx` and `components/FormNotice.tsx`, whose
+`components/Disclosure.tsx`, `components/FormNotice.tsx`, whose
 `NoticeLine` is the one door to the kit's status line, for `FormError` and a
-role'd `Callout` alike), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
+role'd `Callout` alike, and `components/form.tsx`, the kit's field and form
+controls), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.
 
@@ -922,8 +924,8 @@ under a `focus:`, `focus-visible:` or `focus-within:` variant (or its `group-` o
 `ring-info/NN`; it does not match `shadow-*`, so keep a `shadow-*` off focus
 states by review. One control deliberately self-styles focus: `components/Tabs.tsx`
 draws an inset `focus-visible:shadow-[inset_0_0_0_2px_var(--brand-blue)]` on the
-tab. One deliberately uses `outline-none`: the input inside a suffixed `Field` in
-`components/form.tsx`, whose `overflow-hidden` wrapper draws the kit ring with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`
+tab. One deliberately drops the kit ring: the input inside a suffixed `Field` in
+`components/form.tsx` (`focus-visible:shadow-none`), whose `overflow-hidden` wrapper draws the kit ring with `has-[:focus-visible]:[box-shadow:var(--focus-ring)]`
 (and an outline in forced-colors mode, where box-shadow is dropped). Disabled
 is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).

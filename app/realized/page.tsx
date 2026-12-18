@@ -209,7 +209,7 @@ export default async function RealizedLotsPage({
                 ) : null
               })}
               <LabeledControl layout="inline" size="caption" label={copy.taxExport.year}>
-                <Select name="exportYear" defaultValue={exportYear} size="sm" className="min-h-8">
+                <Select name="exportYear" defaultValue={exportYear} size="sm" className="w-auto">
                   {yearOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}

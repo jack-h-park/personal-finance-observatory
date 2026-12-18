@@ -503,7 +503,7 @@ test('Panel as="a" adds the hover border and forwards href, target and rel', () 
 
 test('a suffixed Field draws focus on its wrapper, in forced-colors mode too', () => {
   const html = renderToStaticMarkup(h(Field, { label: 'L', name: 'n', defaultValue: 1, suffix: 'x' }))
-  const wrapper = html.match(/<span class="(flex items-center overflow-hidden[^"]*)"/)?.[1] ?? ''
+  const wrapper = html.match(/<span class="(flex min-h-11 items-stretch overflow-hidden[^"]*)"/)?.[1] ?? ''
   const tokens = wrapper.split(' ')
   assert.ok(tokens.includes('has-[:focus-visible]:[box-shadow:var(--focus-ring)]'))
   assert.ok(tokens.includes('forced-colors:has-[:focus-visible]:outline'))
@@ -1418,19 +1418,18 @@ test('Disclosure renders children directly after the summary with no wrapper', (
 
 const classOf = (html: string, tag: string) => html.match(new RegExp(`<${tag}[^>]*class="([^"]*)"`))?.[1] ?? ''
 
-test('Textarea uses the control recipe at a size, full width but not block', () => {
+test('Textarea is the kit textarea at the mapped size', () => {
   for (const size of ['sm', 'md', 'lg'] as const) {
     const input = classOf(renderToStaticMarkup(h(Input, { size })), 'input')
     const area = classOf(renderToStaticMarkup(h(Textarea, { size })), 'textarea')
-    assert.equal(area, `${input} w-full`)
+    assert.equal(area, input)
   }
-  const fallback = classOf(renderToStaticMarkup(h(Textarea, {})), 'textarea')
-  assert.equal(fallback, `${classOf(renderToStaticMarkup(h(Input, { size: 'lg' })), 'input')} w-full`)
-  assert.doesNotMatch(fallback, /(^| )block( |$)/)
+  assert.equal(classOf(renderToStaticMarkup(h(Textarea, {})), 'textarea'), 'jhp-input placeholder:text-ink-3')
+  assert.equal(classOf(renderToStaticMarkup(h(Textarea, { size: 'sm' })), 'textarea'), 'jhp-input jhp-input--sm placeholder:text-ink-3')
 })
 
 test('Textarea mono adds the mono face', () => {
-  assert.match(classOf(renderToStaticMarkup(h(Textarea, { mono: true })), 'textarea'), / w-full font-mono$/)
+  assert.match(classOf(renderToStaticMarkup(h(Textarea, { mono: true })), 'textarea'), / font-mono$/)
   assert.doesNotMatch(classOf(renderToStaticMarkup(h(Textarea, {})), 'textarea'), /font-mono/)
 })
 
@@ -1797,10 +1796,10 @@ test('Button variant="link" disabled keeps the disabled recipe and no linkSize a
   assert.doesNotMatch(html, /linkSize|linksize/)
 })
 
-test('Input disabled has no opacity', () => {
+test('Input disabled has no opacity and no look of its own', () => {
   const { className } = outer(renderToStaticMarkup(h(Input, { disabled: true })))
   assert.doesNotMatch(className ?? '', /opacity-/)
-  assert.ok((className ?? '').split(/\s+/).includes('disabled:text-ink-3'), className)
+  assert.equal(className, 'jhp-input placeholder:text-ink-3')
 })
 
 test('CoverageCalendar squares carry no opacity', () => {

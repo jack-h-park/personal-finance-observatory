@@ -157,7 +157,7 @@ function IdeaAdd({ proposal, policy, index, copy }: { proposal: Proposal; policy
         <form action={addIdeaAction} className="flex flex-wrap items-center gap-2">
           <input type="hidden" name="proposalId" value={proposal.id} />
           <input type="hidden" name="ideaIndex" value={index} />
-          <Select size="sm" name="account" aria-label={copy.outlook.ideaAccount}>
+          <Select size="sm" name="account" aria-label={copy.outlook.ideaAccount} className="w-auto">
             {options.map((o) => (
               <option key={o.key} value={o.key}>
                 {accountLabel(o.brokerage, o.account)}

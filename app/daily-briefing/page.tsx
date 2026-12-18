@@ -185,6 +185,7 @@ function DatePicker({ dates, selected, copy }: { dates: string[]; selected: stri
         defaultValue={selected}
         aria-label={copy.briefingDate}
         size="sm"
+        className="w-auto"
       >
         {dates.map((d, idx) => (
           <option key={d} value={d}>

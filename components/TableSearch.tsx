@@ -61,7 +61,7 @@ export function TableSearch({
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         placeholder={placeholder}
-        className="min-h-11 w-full"
+        className="w-full"
       />
     </LabeledControl>
   )
