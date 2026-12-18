@@ -42,6 +42,14 @@ test('a Cash Flow tab route lights exactly one item, Cash Flow', () => {
   assert.match(current[0], /href="\/cash-flow"/)
 })
 
+test('the Pension tab of Total Assets lights exactly one item, Total Assets', () => {
+  const html = render('/net-worth/pension')
+  const current = html.match(/<a[^>]*aria-current="page"[^>]*>/g) ?? []
+  assert.equal(current.length, 1)
+  assert.match(current[0], /href="\/net-worth"/)
+  assert.doesNotMatch(html, /href="\/net-worth\/pension"/)
+})
+
 test('the sidebar has no collapsible group: every item is a plain link', () => {
   const html = render('/fx')
   assert.doesNotMatch(html, /<details|<summary/)
@@ -51,7 +59,6 @@ test('the sidebar has no collapsible group: every item is a plain link', () => {
 test('supplementary items hide without supplementary data, and the rest of the section stays', () => {
   const html = render('/', { showAllAssets: false })
   assert.doesNotMatch(html, /href="\/net-worth"/)
-  assert.doesNotMatch(html, /href="\/pension"/)
   assert.match(html, /href="\/holdings"/)
   assert.match(html, /href="\/cash-flow"/)
   assert.match(render('/'), /href="\/net-worth"/)

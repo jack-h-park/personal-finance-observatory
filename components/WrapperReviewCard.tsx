@@ -18,7 +18,7 @@ export function WrapperEstimateNote({ rows, copy }: { rows: WrapperReviewRow[]; 
   return (
     <Note spacing="below-5">
       {copy.outsideEstimate(fmtNumber(outside))}
-      <TextLink href="/pension">{copy.seePension}</TextLink>
+      <TextLink href="/net-worth/pension">{copy.seePension}</TextLink>
     </Note>
   )
 }

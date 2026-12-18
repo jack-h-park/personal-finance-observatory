@@ -12,7 +12,7 @@
 export const UI_ROUTES = [
   '/',
   '/net-worth',
-  '/pension',
+  '/net-worth/pension',
   '/daily-briefing',
   '/holdings',
   '/review',
@@ -68,6 +68,7 @@ export const NOT_VISITED = {
   '/cash-inflow': 'redirects to /cash-flow/inflow',
   '/spending': 'redirects to /cash-flow/spending',
   '/income': 'redirects to /cash-flow/dividends-interest',
+  '/pension': 'redirects to /net-worth/pension',
   '/cost-basis': 'redirects to /holdings',
   '/tax-planning/plans': 'redirects to /tax-planning',
   '/rebalance/proposals/[id]': 'no proposal in the sample state; markup pinned in tests/ui-primitives.test.ts',

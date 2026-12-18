@@ -14,9 +14,9 @@ export const sidebar = defineCopy({
     currencies: { KRW: 'KRW', USD: 'USD' },
     assets: 'Assets',
     assetViews: { stocks: 'Stocks', all: 'All assets' },
-    // Supplementary data (deposits, pensions, gold) is gated per item: Total
-    // Assets and Pension hide when the database holds none, and their section
-    // keeps its other items.
+    // Supplementary data (deposits, pensions, gold) is gated per item and per
+    // tab: Total Assets hides when the database holds none, and so does its
+    // Pension tab; the Assets section keeps its other items.
     sections: navSections([
       {
         label: 'Overview',
@@ -29,8 +29,17 @@ export const sidebar = defineCopy({
         label: 'Assets',
         items: [
           { href: '/holdings', label: 'Holdings' },
-          { href: '/net-worth', label: 'Total Assets', supplementary: true },
-          { href: '/pension', label: 'Pension', supplementary: true },
+          {
+            href: '/net-worth',
+            label: 'Total Assets',
+            supplementary: true,
+            tabs: [
+              { href: '/net-worth', label: 'Trend' },
+              { href: '/net-worth/pension', label: 'Pension', supplementary: true },
+            ],
+          },
+          { href: '/review', label: 'Portfolio Review' },
+          { href: '/rebalance', label: 'Rebalancing' },
         ],
       },
       {
@@ -84,10 +93,8 @@ export const sidebar = defineCopy({
         ],
       },
       {
-        label: 'Review & Data',
+        label: 'Data',
         items: [
-          { href: '/review', label: 'Portfolio Review' },
-          { href: '/rebalance', label: 'Rebalancing' },
           { href: '/data-ops', label: 'Action Center' },
           { href: '/reconciliation', label: 'Reconciliation' },
           { href: '/accounts', label: 'Accounts & Coverage' },
@@ -128,8 +135,17 @@ export const sidebar = defineCopy({
         label: '자산',
         items: [
           { href: '/holdings', label: '보유종목' },
-          { href: '/net-worth', label: '총자산', supplementary: true },
-          { href: '/pension', label: '연금', supplementary: true },
+          {
+            href: '/net-worth',
+            label: '총자산',
+            supplementary: true,
+            tabs: [
+              { href: '/net-worth', label: '추이' },
+              { href: '/net-worth/pension', label: '연금', supplementary: true },
+            ],
+          },
+          { href: '/review', label: '포트폴리오 검토' },
+          { href: '/rebalance', label: '리밸런싱' },
         ],
       },
       {
@@ -183,10 +199,8 @@ export const sidebar = defineCopy({
         ],
       },
       {
-        label: '검토 · 데이터',
+        label: '데이터',
         items: [
-          { href: '/review', label: '포트폴리오 검토' },
-          { href: '/rebalance', label: '리밸런싱' },
           { href: '/data-ops', label: '조치 센터' },
           { href: '/reconciliation', label: '정합성 확인' },
           { href: '/accounts', label: '계좌 · 데이터 범위' },

@@ -27,6 +27,7 @@ type PageKey = keyof typeof PAGE_COPY
 const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = {
   '/': 'overview',
   '/net-worth': 'netWorth',
+  '/net-worth/pension': 'netWorth',
   '/net-worth/settings': 'netWorthSettings',
   '/daily-briefing': 'dailyBriefing',
   '/holdings': 'holdings',
@@ -47,7 +48,6 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/lots': 'lots',
   '/realized': 'lots',
   '/fbar': 'fbar',
-  '/pension': 'pension',
   '/transactions': 'transactions',
   '/fx': 'fx',
   '/crypto-premium': 'cryptoPremium',

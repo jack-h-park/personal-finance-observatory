@@ -354,16 +354,16 @@ path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
 | section | what belongs in it |
 |---|---|
 | Overview | `/` and `/daily-briefing`: the summary a reader opens first; its own blocks, plus control-less summaries that link to the page owning them |
-| Assets | `/holdings`, `/net-worth`, `/pension`. `/net-worth` and `/pension` are hidden when the database has no supplementary data |
+| Assets | `/holdings`, `/net-worth` (Total Assets; tabs Trend, `/net-worth/pension` Pension), `/review`, `/rebalance`. Total Assets and its Pension tab are hidden when the database has no supplementary data |
 | Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/spending` Spending, `/cash-flow/dividends-interest` Dividends & Interest), `/transactions`, `/fx`, `/crypto-premium`. The Spending tab shows only where the local spending pilot is on |
 | Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
-| Review & Data | `/review`, `/rebalance`, `/data-ops`, `/reconciliation`, `/accounts`, `/health`, `/data-map` |
+| Data | `/data-ops`, `/reconciliation`, `/accounts`, `/data-connections`, `/health`, `/data-map` |
 | Settings | `/tax-settings`, `/rebalance/settings` |
 
 `/cost-basis` redirects to `/holdings` with every parameter kept, and
 `/dividends` redirects to `/cash-flow/dividends-interest`, so old links still land.
 `/cash-inflow`, `/spending` and `/income` redirect to their Cash Flow tabs with
-their query kept.
+their query kept, and `/pension` redirects to `/net-worth/pension` the same way.
 
 ### Breadcrumbs
 
@@ -423,9 +423,10 @@ Three rules decide where they may appear:
 - **The switch is in the sidebar.** All assets is the default view. In it the
   Overview adds a Total assets card, which links to `/net-worth`; the Stocks
   view drops that card. The sidebar gates supplementary items one by one, not by
-  section: Total Assets (`/net-worth`) and Pension (`/pension`) sit in Assets &
-  Cash Flow with `supplementary: true` and are hidden when the database has no
-  supplementary data, while the rest of the section stays.
+  section: Total Assets (`/net-worth`) sits in Assets with `supplementary: true`
+  and is hidden when the database has no supplementary data, while the rest of
+  the section stays. Its Pension tab (`/net-worth/pension`) carries the same
+  gate, so without supplementary data neither the item nor the tab row shows.
 - **Every amount carries its as-of date.** The Total assets card shows the date
   per class, with cash using the oldest latest balance across accounts.
 

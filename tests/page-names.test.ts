@@ -46,6 +46,10 @@ test('a non-default tab is named by its tab label and its page', () => {
   assert.equal(routePage('/realized'), '/lots')
   assert.equal(routePage('/tax-planning/annual'), '/tax-planning')
   assert.equal(routePage('/lots'), '/lots')
+  assert.equal(routeName('/net-worth/pension', 'en'), 'Pension · Total Assets')
+  assert.equal(routeName('/net-worth/pension', 'ko'), '연금 · 총자산')
+  assert.equal(routeName('/net-worth', 'en'), 'Total Assets')
+  assert.equal(routePage('/net-worth/pension'), '/net-worth')
   assert.equal(routeSection('/realized', 'en'), 'Taxes')
 })
 

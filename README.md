@@ -20,7 +20,7 @@ The seed refuses `.env.local`, configured private paths, unowned nonempty sample
 
 | Area | Key screens | Scope |
 | --- | --- | --- |
-| Financial position | `/`, `/net-worth`, `/accounts`, `/pension` | Supported assets by owner/account, dated values and coverage; liabilities are not implemented |
+| Financial position | `/`, `/net-worth` (tabs Trend, `/net-worth/pension` Pension), `/accounts` | Supported assets by owner/account, dated values and coverage; liabilities are not implemented |
 | Investments and cash flow | `/holdings`, `/cash-flow` (tabs `/cash-flow/inflow`, `/cash-flow/spending`, `/cash-flow/dividends-interest`), `/transactions`, `/fx`, `/crypto-premium` | Institution-specific records and reconciliation |
 | Tax records | `/taxes`, `/taxes/history`, `/taxes/records/[id]`, `/fbar` | Reviewed returns/assessments, allocated payments/refunds, revisions, evidence |
 | Tax scenarios | `/tax-planning`, `/tax-settings`, `/lots`, `/realized` | Bounded investment-incremental estimates; not a complete annual tax return calculator |

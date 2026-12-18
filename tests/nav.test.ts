@@ -59,8 +59,14 @@ const ACTIVE_ITEM: [string, string | null][] = [
   ['/cash-flow/dividends-interest', '/cash-flow'],
   ['/fx', '/fx'],
   ['/transactions', '/transactions'],
-  // A redirect page now, not a nav route.
+  ['/net-worth', '/net-worth'],
+  ['/net-worth/pension', '/net-worth'],
+  // Still its own item until the settings merge.
+  ['/net-worth/settings', '/net-worth/settings'],
+  ['/review', '/review'],
+  // Redirect pages now, not nav routes.
   ['/income', null],
+  ['/pension', null],
   ['/nope', null],
 ]
 
@@ -77,21 +83,28 @@ test('activeItem only lights an item the reader can see', () => {
   const sections = getPageCopy('sidebar', 'en').sections
   assert.equal(activeItem('/net-worth', sections, { supplementary: true }), '/net-worth')
   assert.equal(activeItem('/net-worth', sections, { supplementary: false }), null)
+  assert.equal(activeItem('/net-worth/pension', sections, { supplementary: false }), null)
 })
 
-test('without supplementary data, Total Assets and Pension drop and Holdings stays', () => {
+test('without supplementary data, Total Assets drops and Holdings, Review and Rebalancing stay', () => {
   for (const language of LANGUAGES) {
     const hrefs = navItems(getPageCopy('sidebar', language).sections, { supplementary: false }).map((item) => item.href)
     assert.ok(!hrefs.includes('/net-worth'), `${language}: /net-worth shown without supplementary data`)
-    assert.ok(!hrefs.includes('/pension'), `${language}: /pension shown without supplementary data`)
-    assert.ok(hrefs.includes('/holdings'), `${language}: /holdings missing`)
+    for (const href of ['/holdings', '/review', '/rebalance'] as const) {
+      assert.ok(hrefs.includes(href), `${language}: ${href} missing`)
+    }
     const assets = getPageCopy('sidebar', language).sections[1]
     assert.ok(
       navItems([assets], { supplementary: false }).length > 0,
       `${language}: Assets is empty without supplementary data`
     )
     const all = navItems(getPageCopy('sidebar', language).sections, { supplementary: true }).map((item) => item.href)
-    assert.ok(all.includes('/net-worth') && all.includes('/pension'), `${language}: supplementary items missing`)
+    assert.ok(all.includes('/net-worth'), `${language}: supplementary items missing`)
+    assert.deepEqual(
+      navItems([assets], { supplementary: true }).map((item) => item.href),
+      ['/holdings', '/net-worth', '/review', '/rebalance'],
+      `${language}: Assets items`
+    )
   }
 })
 
@@ -115,16 +128,20 @@ test('the former Detailed Records routes are plain items of Cash Flow', () => {
   assert.equal(routeSection('/fx', 'ko'), '현금 흐름')
   assert.equal(routeSection('/cash-flow/spending', 'en'), 'Cash Flow')
   assert.equal(routeSection('/holdings', 'en'), 'Assets')
+  assert.equal(routeSection('/review', 'en'), 'Assets')
+  assert.equal(routeSection('/rebalance', 'ko'), '자산')
+  assert.equal(routeSection('/net-worth/pension', 'en'), 'Assets')
+  assert.equal(routeSection('/health', 'en'), 'Data')
   assert.equal(routeSection('/rebalance/settings', 'en'), 'Settings')
 })
 
 test('the sections follow the product areas plus Settings', () => {
   assert.deepEqual(
     getPageCopy('sidebar', 'en').sections.map((section) => section.label),
-    ['Overview', 'Assets', 'Cash Flow', 'Taxes', 'Review & Data', 'Settings']
+    ['Overview', 'Assets', 'Cash Flow', 'Taxes', 'Data', 'Settings']
   )
   assert.deepEqual(
     getPageCopy('sidebar', 'ko').sections.map((section) => section.label),
-    ['개요', '자산', '현금 흐름', '세금', '검토 · 데이터', '설정']
+    ['개요', '자산', '현금 흐름', '세금', '데이터', '설정']
   )
 })

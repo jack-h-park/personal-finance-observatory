@@ -21,7 +21,7 @@ export function Sidebar({
   language: Language
   displayCurrency: DisplayCurrency
   assetView: AssetView
-  /** False when the database holds no supplementary data: Total Assets and Pension are then hidden. */
+  /** False when the database holds no supplementary data: Total Assets (and its Pension tab) is then hidden. */
   showAllAssets: boolean
   showSpendingPilot?: boolean
 }) {

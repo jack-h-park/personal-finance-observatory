@@ -80,6 +80,13 @@ test('every page is visited or excused', () => {
   }
 })
 
+test('a moved route is visited at its new path and excused at its old one', () => {
+  const notVisited = NOT_VISITED as Record<string, string>
+  assert.ok(UI_ROUTES.includes('/net-worth/pension'))
+  assert.ok(!UI_ROUTES.includes('/pension'))
+  assert.equal(notVisited['/pension'], 'redirects to /net-worth/pension')
+})
+
 test('UI_ROUTES has no duplicates', () => {
   assert.equal(new Set(UI_ROUTES).size, UI_ROUTES.length)
 })
