@@ -3,7 +3,7 @@ import { Fragment, createElement, type ReactNode } from 'react'
 import { StatusLine } from '@/components/studio-ui/ui'
 import type { Tone } from '@/lib/tone'
 
-// The app's one door to the kit's StatusLine (S5 ruling R3): `NoticeLine`
+// The app's one door to the kit's StatusLine (G30 lists it as a wrapper): `NoticeLine`
 // draws every notice, the form error below and a `Callout` with a status or
 // alert role. Written with createElement, not JSX: tsx compiles JSX with the
 // classic runtime, and several tests render these through card.tsx without a
@@ -12,7 +12,8 @@ import type { Tone } from '@/lib/tone'
 /**
  * One notice: the kit's `StatusLine` in `tone`, with `children` as its text.
  * The kit sets the role from the tone, `alert` for danger and `status` for
- * the rest. `className` is placement only (S5 ruling R6).
+ * the rest. `className` is placement only: utilities load after the kit and
+ * would override any property it draws.
  */
 // `children` is optional in the type only so callers can pass it as createElement's third argument.
 export function NoticeLine({ tone, className, children }: { tone: Tone; className?: string; children?: ReactNode }) {

@@ -20,7 +20,7 @@ import { Disclosure as KitDisclosure } from '@/components/studio-ui/ui'
  * laid out on two sides keeps its layout.
  *
  * `text` and `spacing` go on the kit's `className`: body text and placement
- * only (S5 ruling R6). Padding, border, fill and summary height are the kit's.
+ * only, the one kind of utility a kit class may take. Padding, border, fill and summary height are the kit's.
  * Children render as-is after the summary, with no wrapper: the caller owns the
  * body's spacing. Hook-free, so it renders in a server component.
  */
