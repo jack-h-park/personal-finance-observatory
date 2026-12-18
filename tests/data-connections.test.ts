@@ -3,12 +3,12 @@ import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
 /**
- * /data-connections draws its coverage matrix with tokens and the shared table
+ * /accounts/connections draws its coverage matrix with tokens and the shared table
  * cells; the CSS module that used to style it is gone. The page reads the
  * connection scope from the state directory and the language from the
  * request, so these are source assertions rather than a render.
  */
-const PAGE = 'app/data-connections/page.tsx'
+const PAGE = 'app/accounts/connections/page.tsx'
 const source = readFileSync(new URL(`../${PAGE}`, import.meta.url), 'utf8')
 
 /** The string literal a `Record<ConnectionStatus, string>` map gives `key`. */
@@ -20,7 +20,7 @@ const mapValue = (map: string, key: string) => {
 
 test('the coverage matrix imports no CSS module', () => {
   assert.ok(!/module\.css/.test(source), `${PAGE} still imports a CSS module`)
-  assert.ok(!existsSync(new URL('../app/data-connections/coverage.module.css', import.meta.url)))
+  assert.ok(!existsSync(new URL('../app/accounts/connections/coverage.module.css', import.meta.url)))
 })
 
 test('a shadow cell takes the info tint and info text', () => {

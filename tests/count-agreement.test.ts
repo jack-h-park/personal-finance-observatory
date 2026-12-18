@@ -33,9 +33,9 @@ function text(node: React.ReactNode): string {
   return renderToStaticMarkup(React.createElement(React.Fragment, null, node)).replace(/<[^>]*>/g, '')
 }
 
-// 1. A position break is one severity everywhere: red on /reconciliation's
+// 1. A position break is one severity everywhere: red on /data-ops/reconciliation's
 // pill and card, and red on the /data-ops tile that counts the same breaks.
-test('position breaks read one severity on /reconciliation and on the /data-ops tile', () => {
+test('position breaks read one severity on /data-ops/reconciliation and on the /data-ops tile', () => {
   const pair = reconciliationLinkedIssues(getPageCopy('reconciliation', 'en'), 3, 'en')
   assert.equal(pair.issues.severity, POSITION_BREAK_SEVERITY.some)
   assert.equal(pair.status?.severity, POSITION_BREAK_SEVERITY.some)
@@ -101,8 +101,8 @@ for (const language of ['en', 'ko'] as const) {
   })
 }
 
-test('/reconciliation and /data-ops show break counts through fmtCount, which knows the cap', () => {
-  const reconciliation = readFileSync('app/reconciliation/page.tsx', 'utf8')
+test('/data-ops/reconciliation and /data-ops show break counts through fmtCount, which knows the cap', () => {
+  const reconciliation = readFileSync('app/data-ops/reconciliation/page.tsx', 'utf8')
   assert.ok(reconciliation.includes('value={fmtCount(breaks.issues.count, breaks.issues.capped, language)}'))
   const dataOps = readFileSync('app/data-ops/page.tsx', 'utf8')
   assert.ok(dataOps.includes('value={fmtCount(issueCount, priorityWork.issues.capped, language)}'))

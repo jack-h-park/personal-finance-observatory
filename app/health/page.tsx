@@ -51,7 +51,7 @@ type ReconciliationRow = {
 
 /**
  * One row per brokerage the reconciliation run covers, carrying the same
- * break state /reconciliation shows — not a literal.
+ * break state /data-ops/reconciliation shows — not a literal.
  *
  * A brokerage whose holdings have no tax lots behind them cannot be
  * reconciled at all, and says so instead of passing by default.
@@ -135,7 +135,7 @@ export default async function HealthPage() {
           title={copy.reconciliationCoverage}
           info={copy.reconciliationCoverageInfo}
           issues={{ count: reconciliationBreaks, severity: 'problem' }}
-          action={<TextLink href="/reconciliation">{copy.openReconciliation}</TextLink>}
+          action={<TextLink href="/data-ops/reconciliation">{copy.openReconciliation}</TextLink>}
         >
           {reconciliation.length === 0 ? (
             <EmptyState>{copy.nothingToReconcile}</EmptyState>

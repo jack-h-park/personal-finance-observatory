@@ -9,8 +9,8 @@ export type AccountType = (typeof ACCOUNT_TYPES)[number]
 
 export const accounts = defineCopy({
   en: {
-    title: 'Accounts & Coverage',
-    emphasis: 'Coverage',
+    title: 'Accounts & Sources',
+    emphasis: 'Sources',
     subtitle: (ingestedAt: string) =>
       `Every account in the database and the date range each kind of record covers. Last ingest: ${ingestedAt}.`,
     accounts: 'Accounts',
@@ -57,8 +57,8 @@ export const accounts = defineCopy({
     empty: 'No accounts in the database yet.',
   },
   ko: {
-    title: '계좌 · 데이터 범위',
-    emphasis: '데이터 범위',
+    title: '계좌 · 원본',
+    emphasis: '원본',
     subtitle: (ingestedAt: string) => `DB에 들어 있는 모든 계좌와, 자료 종류별로 어느 날짜부터 어느 날짜까지 있는지 보여줍니다. 마지막 수집: ${ingestedAt}.`,
     accounts: '계좌',
     accountsHint: (parts: string[]) => parts.join(' · '),

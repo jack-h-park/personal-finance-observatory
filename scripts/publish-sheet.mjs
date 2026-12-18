@@ -43,7 +43,7 @@ import { financeFile, financeOperationalFile } from './finance-paths.mjs'
 // Observatory cannot serve: a sortable table of positions, priced live. The lot
 // breakdown that used to sit on the right — long, short and unknown term
 // quantities and a lot count — is gone from both markets. It duplicated
-// `tax_lots`, which `/positions/<market>/<ticker>` and `/reconciliation` already
+// `tax_lots`, which `/positions/<market>/<ticker>` and `/data-ops/reconciliation` already
 // present, and on the US sheet it was doing worse than duplicating: those four
 // columns were SUMIFS against a `Tax Lot Summary` tab frozen at 2026-07-15, so
 // generating the positions beside them would have put this morning's quantities

@@ -47,7 +47,7 @@ test('the data-ops queue carries position breaks, linked to the reconciliation c
   const breaks = getReconciliationReview().positionBreaks
   assert.equal(breaks.length, 2)
   const row = queue.find((item) => item.kind === 'position_breaks')
-  assert.deepEqual(row, { kind: 'position_breaks', priority: 'medium', count: breaks.length, href: '/reconciliation#reconciliation-breaks' })
+  assert.deepEqual(row, { kind: 'position_breaks', priority: 'medium', count: breaks.length, href: '/data-ops/reconciliation#reconciliation-breaks' })
 })
 
 test('every kind is queued once, and no queue row links back to /data-ops', async () => {
@@ -67,7 +67,7 @@ test('every kind is queued once, and no queue row links back to /data-ops', asyn
       validation: '/health',
       source_freshness: '/health',
       manual_mappings: '#data-ops-manual-mappings',
-      position_breaks: '/reconciliation#reconciliation-breaks',
+      position_breaks: '/data-ops/reconciliation#reconciliation-breaks',
       valuation: '#data-ops-valuation',
     },
   )
@@ -79,10 +79,10 @@ test('the reconciliation review no longer builds a queue of its own', async () =
 })
 
 // Each in-page anchor the queue emits lands on a Card that always renders on
-// /data-ops, and the /reconciliation target is the breaks card.
+// /data-ops, and the /data-ops/reconciliation target is the breaks card.
 test('every anchor a queue row links to is a Card id on its page', async () => {
   const { WORK_QUEUE_HREF } = await load()
-  const pages: Record<string, string> = { '': 'app/data-ops/page.tsx', '/reconciliation': 'app/reconciliation/page.tsx' }
+  const pages: Record<string, string> = { '': 'app/data-ops/page.tsx', '/data-ops/reconciliation': 'app/data-ops/reconciliation/page.tsx' }
   const anchors = Object.values(WORK_QUEUE_HREF).filter((href) => href.includes('#'))
   assert.ok(anchors.length >= 3, anchors.join(', '))
   for (const href of anchors) {

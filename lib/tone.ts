@@ -260,7 +260,7 @@ export const FAULT_SEVERITY: Record<CountState, Severity> = { none: 'ok', some: 
 
 /**
  * Position breaks (holdings and tax lots disagree): each is a confirmed
- * discrepancy, so any is a problem. /reconciliation's header pill and breaks
+ * discrepancy, so any is a problem. /data-ops/reconciliation's header pill and breaks
  * card and the /data-ops breaks tile all read this one table; the tile used to
  * read the to-review table and drew the same count amber beside a red card.
  */

@@ -5,7 +5,6 @@ const SIMPLEFIN = 'SimpleFIN Bridge'
 
 export const dataConnections = defineCopy({
   en: {
-    title: 'Data Connections',
     subtitle: 'Compare what each connection returned for each account and which source files still matter.',
     markets: { us: 'United States', kr: 'South Korea' },
     marketNav: 'Country',
@@ -35,7 +34,6 @@ export const dataConnections = defineCopy({
     boundary: 'The table summarizes reviewed evidence. Recurring shadow feeds and pilot matches are separate from the records used for balances, transactions and reporting.',
   },
   ko: {
-    title: '데이터 연동 조회',
     subtitle: '계좌마다 어떤 연동에서 무엇이 확인됐는지, 어떤 원본이 필요한지 비교합니다.',
     markets: { us: '미국', kr: '한국' },
     marketNav: '국가',

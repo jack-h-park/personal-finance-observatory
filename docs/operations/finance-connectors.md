@@ -44,13 +44,13 @@ The vendored `contracts/finance-connectors/v1/run.schema.json` is copied from th
 
 ## Account connection coverage view
 
-`/data-connections` compares reviewed evidence per account in the United States
-and South Korea. Store the reviewed `account-connection-scope.json` in
-`FINANCE_STATE_DIR` on the private app host. A version 1
-`us-connection-scope.json` remains readable when the new file is absent. It
-identifies reviewed accounts. A `shadow` status records evidence of a recurring
-collection path. The snapshot has no schedule, last successful run, or
-field-level coverage dates.
+`/accounts/connections` (the Connections tab of Accounts & Sources) compares
+reviewed evidence per account in the United States and South Korea. Store the
+reviewed `account-connection-scope.json` in `FINANCE_STATE_DIR` on the private
+app host. A version 1 `us-connection-scope.json` remains readable when the new
+file is absent. It identifies reviewed accounts. A `shadow` status records
+evidence of a recurring collection path. The snapshot has no schedule, last
+successful run, or field-level coverage dates.
 
 ```json
 {

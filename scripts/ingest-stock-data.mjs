@@ -294,7 +294,7 @@ const {
   files: usTransactionFiles, missing: missingTransactionSources, problems: transactionSourceProblems,
 } = resolveUsTransactionFiles(dataDir)
 // Resolved here as well as in the extract step, so the PDFs behind the crypto
-// positions are fingerprinted into source_files and show up on /data-map. The
+// positions are fingerprinted into source_files and show up on /accounts/sources. The
 // extract reads them; this records WHICH files were read.
 const {
   files: cryptoSourceFiles, missing: missingCryptoSourceFiles, problems: cryptoSourceProblems,

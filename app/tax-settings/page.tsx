@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { Card, HeroAside, Label, MetricField, MetricHeroCard, Note, Panel, TextLink } from '@/components/ui'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { dbAvailable, getMeta, getWrapperReview } from '@/lib/adapters/portfolio-db'
@@ -23,6 +24,7 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
   const params = await searchParams
   const language = await getLanguage()
   const copy = getPageCopy('taxSettings', language)
+  const settingsCopy = getPageCopy('settings', language)
   const glossary = getGlossary(language)
   const state = getTaxPolicyState()
   const { policy } = state
@@ -78,8 +80,8 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
     <>
       <PageHeader
         eyebrow={routeSection('/tax-settings', language)}
-        title={copy.page.title}
-        emphasis={copy.page.emphasis}
+        title={settingsCopy.title}
+        emphasis={settingsCopy.emphasis}
         subtitle={copy.page.subtitle}
         status={params.saved === '1' ? { severity: 'ok', label: copy.page.saved } : undefined}
         actions={
@@ -89,6 +91,7 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
         }
         autoRefresh={false}
       />
+      <PageTabs page="/tax-settings" current="/tax-settings" language={language} />
 
       <CardRow columns="hero">
         <MetricHeroCard

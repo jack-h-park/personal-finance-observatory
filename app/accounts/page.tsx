@@ -7,6 +7,7 @@ import { DEFAULT_COVERAGE_WINDOW, buildCoverageCalendar } from '@/lib/applicatio
 import { SpendingAccountPanel } from '@/components/SpendingAccountPanel'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { Badge, Card, EmptyCell, EmptyState, MetricField, TextLink, marketTone } from '@/components/ui'
 import { createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
@@ -68,6 +69,7 @@ export default async function AccountsPage() {
         emphasis={copy.emphasis}
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}
       />
+      <PageTabs page="/accounts" current="/accounts" language={language} />
 
       <AccountInventoryReview review={inventoryReview} language={language} />
 

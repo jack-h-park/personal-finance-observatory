@@ -1299,7 +1299,7 @@ export function groupByRoute(paths) {
  * G15. A sentence written in the data layer: a module under lib/ stores reader
  * text in a field, and a page prints the field as it is. The page then shows
  * one language whatever the toggle says (`retentionReason: '… 원본입니다.'` put
- * Korean on the English /data-map), and the copy module never hears of it.
+ * Korean on the English /accounts/sources), and the copy module never hears of it.
  * The data layer returns a code with its parameters; the page renders the
  * sentence from lib/ui-copy. Two shapes, one hit per literal, read from the
  * comment-stripped source as a whole so a value wrapped onto the line after its

@@ -504,7 +504,7 @@ export const RETENTION_REASON_CODES = [
 
 export type RetentionReasonCode = (typeof RETENTION_REASON_CODES)[number]
 
-/** The file categories `fileCategory` names; /data-map renders each from copy. */
+/** The file categories `fileCategory` names; /accounts/sources renders each from copy. */
 export const FILE_CATEGORY_CODES = [
   'kr sheet payload',
   'generated output',
@@ -538,7 +538,7 @@ export type SourceInventoryItem = {
   /** A tracked file carries its freshness code; an untracked file a sentence. */
   detail: FreshnessDetail | string
   retention: 'active' | 'fallback' | 'archive' | 'derived' | 'review'
-  /** Why the file is kept, as a code; /data-map renders the sentence from copy. */
+  /** Why the file is kept, as a code; /accounts/sources renders the sentence from copy. */
   retentionReason: RetentionReasonCode
 }
 
@@ -748,7 +748,7 @@ export const WORK_QUEUE_HREF: Record<DataOpsQueueKind, string> = {
   validation: '/health',
   source_freshness: '/health',
   manual_mappings: '#data-ops-manual-mappings',
-  position_breaks: '/reconciliation#reconciliation-breaks',
+  position_breaks: '/data-ops/reconciliation#reconciliation-breaks',
   valuation: '#data-ops-valuation',
 }
 export type TickerlessSuggestion = 'keep_interest' | 'keep_stock_lending' | 'keep_other' | 'review_override'
@@ -2795,7 +2795,7 @@ function sourceFreshness(source: any): FreshnessItem {
 }
 
 /**
- * The category /data-map shows for a file.
+ * The category /accounts/sources shows for a file.
  * A FileCategoryCode shows its copy label; `xyz file` and `file` show raw.
  */
 function fileCategory(filePath: string, relativePath: string): FileCategoryCode | `${string} file` | 'file' {
@@ -5268,7 +5268,7 @@ export function getDataOpsReview(): DataOpsReview {
       ['validation', 'high', validationIssues.length],
       ['source_freshness', operational.summary.missing || operational.summary.drift ? 'high' : 'medium', operational.staleItems.length],
       ['manual_mappings', 'medium', mappingSuggestions.reduce((sum, row) => sum + Number(row.row_count ?? 0), 0)],
-      // The rows /reconciliation lists in its breaks card, counted the same way.
+      // The rows /data-ops/reconciliation lists in its breaks card, counted the same way.
       ['position_breaks', 'medium', readPositionBreaks(conn).length],
       ['valuation', 'low', valuationFixes.length],
     ]
@@ -5308,7 +5308,7 @@ function reconciliationStatus(row: any): ReconciliationReview['positionBreaks'][
 
 /**
  * Positions where holdings and tax lots disagree beyond the tolerance (at most
- * 100): what /reconciliation lists in its breaks card and the /data-ops queue
+ * 100): what /data-ops/reconciliation lists in its breaks card and the /data-ops queue
  * counts.
  */
 function readPositionBreaks(conn: Database.Database): ReconciliationReview['positionBreaks'] {

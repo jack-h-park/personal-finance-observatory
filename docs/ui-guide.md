@@ -357,13 +357,19 @@ path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
 | Assets | `/holdings`, `/net-worth` (Total Assets; tabs Trend, `/net-worth/pension` Pension), `/review`, `/rebalance`. Total Assets and its Pension tab are hidden when the database has no supplementary data |
 | Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/spending` Spending, `/cash-flow/dividends-interest` Dividends & Interest), `/transactions`, `/fx`, `/crypto-premium`. The Spending tab shows only where the local spending pilot is on |
 | Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
-| Data | `/data-ops`, `/reconciliation`, `/accounts`, `/data-connections`, `/health`, `/data-map` |
-| Settings | `/tax-settings`, `/rebalance/settings` |
+| Data | `/data-ops` (Action Center; tabs To do, `/data-ops/reconciliation` Reconciliation), `/accounts` (Accounts & Sources; tabs Accounts & Coverage, `/accounts/connections` Connections, `/accounts/sources` Source & Retention), `/health` |
+| Settings | one item, Settings at `/tax-settings` (tabs Tax, `/rebalance/settings` Rebalancing, `/net-worth/settings` Total Assets), pinned to the bottom of the nav under a divider and drawn without its section label; its pages still show "Settings" as their eyebrow |
 
 `/cost-basis` redirects to `/holdings` with every parameter kept, and
 `/dividends` redirects to `/cash-flow/dividends-interest`, so old links still land.
 `/cash-inflow`, `/spending` and `/income` redirect to their Cash Flow tabs with
 their query kept, and `/pension` redirects to `/net-worth/pension` the same way.
+`/reconciliation`, `/data-connections` and `/data-map` redirect to
+`/data-ops/reconciliation`, `/accounts/connections` and `/accounts/sources`,
+also with their query (`?country=kr` survives).
+The Rebalancing and Total Assets settings tabs keep their old paths rather than
+moving under `/tax-settings`: each posts to a server action that revalidates
+and redirects to its own path, so moving them would move those targets too.
 
 ### Breadcrumbs
 
@@ -380,7 +386,7 @@ and the review page keep only their own blocks; the total-assets workbench
 on `/net-worth`; `/data-ops` is the one work
 queue, and each of its rows links to the card that lists its items, never back
 to the queue (validation and source freshness lead to `/health`, position breaks
-to `/reconciliation`); the FBAR worksheet lives on `/fbar`. The allowed repeats
+to `/data-ops/reconciliation`); the FBAR worksheet lives on `/fbar`. The allowed repeats
 are:
 
 - a header pill that summarises another page's count (it links there);
@@ -400,7 +406,7 @@ Paths, hashes, stderr tails and commands are for whoever runs the pipeline, not
 for the reader of a figure. Put them in `<OperatorDetails language={language}>`
 (`components/OperatorDetails.tsx`): a closed `<Disclosure variant="boxed">`
 whose summary is `common.operatorDetails`. It goes at the bottom of the page, except that a
-stderr tail stays inside its own step on `/health`. On `/data-map` it holds the
+stderr tail stays inside its own step on `/health`. On `/accounts/sources` it holds the
 data directory, on `/health` the stderr tail and the refresh-runs path, and on
 the position page the evidence-summary and lineage cards. Keep these out of
 subtitles and out of the main flow.

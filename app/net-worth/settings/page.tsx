@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Card, FormError, Note } from '@/components/ui'
-import { TextLink } from '@/components/controls'
 import { Field } from '@/components/form'
 import { Columns } from '@/components/layout'
 import { DEFAULT_NET_WORTH_SETTINGS, FIELD_LIMITS, getNetWorthSettingsState, type NetWorthSettings, type SettingsErrorCode } from '@/lib/net-worth-settings'
@@ -21,6 +21,7 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
   const params = await searchParams
   const language = await getLanguage()
   const copy = getPageCopy('netWorthSettings', language)
+  const settingsCopy = getPageCopy('settings', language)
   const state = getNetWorthSettingsState()
   const { settings } = state
   const flags = copy.flags
@@ -38,12 +39,13 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
     <>
       <PageHeader
         eyebrow={routeSection('/net-worth/settings', language)}
-        title={copy.title}
-        emphasis={copy.emphasis}
+        title={settingsCopy.title}
+        emphasis={settingsCopy.emphasis}
         subtitle={copy.subtitle}
         status={params.saved ? { severity: 'ok', label: copy.saved } : params.reset ? { severity: 'ok', label: copy.resetDone } : undefined}
         autoRefresh={false}
       />
+      <PageTabs page="/tax-settings" current="/net-worth/settings" language={language} />
 
       {params.error && (
         <>
@@ -84,9 +86,6 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
           </span>
         </form>
       </Card>
-      <p className="mt-4">
-        <TextLink href="/net-worth#net-worth-history">{copy.back}</TextLink>
-      </p>
     </>
   )
 }

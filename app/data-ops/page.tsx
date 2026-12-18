@@ -10,6 +10,7 @@ import { buildCoverageCalendar, coverageDetailAnchor, resolveCoverageWindow } fr
 import { DataTable } from '@/components/DataTable'
 import { FreshnessRows } from '@/components/Freshness'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { Badge, Card, EmptyState, HeroAside, MetricField, MetricHeroCard, Note, TextLink, marketTone } from '@/components/ui'
 import {
   getAccountCoverage,
@@ -86,6 +87,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
         subtitle={copy.subtitle}
         status={priorityWork.status}
       />
+      <PageTabs page="/data-ops" current="/data-ops" language={language} />
 
       <AccountCoverageSummary freshness={summarizeSupplementaryFreshness(supplementary.rows)} language={language} summary={summarizeAccountCoverage({ investmentRows: coverage.rows, supplementaryRows: supplementary.rows })} />
 

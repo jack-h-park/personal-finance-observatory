@@ -1,6 +1,6 @@
-import type { Metadata } from 'next'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Badge, Card, EmptyState, FormError, Note } from '@/components/ui'
 import { Checkbox, Field, Input, LabeledControl, Select, Textarea } from '@/components/form'
@@ -14,7 +14,7 @@ import { classify, getInstrumentClasses, instrumentKey, type InstrumentClasses }
 import { ERROR_CODES, emptyAllocationPolicy, type SettingsErrorCode } from '@/lib/rebalance/settings-form'
 import { fmtNumber } from '@/lib/format'
 import { getPageCopy } from '@/lib/ui-copy'
-import { routeSection } from '@/lib/page-names'
+import { routeMetadata, routeSection } from '@/lib/page-names'
 import {
   saveAccountRules,
   saveBoundsAndTargets,
@@ -26,10 +26,7 @@ import { REVIEW_SEVERITY, statusTone } from '@/lib/tone'
 
 export const dynamic = 'force-dynamic'
 
-// A nested route: it is not in the sidebar, so it names its own tab (as /tax-planning/plans/[id] does).
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: getPageCopy('rebalanceSettings', await getLanguage()).metaTitle }
-}
+export const generateMetadata = routeMetadata('/rebalance/settings')
 
 const SCALAR_FIELDS = [
   ['positionCapPct', 'pct'],
@@ -54,6 +51,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
   const params = await searchParams
   const language = await getLanguage()
   const copy = getPageCopy('rebalanceSettings', language)
+  const settingsCopy = getPageCopy('settings', language)
   const state = getAllocationPolicy()
   const policy = state.policy ?? emptyAllocationPolicy()
   const classes = loadClassesSafely()
@@ -108,12 +106,13 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
     <>
       <PageHeader
         eyebrow={routeSection('/rebalance/settings', language)}
-        title={copy.title}
-        emphasis={copy.emphasis}
+        title={settingsCopy.title}
+        emphasis={settingsCopy.emphasis}
         subtitle={copy.subtitle}
         status={params.saved ? { severity: 'ok', label: copy.saved } : undefined}
         autoRefresh={false}
       />
+      <PageTabs page="/tax-settings" current="/rebalance/settings" language={language} />
 
       {params.error && (
         <>

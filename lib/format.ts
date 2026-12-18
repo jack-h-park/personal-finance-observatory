@@ -65,7 +65,7 @@ export function fmtSigned(value: number | null | undefined, format: (n: number) 
   return `${n > 0 ? '+' : '-'}${body}`
 }
 
-/** Byte size at human scale. Reclaimed from app/data-map, which defined it locally. */
+/** Byte size at human scale. Reclaimed from the Source & Retention page (app/accounts/sources), which defined it locally. */
 export function fmtBytes(value: number | null | undefined) {
   return formatByteSize(Number(value ?? 0), { locale: 'ko-KR' })
 }

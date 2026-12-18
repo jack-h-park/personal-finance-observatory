@@ -28,12 +28,12 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/': 'overview',
   '/net-worth': 'netWorth',
   '/net-worth/pension': 'netWorth',
-  '/net-worth/settings': 'netWorthSettings',
+  '/net-worth/settings': 'settings',
   '/daily-briefing': 'dailyBriefing',
   '/holdings': 'holdings',
   '/review': 'review',
   '/rebalance': 'rebalance',
-  '/rebalance/settings': 'rebalanceSettings',
+  '/rebalance/settings': 'settings',
   '/cash-flow': 'cashFlow',
   '/cash-flow/inflow': 'cashFlow',
   '/cash-flow/spending': 'cashFlow',
@@ -44,7 +44,7 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/tax-planning/annual': 'taxPlanning',
   '/taxes': 'taxHistory',
   '/taxes/history': 'taxHistory',
-  '/tax-settings': 'taxSettings',
+  '/tax-settings': 'settings',
   '/lots': 'lots',
   '/realized': 'lots',
   '/fbar': 'fbar',
@@ -54,9 +54,9 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/accounts': 'accounts',
   '/health': 'health',
   '/data-ops': 'dataOps',
-  '/reconciliation': 'reconciliation',
-  '/data-connections': 'dataConnections',
-  '/data-map': 'dataMap',
+  '/data-ops/reconciliation': 'dataOps',
+  '/accounts/connections': 'accounts',
+  '/accounts/sources': 'accounts',
 }
 
 type Loose = Record<string, unknown> & { page?: Record<string, unknown> }
@@ -193,8 +193,9 @@ test('PageHeader throws on an emphasis that is not the end of the title', () => 
 })
 
 // The back link beside the heading is gone: a nested page names its parent in
-// the breadcrumb above the title (PageHeader parent), and /rebalance/settings,
-// now a sidebar route, takes its section as an ordinary eyebrow.
+// the breadcrumb above the title (PageHeader parent), and /rebalance/settings
+// and /net-worth/settings, now tabs of Settings, take their section as an
+// ordinary eyebrow and reach the other settings through the tab row.
 test('no page puts a back link in its header', () => {
   const pages = [
     'app/rebalance/proposals/[id]/page.tsx',
@@ -202,6 +203,7 @@ test('no page puts a back link in its header', () => {
     'app/positions/[market]/[ticker]/page.tsx',
     'app/taxes/records/[id]/page.tsx',
     'app/rebalance/settings/page.tsx',
+    'app/net-worth/settings/page.tsx',
   ]
   for (const file of pages) {
     const source = readFileSync(file, 'utf8')
