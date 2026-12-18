@@ -382,7 +382,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           </KpiBand>
         </div>
         {eventMarkers.length ? (
-          <div className="-mx-4 -mb-4 mt-4 border-t border-line-subtle px-4">
+          <div className="-mx-4 -mb-4 mt-4 px-4">
             <Disclosure variant="row" size="label" tone="ink-2" summary={copy.eventsToggle(eventsCopy.title, eventMarkers.length)}>
               {/* The list keeps its full-bleed placement: undo the wrapper's side padding. */}
               <div className="-mx-4">

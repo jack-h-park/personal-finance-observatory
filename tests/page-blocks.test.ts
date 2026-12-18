@@ -379,3 +379,21 @@ test('/net-worth renders the trend card before every other card', () => {
   for (const other of ['id="net-worth-composition"', 'id="net-worth-history"', 'title={copy.balances}'])
     assert.ok(trend > 0 && trend < text.indexOf(other), `the trend card comes before ${other}`)
 })
+
+// Under the kit, a boxed disclosure pads its own body and the default variant
+// draws its own rule above: a call site adds neither a second time.
+test('kit disclosures carry no second padding or rule from their call sites', () => {
+  for (const file of ['app/tax-planning/page.tsx', 'app/tax-planning/cash-raise/page.tsx', 'app/daily-briefing/page.tsx']) {
+    assert.doesNotMatch(source(file), /border-t border-line-subtle p-4/, file)
+  }
+  // The events toggle's rule is the kit's, not its wrapper's.
+  const netWorth = source('app/net-worth/page.tsx')
+  const toggle = netWorth.indexOf('summary={copy.eventsToggle(')
+  const wrapper = netWorth.lastIndexOf('<div', toggle)
+  assert.ok(toggle > 0 && !netWorth.slice(wrapper, toggle).includes('border-t'))
+  // Each triage group is one kit boxed disclosure, not a row inside a Panel edge.
+  const inflow = source('app/cash-flow/inflow/page.tsx')
+  const group = inflow.slice(inflow.indexOf('unclassifiedGroups.map('), inflow.indexOf('copy.triage.group('))
+  assert.match(group, /variant="boxed"/)
+  assert.doesNotMatch(group, /<Panel|variant="row"/)
+})

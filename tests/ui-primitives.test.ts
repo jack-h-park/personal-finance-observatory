@@ -1234,6 +1234,14 @@ test('OperatorDetails is a kit boxed disclosure with the label summary it inheri
   )
 })
 
+test('OperatorDetails summary keeps the 11px label size it inherited before the kit', () => {
+  const html = renderToStaticMarkup(h(OperatorDetails, { language: 'en', children: h('p', null, 'x') }))
+  const span = html.match(/<summary[^>]*><span class="([^"]*)"/)?.[1].split(' ') ?? []
+  // The kit summary is 14px; the span restates text="label-3"'s size and ink.
+  assert.ok(span.includes('text-label') && span.includes('text-ink-2'), span.join(' '))
+  assert.match(readFileSync('tailwind.config.ts', 'utf8'), /\blabel: '11px'/)
+})
+
 const disclosureTags = (html: string) => ({
   details: html.match(/<details[^>]*>/)?.[0] ?? '',
   summary: html.match(/<summary[^>]*>/)?.[0] ?? '',

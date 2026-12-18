@@ -315,7 +315,7 @@ export default async function TaxPlanningPage({
       )}
 
       <Disclosure variant="card" spacing="mb-5" size="body" tone="ink" summary={copy.page.openStaticOpportunityAnalysis}>
-        <div className="border-t border-line-subtle p-4">
+        <div className="border-t border-line-subtle pt-3">
           <DecisionSummary
             hasPlanningTarget={hasPlanningTarget}
             tiedTax={tiedTax}
