@@ -165,32 +165,32 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 //             hover) on a <button>, for an action that is not a navigation;
 //             `linkSize` sets the text size and tone="danger" a destructive one
 //
-// Size "md" (without href) is the kit's Button, 44px tall: solid is the kit's
-// primary (brand blue), outline its default, outline tone="danger" its danger,
-// ghost its ghost. Size "sm" (the default), `href` and `link` stay on the local
-// markup below until the kit has a compact size and link-shaped buttons; `link`
-// stays local after that too, as TextLink's twin.
+// Every variant but `link` is the kit's Button: solid is the kit's primary
+// (brand blue), outline its default, outline tone="danger" its danger, ghost its
+// ghost. Size "md" is 44px tall, "sm" (the default) the kit's 32px compact
+// button. With `href` the same kit classes go on next/link's Link, because a
+// server page cannot hand Link to the kit's client module. `link` stays local,
+// as TextLink's twin: the kit has no link primitive.
 type ButtonVariant = 'solid' | 'outline' | 'ghost' | 'link'
 
 /** The tones a Button takes: the kit button has a neutral and a danger form, nothing else. */
 type ButtonTone = 'neutral' | 'danger'
 
-const KIT_VARIANT = { solid: 'primary', outline: undefined, ghost: 'ghost' } as const
+type KitButtonVariant = 'default' | 'primary' | 'ghost' | 'danger'
 
-const BTN_SIZE: Record<'sm' | 'md', string> = {
-  sm: 'px-2.5 py-1 text-label',
-  md: 'px-4 py-2 text-body',
+const KIT_VARIANT = { solid: 'primary', ghost: 'ghost' } as const
+
+/** The kit modifier class per kit variant, for a Button drawn on a Link. */
+const KIT_VARIANT_CLASS: Record<KitButtonVariant, string | undefined> = {
+  default: undefined,
+  primary: 'jhp-btn--primary',
+  ghost: 'jhp-btn--ghost',
+  danger: 'jhp-btn--danger',
 }
 
 // The Button link variant's ink per tone: danger is the danger ink, neutral
 // keeps the info blue.
 const BUTTON_LINK_INK: Partial<Record<ButtonTone, keyof typeof LINK_INK>> = { danger: 'danger' }
-
-const BTN_OUTLINE_TONE: Record<ButtonTone, string> = {
-  neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
-  danger:
-    'border-line-control bg-danger/10 text-danger hover:border-danger',
-}
 
 /**
  * An icon-only button: the kit's IconButton (44px square). `label` is its
@@ -211,7 +211,7 @@ export function IconButton({
   className?: string
 } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children' | 'className'>) {
   return (
-    <KitIconButton label={label} className={clsx(variant === 'ghost' && 'jhp-btn--ghost', className) || undefined} {...rest}>
+    <KitIconButton label={label} variant={variant} className={className} {...rest}>
       {children}
     </KitIconButton>
   )
@@ -269,23 +269,28 @@ export function Button({
   linkSize?: 'caption' | 'label' | 'body'
   /** Show a busy state: disables the control and marks it aria-busy (caller supplies the label text). */
   loading?: boolean
-  /** Render as a Next.js <Link> instead of a <button>. */
+  /** Render as a Next.js <Link> instead of a <button>; a disabled one renders a disabled button. */
   href?: string
-  /**
-   * Reaches the local <button> only (sm, href, link). The kit Button's props
-   * have no `ref` until the kit's compact size lands, so an md button drops it;
-   * no md call site passes one (ConfirmSubmitButton, the one ref user, is sm).
-   */
+  /** Reaches the rendered <button>: the kit's, or the local one of the link variant. A Link takes none. */
   ref?: Ref<HTMLButtonElement>
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const isDisabled = disabled || loading
-  if (variant !== 'link' && size === 'md' && !href) {
-    const kitVariant = variant === 'outline' ? (tone === 'danger' ? 'danger' : 'default') : KIT_VARIANT[variant]
+  if (variant !== 'link') {
+    const kitVariant: KitButtonVariant = variant === 'outline' ? (tone === 'danger' ? 'danger' : 'default') : KIT_VARIANT[variant]
+    if (href && !isDisabled) {
+      return (
+        <Link href={href} className={clsx('jhp-btn', KIT_VARIANT_CLASS[kitVariant], size === 'sm' && 'jhp-btn--sm', className)}>
+          {children}
+        </Link>
+      )
+    }
     return (
       <KitButton
         {...rest}
+        ref={ref}
         type={type}
         variant={kitVariant}
+        size={size}
         disabled={isDisabled}
         aria-busy={loading || undefined}
         className={className}
@@ -294,23 +299,16 @@ export function Button({
       </KitButton>
     )
   }
+  // The link variant is TextLink's action link, so a link-looking button and a
+  // link agree. tone="danger" swaps the info blue for the danger ink (one colour
+  // class, never two); neutral keeps the info blue. Disabled is the tertiary
+  // ink with no underline, never an opacity fade.
   const cls = clsx(
-    // Disabled is the kit's .jhp-btn:disabled recipe (tertiary text, card fill, default edge), never an opacity
-    // fade. Tailwind emits disabled: after hover:, so a hovered disabled button keeps this look. Ghost and link
-    // stay chromeless, as .jhp-btn--ghost:disabled does; the fill and edge are chosen per variant so no element
-    // carries two disabled: background classes.
     'inline-flex items-center justify-center gap-1.5 font-medium transition-colors',
     'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
-    // The link variant is TextLink's action link, so a link-looking button and a
-    // link agree. tone="danger" swaps the info blue for the danger ink (one
-    // colour class, never two); neutral keeps the info blue.
-    variant === 'link'
-      ? clsx(TEXT_LINK_LAYOUT, linkText(BUTTON_LINK_INK[tone] ?? 'info'), TEXT_LINK_SIZE[linkSize])
-      : clsx('rounded-sm border', BTN_SIZE[size]),
-    (variant === 'solid' || variant === 'outline') && 'disabled:border-line disabled:bg-card',
-    variant === 'solid' && 'border-ink bg-ink text-card hover:brightness-110 disabled:filter-none',
-    variant === 'outline' && BTN_OUTLINE_TONE[tone],
-    variant === 'ghost' && 'border-transparent text-ink-2 hover:bg-hover hover:text-ink disabled:border-transparent disabled:bg-transparent',
+    TEXT_LINK_LAYOUT,
+    linkText(BUTTON_LINK_INK[tone] ?? 'info'),
+    TEXT_LINK_SIZE[linkSize],
     className
   )
 

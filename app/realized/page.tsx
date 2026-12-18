@@ -220,7 +220,7 @@ export default async function RealizedLotsPage({
               <LabeledControl layout="checkbox" size="caption" label={copy.taxExport.audit}>
                 <Checkbox name="exportAudit" value="1" defaultChecked={exportAudit} />
               </LabeledControl>
-              <Button type="submit" className="min-h-8">
+              <Button type="submit">
                 {copy.taxExport.apply}
               </Button>
             </form>

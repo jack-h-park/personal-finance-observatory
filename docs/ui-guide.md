@@ -93,7 +93,7 @@ a leading substring instead.
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
 | a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `layout` on any other variant fails typecheck; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
-| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `outline` `tone="danger"` its danger, `ghost` its ghost); `sm` (the default) stays the app's compact button until the kit has a compact size; `Button` takes the same mapping, and its `tone` is neutral or danger only |
+| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `outline` `tone="danger"` its danger, `ghost` its ghost); `sm` (the default) is the kit's 32px compact button; `Button` takes the same mapping, and its `tone` is neutral or danger only |
 | an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`, at any `size` (it stays app-local: the kit has no link primitive); `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one |
 | a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper; a scroll table is named once, by an sr-only `<caption>` (`DataTable` `caption`) holding its visible heading's copy, so a table with a caption takes no `label`, and `label` (the visible heading text of its card, never new copy) names the wrapper as a region only for a scroll table that cannot take a caption; every `DataTable` call site passes `caption` or carries a `guardrail:allow uncaptioned-table: <reason>` comment on the tag's line or the line above (a unit test reads it, not the scanner); `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
@@ -151,8 +151,10 @@ Guidelines D22 asks React apps to take these primitives from the kit's
 `react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
 of the third refactor. Until then the rule above stands. S5 is moving the
 primitives to the kit; IconButton, SegmentedControl, Skeleton, Badge and Button
-`size="md"` are the kit's. Button `sm`, `Button href` and `ConfirmSubmitButton`
-stay on the app's markup until the kit's compact size and link classes land.
+(both sizes, and `Button href` as the kit classes on the app's `Link`) are the
+kit's. `Button variant="link"` stays local as `TextLink`'s twin, and
+`ConfirmSubmitButton` stays on the app's markup until it moves to the kit's
+`ConfirmButton`.
 
 ### Phone width
 
