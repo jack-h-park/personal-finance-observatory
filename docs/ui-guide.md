@@ -578,9 +578,10 @@ and `EntranceMotion` tests sit in `tests/gradient-budget.test.ts`.
 borders. Warning text uses `--accent-warning-text` (`#8F5A0E` light, `#FFA344`
 dark), and Tailwind's `warning` maps to that text token. In light, the text token
 is 4.67:1 in its 10% pill (a strong `Callout`) on the surface, 5.03:1 in the
-pill on a card, 5.77:1 as plain text on a card and 5.34:1 on the surface (a
-badge, which has no fill); in dark it is 6.35:1 in the
-pill and 7.72:1 as plain text (computed with `lib/contrast.ts`). The
+pill on a card, 5.77:1 as plain text on a card and 5.34:1 on the surface; in
+dark it is 6.35:1 in the pill and 7.72:1 as plain text (computed with
+`lib/contrast.ts`). A badge has no fill, so the plain-text figures are a
+warning badge's ratios, on a card and on the surface alike. The
 `EmptyState` hint is `text-ink-3`. `the warning token clears AA inside its own
 pill` and `EmptyState hint is full-strength tertiary` in
 `tests/ui-primitives.test.ts` hold the ratios, and `pnpm ui:a11y` (axe) checks

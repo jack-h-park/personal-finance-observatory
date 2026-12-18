@@ -142,7 +142,8 @@ const PAIRS: Pair[] = [
 
   // card.tsx CALLOUT_STRONG.info (a strong info Callout; badges are the kit's since S5)
   { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
-  // CALLOUT_STRONG.info on the page body
+  // CALLOUT_STRONG.info on the page body: no current user (its source, the page header's info
+  // pill, became a kit badge); kept as the floor for a strong info Callout outside a card
   { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
   // LinkChips.tsx:16
   { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info-text', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
