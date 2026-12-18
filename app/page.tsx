@@ -53,6 +53,7 @@ import { routeMetadata, routeSection } from '@/lib/page-names'
 import { TotalAssetsChangeField } from '@/components/TotalAssetsChangeField'
 import { CardRow, KpiBand, MiniStat, MiniStatGrid, Stat, StatStrip } from '@/components/layout'
 import { ShareBar } from '@/components/bars'
+import { Swatch } from '@/components/Swatch'
 import { AssetViewLink } from '@/components/LanguageSwitcher'
 import { WashSaleBanner } from '@/components/WashSaleBanner'
 import { LinkChips } from '@/components/LinkChips'
@@ -184,6 +185,7 @@ export default async function OverviewPage({
   const termLongValue = overview.totals.term_long_base_value ?? 0
   const termShortValue = overview.totals.term_short_base_value ?? 0
   const termUnclassifiedValue = overview.totals.term_unclassified_base_value ?? 0
+  const termSoonLongValue = overview.totals.term_soon_long_base_value ?? 0
   const termTotalValue = termClassifiedValue + termUnclassifiedValue
   const termCoveragePct = termTotalValue > 0 ? Math.round((termClassifiedValue / termTotalValue) * 100) : 0
   const shortTermExposurePct = termClassifiedValue > 0 ? Math.round((termShortValue / termClassifiedValue) * 100) : 0
@@ -549,34 +551,48 @@ export default async function OverviewPage({
 
       <FinanceTaxSummary language={language} />
       <Card title={copy.termMix} info={copy.termMixInfo} spacing="below">
-        <div className="flex h-full min-h-[190px] flex-col justify-center">
-          <div className="text-metric font-medium leading-none tabular-nums text-ink">{fmtPct(termCoveragePct, { digits: 0 })}</div>
-          <div className="mt-1 text-caption text-ink-3">{copy.termCoverage} · {copy.shortTermExposure} {fmtPct(shortTermExposurePct, { digits: 0 })}</div>
-          <ShareBar
-            height="md"
-            spacing="mt-5"
-            segments={[
-              { key: 'long', pct: termSegmentWidth(termLongValue), className: 'bg-success' },
-              { key: 'short', pct: termSegmentWidth(termShortValue), className: 'bg-warning' },
-              { key: 'unclassified', pct: termSegmentWidth(termUnclassifiedValue), className: 'bg-line' },
-            ]}
-          />
-          <MiniStatGrid columns={3} spacing="mt-3">
-            <MiniStat label={copy.longTerm} value={money(termLongValue, 'KRW')} />
-            <MiniStat label={copy.shortTerm} value={money(termShortValue, 'KRW')} />
-            <MiniStat label={copy.unclassifiedTerm} value={money(termUnclassifiedValue, 'KRW')} />
-          </MiniStatGrid>
-          <div className="mt-4 grid gap-2 text-caption">
-            {termShortByMarket.map((row) => (
-              <div key={row.market} className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <Badge tone={marketTone(row.market)}>{row.market}</Badge>
-                  <span className="truncate text-ink-3">{row.label}</span>
-                </div>
-                <span className="shrink-0 font-medium tabular-nums text-ink">{money(row.value, 'KRW')}</span>
+        <div className="text-caption text-ink-3">{copy.shortTermIfSold}</div>
+        <div className="mt-1 text-metric font-medium leading-none tabular-nums text-ink">{money(termShortValue, 'KRW')}</div>
+        <div className="mt-1 text-caption text-ink-3">{copy.shortTermShare(fmtPct(shortTermExposurePct, { digits: 0 }))}</div>
+        <ShareBar
+          height="md"
+          spacing="mt-5"
+          segments={[
+            { key: 'long', pct: termSegmentWidth(termLongValue), className: 'bg-success' },
+            { key: 'short', pct: termSegmentWidth(termShortValue), className: 'bg-warning' },
+            { key: 'unclassified', pct: termSegmentWidth(termUnclassifiedValue), className: 'bg-line' },
+          ]}
+        />
+        <MiniStatGrid columns={termUnclassifiedValue > 0 ? 3 : 2} spacing="mt-3">
+          <MiniStat label={<><Swatch color="var(--accent-success)" placement="text" />{copy.longTerm}</>} value={money(termLongValue, 'KRW')} />
+          <MiniStat label={<><Swatch color="var(--accent-warning-text)" placement="text" />{copy.shortTerm}</>} value={money(termShortValue, 'KRW')} />
+          {termUnclassifiedValue > 0 ? (
+            <MiniStat label={<><Swatch color="var(--border-default)" placement="text" />{copy.unclassifiedTerm}</>} value={money(termUnclassifiedValue, 'KRW')} />
+          ) : null}
+        </MiniStatGrid>
+        {termSoonLongValue > 0 ? (
+          <p className="mt-4 text-body text-ink-2">
+            {copy.soonLongTerm}{' '}
+            <span className="font-medium tabular-nums text-ink">{money(termSoonLongValue, 'KRW')}</span>
+          </p>
+        ) : null}
+        <div className="mt-4 text-caption text-ink-3">{copy.shortTermByMarket}</div>
+        <div className="mt-2 grid gap-2 text-caption">
+          {termShortByMarket.map((row) => (
+            <div key={row.market} className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                <Badge tone={marketTone(row.market)}>{row.market}</Badge>
+                <span className="truncate text-ink-3">{row.label}</span>
               </div>
-            ))}
-          </div>
+              <span className="shrink-0 font-medium tabular-nums text-ink">{money(row.value, 'KRW')}</span>
+            </div>
+          ))}
+        </div>
+        {termCoveragePct < 100 ? (
+          <Note spacing="above-2">{copy.termCoverageGap(fmtPct(100 - termCoveragePct, { digits: 0 }))}</Note>
+        ) : null}
+        <div className="mt-4">
+          <TextLink href="/lots">{copy.openLots}</TextLink>
         </div>
       </Card>
 

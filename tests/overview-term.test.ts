@@ -98,7 +98,9 @@ const lotInsert = db.prepare(
   ) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 )
 lotInsert.run('US', 'USD', 'KRW', 'Brokerage Account', 'AAPL', 'Apple', '2025-01-01', 4, 40, 40000, 'Long-term')
-lotInsert.run('US', 'USD', 'KRW', 'Brokerage Account', 'AAPL', 'Apple', '2026-01-01', 6, 60, 60000, 'Short-term')
+// Relative to today: bought 300 days ago, so it turns long-term in about 66 days.
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
+lotInsert.run('US', 'USD', 'KRW', 'Brokerage Account', 'AAPL', 'Apple', daysAgo(300), 6, 60, 60000, 'Short-term')
 db.close()
 
 test('overview classifies holdings from tax lots when holding term fields are empty', async () => {
@@ -111,6 +113,7 @@ test('overview classifies holdings from tax lots when holding term fields are em
   assert.equal(totals.term_short_base_value, 600_000)
   assert.equal(totals.term_unclassified_base_value, 0)
   assert.equal(totals.us_term_short_base_value, 600_000)
+  assert.equal(totals.term_soon_long_base_value, 600_000)
 })
 
 test('top holdings aggregate the same ticker across accounts', async () => {

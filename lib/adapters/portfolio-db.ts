@@ -919,7 +919,13 @@ export function getOverview() {
             h.*,
             coalesce(sum(l.open_quantity), 0) as lot_term_qty,
             coalesce(sum(case when l.tax_term = 'Long-term' then l.open_quantity else 0 end), 0) as lot_long_term_qty,
-            coalesce(sum(case when l.tax_term = 'Short-term' then l.open_quantity else 0 end), 0) as lot_short_term_qty
+            coalesce(sum(case when l.tax_term = 'Short-term' then l.open_quantity else 0 end), 0) as lot_short_term_qty,
+            -- Short-term lots whose first long-term day (acquired + 1 year + 1 day, as
+            -- longTermEligibleOn) falls within the next 90 days.
+            coalesce(sum(case
+              when l.tax_term = 'Short-term'
+               and date(substr(l.acquired_date, 1, 10), '+1 year', '+1 day') <= date('now', '+90 days')
+              then l.open_quantity else 0 end), 0) as lot_soon_long_qty
           from holdings h
           left join tax_lots l
             on l.market = h.market
@@ -995,6 +1001,12 @@ export function getOverview() {
             then coalesce(base_market_value, base_cost, 0)
             else 0
           end), 0) as term_unclassified_base_value,
+          -- Lot-derived only: a broker's long/short split carries no dates.
+          coalesce(sum(case
+            when coalesce(long_term_qty, 0) + coalesce(short_term_qty, 0) = 0 and lot_term_qty > 0
+            then coalesce(base_market_value, base_cost, 0) * lot_soon_long_qty / lot_term_qty
+            else 0
+          end), 0) as term_soon_long_base_value,
           coalesce(sum(case
             when market = 'KR' and coalesce(term_long_qty, 0) + coalesce(term_short_qty, 0) > 0
             then coalesce(base_market_value, base_cost, 0) * coalesce(term_short_qty, 0) / (coalesce(term_long_qty, 0) + coalesce(term_short_qty, 0))
