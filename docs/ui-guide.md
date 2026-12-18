@@ -743,8 +743,8 @@ the owning component's own file is excluded: `components/controls.tsx`,
 `components/LinkChips.tsx`, `components/DataTable.tsx`,
 `components/PageHeader.tsx` (its breadcrumb link is the header's own control)
 and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
-`components/PageHeader.tsx` for G26; `components/card.tsx` and
-`components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
+`components/PageHeader.tsx` for G26; `components/card.tsx` for G27;
+`components/Swatch.tsx` for G28. G22, G23,
 G24 and G29 have no file exclusion. `components/studio-ui/` and `lib/studio-ui/`
 hold the Studio kit copies, maintained upstream, and are never scanned by G17 to
 G30.

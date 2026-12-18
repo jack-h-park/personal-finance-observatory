@@ -1704,8 +1704,7 @@ export const CHECKS = [
     allow: true,
     id: 'hand-built-box',
     title: 'rounded, bordered, padded box built by hand instead of Card, Panel or Callout',
-    // LinkChips' bordered, padded chips are controls, not cards. Its segmented track is the kit's now.
-    exclude: ['components/card.tsx', 'components/LinkChips.tsx', ...KIT_COPIES],
+    exclude: ['components/card.tsx', ...KIT_COPIES],
     find: findHandBuiltBox,
   },
   {
