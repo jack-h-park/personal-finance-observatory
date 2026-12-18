@@ -36,14 +36,39 @@ test('stacked is the kit field: label tied by for/id, then the control', () => {
   assert.equal(attr(controlTag(html, 'input'), 'id'), id)
 })
 
-test('stacked renders the kit Field markup, in the kit order: label, hint, control, error', () => {
-  // The kit's own Field with the same child and messages. Ids differ only in
-  // how they are made (the kit's useId, ours from the control's id).
-  const kit = renderToStaticMarkup(h(KitField, { label: 'A', hint: 'H', error: 'E' } as Parameters<typeof KitField>[0], h('input', { id: 'amt', name: 'n' })))
+// The kit's own Field, rendered with the same child and messages, against
+// LabeledControl. Ids differ only in how they are made (the kit's useId, ours
+// from the control's id), so they are normalised by order of appearance.
+type KitProps = Parameters<typeof KitField>[0]
+const KIT_PARITY: [string, { hint?: string; error?: string }][] = [
+  ['no hint and no error', {}],
+  ['hint only', { hint: 'H' }],
+  ['error only', { error: 'E' }],
+  ['hint plus error', { hint: 'H', error: 'E' }],
+]
+for (const [name, messages] of KIT_PARITY) {
+  for (const [childName, child] of [
+    ['an id\'d input', () => h('input', { id: 'amt', name: 'n' })],
+    ['an input without an id', () => h('input', { name: 'n', type: 'text' })],
+    ['a select', () => h('select', { name: 's' }, h('option', { value: 'a' }, 'a'))],
+  ] as const) {
+    test(`stacked renders the kit Field markup: ${name}, ${childName}`, () => {
+      const kit = renderToStaticMarkup(h(KitField, { label: 'A', ...messages } as KitProps, child()))
+      const ours = render({ label: 'A', ...messages }, child())
+      assert.equal(normalizeIds(ours), normalizeIds(kit))
+    })
+  }
+}
+
+test('stacked keeps the kit order: label, hint, control, error', () => {
   const ours = render({ label: 'A', hint: 'H', error: 'E' }, h('input', { id: 'amt', name: 'n' }))
-  assert.equal(normalizeIds(ours), normalizeIds(kit))
   assert.ok(ours.indexOf('jhp-field__hint') < ours.indexOf('<input'))
   assert.ok(ours.indexOf('<input') < ours.indexOf('jhp-field__error'))
+})
+
+test('stacked with placement matches the kit Field given the same className', () => {
+  const kit = renderToStaticMarkup(h(KitField, { label: 'A', hint: 'H', className: 'basis-40' } as KitProps, h('input', { id: 'x' })))
+  assert.equal(normalizeIds(render({ label: 'A', hint: 'H', className: 'basis-40' }, h('input', { id: 'x' }))), normalizeIds(kit))
 })
 
 test('every labelStyle renders the kit label: the prop is accepted and ignored', () => {
@@ -141,9 +166,28 @@ test('size is accepted and ignored: the row text is the kit label', () => {
   }
 })
 
-test('checkbox align start keeps the box on the first line of a wrapping description', () => {
-  const html = render({ label: 'Long text', layout: 'checkbox', align: 'start' }, h(Checkbox, {}))
-  assert.match(html, /^<label class="jhp-check items-start">/)
+test('checkbox align start keeps the box on the first line with self-start on the control, not on the kit row', () => {
+  const html = render({ label: 'Long text', layout: 'checkbox', align: 'start' }, h(Checkbox, { className: 'mt-px' }))
+  assert.match(html, /^<label class="jhp-check">/)
+  assert.match(attr(controlTag(html, 'input'), 'class') ?? '', /(?:^| )mt-px self-start$/)
+  // Centre alignment leaves the control alone.
+  assert.doesNotMatch(render({ label: 'Short', layout: 'checkbox' }, h(Checkbox, {})), /self-start/)
+  // A stacked or inline control never gets it.
+  assert.doesNotMatch(render({ label: 'A', layout: 'inline', align: 'start' }, h(Input, {})), /self-start/)
+})
+
+test('inline and checkbox mark the control invalid on error and keep its own aria-invalid otherwise', () => {
+  for (const layout of ['inline', 'checkbox'] as const) {
+    const make = () => (layout === 'inline' ? h(Input, { id: 'x' }) : h(Checkbox, { id: 'x' }))
+    const invalid = controlTag(render({ label: 'A', layout, error: 'E' }, make()), 'input')
+    assert.equal(attr(invalid, 'aria-invalid'), 'true', layout)
+    assert.equal(attr(invalid, 'aria-describedby'), 'x-error', layout)
+    const hinted = controlTag(render({ label: 'A', layout, hint: 'H' }, make()), 'input')
+    assert.equal(attr(hinted, 'aria-invalid'), undefined, layout)
+    const plain = controlTag(render({ label: 'A', layout }, layout === 'inline' ? h(Input, { 'aria-invalid': true }) : h(Checkbox, { 'aria-invalid': true })), 'input')
+    assert.equal(attr(plain, 'aria-invalid'), 'true', layout)
+    for (const falsy of [false, ''] as const) assert.equal(attr(controlTag(render({ label: 'A', layout, error: falsy }, make()), 'input'), 'aria-invalid'), undefined, `${layout} ${String(falsy)}`)
+  }
 })
 
 test('inline and checkbox with messages root a div that takes className, messages outside the label', () => {
@@ -197,7 +241,8 @@ test('family checkbox align start (scope confirmation): control first, body text
     { label: h('span', null, 'I confirm the scope'), layout: 'checkbox', align: 'start', size: 'body' },
     h(Checkbox, { defaultChecked: false, 'aria-describedby': 'sale-tax-scope' })
   )
-  assert.match(html, /^<label class="jhp-check items-start"><input [^>]*type="checkbox"[^>]*><span>I confirm the scope<\/span><\/label>$/)
+  assert.match(html, /^<label class="jhp-check"><input [^>]*type="checkbox"[^>]*><span>I confirm the scope<\/span><\/label>$/)
+  assert.match(attr(controlTag(html, 'input'), 'class') ?? '', / self-start$/)
   assert.equal(attr(controlTag(html, 'input'), 'aria-describedby'), 'sale-tax-scope')
   assert.ok(attr(controlTag(html, 'input'), 'id'))
 })
@@ -252,7 +297,7 @@ test('family checkbox caption (cash-raise ISA, realized audit): the kit check, c
 test('family checkbox start caption (rebalance limits): a two-line description after the control', () => {
   const text = h('span', null, h('span', { className: 'font-medium text-ink' }, 'US tax person'), h('span', { className: 'block text-label text-ink-3' }, 'Help'))
   const html = render({ label: text, layout: 'checkbox', align: 'start', size: 'caption' }, h(Checkbox, { name: 'investor_usTaxPerson', defaultChecked: false }))
-  assert.match(html, /^<label class="jhp-check items-start"><input [^>]*><span><span class="font-medium text-ink">US tax person<\/span>/)
+  assert.match(html, /^<label class="jhp-check"><input [^>]*class="[^"]* self-start"[^>]*><span><span class="font-medium text-ink">US tax person<\/span>/)
 })
 
 test('family inline caption (realized export year): the kit label text, then a content-width select', () => {

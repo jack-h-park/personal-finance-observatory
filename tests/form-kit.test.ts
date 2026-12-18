@@ -5,7 +5,7 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { CheckField, Checkbox, CompactCheck, Field, Input, Select, Textarea } from '../components/form'
-import { Check as KitCheck, Input as KitInput, Select as KitSelect, Textarea as KitTextarea } from '../components/studio-ui/ui'
+import { Check as KitCheck, Field as KitField, Input as KitInput, Select as KitSelect, Textarea as KitTextarea } from '../components/studio-ui/ui'
 // Match the existing standalone JSX render harness for shared UI components.
 ;(globalThis as { React?: typeof React }).React = React
 
@@ -49,6 +49,23 @@ test('a control passes placement through and adds nothing the kit sizes', () => 
   for (const token of cls.split(' ')) assert.doesNotMatch(token, /^(?:min-)?h-|^p[xytrbl]?-|^text-(?:label|caption|body)|^border|^rounded|^ring|^opacity/, token)
 })
 
+const KIT_CSS = readFileSync('styles/jhp-ui.css', 'utf8')
+/** The declarations of one rule in the kit stylesheet, by its exact selector line. */
+const kitRule = (selector: string) => {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const body = new RegExp(`^${escaped} \\{([^}]*)\\}`, 'm').exec(KIT_CSS)?.[1] ?? ''
+  return Object.fromEntries(body.split(';').map((d) => d.trim()).filter(Boolean).map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]))
+}
+
+test("the bare Checkbox's utilities restate the kit check input rule, which does not reach a bare checkbox", () => {
+  // The kit sizes a checkbox only inside .jhp-check (or .jhp-field), so a
+  // table-cell Checkbox carries the same values itself. If the kit changes
+  // them, this fails and the utilities move with it.
+  assert.deepEqual(kitRule('.jhp-check :where(input)'), { 'inline-size': '18px', 'block-size': '18px', margin: '0' })
+  assert.match(KIT_CSS, /\.jhp-check :where\(input\[type="checkbox"\], input\[type="radio"\]\) \{\s*accent-color: var\(--brand-blue\);\s*\}/)
+  assert.doesNotMatch(KIT_CSS, /^input\[type="checkbox"\]|^\.jhp-check-input/m)
+})
+
 test('Checkbox is a bare checkbox drawn as the kit check input', () => {
   const tag = tagOf(html(h(Checkbox, { name: 'skip', value: 'x', 'aria-label': 'Skip X' })), 'input')
   assert.equal(attr(tag, 'type'), 'checkbox')
@@ -57,10 +74,12 @@ test('Checkbox is a bare checkbox drawn as the kit check input', () => {
   assert.equal(attr(tag, 'aria-label'), 'Skip X')
 })
 
-test('CheckField is the kit Check, its input named, inside the sunken row panel', () => {
+test('CheckField is the kit Check, its input named, inside an outlined row panel with no fill', () => {
   const markup = html(h(CheckField, { label: 'Major shareholder', name: 'krDomesticMajorShareholder', defaultChecked: true }))
   const kit = html(h(KitCheck, { label: 'Major shareholder', name: 'krDomesticMajorShareholder', defaultChecked: true, className: 'w-full' }))
-  assert.ok(markup.startsWith('<div class="rounded-md border border-line-subtle bg-sunken px-3 py-1">'), markup)
+  // No fill: the kit's checked box is under 3:1 on the light sunken fill (token-contrast F1).
+  assert.ok(markup.startsWith('<div class="rounded-md border border-line-subtle px-3 py-1">'), markup)
+  assert.doesNotMatch(markup, /bg-sunken/)
   assert.ok(markup.includes(kit), markup)
   assert.match(markup, /<label class="jhp-check w-full"><input [^>]*type="checkbox"[^>]*>Major shareholder<\/label>/)
 })
@@ -91,6 +110,41 @@ test('Field with a suffix keeps the unit inside the 44px box and reads it after 
   assert.equal(attr(input, 'class'), 'min-h-0 min-w-0 flex-1 border-0 bg-transparent focus-visible:shadow-none')
   assert.equal(attr(input, 'name'), 'planningHorizonYears')
   assert.equal(attr(input, 'step'), 'any')
+})
+
+// The app Field against the kit's own Field with the same raw input: identical
+// without a unit, and identical around the control with one.
+const normalizeIds = (markup: string) => {
+  const seen = new Map<string, string>()
+  const name = (id: string) => {
+    if (!seen.has(id)) seen.set(id, `id${seen.size}`)
+    return seen.get(id) as string
+  }
+  return markup.replace(/\s(id|for|aria-describedby)="([^"]*)"/g, (_, key: string, value: string) => ` ${key}="${value.split(' ').map(name).join(' ')}"`)
+}
+type KitFieldProps = Parameters<typeof KitField>[0]
+const kitField = (hint: string | undefined, input: Record<string, unknown>) =>
+  html(h(KitField, { label: 'Rate', ...(hint ? { hint } : {}) } as KitFieldProps, h('input', input)))
+
+test('Field without a suffix renders the kit Field markup, with and without a hint', () => {
+  for (const hint of [undefined, 'How far ahead']) {
+    for (const [type, value] of [['number', 5], ['text', 'USD']] as const) {
+      const ours = html(h(Field, { label: 'Rate', name: 'rate', defaultValue: value, type, ...(hint ? { hint } : {}) }))
+      const kit = kitField(hint, { name: 'rate', type, step: type === 'number' ? 'any' : undefined, defaultValue: value })
+      assert.equal(normalizeIds(ours), normalizeIds(kit), `${type} ${hint ?? 'no hint'}`)
+    }
+  }
+})
+
+test('Field with a suffix shares the kit Field markup around its unit box', () => {
+  for (const hint of [undefined, 'How far ahead']) {
+    const ours = normalizeIds(html(h(Field, { label: 'Rate', name: 'rate', defaultValue: 5, suffix: '%', ...(hint ? { hint } : {}) })))
+    const kit = normalizeIds(kitField(hint, { name: 'rate', type: 'number', step: 'any', defaultValue: 5 }))
+    const box = /<span class="flex min-h-11 [\s\S]*<\/span><\/span>(?=<\/div>$)/
+    const input = /<input [^>]*\/>(?=<\/div>$)/
+    assert.match(ours, box)
+    assert.equal(ours.replace(box, '<control/>').replace(/ aria-describedby="[^"]*"/g, ''), kit.replace(input, '<control/>').replace(/ aria-describedby="[^"]*"/g, ''), hint ?? 'no hint')
+  }
 })
 
 test('Field hint describes the input from outside the label', () => {

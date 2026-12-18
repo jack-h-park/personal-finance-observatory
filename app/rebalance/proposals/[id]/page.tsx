@@ -749,7 +749,7 @@ function PlanTab({ proposal, copy, language }: { proposal: Proposal; copy: Copy;
         </div>
       )}
       {editable && skippedOut.length > 0 && (
-        <Panel spacing="mt-4">
+        <Panel spacing="mt-4" fill="none">
           <div className="text-caption font-medium text-ink">{copy.plan.skippedTitle}</div>
           <Note>{copy.plan.skippedNote}</Note>
           <ul className="mt-1 space-y-1">

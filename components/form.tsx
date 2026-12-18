@@ -93,6 +93,10 @@ export function Textarea({
  * `aria-label`) or as the control of a `LabeledControl layout="checkbox"`.
  * It is drawn as the kit's `.jhp-check` input rule draws one (18px, brand
  * accent, no margin), so it looks the same inside a kit label and outside one.
+ * The utilities stay because that kit rule is scoped to `.jhp-check`: it never
+ * reaches a bare checkbox in a table cell, which would otherwise be the
+ * browser's 13px box in its own accent. tests/form-kit.test.ts pins the values
+ * to the kit rule, so a kit change to the check size fails there.
  */
 const CHECK_INPUT = 'm-0 h-[18px] w-[18px] shrink-0 accent-[var(--brand-blue)]'
 
@@ -136,7 +140,6 @@ export function Field({
   const hasHint = isPresent(hint)
   const input = (
     <input
-      id={id}
       name={name}
       type={type}
       // A number input with no step validates against step 1, counted from
@@ -145,6 +148,8 @@ export function Field({
       // here are cents and rates are decimals, so any value is valid.
       step={type === 'number' ? 'any' : undefined}
       defaultValue={defaultValue ?? ''}
+      // id and aria-describedby last, in the order the kit's Field adds them.
+      id={id}
       aria-describedby={clsx(suffix && suffixId, hasHint && hintId) || undefined}
       // Inside the suffix box the kit's field rule still reaches this input:
       // the box draws the edge, the height and the ring, so the input drops
@@ -176,7 +181,7 @@ export function Field({
   )
 }
 
-type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
+type ControlProps = { id?: string; className?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
 
 /**
  * Checkbox messages start under the label text: the kit's 18px box plus its
@@ -242,8 +247,12 @@ export function LabeledControl({
   const errorId = `${id}-error`
   const hasHint = isPresent(hint)
   const hasError = isPresent(error)
+  // A wrapping description keeps the checkbox on its first line: `self-start`
+  // on the control, which the kit leaves unset (placement, S5 ruling R6).
+  const startAligned = layout === 'checkbox' && align === 'start'
   const control = cloneElement(child, {
     id,
+    ...(startAligned ? { className: clsx(child.props.className, 'self-start') } : {}),
     'aria-describedby': clsx(child.props['aria-describedby'], hasHint && hintId, hasError && errorId) || undefined,
     'aria-invalid': hasError ? true : child.props['aria-invalid'],
   })
@@ -293,9 +302,8 @@ export function LabeledControl({
       </label>
     ) : (
       // The kit's Check markup (a label around its input), around the app's
-      // control element. `items-start` keeps the box on the first line of a
-      // description that wraps; the kit centres it.
-      <label className={clsx('jhp-check', align === 'start' && 'items-start', placement)}>
+      // control element.
+      <label className={clsx('jhp-check', placement)}>
         {control}
         {label}
       </label>
@@ -311,9 +319,11 @@ export function LabeledControl({
 }
 
 /**
- * A checkbox with its label, as a settings row: the kit's `Check` inside the
- * app's sunken inset panel. The kit's 44px row sets the height, so the panel
- * adds only its row padding.
+ * A checkbox with its label, as a settings row: the kit's `Check` inside an
+ * outlined inset panel. The kit's 44px row sets the height, so the panel adds
+ * only its row padding. The panel has no fill: the kit's checked box
+ * (`--brand-blue`) is 2.99:1 on the light sunken fill and 3.23:1 on a card
+ * (tests/token-contrast.test.ts, F1).
  */
 export function CheckField({
   label,
@@ -325,7 +335,7 @@ export function CheckField({
   defaultChecked: boolean
 }) {
   return (
-    <Panel pad="row">
+    <Panel pad="row" fill="none">
       <KitCheck label={label} name={name} defaultChecked={defaultChecked} className="w-full" />
     </Panel>
   )

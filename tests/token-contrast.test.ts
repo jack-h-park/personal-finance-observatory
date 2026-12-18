@@ -96,7 +96,8 @@ const PAIRS: Pair[] = [
   { id: 'V2-ink3-selected', spec: 'month count on a selected fill', fg: 'text-ink-2', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // controls.tsx Button is the kit's: .jhp-btn:disabled (styles/jhp-ui.css) is --text-tertiary on --bg-card, no opacity
   { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'var(--text-tertiary)', bg: ['var(--bg-card)'], on: '--bg-card', min: TEXT },
-  // form.tsx CONTROL_BASE: disabled:text-ink-3, the fill stays bg-control
+  // A disabled input's text, if one is ever drawn: the kit's controls (form.tsx since S5-5e) have no
+  // disabled look of their own, and no call site disables one; ink-3 on the control fill is the floor
   { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink-3', bg: ['bg-control'], on: '--bg-card', min: TEXT },
   // CoverageCalendar.tsx squareClass: outside and unavailable squares take a border-line-control edge, no opacity
   { id: 'V3-calendar-faded', spec: 'outside or unavailable coverage cell edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
@@ -184,6 +185,15 @@ const PAIRS: Pair[] = [
   { id: 'L2-series5', spec: 'series 5 mark', fg: 'var(--series-5)', bg: [], on: '--bg-card', min: NON_TEXT },
   // Tertiary text on a hovered table row (DataTable.tsx:164, table.tsx:76)
   { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
+  // F1. The kit's checked checkbox: its fill is --brand-blue (.jhp-check :where(input) accent-color, and
+  // form.tsx Checkbox's accent-[var(--brand-blue)]), measured against the backdrop each one sits on.
+  // On the light sunken fill it is 2.99:1, so the panels that hold checkboxes have no fill (S5-5e):
+  // form.tsx CheckField <Panel fill="none"> on /tax-settings, app/realized/page.tsx export Panel
+  // fill="none", and app/rebalance/proposals/[id]/page.tsx skipped-list Panel fill="none", each inside a
+  // Card. Every other checkbox sits on a card or the control fill. A hovered table row (bg-row-hover, the
+  // light surface) still measures 2.99:1; the fix is a light-theme check colour in the kit, not here.
+  { id: 'F1-check-card', spec: 'checked checkbox in an unfilled panel on a card', fg: 'var(--brand-blue)', bg: [], on: '--bg-card', min: NON_TEXT },
+  { id: 'F1-check-panel-none', spec: 'checked checkbox in a fill="none" Panel', fg: 'var(--brand-blue)', bg: ['var(--bg-card)'], on: '--bg-card', min: NON_TEXT },
   // SidebarNav.tsx:44 current item edge: outline-line-selected, written as its variable because
   // neither classColor nor resolvePaint parses outline- (both would need it)
   { id: 'L4-sidebar-current', spec: 'current sidebar item outline', fg: 'var(--border-selected)', bg: [], on: '--bg-card', min: NON_TEXT },

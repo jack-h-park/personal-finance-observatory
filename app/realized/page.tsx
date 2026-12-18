@@ -199,7 +199,7 @@ export default async function RealizedLotsPage({
           {usd && totals.missing_usd > 0 ? (
             <Note size="caption">{copy.totals.missing(fmtNumber(totals.missing_usd))}</Note>
           ) : null}
-          <Panel layout="stack-2">
+          <Panel layout="stack-2" fill="none">
             <Label>{copy.taxExport.title}</Label>
             <form method="get" action={BASE} className="flex flex-wrap items-center gap-3 text-caption text-ink-2">
               {Object.entries(params).map(([key, value]) => {
