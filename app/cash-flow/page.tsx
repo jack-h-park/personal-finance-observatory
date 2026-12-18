@@ -150,9 +150,9 @@ export default async function CashFlowPage({
               />
             </KpiBand>
           </div>
-          {spendingReason ? <Callout tone="warning" emphasis="soft" size="caption" role="status">{spendingReason}</Callout> : null}
+          {spendingReason ? <Callout tone="warning" role="status">{spendingReason}</Callout> : null}
           {data.unclassified.count > 0 ? (
-            <Callout tone="warning" emphasis="soft" size="caption" role="status">
+            <Callout tone="warning" role="status">
               {copy.unclassified(fmtNumber(data.unclassified.count), money(data.unclassified.amount))}{' '}
               <TextLink href={`#${UNCLASSIFIED_ID}`}>{copy.unclassifiedLink}</TextLink>
             </Callout>

@@ -149,7 +149,7 @@ export function MasterPlanOverview({
       </Columns>
 
       {coverageNeedsReview ? (
-        <Callout tone="warning" emphasis="soft" size="caption" relaxed role="status" spacing="mt-3">
+        <Callout tone="warning" role="status" spacing="mt-3">
           <span className="font-medium text-warning">{copy.overview.reviewInputRange}</span>{' '}
           {copy.overview.coverageWarning}
         </Callout>

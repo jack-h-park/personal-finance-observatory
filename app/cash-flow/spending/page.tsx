@@ -189,7 +189,7 @@ export default async function SpendingPage({ searchParams }: {
                 <MetricField label={copy.monthsRecorded} value={`${count(analytics.combined.observedMonths)} / ${count(analytics.months.length)}`} />
               </KpiBand>
               {analytics.combined.missingFx ? (
-                <Callout tone="warning" emphasis="soft" size="caption" role="status">{copy.exchangeMissing(count(analytics.combined.missingFx))}</Callout>
+                <Callout tone="warning" role="status">{copy.exchangeMissing(count(analytics.combined.missingFx))}</Callout>
               ) : null}
             </div>
           </Card>
