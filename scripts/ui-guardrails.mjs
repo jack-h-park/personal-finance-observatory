@@ -987,8 +987,9 @@ export function findCardMargin(source, file = '<source>') {
 
 /**
  * The app files that wrap a Studio kit primitive: the one place each primitive
- * enters app code (S5 ruling R3). A wrapper keeps the app's API, so when the
- * kit moves, only its wrapper changes.
+ * enters app code. A wrapper keeps the app's API, so when the kit moves, only
+ * its wrapper changes. docs/ui-guide.md "Kit primitives" names the wrapper for
+ * each primitive; a new wrapper joins both.
  */
 const KIT_WRAPPERS = [
   'components/controls.tsx',
@@ -1730,7 +1731,7 @@ export const CHECKS = [
     id: 'kit-bypass',
     title: 'kit primitive imported or its class written outside the app wrappers',
     roots: ['app', 'components', 'lib'],
-    // The wrappers are the one place each kit primitive enters app code (S5, R3).
+    // The wrappers are the one place each kit primitive enters app code.
     exclude: [...KIT_WRAPPERS, ...KIT_COPIES],
     find: findKitBypass,
   },
