@@ -182,9 +182,9 @@ const BTN_SIZE: Record<'sm' | 'md', string> = {
   md: 'px-4 py-2 text-body',
 }
 
-// The Button link variant's ink per tone: danger is the danger ink, every
-// other tone keeps the info blue.
-const BUTTON_LINK_INK: Partial<Record<Tone, keyof typeof LINK_INK>> = { danger: 'danger' }
+// The Button link variant's ink per tone: danger is the danger ink, neutral
+// keeps the info blue.
+const BUTTON_LINK_INK: Partial<Record<ButtonTone, keyof typeof LINK_INK>> = { danger: 'danger' }
 
 const BTN_OUTLINE_TONE: Record<ButtonTone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
@@ -303,7 +303,7 @@ export function Button({
     'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
     // The link variant is TextLink's action link, so a link-looking button and a
     // link agree. tone="danger" swaps the info blue for the danger ink (one
-    // colour class, never two); every other tone keeps the info blue.
+    // colour class, never two); neutral keeps the info blue.
     variant === 'link'
       ? clsx(TEXT_LINK_LAYOUT, linkText(BUTTON_LINK_INK[tone] ?? 'info'), TEXT_LINK_SIZE[linkSize])
       : clsx('rounded-sm border', BTN_SIZE[size]),

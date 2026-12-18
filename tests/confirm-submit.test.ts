@@ -85,6 +85,16 @@ test('an idle ConfirmSubmitButton carries the same classes as the SubmitButton i
   }
 })
 
+test('ConfirmSubmitButton is sm only, so its form guard always gets a ref', () => {
+  // An md Button is the kit's, which takes no ref; the guard would find no form and Enter could submit unconfirmed.
+  // @ts-expect-error -- size narrows to 'sm' until the kit's ConfirmButton replaces this component.
+  void React.createElement(ConfirmSubmitButton, { size: 'md', children: 'Go' })
+  // @ts-expect-error -- the view takes the same size.
+  void React.createElement(ConfirmSubmitButtonView, { armed: false, pending: false, size: 'md', children: 'Go' })
+  // sm still typechecks and is the default.
+  void React.createElement(ConfirmSubmitButton, { size: 'sm', children: 'Go' })
+})
+
 test('form.confirm copy exists in both languages', () => {
   assert.equal(getUiCopy('en').form.confirm, 'Press again to confirm')
   assert.equal(getUiCopy('ko').form.confirm, '한 번 더 누르면 확정')
