@@ -63,6 +63,7 @@ const SUMMARY_TONE = {
   ink: 'text-ink',
   'ink-2': 'text-ink-2',
   'ink-3': 'text-ink-3',
+  danger: 'text-danger',
 } as const
 
 /** The summary size and ink each `text` value gave the summary when it inherited them. */
@@ -92,8 +93,12 @@ export function Disclosure({
   variant?: DisclosureVariant
   /** Summary text size; omitted takes the size of `text`, else the kit's. */
   size?: keyof typeof SUMMARY_SIZE
-  /** Summary ink; ignored by `link`, which is always info. Omitted takes the ink of `text`, else the kit's. */
-  tone?: 'ink' | 'ink-2'
+  /**
+   * Summary ink; ignored by `link`, which is always info. Omitted takes the ink
+   * of `text`, else the kit's primary ink: the kit summary does not inherit its
+   * parent's ink, so a summary in a muted or toned parent names that ink here.
+   */
+  tone?: keyof typeof SUMMARY_TONE
   /** Defaults to medium for boxed, link and card, regular for plain and row. */
   weight?: 'regular' | 'medium'
   /** Body text on the `<details>`. */

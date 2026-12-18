@@ -93,7 +93,7 @@ export default async function CashFlowPage({
         <Callout tone="danger" role="alert">
           <p>{copy.loadFailed}</p>
           <p>{copy.loadFailedHint(routeName('/data-ops', language))}</p>
-          <Disclosure spacing="mt-2" text="caption" summary={copy.technicalReason}>
+          <Disclosure spacing="mt-2" text="caption" tone="danger" summary={copy.technicalReason}>
             <span className="break-words">{error instanceof Error ? error.message : String(error)}</span>
           </Disclosure>
         </Callout>

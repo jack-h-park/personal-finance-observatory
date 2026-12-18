@@ -1311,6 +1311,13 @@ test('Disclosure text and spacing go on the details; the summary span restates t
   assert.equal(own.span, '<span class="min-w-0 flex-1 text-body font-medium text-ink">')
 })
 
+test('Disclosure tone covers the muted and danger inks a parent can carry', () => {
+  for (const [tone, ink] of [['ink-3', 'text-ink-3'], ['danger', 'text-danger']] as const) {
+    const { span } = disclosureTags(renderToStaticMarkup(h(Disclosure, { tone, text: 'caption', summary: 'S', children: 'b' })))
+    assert.equal(span, `<span class="min-w-0 flex-1 text-caption font-normal ${ink}">`, tone)
+  }
+})
+
 // R6: the wrapper hands the kit placement and body text only, never a utility
 // that would beat a kit property (padding, border, radius, fill, height).
 test('Disclosure passes the kit only placement and body text', () => {

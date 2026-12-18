@@ -396,4 +396,28 @@ test('kit disclosures carry no second padding or rule from their call sites', ()
   const group = inflow.slice(inflow.indexOf('unclassifiedGroups.map('), inflow.indexOf('copy.triage.group('))
   assert.match(group, /variant="boxed"/)
   assert.doesNotMatch(group, /<Panel|variant="row"/)
+  // The held rows on the spending review tab: the kit rule is the one line between rows.
+  const spending = source('app/cash-flow/spending/page.tsx')
+  const held = spending.indexOf('defaultOpen={items.length <= 5}')
+  const list = spending.lastIndexOf('[...byAccount].map(', held)
+  const listWrapper = spending.lastIndexOf('<div', list)
+  assert.ok(held > 0 && list > 0 && listWrapper > 0)
+  assert.doesNotMatch(spending.slice(listWrapper, held), /divide-y|border-t|border-b/)
+})
+
+// The kit summary draws primary ink and does not inherit its parent's, so an
+// inline summary in a muted or toned parent names that ink as a tone.
+test('inline summaries in a muted or toned parent keep its ink through tone', () => {
+  const cases = [
+    ['components/TaxPlanTimeline.tsx', 'summary={copy.actualsAndNote}', 'tone="ink-3"'],
+    ['app/net-worth/page.tsx', 'summary={<>{allocationCopy.marketDefaults(', 'tone="ink-3"'],
+    ['app/cash-flow/page.tsx', 'summary={copy.technicalReason}', 'tone="danger"'],
+  ] as const
+  for (const [file, summary, tone] of cases) {
+    const text = source(file)
+    const at = text.indexOf(summary)
+    const open = text.lastIndexOf('<Disclosure', at)
+    assert.ok(at > 0 && open >= 0, `${file}: ${summary}`)
+    assert.ok(text.slice(open, at).includes(tone), `${file}: ${tone}`)
+  }
 })
