@@ -1,6 +1,7 @@
 import { maskAccountLabel } from '@/lib/account-label'
-import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
+import type { CashRaiseInput, CashRaisePosition, HeldBack, OutOfScope } from '@/lib/adapters/cash-raise-input'
 import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
+import type { CashRaiseParams } from '@/lib/cash-raise/params'
 import type { CashRaisePlan, Move, PlanKind } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
@@ -329,4 +330,54 @@ export function orderGroups(year: SaleYear): OrderGroup[] {
       dates: [...dates.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([from, rows]) => ({ from: from || null, rows })),
     }
   })
+}
+
+/**
+ * Where money the plan does not reach sits, when it falls short. Each source is something the plan
+ * leaves out on purpose: holdings it cannot compute or may not sell, holdings and cash the reader
+ * left out, accounts outside its scope, and the cash kept back. `valueKrw` is null when some of a
+ * source has no value. A source is not a promise: a pension account is listed so the reader sees it,
+ * not because it can be sold here.
+ */
+export type ShortfallSource =
+  | { kind: 'not_computed' | 'held_other' | 'excluded' | 'wash_sale'; count: number; valueKrw: number | null }
+  | { kind: 'out_of_scope'; scope: OutOfScope['kind']; count: number; valueKrw: number | null }
+  | { kind: 'cash_off'; count: number; valueKrw: number }
+  | { kind: 'keep_back'; valueKrw: number }
+
+const sumOrNull = (values: (number | null)[]) => (values.some((v) => v == null) ? null : values.reduce<number>((n, v) => n + (v ?? 0), 0))
+
+export function shortfallSources(
+  plan: CashRaisePlan,
+  input: CashRaiseInput,
+  params: Pick<CashRaiseParams, 'excluded' | 'sellFirst' | 'excludedCash' | 'includedCash' | 'keepBackKrw'>,
+  countedCashKrw: number
+): ShortfallSource[] {
+  const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
+  const sold = new Set(plan.years.flatMap((year) => [...year.picks.map((pick) => pick.positionId), ...year.forced.map((h) => h.id)]))
+  const sources: ShortfallSource[] = []
+  const add = (kind: 'not_computed' | 'held_other' | 'excluded' | 'wash_sale', values: (number | null)[]) => {
+    if (values.length) sources.push({ kind, count: values.length, valueKrw: sumOrNull(values) })
+  }
+  const heldBack = input.heldBack.filter((row) => !params.excluded.has(row.id) && !sold.has(row.id))
+  add('not_computed', heldBack.filter((row) => NOT_COMPUTED.has(row.reason)).map((row) => row.valueKrw))
+  add('held_other', heldBack.filter((row) => !NOT_COMPUTED.has(row.reason)).map((row) => row.valueKrw))
+  add('excluded', [...params.excluded].flatMap((id) => (positions.has(id) ? [positions.get(id)!.valueKrw] : [])))
+  add(
+    'wash_sale',
+    blockedToShow(plan, input).flatMap((row) => {
+      const position = positions.get(row.positionId)
+      if (!position || params.excluded.has(row.positionId)) return []
+      return [position.valueKrw == null || !(position.quantity > 0) ? null : (position.valueKrw * row.quantity) / position.quantity]
+    })
+  )
+  for (const row of input.outOfScope) sources.push({ kind: 'out_of_scope', scope: row.kind, count: row.accounts, valueKrw: row.valueKrw })
+  const cashOff = input.cash.filter(
+    (row) => row.excludedByPolicy || params.excludedCash.has(row.id) || (row.offByDefault != null && !params.includedCash.has(row.id))
+  )
+  if (cashOff.length) sources.push({ kind: 'cash_off', count: cashOff.length, valueKrw: cashOff.reduce((n, row) => n + row.krw, 0) })
+  const keptBack = Math.min(params.keepBackKrw, countedCashKrw)
+  if (keptBack > KRW_EPS) sources.push({ kind: 'keep_back', valueKrw: keptBack })
+  // Largest first; a source of unknown value last.
+  return sources.sort((a, b) => (b.valueKrw ?? -1) - (a.valueKrw ?? -1))
 }

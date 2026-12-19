@@ -27,6 +27,7 @@ import {
   rowReason,
   saleYears,
   salesState,
+  shortfallSources,
   taxAfterDeductionKrw,
   taxEffect,
   whyBest,
@@ -35,6 +36,7 @@ import {
   type RowReason,
   type SaleRow,
   type SaleYear,
+  type ShortfallSource,
 } from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -268,6 +270,7 @@ function Plans({ copy, language, params, input, result }: {
     return {
       lead: (
         <>
+          {selling && plan.unmetKrw > 0 && <Shortfall copy={copy} params={planParams} input={input} result={result} plan={plan} href={href} />}
           {selling && <Decision copy={copy} language={language} input={input} plan={plan} hasRate={hasRate} />}
           <Verdict copy={copy} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} selling={selling} />
         </>
@@ -284,7 +287,7 @@ function Plans({ copy, language, params, input, result }: {
   }
 
   if (selling && result.plans.length > 1) {
-    const cards = planCards(copy, result, hasRate)
+    const cards = planCards(copy, input, result, hasRate)
     return (
       <PlanSwitch
         initial={selected.kind}
@@ -358,10 +361,96 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
   )
 }
 
+/** How a plan's tax compares with the marked plan's, in words. */
+function VsBest({ copy, krw, best }: { copy: Copy; krw: number; best: string }) {
+  const v = copy.comparison.vsBest
+  const effect = taxEffect(krw)
+  return (
+    <span className={`block text-caption ${effect.kind === 'more' ? 'text-ink-2' : 'text-ink-3'}`}>
+      {effect.kind === 'none' ? v.none(best) : v[effect.kind](fmtKrw(effect.krw), best)}
+    </span>
+  )
+}
+
+/**
+ * What is short, said once, at the top: the amount, and where the money the plan does not reach sits,
+ * with the change that brings each source in where the page can make it.
+ */
+function Shortfall({ copy, params, input, result, plan, href }: {
+  copy: Copy
+  params: CashRaiseParams
+  input: CashRaiseInput
+  result: CashRaiseResult
+  plan: CashRaisePlan
+  href: (patch: Partial<CashRaiseParams>) => string
+}) {
+  const f = copy.shortfall
+  const value = (krw: number | null) => (krw == null ? copy.sales.scope.valueUnknown : fmtKrw(krw))
+  const countable = input.cash.filter((row) => !row.excludedByPolicy && (params.excludedCash.has(row.id) || (row.offByDefault != null && !params.includedCash.has(row.id))))
+  const line = (source: ShortfallSource): { text: string; action: ReactNode } => {
+    switch (source.kind) {
+      case 'out_of_scope':
+        return {
+          text: f.sources.out_of_scope[source.scope](source.count, value(source.valueKrw)),
+          action: source.scope === 'isa' && !params.includeIsa ? <TextLink href={href({ includeIsa: true })}>{f.actions.includeIsa}</TextLink> : null,
+        }
+      case 'keep_back':
+        return { text: f.sources.keep_back(fmtKrw(source.valueKrw)), action: <TextLink href={href({ keepBackKrw: 0 })}>{f.actions.useKeepBack}</TextLink> }
+      case 'cash_off':
+        return {
+          text: f.sources.cash_off(source.count, fmtKrw(source.valueKrw)),
+          action: countable.length ? (
+            <TextLink
+              href={href({
+                excludedCash: new Set(),
+                includedCash: new Set([...params.includedCash, ...countable.filter((row) => row.offByDefault != null).map((row) => row.id)]),
+              })}
+            >
+              {f.actions.countCash}
+            </TextLink>
+          ) : null,
+        }
+      case 'excluded':
+        return { text: f.sources.excluded(source.count, value(source.valueKrw)), action: <TextLink href={href({ excluded: new Set() })}>{f.actions.includeExcluded}</TextLink> }
+      default:
+        return { text: f.sources[source.kind](source.count, value(source.valueKrw)), action: null }
+    }
+  }
+  const sources = shortfallSources(plan, input, params, result.countedCashKrw)
+  return (
+    <Callout tone="warning" spacing="mb-4" role="note">
+      <p className="font-medium text-ink">{f.title(fmtKrw(plan.unmetKrw))}</p>
+      {sources.length > 0 ? (
+        <>
+          <p className="mt-1">{f.body}</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {sources.map((source) => {
+              const { text, action } = line(source)
+              return (
+                <li key={source.kind === 'out_of_scope' ? `${source.kind}:${source.scope}` : source.kind}>
+                  {text}
+                  {action && <> · {action}</>}
+                </li>
+              )
+            })}
+          </ul>
+        </>
+      ) : (
+        <p className="mt-1">{f.nothingElse}</p>
+      )}
+    </Callout>
+  )
+}
+
 /** A plan card's name line and figures. Which card is chosen is the switch's to show. */
-function planCards(copy: Copy, result: CashRaiseResult, hasRate: boolean) {
+function planCards(copy: Copy, input: CashRaiseInput, result: CashRaiseResult, hasRate: boolean) {
   const c = copy.comparison
   const best = bestMark(result.plans, hasRate)
+  const bestPlan = result.plans.find((plan) => plan.kind === result.best)!
+  // The banner above says what is short; a card repeats it only when the plans differ in it.
+  const shortDiffers = result.plans.some((plan) => Math.abs(plan.unmetKrw - bestPlan.unmetKrw) >= 1)
+  // A tax difference only between two measured figures: a rate, computed sales, none put first.
+  const measured = (plan: CashRaisePlan) => hasRate && hasPicks(plan) && !hasForced(plan)
   return (plan: CashRaisePlan) => ({
     heading: (
       <>
@@ -378,7 +467,15 @@ function planCards(copy: Copy, result: CashRaiseResult, hasRate: boolean) {
         {deductionMatters(result.plans, hasRate) && hasPicks(plan) && (
           <span className="block text-caption text-ink-2">{c.afterDeduction(taxWords(copy, taxAfterDeductionKrw(plan)))}</span>
         )}
-        {plan.unmetKrw > 0 && <span className="block text-caption text-warning">{c.short(fmtKrw(plan.unmetKrw))}</span>}
+        {best.mark && plan.kind !== result.best && measured(plan) && measured(bestPlan) && (
+          <VsBest copy={copy} krw={plan.taxKrw - bestPlan.taxKrw} best={c.plans[bestPlan.kind]} />
+        )}
+        {saleYears(plan, input).length > 0 && (
+          <span className="mt-1 block text-caption text-ink-3">
+            {saleYears(plan, input).map((year) => c.yearSales(year.year, fmtKrw(year.proceedsKrw))).join(' · ')}
+          </span>
+        )}
+        {shortDiffers && plan.unmetKrw > 0 && <span className="block text-caption text-warning">{c.short(fmtKrw(plan.unmetKrw))}</span>}
       </>
     ),
   })
@@ -759,13 +856,12 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
     <Card title={s.title} spacing="below">
       <Note spacing="below-3">{s.subtitle(copy.comparison.plans[plan.kind])}</Note>
       <Scope copy={copy} params={params} input={input} href={href} />
-      {plan.unmetKrw > 0 && <Callout tone="warning" spacing="mb-3">{s.unmet(fmtKrw(plan.unmetKrw))}</Callout>}
       {overshoot > 0 && <Callout tone="info" spacing="mb-3">{s.forcedOvershoot(fmtKrw(overshoot))}</Callout>}
       {years.some((year) => year.forcedValueUnknown) && <Callout tone="warning" spacing="mb-3">{s.forcedUnknown}</Callout>}
       {state === 'covered' ? (
         <EmptyState ok>{s.empty}</EmptyState>
       ) : state === 'none_sellable' ? (
-        // The unmet callout above says how much is missing; no all-clear here.
+        // The shortfall banner at the top says how much is missing; no all-clear here.
         <EmptyState>{s.noneSellable}</EmptyState>
       ) : (
         <div className="space-y-5">

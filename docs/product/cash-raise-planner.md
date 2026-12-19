@@ -22,6 +22,20 @@ form offers **Clear these choices**.
 
 ## What the page shows
 
+When the plan shown falls short, a warning at the very top says by how much and
+lists, largest first, where the money it does not reach sits: ISA left out (with
+**Include ISA**), IRP and pension savings, other wrappers and US brokerages,
+holdings you excluded (with a link that sells them again), holdings held back by
+a wash-sale block (the unsold part, at its share of the holding's value),
+holdings whose tax is not computed (put one first to sell it), holdings the plan
+cannot sell (managed accounts, missing lots or prices), cash not counted (with a
+link that counts what the page may count) and the cash you chose not to use
+(with a link that uses it). A source of unknown value says so and sorts last. It
+lists what exists, not what could be sold: a pension account is there so the gap
+is explained, not because it is sold here. With no source it says the amount or
+the date has to change. The amount short is said here once; the sales card no
+longer repeats it.
+
 1. **The decision.** For the plan shown, the sales as an order list: one block per
    year with sales ("By Dec 30, sell these N holdings", then the same for next
    year by the needed-by date), grouped by account (named with its wrapper) and,
@@ -41,7 +55,10 @@ form offers **Clear these choices**.
    US loss that the account's lot method reaches without selling a gain is sold
    this year (as far as the need goes), and the rest next year, so this year
    realizes no gain. A card shows the plan's tax, the tax with the loss deduction
-   when any plan's sales change it, and any amount short, and choosing it shows
+   when any plan's sales change it, how much more or less tax it costs than the
+   marked plan (when both are measured: a stored rate and no holding put first),
+   what it sells in each year, and the amount short only when the plans differ in
+   it (the warning at the top already says it otherwise), and choosing it shows
    its verdict and sales. Every plan is computed and rendered in the one page
    load, so choosing a card switches in place: no new request, the scroll
    position stays, and the address bar (`plan=`) follows so a reload, a shared
