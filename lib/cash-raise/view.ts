@@ -1,12 +1,24 @@
 import { maskAccountLabel } from '@/lib/account-label'
 import type { CashRaiseInput, CashRaisePosition, HeldBack } from '@/lib/adapters/cash-raise-input'
 import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
-import type { CashRaisePlan, PlanKind } from '@/lib/cash-raise/plan'
+import type { CashRaisePlan, Move, PlanKind } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
+import { usGainUsd } from '@/lib/tax-planning'
 
 /** Held-back reasons that are about the kind of instrument: such a holding has its own card. */
 export const NOT_COMPUTED = new Set<HeldBack['reason']>(['fund_or_unknown', 'listed_fund_list', 'gold', 'crypto'])
+
+/**
+ * One lot, or the part of one, that a row sells. `gainUsd` is the gain the US taxes, null with no
+ * stored rate. `term` is the US holding period on the sale date the year values its sales for.
+ */
+export type LotLine = { lotId: number; acquired: string; quantity: number; term: 'short' | 'long'; proceedsKrw: number; gainKrw: number; gainUsd: number | null }
+/**
+ * How the account's lot method reaches the lots a row sells: the oldest lots first (`fifo`), a pro-rata
+ * share of every lot at average cost (`average`), or the lots picked one by one (`specific`).
+ */
+export type LotReach = 'fifo' | 'average' | 'specific'
 
 /**
  * One position's sales in one year. Picks are per lot, and an average-cost account sells a fractional
@@ -25,6 +37,9 @@ export type SaleRow = {
   waits: boolean
   /** Set when some of it is sold short-term shortly before turning long-term on this date. */
   longTermOn?: string
+  /** The lots sold, oldest first; empty for a forced holding, whose lots are not computed. */
+  lots: LotLine[]
+  reach: LotReach
 }
 export type SaleYear = {
   year: number
@@ -48,22 +63,35 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
     for (const pick of year.picks) {
       const position = positions.get(pick.positionId)
       if (!position) continue
-      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false }
+      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false, lots: [], reach: position.rule.lotMethod }
       if (pick.earliest > row.earliest) row.earliest = pick.earliest
       if (pick.longTermOn && !(row.longTermOn && row.longTermOn > pick.longTermOn)) row.longTermOn = pick.longTermOn
       row.quantity += pick.quantity
       row.proceedsKrw = (row.proceedsKrw ?? 0) + Number(pick.candidate.proceedsKrw ?? 0)
       row.gainKrw = (row.gainKrw ?? 0) + Number(pick.candidate.gainKrw ?? 0)
+      row.lots.push({
+        lotId: pick.lotId,
+        acquired: pick.candidate.acquired_date,
+        quantity: pick.quantity,
+        term: pick.candidate.holdingBucket,
+        proceedsKrw: Number(pick.candidate.proceedsKrw ?? 0),
+        gainKrw: Number(pick.candidate.gainKrw ?? 0),
+        gainUsd: input.usdKrwRate > 0 ? usGainUsd(pick.candidate, input.usdKrwRate) : null,
+      })
       rows.set(pick.positionId, row)
     }
     for (const held of year.forced) {
       // Not known to be at a gain, so it waits out the 30 days after the latest buy.
       const bought = held.atGain ? undefined : input.recentBuys.filter((buy) => buy.ticker === held.ticker).map((buy) => buy.date).sort().at(-1)
       const earliest = [year.windowStart, bought ? addDays(bought, 31) : year.windowStart].sort()[1]
-      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false })
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false, lots: [], reach: held.rule.lotMethod })
     }
     if (!rows.size) return []
-    const list = [...rows.values()].map((row) => ({ ...row, waits: row.earliest > year.windowStart }))
+    const list = [...rows.values()].map((row) => ({
+      ...row,
+      waits: row.earliest > year.windowStart,
+      lots: [...row.lots].sort((a, b) => (a.acquired ?? '').localeCompare(b.acquired ?? '') || a.lotId - b.lotId),
+    }))
     return [{
       year: year.year,
       windowStart: year.windowStart,
@@ -186,7 +214,8 @@ export function accountName(brokerage: string | null, account: string): string {
   return [...new Set([brokerage, account].map(maskAccountLabel).filter(Boolean))].join(' · ')
 }
 
-export type AccountSales = { key: string; name: string; rows: SaleRow[]; proceedsKrw: number }
+/** `wrapper` is the account's: `taxable`, `isa`, or another stored value. */
+export type AccountSales = { key: string; name: string; wrapper: string; rows: SaleRow[]; proceedsKrw: number }
 
 /** One year's sales by the account they are placed in, in the order first sold. */
 export function byAccount(rows: SaleRow[]): AccountSales[] {
@@ -195,7 +224,7 @@ export function byAccount(rows: SaleRow[]): AccountSales[] {
     const { brokerage, account } = row.position
     // The stored values, not the masked name: two accounts are one only when their full values match.
     const key = `${brokerage ?? ''}::${account}`
-    const group = groups.get(key) ?? { key, name: accountName(brokerage, account), rows: [], proceedsKrw: 0 }
+    const group = groups.get(key) ?? { key, name: accountName(brokerage, account), wrapper: row.position.wrapper ?? 'taxable', rows: [], proceedsKrw: 0 }
     group.rows.push(row)
     group.proceedsKrw += row.proceedsKrw ?? 0
     groups.set(key, group)
@@ -221,4 +250,25 @@ export function yearTax(taxKrw: number, rows: Pick<SaleRow, 'forced'>[], hasRate
   const forced = rows.some((row) => row.forced)
   if ((!hasRate && picks) || (forced && !picks)) return null
   return { effect: taxEffect(taxKrw), partial: forced }
+}
+
+/** The lots page filtered to one holding in one account. */
+export function lotsHref(position: Pick<CashRaisePosition, 'ticker' | 'brokerage' | 'account'>): string {
+  const query = new URLSearchParams({ ticker: position.ticker })
+  if (position.brokerage) query.set('brokerage', position.brokerage)
+  query.set('account', position.account)
+  return `/lots?${query.toString()}`
+}
+
+/**
+ * The plan's tax change with what the ordinary-income deduction of a net US loss saves taken off: the
+ * figure to compare when a plan leaves a net loss. Not the ranking measure (that is `taxKrw`).
+ */
+export function taxAfterDeductionKrw(plan: Pick<CashRaisePlan, 'taxKrw' | 'deductionSavingKrw'>): number {
+  return plan.taxKrw - plan.deductionSavingKrw
+}
+
+/** What moving this holding's sales of `year` to the plan's other year does, if the plan offers it. */
+export function moveFor(plan: CashRaisePlan, positionId: string, year: number): Move | null {
+  return plan.moves.find((move) => move.positionId === positionId && move.fromYear === year) ?? null
 }

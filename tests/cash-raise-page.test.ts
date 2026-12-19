@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, missingWonCost, raiseParts, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
+import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, lotsHref, missingWonCost, moveFor, raiseParts, taxAfterDeductionKrw, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -85,13 +85,13 @@ const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan =
   taxKrw: 10, netGainKrw: 0, netGainUsd: 0, costsKrw: 0, costsTaxEffectKrw: 0, carry: { shortUsd: 0, longUsd: 0 },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
-  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, costsKrw: 0, costsTaxEffectKrw: 0, unmetKrw: 0, incomplete: false, blocked,
+  kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, costsKrw: 0, costsTaxEffectKrw: 0, unmetKrw: 0, incomplete: false, blocked, moves: [],
 })
 const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
   positions: [sellable('A'), sellable('B')], heldBack: [held('ETF', 5000), held('FUND', null)], cash: [], recentBuys: [],
   ytd: { year: 2026, krTaxableGainKrw: 0, usShortUsd: 0, usLongUsd: 0, usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0 },
-  staleAccounts: [], caveats: [], cashOmissions: [], ...extra,
+  staleAccounts: [], caveats: [], cashOmissions: [], outOfScope: [], ...extra,
 })
 
 test('sums the sales of one position in a year, not per lot', () => {
@@ -282,4 +282,57 @@ test('a sale row waits until its latest pick may be sold, and says when it goes 
   assert.deepEqual([rows.get('A')!.earliest, rows.get('A')!.waits, rows.get('A')!.longTermOn], ['2026-12-21', true, '2027-01-11'])
   assert.deepEqual([rows.get('B')!.waits, rows.get('B')!.longTermOn], [false, undefined])
   assert.equal(only.windowStart, '2026-12-06')
+})
+
+// --- lot disclosure, accounts and the losses-first plan
+
+const lotCandidate = (acquired: string, term: 'short' | 'long', proceedsKrw: number, gainKrw: number, costUsd: number): TaxPlanCandidate =>
+  ({ acquired_date: acquired, holdingBucket: term, proceedsKrw, gainKrw, currency: 'KRW', acquisition_cost_usd: costUsd, native_market_value: proceedsKrw }) as unknown as TaxPlanCandidate
+
+test('a sale row lists its lots oldest first, with the term, both gains and how the lot method reaches them', () => {
+  const fifo = { ...sellable('A'), rule: { ...rule, lotMethod: 'fifo' as const }, wrapper: 'isa' }
+  const lots: SalePick[] = [
+    { positionId: 'A', lotId: 7, quantity: 2, candidate: lotCandidate('2025-06-02', 'short', 2_800, 800, 1), earliest: '2026-12-06' },
+    { positionId: 'A', lotId: 3, quantity: 1, candidate: lotCandidate('2023-01-05', 'long', 1_400, -600, 1.5), earliest: '2026-12-06' },
+  ]
+  const shown = plan([year(2026, lots)])
+  const [row] = saleYears(shown, input({ positions: [fifo] }))[0].rows
+  assert.equal(row.reach, 'fifo')
+  assert.deepEqual(row.lots.map((l) => [l.lotId, l.acquired, l.quantity, l.term, l.gainKrw]), [
+    [3, '2023-01-05', 1, 'long', -600],
+    [7, '2025-06-02', 2, 'short', 800],
+  ])
+  // The US gain is measured in dollars against the dollar cost at the purchase date.
+  assert.ok(row.lots.every((l) => l.gainUsd != null))
+  assert.ok(Math.abs(row.lots[0].gainUsd! - (1_400 / RATE - 1.5)) < 1e-9)
+  // With no stored rate there is no dollar gain to show.
+  const noRate = saleYears(shown, input({ positions: [fifo], usdKrwRate: 0 }))[0].rows[0]
+  assert.deepEqual(noRate.lots.map((l) => l.gainUsd), [null, null])
+  // A forced holding's lots are not computed.
+  const forced = saleYears(plan([year(2026, [], [held('ETF', 5000)])]), input())[0].rows[0]
+  assert.deepEqual(forced.lots, [])
+})
+
+test('sales by account carry the wrapper, and the lots link filters to the holding and account', () => {
+  const isa = { ...sellable('A'), account: 'S-1', wrapper: 'isa' }
+  const taxable = { ...sellable('B') }
+  const rows = saleYears(plan([year(2026, [pick('A', 1, 1, 1000, 10), pick('B', 2, 1, 500, 5)])]), input({ positions: [isa, taxable] }))[0].rows
+  assert.deepEqual(byAccount(rows).map((g) => [g.wrapper, g.rows.map((r) => r.positionId)]), [['isa', ['A']], ['taxable', ['B']]])
+  const href = new URL(lotsHref(isa), 'http://x')
+  assert.equal(href.pathname, '/lots')
+  assert.deepEqual([...href.searchParams], [['ticker', 'A'], ['brokerage', 'Invented Broker'], ['account', 'S-1']])
+})
+
+test('a plan’s tax with the loss deduction takes the saving off, and moves are found by holding and year', () => {
+  const shown: CashRaisePlan = {
+    ...plan([year(2026, [pick('A', 1, 1, 1000, 10)])]),
+    taxKrw: 1_000,
+    deductionSavingKrw: 1_500,
+    moves: [{ positionId: 'A', fromYear: 2026, toYear: 2027, blocked: null, taxKrw: -200, deductionSavingKrw: -900 }],
+  }
+  assert.equal(taxAfterDeductionKrw(shown), -500)
+  assert.equal(moveFor(shown, 'A', 2026)?.toYear, 2027)
+  assert.equal(moveFor(shown, 'A', 2027), null)
+  assert.equal(moveFor(shown, 'B', 2026), null)
+  assert.equal(parseCashRaiseParams({ plan: 'losses_first' }, '2026-12-06').plan, 'losses_first')
 })

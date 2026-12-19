@@ -288,3 +288,17 @@ test('cash the overview leaves out for a negative or conflicting balance is list
   ])
   assert.deepEqual((await load()).cashOmissions, [])
 })
+
+test('each position carries its wrapper, and holdings the plan never reads are summed by why', async () => {
+  const base = await load()
+  assert.deepEqual([...new Set(base.positions.map((p) => p.wrapper))], ['taxable'])
+  // The child's account is not the maintainer's own, so it is not listed at all.
+  assert.deepEqual(base.outOfScope, [
+    { kind: 'isa', accounts: 1, holdings: 1, valueKrw: 1000 },
+    { kind: 'pension', accounts: 1, holdings: 1, valueKrw: 1000 },
+    { kind: 'us_brokerage', accounts: 1, holdings: 1, valueKrw: 1000 },
+  ])
+  const withIsa = await load({ includeIsa: true })
+  assert.equal(withIsa.positions.find((p) => p.ticker === '555555')?.wrapper, 'isa')
+  assert.deepEqual(withIsa.outOfScope.map((row) => row.kind), ['pension', 'us_brokerage'])
+})

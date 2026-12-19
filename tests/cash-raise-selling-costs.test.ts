@@ -35,7 +35,7 @@ const plans = (l: TaxPlanningLot, p: TaxPolicy, targetKrw: number) => {
     asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
     positions: [position(l)], heldBack: [], cash: [], recentBuys: [],
     ytd: { year: 2026, krTaxableGainKrw: 0, usShortUsd: 0, usLongUsd: 0, usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0 },
-    staleAccounts: [], caveats: [], cashOmissions: [],
+    staleAccounts: [], caveats: [], cashOmissions: [], outOfScope: [],
   }
   const result = buildCashRaisePlans({
     input, policy: p, targetKrw, keepBackKrw: 0, neededBy: '2026-12-30',

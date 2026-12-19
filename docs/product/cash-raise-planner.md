@@ -10,8 +10,8 @@ which tax year, for the lowest estimated tax. Design:
 Every input is a query parameter, so a plan is a link: `target`, `by`, `keep`,
 `isa=1`, `x` (an excluded holding, repeated), `first` (a holding to sell first,
 repeated), `xc` (an excluded cash account, repeated), `ic` (a cash account that is
-off by default and counted, repeated) and `plan` (`this_year`, `next_year` or
-`split`). Nothing is saved and nothing is sent to a broker. The page states that
+off by default and counted, repeated) and `plan` (`this_year`, `next_year`,
+`split` or `losses_first`). Nothing is saved and nothing is sent to a broker. The page states that
 it is an estimate, not tax advice.
 
 An amount is a plain number, with commas or spaces between groups of three digits
@@ -28,12 +28,18 @@ form offers **Clear these choices**.
    amount, it says so and no plans or sales are shown. The line that this is an
    estimate, not tax advice, sits under it.
 2. **The plans,** one card each: everything this tax year, everything next tax
-   year, and a split across both (see **When a sale is placed** below). A card shows the
-   plan's tax and any amount short, and choosing it shows its sales. The best
+   year, a split across both (see **When a sale is placed** below) and, when this
+   year has a loss to sell, **Losses this year, gains next year**: every lot at a
+   US loss that the account's lot method reaches without selling a gain is sold
+   this year (as far as the need goes), and the rest next year, so this year
+   realizes no gain. A card shows the plan's tax, the tax with the loss deduction
+   when any plan's sales change it, and any amount short, and choosing it shows
+   its sales. The best
    plan is the one that leaves the least unraised and then costs the least tax;
    it is marked **Lowest tax** when no plan has less tax and **Raises the most**
    otherwise. The split counts as better only when it raises more or costs less
-   tax than the better single year, and on a tie the single year is marked. A
+   tax than the better single year, and on a tie the single year is marked; the
+   losses-first plan likewise only when it beats the plan marked before it. A
    plan whose figures leave a tax out is labeled incomplete. When a sale next
    year could not settle by the needed-by date only the first plan is offered.
 3. **Plan comparison** (folded): tax, realized gain or loss in won, the US capital
@@ -47,7 +53,9 @@ form offers **Clear these choices**.
    the sales over what it saves with none, through the same year-end. It is
    negative when gains use up a loss that would have been deducted. The result
    card says the same for the plan shown. It is not part of the tax change, does
-   not rank the plans, and is zero when no wages are set.
+   not rank the plans, and is zero when no wages are set. A row beside the tax
+   change shows the tax change with that saving taken off, so a plan that leaves a
+   net loss can be weighed against one that does not.
    A row for selling costs appears when a plan has any: the securities
    transaction tax and commission on its Korea-listed sales (0.20% and 0.015% by
    default, from 2026) and the commission on its US-listed sales (none by
@@ -58,9 +66,21 @@ form offers **Clear these choices**.
    proceeds or the gains, are not in the tax change or the amount not raised, and
    do not rank the plans or choose what is sold; a currency conversion spread and
    the costs of a holding put first (its sale is not computed) are not counted.
-4. **Recommended sales** of the plan shown, by year and then by account, one line
-   per holding: quantity, when it can be sold, estimated proceeds, gain or loss, and **Exclude** and
-   **Sell first** links.
+4. **Recommended sales** of the plan shown. A box at the top says which accounts
+   the plan sells from (taxable, plus ISA when included) and what it leaves out:
+   ISA (with an **Include ISA** link), IRP and pension savings, other wrappers, US
+   brokerages and managed accounts, each with its account count and holdings
+   value. Then by year and by account (named with its wrapper), one line per
+   holding: quantity, when it can be sold, estimated proceeds, gain or loss, what
+   the plan's tax would do if only that holding's sales of the year moved to the
+   plan's other year (**If sold in the other year**, with the deduction-inclusive
+   change when it differs, or why the move is not possible), and **Exclude** and
+   **Sell first** links. Under each account, a disclosure per holding lists the
+   lots sold (acquired date, quantity, US term, proceeds, won and dollar gain),
+   says how the account's lot method reaches them, and links to the lots page
+   filtered to that holding and account.
+   **How this plan was chosen** (folded, under the plan comparison) states the
+   selection and ranking rules in plain language.
 5. **Cash counted** (folded): each account with its kind, a **Derived** badge when
    the balance is computed from other records rather than read from a statement,
    its data date and an **Exclude** link. Housing-subscription savings and the

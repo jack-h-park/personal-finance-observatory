@@ -120,6 +120,17 @@ If the maintainer marks one "sell first", its value counts toward the target, it
 - If the needed-by date falls in the current year, only the first plan is offered.
 - The page states that this year's trades must be placed before year end, and that Korea dates a sale of overseas stock by settlement, so the last usable trade date is earlier than the last trading day. It names no specific date.
 
+## Explaining the plan (added 2026-12-18)
+
+A plan that sells a few loss lots and a fifo prefix of a large long-term gain this year, and the rest next year, could not be read: the page did not say from which account, why those lots, or what the other way would cost. Every plan sold the same holdings (there was a shortfall), so the only real choice was the year. Added:
+
+- **Accounts in scope.** Each account group in the sales names its wrapper (taxable or ISA). The sales card states which wrappers it sells from and what it leaves out, by why: ISA (with a link that turns it on), IRP and pension savings, other wrappers, US brokerages, and managed accounts, each with account count and value. Only the maintainer's own holdings are counted.
+- **Lots per row.** A disclosure under each account lists the lots a row sells: acquired date, quantity, US term on the sale date, proceeds, won gain and dollar gain, with a sentence on how the account's lot method reaches them (oldest first, an average-cost share, or picked one by one) and a link to `/lots` filtered to the ticker, broker and account.
+- **How the plan was chosen** (folded): cash first; the per-year greedy (lowest added tax per won, then lowest gain per won) over what the lot method can sell; the split search in 5% steps of the need; the losses-first plan; the ranking (amount not raised, tax, net gain); and that the ordinary-income deduction of a net US loss is not in the ranking.
+- **Losses this year, gains next year** (`losses_first`). Year one sells only lots at a US loss that the lot method reaches without selling a gain (a fifo queue up to its first gain, any loss lot of a specific-lot account, an average-cost position only when it is at a loss in all), as far as the need goes; year two raises the rest with year one's unused loss carried in. It is offered when year one sells anything, and is marked best only when it is strictly better than the plan marked before it, as the split is.
+- **Tax with the loss deduction.** The comparison shows, beside the tax change, the tax change less the deduction saving, and each plan card says it too, whenever any plan's sales change the deduction. The ranking still uses the tax change alone.
+- **If sold in the other year.** Each computed row shows what the plan's tax would do if only that holding's sales of that year moved to the plan's other year (repriced for that year's sale date, the carryover recomputed), with the deduction-inclusive change beside it. A move into a year where a recent buy would wash a loss is shown as not possible. Holdings put first are not moved.
+
 ## Constraints
 
 - Read-only over the portfolio database; no schema change expected.

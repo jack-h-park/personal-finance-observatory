@@ -1,7 +1,7 @@
 import type { PlanKind } from '@/lib/cash-raise/plan'
 
 export const CASH_RAISE_PATH = '/tax-planning/cash-raise'
-const PLAN_KINDS: readonly PlanKind[] = ['this_year', 'next_year', 'split']
+const PLAN_KINDS: readonly PlanKind[] = ['this_year', 'next_year', 'split', 'losses_first']
 /** With no needed-by date, the planner assumes this many months from today. */
 const DEFAULT_MONTHS_AHEAD = 6
 
