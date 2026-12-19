@@ -1,0 +1,44 @@
+import type { CashFlowMonth, ExpenseKey } from '@/lib/domain/cash-flow'
+import { mean, type CapacityMonth } from '@/lib/housing/affordable'
+
+/**
+ * The recent basis, month by month, from Cash Flow's last 12 months: earned and financial income
+ * from its income parts, and its expenses less rent, since rent is what the tab works out. A month
+ * counts when Cash Flow calls it complete; when no source reports how far it reaches, the months
+ * before the current one count instead, so the basis is never empty for want of a statement.
+ */
+export function recentMonths(months: CashFlowMonth[], salaryByMonth: ReadonlyMap<string, number>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
+  return months.map((m) => ({
+    month: m.month,
+    earned: m.incomeParts.earned,
+    salary: salaryByMonth.get(m.month) ?? 0,
+    financial: m.incomeParts.financial,
+    expenses: m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0),
+    counted: completeThrough == null ? m.month < currentMonth : m.complete,
+  }))
+}
+
+/**
+ * The 2023 basis, month by month: earned income by attribution year, with financial income and
+ * expenses at the recent basis's monthly averages, since Cash Flow has no Korea spending for 2023.
+ */
+export function koreaMonths(earned: { month: string; earned: number; salary: number }[], recent: CapacityMonth[]): CapacityMonth[] {
+  const counted = recent.filter((m) => m.counted)
+  const financial = mean(counted.map((m) => m.financial)) ?? 0
+  const expenses = mean(counted.flatMap((m) => (m.expenses == null ? [] : [m.expenses])))
+  return earned.map((m) => ({ ...m, financial, expenses, counted: true }))
+}
+
+export type RecentParts = { other: number } & Record<ExpenseKey, number | null>
+
+/** Cash Flow's other income and expense parts, as monthly averages over the counted recent months. */
+export function recentParts(months: CashFlowMonth[], recent: CapacityMonth[]): RecentParts {
+  const counted = new Set(recent.filter((m) => m.counted).map((m) => m.month))
+  const use = months.filter((m) => counted.has(m.month))
+  const part = (key: ExpenseKey) => mean(use.flatMap((m) => (m.expenseParts[key] == null ? [] : [m.expenseParts[key] as number])))
+  return {
+    other: mean(use.map((m) => m.incomeParts.other + m.incomeParts.householdExcess)) ?? 0,
+    tax: part('tax'), consumption: part('consumption'), rent: part('rent'),
+    insurance: part('insurance'), loan: part('loan'), household: part('household'),
+  }
+}
