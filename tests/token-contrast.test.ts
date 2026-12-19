@@ -94,8 +94,8 @@ const PAIRS: Pair[] = [
   { id: 'V1-focus-ring-selected', spec: 'kit focus ring in a selected row', fg: 'var(--focus-ring-color)', bg: [], on: '--bg-selected', min: NON_TEXT },
   // TaxPlanTimeline.tsx:248,255: the month count is ink-2 in every state (was ink-3)
   { id: 'V2-ink3-selected', spec: 'month count on a selected fill', fg: 'text-ink-2', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
-  // controls.tsx Button: the kit's disabled recipe, disabled:text-ink-3 on disabled:bg-card, no opacity
-  { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'text-ink-3', bg: ['bg-card'], on: '--bg-card', min: TEXT },
+  // controls.tsx Button is the kit's: .jhp-btn:disabled (styles/jhp-ui.css) is --text-tertiary on --bg-card, no opacity
+  { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'var(--text-tertiary)', bg: ['var(--bg-card)'], on: '--bg-card', min: TEXT },
   // form.tsx CONTROL_BASE: disabled:text-ink-3, the fill stays bg-control
   { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink-3', bg: ['bg-control'], on: '--bg-card', min: TEXT },
   // CoverageCalendar.tsx squareClass: outside and unavailable squares take a border-line-control edge, no opacity
@@ -118,11 +118,20 @@ const PAIRS: Pair[] = [
   { id: 'V6-div-none', spec: 'no-country dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.none, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-us', spec: 'US interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.US, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-none', spec: 'no-country interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.none, bg: [], on: '--bg-card', min: NON_TEXT },
-  // controls.tsx BTN_OUTLINE_TONE: tone outline buttons take the control edge, measured against the card around them
-  { id: 'V7-edge-info', spec: 'info outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-success', spec: 'success outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-warning', spec: 'warning outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
-  { id: 'V7-edge-danger', spec: 'danger outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
+  // controls.tsx Button (every variant but link, both sizes) is the kit's .jhp-btn since S5-5a. The pairs below are
+  // the kit's own declarations, pinned against styles/jhp-ui.css by 'the kit button pairs are the ones the kit
+  // draws'. Fills are opaque, so a label is measured on its fill; edges against the card or body around them.
+  // A ghost label is --text-primary straight on the card or body (base-ink-card, base-ink-body), and on hover
+  // the default hover pair. The compact size only changes height, padding and font size (12px: normal text).
+  { id: 'K1-btn-primary', spec: 'kit primary button label', fg: 'var(--brand-blue-ink)', bg: ['var(--brand-blue)'], on: '--bg-card', min: TEXT },
+  { id: 'K1-btn-default', spec: 'kit default button label', fg: 'var(--text-primary)', bg: ['var(--bg-card)'], on: '--bg-surface', min: TEXT },
+  { id: 'K1-btn-default-hover', spec: 'kit default or ghost button label on hover', fg: 'var(--text-primary)', bg: ['var(--bg-hover)'], on: '--bg-card', min: TEXT },
+  { id: 'K1-btn-danger', spec: 'kit danger button label', fg: 'var(--accent-danger)', bg: ['var(--bg-card)'], on: '--bg-surface', min: TEXT },
+  { id: 'K1-btn-danger-hover', spec: 'kit danger button label on hover', fg: 'var(--accent-danger)', bg: ['var(--bg-hover)'], on: '--bg-card', min: TEXT },
+  { id: 'K1-btn-edge-card', spec: 'kit button edge on a card', fg: 'var(--border-control)', bg: [], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  { id: 'K1-btn-edge-body', spec: 'kit button edge on the page', fg: 'var(--border-control)', bg: [], on: '--bg-surface', against: 'outside', min: NON_TEXT },
+  { id: 'K1-btn-danger-edge-card', spec: 'kit danger button edge on a card', fg: 'var(--accent-danger)', bg: [], on: '--bg-card', against: 'outside', min: NON_TEXT },
+  { id: 'K1-btn-danger-edge-body', spec: 'kit danger button edge on the page', fg: 'var(--accent-danger)', bg: [], on: '--bg-surface', against: 'outside', min: NON_TEXT },
   // Sidebar.tsx below lg: the drawer (bg-raised) against the page dimmed by the bg-scrim overlay
   { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
   // A bg-hover skeleton block on the body (the route skeleton is the kit's since S5; kept as the floor for one)
@@ -134,8 +143,6 @@ const PAIRS: Pair[] = [
   { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
   // CALLOUT_STRONG.info on the page body
   { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
-  // controls.tsx:81 BTN_OUTLINE_TONE.info
-  { id: 'D1-info-button', spec: 'info outline button label', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
   // LinkChips.tsx:16
   { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info-text', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // DataTable.tsx:164 and table.tsx:76 hover:bg-row-hover; DataTable.tsx:164,186 bg-sunken/60
@@ -273,6 +280,42 @@ test('KNOWN_FAILURES holds only real failures', () => {
     .filter((r) => KNOWN_FAILURES[r.pair.id]?.[r.theme] && r.ratio >= r.pair.min)
     .map((r) => `${r.pair.id} ${r.theme} now passes at ${fmt(r.ratio)}; remove it from KNOWN_FAILURES`)
   assert.equal(stale.length, 0, stale.join('\n'))
+})
+
+// --- kit button declarations ------------------------------------------------
+
+/** The declarations of one rule in styles/jhp-ui.css, by its exact selector line. */
+function kitRule(styles: string, selector: string): Record<string, string> {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const body = new RegExp(`^${escaped} \\{([^}]*)\\}`, 'm').exec(styles)?.[1]
+  assert.ok(body !== undefined, `no rule ${selector} in styles/jhp-ui.css`)
+  return Object.fromEntries(
+    body
+      .split(';')
+      .map((d) => d.trim())
+      .filter((d) => d && !d.startsWith('/*'))
+      .map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()])
+  )
+}
+
+test('the kit button pairs are the ones the kit draws', () => {
+  // A kit copy that changes a button colour, or the compact size, fails here before the K1 pairs go stale.
+  const styles = read('styles/jhp-ui.css')
+  const expect = (selector: string, declarations: Record<string, string>) => {
+    const rule = kitRule(styles, selector)
+    for (const [property, value] of Object.entries(declarations)) assert.equal(rule[property], value, `${selector} ${property}`)
+  }
+  expect('.jhp-btn', { color: 'var(--text-primary)', background: 'var(--bg-card)', border: '1px solid var(--border-control)' })
+  expect('.jhp-btn:hover', { background: 'var(--bg-hover)' })
+  expect('.jhp-btn--primary', { color: 'var(--brand-blue-ink)', background: 'var(--brand-blue)' })
+  expect('.jhp-btn--primary:hover', { background: 'var(--brand-blue)' })
+  expect('.jhp-btn--ghost:hover', { background: 'var(--bg-hover)' })
+  expect('.jhp-btn--danger', { color: 'var(--accent-danger)', 'border-color': 'var(--accent-danger)' })
+  expect('.jhp-btn--danger:hover', { color: 'var(--accent-danger)', background: 'var(--bg-hover)' })
+  expect('.jhp-btn--danger[aria-disabled="true"]', { color: 'var(--text-tertiary)', background: 'var(--bg-card)' })
+  // The compact button: 32px tall (over the 24px target floor) with 12px text, which is normal text (4.5:1).
+  expect('.jhp-btn--sm', { 'min-block-size': '32px', 'font-size': 'var(--t-meta)' })
+  assert.equal(themes.light['--t-meta'], '12px')
 })
 
 // --- kit badge text on every backdrop a badge sits on -----------------------

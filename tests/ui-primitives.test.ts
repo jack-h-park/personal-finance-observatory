@@ -1590,35 +1590,52 @@ test('the app colour tokens alias kit values in all three blocks', () => {
 // --- S1-2: disabled is a recipe, never a fade ---------------------------------
 
 test('Button disabled uses the kit recipe, not opacity', () => {
-  const disabled = outer(renderToStaticMarkup(h(Button, { disabled: true, children: 'B' })))
-  const loading = outer(renderToStaticMarkup(h(Button, { loading: true, children: 'B' })))
-  for (const { className } of [disabled, loading]) {
-    const classes = (className ?? '').split(/\s+/)
-    for (const c of ['disabled:text-ink-3', 'disabled:bg-card', 'disabled:border-line']) assert.ok(classes.includes(c), `${c} in ${className}`)
-    assert.doesNotMatch(className ?? '', /opacity-/)
+  // sm and md are the kit's Button: the disabled look is .jhp-btn:disabled, with no disabled: utility on the element.
+  for (const size of ['sm', 'md'] as const) {
+    const disabled = outer(renderToStaticMarkup(h(Button, { size, disabled: true, children: 'B' })))
+    const loading = outer(renderToStaticMarkup(h(Button, { size, loading: true, children: 'B' })))
+    for (const { attrs, className } of [disabled, loading]) {
+      assert.equal(className, size === 'sm' ? 'jhp-btn jhp-btn--sm' : 'jhp-btn', size)
+      assert.match(attrs, /\sdisabled=""/)
+      assert.doesNotMatch(attrs, /disabled:|opacity-/)
+    }
+    assert.match(loading.attrs, /\saria-busy="true"/)
+    assert.doesNotMatch(disabled.attrs, /aria-busy/)
   }
-  assert.match(loading.attrs, /\saria-busy="true"/)
-  assert.match(loading.attrs, /\sdisabled=""/)
-  assert.doesNotMatch(disabled.attrs, /aria-busy/)
-  // md is the kit's Button: the disabled look is .jhp-btn:disabled, with no disabled: utility on the element.
-  const md = outer(renderToStaticMarkup(h(Button, { size: 'md', disabled: true, children: 'B' })))
-  assert.match(md.attrs, /\sdisabled=""/)
-  assert.equal(md.className, 'jhp-btn')
-  assert.doesNotMatch(md.attrs, /disabled:|opacity-/)
 })
 
 // --- S3-3: Button variant="link" ---------------------------------------------
 
-// Captured before the link variant changed: solid, outline and ghost are untouched.
-// The solid md case moved to S54_KIT_BUTTON_GOLDENS when md became the kit's Button (S5-4).
-const S33_BUTTON_GOLDENS: [Record<string, unknown>, string][] = [
-  [{}, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label disabled:border-line disabled:bg-card border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover">B</button>'],
-  [{ variant: 'ghost' }, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label border-transparent text-ink-2 hover:bg-hover hover:text-ink disabled:border-transparent disabled:bg-transparent">B</button>'],
-  [{ tone: 'danger' }, '<button type="button" class="inline-flex items-center justify-center gap-1.5 font-medium transition-colors disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline rounded-sm border px-2.5 py-1 text-label disabled:border-line disabled:bg-card border-line-control bg-danger/10 text-danger hover:border-danger">B</button>'],
+// --- S5-5a: Button sm and href are the kit's ----------------------------------
+
+// The compact size (K1) is the kit's jhp-btn--sm; solid, outline, outline danger and ghost map as for md (R11).
+const S55A_KIT_BUTTON_GOLDENS: [Record<string, unknown>, string][] = [
+  [{}, '<button type="button" class="jhp-btn jhp-btn--sm">B</button>'],
+  [{ size: 'sm' }, '<button type="button" class="jhp-btn jhp-btn--sm">B</button>'],
+  [{ variant: 'solid' }, '<button type="button" class="jhp-btn jhp-btn--primary jhp-btn--sm">B</button>'],
+  [{ tone: 'danger' }, '<button type="button" class="jhp-btn jhp-btn--danger jhp-btn--sm">B</button>'],
+  [{ variant: 'ghost' }, '<button type="button" class="jhp-btn jhp-btn--ghost jhp-btn--sm">B</button>'],
+  [{ type: 'submit' }, '<button type="submit" class="jhp-btn jhp-btn--sm">B</button>'],
+  [{ disabled: true }, '<button disabled="" type="button" class="jhp-btn jhp-btn--sm">B</button>'],
+  [{ variant: 'solid', type: 'submit', loading: true }, '<button disabled="" aria-busy="true" type="submit" class="jhp-btn jhp-btn--primary jhp-btn--sm">B</button>'],
+  [{ variant: 'solid', className: 'mt-2 w-full' }, '<button type="button" class="jhp-btn jhp-btn--primary jhp-btn--sm mt-2 w-full">B</button>'],
+  // Tone only colours an outline: a solid or ghost danger is still primary or ghost.
+  [{ variant: 'solid', tone: 'danger' }, '<button type="button" class="jhp-btn jhp-btn--primary jhp-btn--sm">B</button>'],
+  [{ variant: 'ghost', tone: 'danger' }, '<button type="button" class="jhp-btn jhp-btn--ghost jhp-btn--sm">B</button>'],
+  // K3: a link that looks like a button carries the kit classes on next/link's Link.
+  [{ href: '/' }, '<a class="jhp-btn jhp-btn--sm" href="/">B</a>'],
+  [{ href: '/x', size: 'sm', className: 'ml-1' }, '<a class="jhp-btn jhp-btn--sm ml-1" href="/x">B</a>'],
+  [{ href: '/x', size: 'md' }, '<a class="jhp-btn" href="/x">B</a>'],
+  [{ href: '/x', variant: 'solid' }, '<a class="jhp-btn jhp-btn--primary jhp-btn--sm" href="/x">B</a>'],
+  [{ href: '/x', tone: 'danger' }, '<a class="jhp-btn jhp-btn--danger jhp-btn--sm" href="/x">B</a>'],
+  [{ href: '/x', variant: 'ghost', size: 'md' }, '<a class="jhp-btn jhp-btn--ghost" href="/x">B</a>'],
+  // A disabled href button is a disabled kit button: a link cannot be disabled.
+  [{ href: '/x', disabled: true }, '<button disabled="" type="button" class="jhp-btn jhp-btn--sm">B</button>'],
+  [{ href: '/x', variant: 'solid', size: 'md', disabled: true }, '<button disabled="" type="button" class="jhp-btn jhp-btn--primary">B</button>'],
 ]
 
-test('Button solid, outline and ghost markup is unchanged by the link variant', () => {
-  for (const [props, golden] of S33_BUTTON_GOLDENS) assert.equal(renderToStaticMarkup(h(Button, { ...props, children: 'B' })), golden)
+test('Button sm and href render the kit button classes with the mapped modifier', () => {
+  for (const [props, golden] of S55A_KIT_BUTTON_GOLDENS) assert.equal(renderToStaticMarkup(h(Button, { ...props, children: 'B' })), golden, JSON.stringify(props))
 })
 
 // --- S5-4: Button md is the kit's Button -------------------------------------
@@ -1646,30 +1663,30 @@ test('Button md never passes the link-only or local props to the kit button', ()
   assert.equal(html, '<button aria-label="Go" value="v" type="button" class="jhp-btn" name="n">B</button>')
 })
 
-test('Button md drops ref; sm, href and link keep it on the local button', () => {
-  // The kit Button's props have no ref until its compact size lands, so md must not hand one on.
-  // renderToStaticMarkup never attaches refs, so read the element Button returns instead.
+test('Button hands ref to the kit button for sm and md, and to the local button for link', () => {
+  // K1: the kit Button takes ref. renderToStaticMarkup never attaches refs, so read the element Button returns instead.
   const ref = () => {}
   const element = (props: Record<string, unknown>) => Button({ ref, children: 'B', ...props }) as React.ReactElement<Record<string, unknown>>
-  const md = element({ size: 'md' })
-  assert.equal(md.type, KitButton)
-  assert.equal('ref' in md.props, false)
-  for (const props of [{ size: 'sm' }, {}, { variant: 'link' }, { href: '/x', disabled: true }]) {
-    const local = element(props)
-    assert.equal(local.type, 'button', JSON.stringify(props))
-    assert.equal(local.props.ref, ref, JSON.stringify(props))
+  for (const props of [{ size: 'md' }, { size: 'sm' }, {}, { href: '/x', disabled: true }]) {
+    const kit = element(props)
+    assert.equal(kit.type, KitButton, JSON.stringify(props))
+    assert.equal(kit.props.ref, ref, JSON.stringify(props))
   }
+  const link = element({ variant: 'link' })
+  assert.equal(link.type, 'button')
+  assert.equal(link.props.ref, ref)
 })
 
-// The sm, href and link markup, captured on fe17806f before md moved to the kit:
-// byte for byte until the kit's compact size (K1) and link classes (K3) land.
-const LOCAL_BUTTON_GOLDENS = (
-  JSON.parse(readFileSync('tests/fixtures/button-local-goldens.json', 'utf8')) as { cases: [Record<string, unknown>, string][] }
+// The link variant's markup, captured on fe17806f before md moved to the kit. It stays local
+// (R14), so it stays byte for byte.
+const LINK_BUTTON_GOLDENS = (
+  JSON.parse(readFileSync('tests/fixtures/button-link-goldens.json', 'utf8')) as { cases: [Record<string, unknown>, string][] }
 ).cases
 
-test('Button sm, href and link markup is byte-identical to before the kit md button', () => {
-  assert.ok(LOCAL_BUTTON_GOLDENS.length > 100, 'the golden list loaded')
-  for (const [props, golden] of LOCAL_BUTTON_GOLDENS) {
+test('Button variant="link" markup is byte-identical to before the kit button', () => {
+  assert.equal(LINK_BUTTON_GOLDENS.length, 36, 'the golden list loaded')
+  for (const [props, golden] of LINK_BUTTON_GOLDENS) {
+    assert.equal(props.variant, 'link', JSON.stringify(props))
     const live = props.onClick === 'fn' ? { ...props, onClick: () => {} } : props
     assert.equal(renderToStaticMarkup(h(Button as never, { ...live, children: 'B' })), golden, JSON.stringify(props))
   }

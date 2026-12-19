@@ -13,7 +13,13 @@
  *
  * Rules for this file: tokens only (no colour literals), weights 400 and 500,
  * type from the --t-* scale, borders before fills, no bare element selectors,
- * and 44px targets for buttons. Started from WiseFrame's src/app/jhp-ui.css.
+ * and 44px targets for the default button (the compact modifier is 32px, D27).
+ * Started from WiseFrame's src/app/jhp-ui.css.
+ *
+ * ui-version: 3 (2026-12-17)
+ * Moves with react/ui.tsx: both carry the same version, and copies are
+ * compared byte for byte. A copy with no version line is version 2.
+ *   3  Compact size, ghost icon button, link segments, disclosure variants, standalone controls (D27).
  */
 
 /* Dialog: <div class="jhp-dialog__backdrop"><div class="jhp-dialog" role="dialog"> */
@@ -41,7 +47,9 @@
   font: var(--t-ui)/var(--lh-ui) var(--font-sans);
 }
 
-/* Buttons: <button class="jhp-btn [jhp-btn--primary|--ghost|--danger|--icon]"> */
+/* Buttons: <button class="jhp-btn [jhp-btn--primary|--ghost|--danger|--icon] [jhp-btn--sm]">
+   A link that should look like a button carries the same classes on the
+   router's own link element: <a class="jhp-btn jhp-btn--sm" href="…">. */
 .jhp-btn {
   box-sizing: border-box;
   display: inline-flex;
@@ -103,17 +111,26 @@
   padding: 0;
 }
 
-/* Disabled: quieter text and a not-allowed cursor, no opacity fade. */
+/* Compact button for dense rows and toolbars: 32px, the filter control's height. */
+.jhp-btn--sm { min-block-size: 32px; padding: 0 var(--space-3); font-size: var(--t-meta); }
+.jhp-btn--icon.jhp-btn--sm { min-block-size: 32px; min-inline-size: 32px; padding: 0; }
+
+/* Disabled: quieter text and a not-allowed cursor, no opacity fade.
+   aria-disabled="true" looks the same on a button that keeps focus (a busy confirm). */
 .jhp-btn:disabled,
 .jhp-btn--primary:disabled,
-.jhp-btn--danger:disabled {
+.jhp-btn--danger:disabled,
+.jhp-btn[aria-disabled="true"],
+.jhp-btn--primary[aria-disabled="true"],
+.jhp-btn--danger[aria-disabled="true"] {
   color: var(--text-tertiary);
   background: var(--bg-card);
   border-color: var(--border-default);
   cursor: not-allowed;
 }
 
-.jhp-btn--ghost:disabled {
+.jhp-btn--ghost:disabled,
+.jhp-btn--ghost[aria-disabled="true"] {
   background: transparent;
   border-color: transparent;
 }
@@ -139,6 +156,16 @@
   overflow-wrap: anywhere;
 }
 
+/* A status read only by assistive technology: it announces the pending label. */
+.jhp-confirm__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* Form field: label, optional hint, the control, optional error. */
 .jhp-field {
   display: grid;
@@ -161,7 +188,8 @@
   font: var(--t-meta)/var(--lh-meta) var(--font-sans);
 }
 
-.jhp-field :where(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+.jhp-field :where(input:not([type="checkbox"], [type="radio"]), select, textarea),
+.jhp-input {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 44px;
@@ -173,9 +201,14 @@
   font: var(--t-ui)/var(--lh-ui) var(--font-sans);
 }
 
-.jhp-field :where(input:not([type="checkbox"], [type="radio"]), select, textarea):hover {
+.jhp-field :where(input:not([type="checkbox"], [type="radio"]), select, textarea):hover,
+.jhp-input:hover {
   border-color: var(--border-strong);
 }
+
+/* Text input, select or textarea outside .jhp-field: <input class="jhp-input">.
+   It shares the field control's rules above; this is the compact size. */
+.jhp-input--sm { min-block-size: 32px; padding: var(--space-1) var(--space-2); font-size: var(--t-meta); }
 
 /* Checkboxes and radios keep the native control, in the brand colour. */
 .jhp-field :where(input[type="checkbox"], input[type="radio"]),
@@ -200,12 +233,14 @@
   margin: 0;
 }
 
-.jhp-field :where(input, select, textarea):focus-visible {
+.jhp-field :where(input, select, textarea):focus-visible,
+.jhp-input:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-.jhp-field :where(input, select, textarea)[aria-invalid="true"] {
+.jhp-field :where(input, select, textarea)[aria-invalid="true"],
+.jhp-input[aria-invalid="true"] {
   border-color: var(--accent-danger);
 }
 
@@ -345,10 +380,16 @@
   font: var(--t-meta)/var(--lh-meta) var(--font-sans);
 }
 
-/* Disclosure: <details class="jhp-disclosure"><summary class="jhp-disclosure__summary"> */
+/* Disclosure: <details class="jhp-disclosure [jhp-disclosure--boxed|--inline]"><summary class="jhp-disclosure__summary"> */
 .jhp-disclosure {
   border-block-start: 1px solid var(--border-subtle);
 }
+
+/* Boxed: a bordered panel, no rule above. */
+.jhp-disclosure--boxed { padding: var(--space-3); border: 1px solid var(--border-default); border-radius: var(--radius-md); }
+/* Inline: inside text or a card body, no rule, a 24px summary in the surrounding type. */
+.jhp-disclosure--inline { border-block-start: 0; }
+.jhp-disclosure--inline > .jhp-disclosure__summary { min-block-size: 24px; font: inherit; }
 
 .jhp-disclosure__summary {
   display: flex;
@@ -378,7 +419,7 @@
 
 .jhp-disclosure[open] > .jhp-disclosure__summary::before { transform: rotate(45deg); }
 
-/* Segmented control: native radios in a role="radiogroup". */
+/* Segmented control: native radios in a role="radiogroup" [jhp-segmented--sm]. */
 .jhp-segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -429,6 +470,15 @@
 .jhp-segmented__option input:focus-visible + span {
   box-shadow: var(--focus-ring);
 }
+
+/* Segmented control as links: <div class="jhp-segmented" role="group" aria-label="…">
+   <a class="jhp-segmented__link" aria-current="true">…</a> … </div> */
+/* Only the current link carries aria-current; aria-current="false" counts as not current. */
+.jhp-segmented__link { display: inline-flex; align-items: center; min-block-size: 36px; padding: 0 var(--space-3); color: var(--text-secondary); text-decoration: none; border: 1px solid transparent; border-radius: var(--radius-sm); font: 500 var(--t-ui)/var(--lh-ui) var(--font-sans); }
+.jhp-segmented__link:hover:not([aria-current]), .jhp-segmented__link:hover[aria-current="false"] { color: var(--text-primary); background: var(--bg-hover); }
+.jhp-segmented__link[aria-current]:not([aria-current="false"]) { color: var(--text-primary); background: var(--bg-selected); border-color: var(--border-selected); }
+.jhp-segmented__link:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.jhp-segmented--sm .jhp-segmented__link, .jhp-segmented--sm .jhp-segmented__option input + span { min-block-size: 32px; font-size: var(--t-meta); }
 
 /* Page header: title block and actions; a row from 640px. */
 .jhp-page-header {
@@ -496,12 +546,15 @@
   .jhp-status__dismiss:focus-visible,
   .jhp-disclosure__summary:focus-visible,
   .jhp-segmented__option input:focus-visible + span,
-  .jhp-field :where(input, select, textarea):focus-visible {
+  .jhp-segmented__link:focus-visible,
+  .jhp-field :where(input, select, textarea):focus-visible,
+  .jhp-input:focus-visible {
     outline: 2px solid CanvasText;
     outline-offset: 2px;
   }
 
-  .jhp-segmented__option input:checked + span {
+  .jhp-segmented__option input:checked + span,
+  .jhp-segmented__link[aria-current]:not([aria-current="false"]) {
     border-color: Highlight;
   }
 }
