@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaisePlan, CashRaiseResult } from '../lib/cash-raise/plan'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glancePartial, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
 import { parseCompareParams, type CompareParams } from '../lib/housing/params'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
 
@@ -189,4 +189,13 @@ test('cells above the rent the cash flow covers are marked, and none without it'
   assert.ok(cells.some((c) => c.aboveCeiling) && cells.some((c) => !c.aboveCeiling))
   assert.ok(cells.every((c) => c.aboveCeiling === c.monthlyKrw > 1_500_000))
   assert.ok(jeonseAtAGlance(G, FUNDING, null).flatMap((r) => r.cells).every((c) => !c.aboveCeiling))
+})
+
+test('the table tells why it is partial: an uncomputed sale tax, or the loan tax without a taxable base', () => {
+  const taxless = new Map(FUNDING); taxless.set(500_000_000, { ...funded(500_000_000), saleTaxKrw: null, incomplete: true })
+  assert.deepEqual(glancePartial(G, taxless), { saleTax: true, baseMissing: false })
+  assert.deepEqual(glancePartial(G, FUNDING), { saleTax: false, baseMissing: false })
+  const loaned = { ...G, loanKrw: 100_000_000, loanRatePct: 2, loanTax: true, officialRatePct: 4.6, taxableBaseKrw: null }
+  assert.deepEqual(glancePartial(loaned, FUNDING), { saleTax: false, baseMissing: true })
+  assert.equal(glancePartial({ ...loaned, loanRatePct: 5 }, FUNDING).baseMissing, false) // at or above the official rate there is no benefit
 })

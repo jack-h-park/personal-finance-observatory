@@ -17,8 +17,8 @@ import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
 import { rentCapacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
-import { detailsChanged, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glancePartial, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
+import { detailsChanged, glanceParams, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
 import { getHousingSettingsState } from '@/lib/housing/settings'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -59,25 +59,31 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   // One planner input for the table and the listing; an unreadable exclusions list stops both.
   let input: CashRaiseInput | null = null
   let exclusionsError: string | null = null
-  if (!params.error) {
-    try {
-      input = getCashRaiseInput({ today, includeIsa: false })
-    } catch (error) {
-      if (!(error instanceof ExclusionListError)) throw error
-      exclusionsError = error.message
-    }
+  try {
+    input = getCashRaiseInput({ today, includeIsa: false })
+  } catch (error) {
+    if (!(error instanceof ExclusionListError)) throw error
+    exclusionsError = error.message
   }
   const policy = getTaxPolicyState().policy
-  const fund = (targetKrw: number): Funding => {
+  const fundWith = (p: CompareParams, targetKrw: number): Funding => {
     if (!input || !(targetKrw > 0)) return fundingFrom(null, 0, 0)
     const result = buildCashRaisePlans({
-      input, policy, targetKrw, keepBackKrw: params.keepBackKrw, neededBy: params.neededBy,
+      input, policy, targetKrw, keepBackKrw: p.keepBackKrw, neededBy: p.neededBy,
       excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set(),
     })
-    return fundingFrom(result, targetKrw, params.keepBackKrw)
+    return fundingFrom(result, targetKrw, p.keepBackKrw)
+  }
+  const fund = (targetKrw: number) => fundWith(params, targetKrw)
+
+  // The table reads settings and defaults only, so nothing typed into the listing form moves it.
+  let glance: ReactNode = null
+  if (exclusionsError == null) {
+    const g = glanceParams(settings, today)
+    const funding = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d as number, fundWith(g, d - glanceLoanKrw(g, d))]))
+    glance = <Glance copy={copy} rows={jeonseAtAGlance(g, funding, ceiling.krw)} partial={glancePartial(g, funding)} ceiling={ceiling} years={g.years} />
   }
 
-  let glance: ReactNode = null
   let body: ReactNode
   if (params.error) {
     body = <FormError messages={[cashRaise.errors[params.error]]} />
@@ -93,8 +99,6 @@ export default async function HousingComparePage({ searchParams }: { searchParam
       </>
     )
   } else {
-    const funding = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d as number, fund(d - glanceLoanKrw(params, d))]))
-    glance = <Glance copy={copy} rows={jeonseAtAGlance(params, funding, ceiling.krw)} ceiling={ceiling.krw} years={params.years} />
     if (!(params.depositKrw > 0) || !(params.rentKrw > 0)) {
       body = (
         <Card spacing="below">
@@ -193,12 +197,17 @@ type Ceiling = { krw: number | null; partialMonths: number | null }
 type GlanceTableRow = GlanceRow & { label: string }
 
 /** The table at a glance: what each jeonse costs a month, so a monthly rent below it costs less. */
-function Glance({ copy, rows, ceiling, years }: { copy: Copy; rows: GlanceRow[]; ceiling: number | null; years: number }) {
+function Glance({ copy, rows, partial: why, ceiling, years }: {
+  copy: Copy
+  rows: GlanceRow[]
+  partial: { saleTax: boolean; baseMissing: boolean }
+  ceiling: Ceiling
+  years: number
+}) {
   const g = copy.glance
-  // Money the planner cannot raise is priced at the return and gets its own note; partial is the uncomputed tax.
+  // Each reason a cell is partial gets its own note: money priced at the return, a sale tax, the loan tax.
   const short = rows.some((r) => r.unfundedKrw > 0)
   const partial = rows.some((r) => r.cells.some((c) => c.partial))
-  const taxPartial = rows.some((r) => r.unfundedKrw === 0 && r.cells.some((c) => c.partial))
   const columns: DataTableColumn<GlanceTableRow>[] = [
     {
       key: 'deposit',
@@ -238,9 +247,13 @@ function Glance({ copy, rows, ceiling, years }: { copy: Copy; rows: GlanceRow[];
         pinFirstColumn
       />
       <div className="mt-3 flex flex-col gap-1">
-        <Note size="caption">{ceiling == null ? g.ceilingNone : g.ceiling(fmtKrw(ceiling))}</Note>
+        <Note size="caption">
+          {ceiling.krw == null ? g.ceilingNone : g.ceiling(fmtKrw(ceiling.krw))}
+          {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
+        </Note>
         {short && <Note size="caption">{g.shortNote}</Note>}
-        {taxPartial && <Note size="caption">{g.partial}</Note>}
+        {why.saleTax && <Note size="caption">{g.partial}</Note>}
+        {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
         <Note size="caption">{g.assumptions(years)}</Note>
       </div>
     </Card>

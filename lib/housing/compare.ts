@@ -141,3 +141,14 @@ export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, F
     }
   })
 }
+
+/**
+ * Why the table is partial, so the page can say so: a sale whose tax could not be computed, or the tax
+ * on a loan benefit with no taxable base saved (loan tax on, a loan, a rate below the official one).
+ */
+export function glancePartial(p: CompareParams, funding: ReadonlyMap<number, Funding>): { saleTax: boolean; baseMissing: boolean } {
+  return {
+    saleTax: [...funding.values()].some((f) => f.incomplete || (f.soldKrw > 0 && f.saleTaxKrw == null)),
+    baseMissing: p.loanTax && p.loanKrw > 0 && p.loanRatePct < p.officialRatePct && p.taxableBaseKrw == null,
+  }
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
-import { affordableHref, compareHref, DEFAULT_RETURN_PCT, detailsChanged, parseAffordableParams, parseCompareParams } from '../lib/housing/params'
+import { affordableHref, compareHref, DEFAULT_RETURN_PCT, detailsChanged, glanceParams, parseAffordableParams, parseCompareParams } from '../lib/housing/params'
 
 // Invented figures only.
 
@@ -100,4 +100,18 @@ test('a changed detail is reported', () => {
   for (const query of [{ T: '3' }, { tax: '0' }, { by: '2027-09-01' }, { L: '100000000' }, { keep: '10000000' }, { ins: '0.1' }]) {
     assert.equal(detailsChanged(parseCompareParams(query, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), true, JSON.stringify(query))
   }
+})
+
+test('the table reads the defaults, so a listing below the saved loan does not move it', () => {
+  const settings = { ...DEFAULT_HOUSING_SETTINGS, loanKrw: 400_000_000, loanRatePct: 2 }
+  const listing = parseCompareParams({ D: '200000000', L: '200000000', T: '5', keep: '9000000' }, settings, TODAY)
+  assert.equal(listing.loanKrw, 200_000_000)
+  const g = glanceParams(settings, TODAY)
+  assert.deepEqual(g, parseCompareParams({}, settings, TODAY))
+  assert.equal(g.loanKrw, 400_000_000)
+})
+
+test('a detail that could not be read opens the details', () => {
+  assert.equal(detailsChanged(parseCompareParams({ T: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), true)
+  assert.equal(detailsChanged(parseCompareParams({ D: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), false)
 })

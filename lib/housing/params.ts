@@ -140,12 +140,22 @@ export function parseCompareParams(raw: Raw, settings: HousingSettings, today: s
   }
 }
 
+/** The listing's own query keys: its deposits, rent and return. Every other key is a detailed condition. */
+const LISTING_KEYS = new Set(['D', 'd', 'R', 'e'])
+
+/** The conditions the table at a glance uses: settings and defaults only, whatever the listing form holds. */
+export function glanceParams(settings: HousingSettings, today: string): CompareParams {
+  return parseCompareParams({}, settings, today)
+}
+
 /**
  * Whether any detailed condition (everything but the listing's deposits, rent and return) differs
  * from what the tab uses with nothing entered, so the form can open them. A submitted form sends every
  * field, so a key being present is not a change; the loan is compared after its cap at the deposit.
+ * A detail that could not be read counts too, so its error does not name a field that is folded away.
  */
 export function detailsChanged(params: CompareParams, settings: HousingSettings, today: string): boolean {
+  if (params.unreadable.some(([key]) => !LISTING_KEYS.has(key))) return true
   const d = parseCompareParams({}, settings, today)
   const loan = params.depositKrw > 0 ? Math.min(d.loanKrw, params.depositKrw) : d.loanKrw
   return params.loanKrw !== loan
