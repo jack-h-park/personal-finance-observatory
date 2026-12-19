@@ -58,8 +58,8 @@ export default async function HousingPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
           <Lead copy={copy} params={params} bases={bases} capacity={capacity} recentCounted={recentCounted} language={language} />
-          <Months copy={copy} params={params} capacity={capacity} language={language} />
-          <Parts copy={copy} bases={bases} capacity={capacity} recentCounted={recentCounted} language={language} />
+          <Months copy={copy} params={params} bases={bases} capacity={capacity} language={language} />
+          <Parts copy={copy} params={params} bases={bases} capacity={capacity} recentCounted={recentCounted} language={language} />
         </>
       )}
       <BothBases copy={copy} params={params} bases={bases} />
@@ -107,6 +107,7 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
   const info = bases.koreaInfo
   const available = capacity.availableKrw
   const expensesNote = capacity.expensesSource === 'entered' ? copy.lead.expensesEntered
+    : capacity.expensesSource === 'cashFlow' && params.basis === '2023' && info.expensesFrom === 'year' ? copy.lead.expensesYear
     : capacity.expensesSource === 'cashFlow' ? copy.lead.expensesCashFlow(recentCounted)
     // Unknown because no month is complete, not because Cash Flow has no snapshot: say which.
     : bases.completeCounted ? copy.lead.expensesNone : copy.lead.notComplete
@@ -179,7 +180,7 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
   )
 }
 
-function Months({ copy, params, capacity, language }: { copy: Copy; params: AffordableParams; capacity: Capacity; language: Language }) {
+function Months({ copy, params, bases, capacity, language }: { copy: Copy; params: AffordableParams; bases: HousingBases; capacity: Capacity; language: Language }) {
   const columns: DataTableColumn<CapacityRow>[] = [
     {
       key: 'month',
@@ -199,7 +200,9 @@ function Months({ copy, params, capacity, language }: { copy: Copy; params: Affo
   return (
     <CardRow columns={1}>
       <Card title={copy.months.title}>
-        {params.basis === '2023' && <Note spacing="below-3">{copy.months.koreaNote}</Note>}
+        {params.basis === '2023' && (
+          <Note spacing="below-3">{bases.koreaInfo.expensesFrom === 'year' ? copy.months.koreaNoteYear : copy.months.koreaNote}</Note>
+        )}
         <DataTable caption={copy.months.title} rows={[...capacity.months].reverse()} columns={columns} getRowKey={(m) => m.month} minWidth="28rem" pinFirstColumn />
       </Card>
     </CardRow>
@@ -219,10 +222,13 @@ function PartLine({ label, value, hint, strong = false }: { label: ReactNode; va
   )
 }
 
-function Parts({ copy, bases, capacity, recentCounted, language }: { copy: Copy; bases: HousingBases; capacity: Capacity; recentCounted: number; language: Language }) {
-  const p = bases.parts
-  const recentExpenses = capacity.expensesSource === 'entered'
-    ? rentCapacity(bases.recent, { ratioPct: 0, expectedSpendKrw: null }).expensesKrw
+function Parts({ copy, params, bases, capacity, recentCounted, language }: { copy: Copy; params: AffordableParams; bases: HousingBases; capacity: Capacity; recentCounted: number; language: Language }) {
+  // The 2023 basis shows 2023's own parts when Cash Flow has expenses for 2023.
+  const ownYear = params.basis === '2023' && bases.koreaInfo.expensesFrom === 'year'
+  const p = ownYear ? bases.koreaParts : bases.parts
+  // With spending entered, the parts still show what Cash Flow recorded, so their total is Cash Flow's.
+  const cashFlowExpenses = capacity.expensesSource === 'entered'
+    ? rentCapacity(monthsOf(bases, params.basis), { ratioPct: 0, expectedSpendKrw: null }).expensesKrw
     : capacity.expensesKrw
   return (
     <CardRow columns={2}>
@@ -235,15 +241,15 @@ function Parts({ copy, bases, capacity, recentCounted, language }: { copy: Copy;
         </dl>
       </Card>
       <Card title={copy.parts.expenseTitle} action={<TextLink href="/cash-flow/spending">{routeLabel('/cash-flow/spending', language)}</TextLink>}>
-        <Note spacing="below-2">{capacity.expensesSource === 'entered' ? copy.parts.entered : copy.parts.recentOnly(recentCounted)}</Note>
+        <Note spacing="below-2">{capacity.expensesSource === 'entered' ? copy.parts.entered : ownYear ? copy.parts.yearOnly : copy.parts.recentOnly(recentCounted)}</Note>
         <dl className="text-body">
           <PartLine label={copy.parts.tax} value={wonOrEmpty(p.tax)} />
           <PartLine label={copy.parts.consumption} value={wonOrEmpty(p.consumption)} />
           <PartLine label={copy.parts.insurance} value={wonOrEmpty(p.insurance)} />
           <PartLine label={copy.parts.loan} value={wonOrEmpty(p.loan)} />
           <PartLine label={copy.parts.household} value={wonOrEmpty(p.household)} />
-          <PartLine label={copy.parts.expenses} value={wonOrEmpty(recentExpenses)} strong />
-          <PartLine label={copy.parts.rent} value={wonOrEmpty(p.rent)} hint={copy.parts.rentHint} />
+          <PartLine label={copy.parts.expenses} value={wonOrEmpty(cashFlowExpenses)} strong />
+          <PartLine label={ownYear ? copy.parts.rentYear : copy.parts.rent} value={wonOrEmpty(p.rent)} hint={copy.parts.rentHint} />
         </dl>
       </Card>
     </CardRow>

@@ -8,16 +8,17 @@ import { mean, type CapacityMonth } from '@/lib/housing/affordable'
  * far it reaches, the months before the current one count instead (`completeCounted` in
  * HousingBases says which), so the basis is never empty for want of a statement.
  */
-export function recentMonths(months: CashFlowMonth[], salaryByMonth: ReadonlyMap<string, number>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
+export function recentMonths(months: CashFlowMonth[], regularByMonth: ReadonlyMap<string, { salary: number; payouts: number }>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
   const byComplete = completeByCashFlow(months, completeThrough)
   return months.map((m) => ({
     month: m.month,
     earned: m.incomeParts.earned,
-    salary: salaryByMonth.get(m.month) ?? 0,
+    salary: regularByMonth.get(m.month)?.salary ?? 0,
+    payouts: regularByMonth.get(m.month)?.payouts ?? 0,
     financial: m.incomeParts.financial,
     // A month counted without being complete keeps its income but not its expenses: its consumption
     // can read 0 only because the ledger does not reach it yet.
-    expenses: !byComplete || m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0),
+    expenses: byComplete ? withoutRent(m) : null,
     counted: byComplete ? m.complete : m.month < currentMonth,
   }))
 }
@@ -27,20 +28,38 @@ export function completeByCashFlow(months: CashFlowMonth[], completeThrough: str
   return completeThrough != null && months.some((m) => m.complete)
 }
 
+/** A Cash Flow month's expenses less rent; null when its consumption is unknown. */
+function withoutRent(m: CashFlowMonth): number | null {
+  return m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0)
+}
+
+/** Whether Cash Flow has any expenses other than rent for these months, so they can stand on their own. */
+export function yearHasExpenses(months: CashFlowMonth[]): boolean {
+  return months.some((m) => (withoutRent(m) ?? 0) > 0)
+}
+
 /**
- * The 2023 basis, month by month: earned income by attribution year, with financial income and
- * expenses at the recent basis's monthly averages, since Cash Flow has no Korea spending for 2023.
+ * The 2023 basis, month by month: earned income by attribution year, and financial income at the
+ * recent basis's monthly average, since it comes from what is held now. Expenses are each month's
+ * own from Cash Flow's 2023 (`year`), rent left out, when that year has any; otherwise the recent
+ * basis's monthly average stands in for every month. Every 2023 month counts: Cash Flow never calls
+ * them complete, because the spending ledger does not reach back that far, but their bank debits are
+ * all there is to count.
  */
-export function koreaMonths(earned: { month: string; earned: number; salary: number }[], recent: CapacityMonth[]): CapacityMonth[] {
+export function koreaMonths(earned: { month: string; earned: number; salary: number; payouts: number }[], recent: CapacityMonth[], year: CashFlowMonth[] = []): CapacityMonth[] {
   const counted = recent.filter((m) => m.counted)
   const financial = mean(counted.map((m) => m.financial)) ?? 0
+  if (yearHasExpenses(year)) {
+    const own = new Map(year.map((m) => [m.month, withoutRent(m)]))
+    return earned.map((m) => ({ ...m, financial, expenses: own.get(m.month) ?? null, counted: true }))
+  }
   const expenses = mean(counted.flatMap((m) => (m.expenses == null ? [] : [m.expenses])))
   return earned.map((m) => ({ ...m, financial, expenses, counted: true }))
 }
 
 export type RecentParts = { other: number } & Record<ExpenseKey, number | null>
 
-/** Cash Flow's other income and expense parts, as monthly averages over the counted recent months. */
+/** Cash Flow's other income and expense parts, as monthly averages over a basis's counted months. */
 export function recentParts(months: CashFlowMonth[], recent: CapacityMonth[]): RecentParts {
   const counted = new Set(recent.filter((m) => m.counted).map((m) => m.month))
   const use = months.filter((m) => counted.has(m.month))

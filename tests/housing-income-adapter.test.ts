@@ -29,6 +29,7 @@ const row = (table: string, date: string, amount: number, category: string, desc
 for (let m = 1; m <= 12; m++) row('bank_inflows', `2023-${String(m).padStart(2, '0')}-21`, 5_000_000, 'salary', 'EXAMPLE PAYROLL')
 row('bank_inflows', '2023-01-31', 10_000_000, 'bonus', 'EXAMPLE YEAR-END INCENTIVE')
 row('bank_inflows', '2024-01-31', 30_000_000, 'bonus', 'EXAMPLE YEAR-END INCENTIVE')
+for (let m = 1; m <= 12; m++) row('bank_outflows', `2023-${String(m).padStart(2, '0')}-10`, 4_000_000, 'card_bill')
 for (let m = 1; m <= 11; m++) {
   const month = `2026-${String(m).padStart(2, '0')}`
   row('bank_inflows', `${month}-21`, 8_000_000, 'salary', 'EXAMPLE PAYROLL')
@@ -37,6 +38,7 @@ for (let m = 1; m <= 11; m++) {
   row('bank_outflows', `${month}-06`, 3_000_000, 'living')
 }
 row('bank_inflows', '2026-01-15', 9_000_000, 'bonus', 'EXAMPLE TEAM BONUS')
+row('bank_inflows', '2026-02-27', 400_000, 'expense', 'EXAMPLE EMPLOYER')
 db.prepare('insert into bank_statement_coverage values (?,?,?,?,?,?)').run('Invented Bank', '000-1', 'pdf', '2026-01-01', '2026-10-12', 'x')
 db.prepare('insert into cash_balances values (?,?,?,?,?,?,?)').run('Invented Bank', '000-1', 'KRW', '2026-10-12', 1, 'pdf', 0)
 db.close()
@@ -58,7 +60,8 @@ test('the recent basis is Cash Flow’s last 12 months, complete months counted,
   assert.equal(b.completeCounted, true)
   assert.deepEqual(b.recent.filter((m) => m.counted).map((m) => m.month), ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'])
   const jan = b.recent[0]
-  assert.deepEqual(jan, { month: '2026-01', earned: 17_000_000, salary: 8_000_000, financial: 100_000, expenses: 3_000_000, counted: true })
+  assert.deepEqual(jan, { month: '2026-01', earned: 17_000_000, salary: 8_000_000, payouts: 0, financial: 100_000, expenses: 3_000_000, counted: true })
+  assert.equal(b.recent[1].payouts, 400_000)
   assert.equal(b.parts.rent, 2_000_000)
   assert.equal(b.parts.consumption, 3_000_000)
 })
@@ -67,9 +70,11 @@ test('the 2023 basis moves the incentive within the year and carries the recent 
   const { getHousingBases, DEFAULT_HOUSING_SETTINGS } = await load()
   const b = getHousingBases(NOW, { ...DEFAULT_HOUSING_SETTINGS, incentivePattern: 'YEAR-END' }, deps)
   assert.equal(b.korea.length, 12)
-  assert.deepEqual(b.korea[0], { month: '2023-01', earned: 35_000_000, salary: 5_000_000, financial: 100_000, expenses: 3_000_000, counted: true })
+  assert.deepEqual(b.korea[0], { month: '2023-01', earned: 35_000_000, salary: 5_000_000, payouts: 0, financial: 100_000, expenses: 4_000_000, counted: true })
   assert.equal(b.korea.reduce((s, m) => s + m.earned, 0), 60_000_000 + 30_000_000)
-  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000 })
+  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000, expensesFrom: 'year' })
+  assert.equal(b.koreaParts.consumption, 4_000_000)
+  assert.equal(b.koreaParts.rent, 0)
 })
 
 test('with no rule the 2023 basis is by deposit date, and says so', async () => {
@@ -85,4 +90,5 @@ test('without a spending snapshot the expenses are unknown', async () => {
   assert.equal(b.spendingState, 'notPublished')
   assert.ok(b.recent.every((m) => m.expenses === null))
   assert.ok(b.korea.every((m) => m.expenses === null))
+  assert.equal(b.koreaInfo.expensesFrom, 'recent')
 })

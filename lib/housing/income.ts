@@ -25,7 +25,7 @@ const earnedCategory = (category: string) => (EARNED_CATEGORIES as readonly stri
  * year before and is left out; one dated in the rule's month of `year + 1` belongs to `year` and is
  * added to the rule's month of `year`, so the year keeps the timing the money really arrives on.
  * Every other row of `year + 1` is ignored. `salaryMonths` counts the months of `year` that have a
- * salary row; each month's `salary` is its salary rows alone.
+ * salary row; each month's `salary` is its salary rows alone, and `payouts` its expense payouts.
  */
 export function attributionYearEarned(rows: EarnedRow[], year: number, rule: IncentiveRule) {
   const next = String(year + 1)
@@ -33,7 +33,7 @@ export function attributionYearEarned(rows: EarnedRow[], year: number, rule: Inc
   const needle = rule?.pattern.toLowerCase() ?? ''
   const matches = (r: EarnedRow) =>
     rule != null && r.category === 'bonus' && Number(r.date.slice(5, 7)) === rule.month && r.label.toLowerCase().includes(needle)
-  const months = Array.from({ length: 12 }, (_, i) => ({ month: `${own}-${String(i + 1).padStart(2, '0')}`, earned: 0, salary: 0 }))
+  const months = Array.from({ length: 12 }, (_, i) => ({ month: `${own}-${String(i + 1).padStart(2, '0')}`, earned: 0, salary: 0, payouts: 0 }))
   const at = (month: string) => months[Number(month.slice(5, 7)) - 1]
   let shiftedOutKrw = 0
   let shiftedInKrw = 0
@@ -47,6 +47,7 @@ export function attributionYearEarned(rows: EarnedRow[], year: number, rule: Inc
         salaryMonths.add(r.date.slice(0, 7))
         month.salary += r.amount
       }
+      if (r.category === 'expense') month.payouts += r.amount
       if (matches(r)) shiftedOutKrw += r.amount
       else month.earned += r.amount
     } else if (rowYear === next && matches(r)) {
