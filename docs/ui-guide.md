@@ -104,10 +104,11 @@ a leading substring instead.
 | tabs between a page's sibling views | `<PageTabs page current language>` directly under the page header — reads the page's `tabs` from the nav model (`lib/nav.ts`, data in the sidebar copy); the sidebar never shows them; tabs are gated like sidebar links (`supplementary`, `localPilot`), and the row renders nothing when fewer than two are visible; keep `<Tabs>` for tabs that switch a view inside one page |
 | an inset box inside a card | `<Panel>` — `pad` (sm / md / tall / lg / row / responsive), `text` (including `label`), `layout` (including `stack-3` and `row`), `fill` sunken / faint / none, `edge` subtle / default, `bordered`, `as="a"` for a link tile, `as="section"` with `label` (its accessible name) and `live="polite"`; `label` and `live` on any other `as` fail typecheck |
 | a toned message box | `<Callout>` — `tone` (including neutral), `emphasis` strong / soft / rule; `layout="page"` for a boundary page's box (error, not found); `as="aside"` with `label` |
+| a notice (a load failure, a missing input, a done or failed action) | `<Callout role>` — `role="alert"` with `tone="danger"`, `role="status"` with any other tone; it renders the kit's status line, see [Notices](#notices) |
 | a colour dot in a legend | `<Swatch>`, or `<LegendItem>` for a dot and its name |
 | a page's lead figure outside `MetricHeroCard` | `<HeroFigure>` — `eyebrow`, `value`, `hint`, extra blocks as children |
 | a card's distance from the next block | `Card spacing` below / above / none — the same values as `CardRow` |
-| the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` above the first card |
+| the result of a form post | `status={{ severity: 'ok', label }}` on the header for a saved notice; `<FormError>` (the kit's danger status line) above the first card |
 | a button that changes policy | `<ConfirmSubmitButton question>` instead of `<SubmitButton>` — the kit's `ConfirmButton`; `tone` danger for an action that ends a proposal, info (default) otherwise; `size` sm (default) or md |
 | a muted footnote | `<Note>` — `size`, `spacing` (above-0.5 to above-3, below-2 to below-5), `relaxed`, `title`, `row`, `band`; phrasing content only; a width or a footnote's own rule goes on a wrapper `<div>` |
 | a heading inside a page or card body | `<SectionHeading>` — `level`, `size` page / section / sub / minor / caption, `tone` default / muted (ink-2) / ink-3 / danger / inherit, `spacing`, `tracking`, `eyebrow`, `subtitle`, `layout`, `id` |
@@ -657,6 +658,23 @@ to the kit copy (`styles/jhp-app-theme.css`), which is never edited; put app
 colour tokens in `styles/jp-theme.css`, the app's token file in the governance
 conformance config, and the only app CSS file where a hex value is allowed.
 
+### Notices
+
+A notice is the kit's `StatusLine` (`<div class="jhp-status" data-tone>`): a
+tone icon, a 3px accent bar at the start, the card fill and 12px text.
+`NoticeLine` in `components/FormNotice.tsx` is the only place it enters the
+app, and two components render through it. `FormError` is the danger line a form page shows after a
+failed post: an optional title, then the messages. A `Callout` with a `role`
+of `status` or `alert` is a notice too, with `children` as its text; without a
+role it stays the app's content box. The kit sets the role from the tone
+(`alert` for danger, `status` for the rest), so the `Callout` type pairs them,
+and `emphasis`, `size` and `relaxed` do not apply to a notice. `spacing` is the
+only class the kit element takes (placement, S5 ruling R6). A notice's text is
+`--text-primary`, or `--accent-warning-text` for warning; links and inline
+emphasis inside it keep their own ink. `kit status line accents and text` in
+`tests/token-contrast.test.ts` pins the tones on the card fill and on the
+page and card around it, in both themes.
+
 ## The mistake this codebase keeps making
 
 **Two Tailwind utilities that set the same property, on one element.** Tailwind
@@ -732,8 +750,10 @@ G30 is the other way round: it keeps the kit's primitives behind the app's
 wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
 excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `scripts/ui-guardrails.mjs` (`components/controls.tsx`,
-`components/PageSkeleton.tsx` and `components/ConfirmSubmitButton.tsx`), and grows that list as S5 moves more
-primitives. The kit copies themselves are pinned by hash in
+`components/PageSkeleton.tsx`, `components/ConfirmSubmitButton.tsx`,
+`components/Disclosure.tsx` and `components/FormNotice.tsx`, whose
+`NoticeLine` is the one door to the kit's status line, for `FormError` and a
+role'd `Callout` alike), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.
 

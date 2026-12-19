@@ -565,14 +565,78 @@ test('Panel takes label and live only as a section', () => {
   assert.ok(labelled && live && tile && section)
 })
 
-test('Callout strong caption is the proposal banner, toned by the strong triplet', () => {
+/** The kit's status line, as `StatusLine` draws it: role and tone on the root, the text in its body. */
+function statusLine(html: string) {
+  const root = outer(html)
+  return { ...root, text: /<span class="jhp-status__text">([\s\S]*)<\/span><\/span><\/div>$/.exec(html)?.[1] ?? null }
+}
+
+test('a Callout with role="status" is the kit status line in its tone, with spacing as its only class', () => {
+  // The proposal banners: strong caption Callouts with role="status" before S5-5d.
   const props = { emphasis: 'strong', size: 'caption', role: 'status', spacing: 'mb-4' } as const
-  const success = outer(renderToStaticMarkup(h(Callout, { ...props, tone: 'success', children: 'x' })))
-  assert.equal(success.tag, 'div')
-  assert.equal(success.className, 'mb-4 rounded-md border px-3 py-2 text-caption border-success/30 bg-success/10 text-success')
-  assert.match(success.attrs, / role="status"/)
-  const warning = outer(renderToStaticMarkup(h(Callout, { ...props, tone: 'warning', children: 'x' })))
-  assert.equal(warning.className, 'mb-4 rounded-md border px-3 py-2 text-caption border-warning/30 bg-warning/10 text-warning')
+  for (const tone of ['success', 'warning'] as const) {
+    const line = statusLine(renderToStaticMarkup(h(Callout, { ...props, tone, children: 'x' })))
+    assert.equal(line.tag, 'div')
+    assert.equal(line.className, 'jhp-status mb-4')
+    assert.match(line.attrs, new RegExp(` data-tone="${tone}" role="status"`))
+    assert.equal(line.text, 'x')
+  }
+  // No spacing: the kit class alone. Rich children stay as they are.
+  const bare = statusLine(renderToStaticMarkup(h(Callout, { tone: 'info', role: 'status', children: h('a', { href: '/x' }, 'link') })))
+  assert.equal(bare.className, 'jhp-status')
+  assert.equal(bare.text, '<a href="/x">link</a>')
+})
+
+test('a Callout with role="alert" is the kit danger status line, announced as an alert', () => {
+  const html = renderToStaticMarkup(h(Callout, { tone: 'danger', role: 'alert', size: 'caption', children: 'x' }))
+  const line = statusLine(html)
+  assert.equal(line.className, 'jhp-status')
+  assert.match(line.attrs, / data-tone="danger" role="alert"/)
+  // One live region: the kit root is the only element with a role.
+  assert.equal((html.match(/ role="/g) ?? []).length, 1)
+})
+
+test('a Callout pairs its role with the tone the kit announces it as', () => {
+  // @ts-expect-error the kit announces only danger as an alert
+  const warningAlert: React.ComponentProps<typeof Callout> = { tone: 'warning', role: 'alert', children: 'x' }
+  // @ts-expect-error the kit announces danger as an alert, never as a status
+  const dangerStatus: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'status', children: 'x' }
+  const note: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'note', children: 'x' }
+  // @ts-expect-error a notice is the kit's status line: no landmark element and no accessible name
+  const asideStatus: React.ComponentProps<typeof Callout> = { tone: 'info', role: 'status', as: 'aside', label: 'X', children: 'x' }
+  // @ts-expect-error nor an `as` element alone
+  const paragraphAlert: React.ComponentProps<typeof Callout> = { tone: 'danger', role: 'alert', as: 'p', children: 'x' }
+  assert.ok(warningAlert && dangerStatus && note && asideStatus && paragraphAlert)
+})
+
+test('a role\'d Callout with the rule emphasis or the page layout stays a content box', () => {
+  assert.equal(
+    renderToStaticMarkup(h(Callout, { tone: 'warning', emphasis: 'rule', role: 'status', children: 'x' })),
+    '<div class="border-l-2 border-warning px-3 py-1" role="status">x</div>'
+  )
+  assert.equal(
+    renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'soft', layout: 'page', role: 'status', children: 'x' })),
+    '<div class="rounded-md border px-5 py-6 border-line bg-card text-ink-2 mx-auto max-w-xl shadow-card" role="status">x</div>'
+  )
+})
+
+/** Role-less Callouts, captured on 8b6541e before the status-line branch: byte for byte. */
+const CALLOUT_GOLDENS: [React.ComponentProps<typeof Callout>, string][] = [
+  [{ tone: 'warning', size: 'label', spacing: 'mb-4', children: 'x' }, '<div class="mb-4 rounded-md border px-3 py-2 text-label border-warning/30 bg-warning/10 text-warning">x</div>'],
+  [{ tone: 'warning', emphasis: 'strong', size: 'label', as: 'p', spacing: 'mb-3', children: 'x' }, '<p class="mb-3 rounded-md border px-3 py-2 text-label border-warning/30 bg-warning/10 text-warning">x</p>'],
+  [{ tone: 'warning', emphasis: 'soft', size: 'label', relaxed: true, children: 'x' }, '<div class="rounded-md border px-3 py-2 text-label leading-relaxed border-warning/30 bg-warning/5 text-ink-2">x</div>'],
+  [{ tone: 'warning', emphasis: 'soft', size: 'caption', children: 'x' }, '<div class="rounded-md border px-3 py-2 text-caption border-warning/30 bg-warning/5 text-ink-2">x</div>'],
+  [{ tone: 'success', emphasis: 'soft', layout: 'aside', children: 'x' }, '<div class="rounded-md border px-3 py-2 border-success/30 bg-success/5 text-ink-2 shrink-0 lg:max-w-[19rem]">x</div>'],
+  [{ tone: 'info', emphasis: 'rule', children: 'x' }, '<div class="border-l-2 border-info px-3 py-1">x</div>'],
+  [{ tone: 'neutral', emphasis: 'soft', layout: 'page', children: 'x' }, '<div class="rounded-md border px-5 py-6 border-line bg-card text-ink-2 mx-auto max-w-xl shadow-card">x</div>'],
+  [{ tone: 'neutral', emphasis: 'soft', as: 'aside', label: 'L', spacing: 'mb-5', size: 'body', children: 'x' }, '<aside aria-label="L" class="mb-5 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2">x</aside>'],
+  [{ tone: 'info', spacing: 'mb-3', children: 'x' }, '<div class="mb-3 rounded-md border px-3 py-2 border-info/30 bg-info/10 text-info-text">x</div>'],
+  [{ tone: 'danger', children: 'x' }, '<div class="rounded-md border px-3 py-2 border-danger/30 bg-danger/10 text-danger">x</div>'],
+  [{ tone: 'info', role: 'note', children: 'x' }, '<div class="rounded-md border px-3 py-2 border-info/30 bg-info/10 text-info-text" role="note">x</div>'],
+]
+
+test('a Callout without a status or alert role renders as before, byte for byte', () => {
+  for (const [props, golden] of CALLOUT_GOLDENS) assert.equal(renderToStaticMarkup(h(Callout, props)), golden)
 })
 
 test('Callout strong label, as a div and as a p', () => {
@@ -587,18 +651,19 @@ test('Callout strong label, as a div and as a p', () => {
   assert.equal(p.className, 'mb-3 rounded-md border px-3 py-2 text-label border-warning/30 bg-warning/10 text-warning')
 })
 
-test('Callout soft warning, label relaxed and caption relaxed with role="status"', () => {
+test('Callout soft warning, label relaxed', () => {
   assert.equal(
     outer(renderToStaticMarkup(h(Callout, { tone: 'warning', emphasis: 'soft', size: 'label', relaxed: true, children: 'x' }))).className,
     'rounded-md border px-3 py-2 text-label leading-relaxed border-warning/30 bg-warning/5 text-ink-2'
   )
-  const status = outer(
+  // The caption relaxed role="status" form (tax planning's coverage warning) is a kit status line since S5-5d.
+  const status = statusLine(
     renderToStaticMarkup(
       h(Callout, { tone: 'warning', emphasis: 'soft', size: 'caption', relaxed: true, role: 'status', spacing: 'mt-3', children: 'x' })
     )
   )
-  assert.equal(status.className, 'mt-3 rounded-md border px-3 py-2 text-caption leading-relaxed border-warning/30 bg-warning/5 text-ink-2')
-  assert.match(status.attrs, / role="status"/)
+  assert.equal(status.className, 'jhp-status mt-3')
+  assert.match(status.attrs, / data-tone="warning" role="status"/)
 })
 
 test('Callout soft success layout="aside" has no size and the aside width', () => {
@@ -895,29 +960,28 @@ test('Card issues needs a title', () => {
   assert.ok(props)
 })
 
-const FORM_ERROR_OPEN =
-  '<div class="mb-4 rounded-md border px-3 py-2 border-danger/30 bg-danger/10 text-danger" role="alert">'
+const FORM_ERROR_OPEN = '<div class="jhp-status mb-4" data-tone="danger" role="alert">'
 
-test('FormError with two messages is a danger alert Callout with a two-item list', () => {
+test('FormError with two messages is the kit danger status line with a two-item list', () => {
   const html = renderToStaticMarkup(h(FormError, { title: 'T', messages: ['first', 'second'] }))
   assert.ok(html.startsWith(FORM_ERROR_OPEN), html)
-  assert.ok(html.includes('<div class="font-medium">T</div>'), html)
-  assert.equal((html.match(/<li>/g) ?? []).length, 2)
-  assert.ok(html.indexOf('>T<') < html.indexOf('<ul'), 'the title leads the list')
+  assert.equal(
+    statusLine(html).text,
+    '<span class="block font-medium">T</span><ul class="list-disc space-y-1 pl-5"><li>first</li><li>second</li></ul>'
+  )
+  assert.equal((html.match(/ role="/g) ?? []).length, 1, 'one live region')
 })
 
 test('FormError with one message renders no list and needs no title', () => {
   const html = renderToStaticMarkup(h(FormError, { messages: ['only'] }))
   assert.ok(html.startsWith(FORM_ERROR_OPEN), html)
-  assert.ok(!html.includes('<ul'), html)
-  assert.ok(!html.includes('<li'), html)
-  assert.ok(!html.includes('font-medium'), html)
-  assert.ok(html.includes('only'), html)
+  assert.equal(statusLine(html).text, '<span class="block">only</span>')
 })
 
 test('FormError with no messages renders the title alone', () => {
   const html = renderToStaticMarkup(h(FormError, { title: 'T', messages: [] }))
-  assert.equal(html, `${FORM_ERROR_OPEN}<div class="font-medium">T</div></div>`)
+  assert.ok(html.startsWith(FORM_ERROR_OPEN), html)
+  assert.equal(statusLine(html).text, '<span class="block font-medium">T</span>')
 })
 
 // — PageHeader status and actions ————————————————————————————————————————————

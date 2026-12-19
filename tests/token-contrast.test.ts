@@ -374,6 +374,69 @@ test('kit badge text on every backdrop a badge sits on', () => {
   assert.deepEqual(low, [])
 })
 
+// --- kit status lines --------------------------------------------------------
+
+/**
+ * Form errors and role'd Callouts are the kit's `StatusLine` since S5-5d:
+ * `.jhp-status` in styles/jhp-ui.css, an opaque `--bg-card` fill with
+ * `--text-primary` text (`--accent-warning-text` for warning), and a tone
+ * accent drawn twice, as the 18px icon on the fill and as the 3px bar at the
+ * start. The text and icon are measured on the fill; the bar is measured
+ * against the fill inside it and against what surrounds the line outside it:
+ * the page body (a form error, a load failure, the proposal banners) or a card
+ * (the cash-flow, spending, cross-border and tax-planning notices). The
+ * `INLINE` inks are what call sites put inside the text: an action link
+ * (`TextLink`, info), a muted `Note` and a warning lead-in.
+ */
+const STATUS_ACCENT = {
+  neutral: 'var(--text-tertiary)',
+  info: 'var(--accent-info)',
+  success: 'var(--accent-success)',
+  warning: 'var(--accent-warning)',
+  danger: 'var(--accent-danger)',
+} as const
+
+const STATUS_FILL = ['var(--bg-card)']
+const STATUS_SURROUNDS: { name: string; on: Backdrop }[] = [
+  { name: 'the page body', on: '--bg-surface' },
+  { name: 'a card', on: '--bg-card' },
+]
+const STATUS_INLINE = { 'an action link': 'text-info', 'a muted note': 'text-ink-3', 'a warning lead-in': 'text-warning' } as const
+
+test('kit status line accents and text', () => {
+  const styles = read('styles/jhp-ui.css')
+  const status = kitRule(styles, '.jhp-status')
+  assert.equal(status.background, 'var(--bg-card)')
+  assert.equal(status.color, 'var(--text-primary)')
+  assert.equal(status['border-inline-start'], '3px solid var(--jhp-status-accent)')
+  assert.equal(kitRule(styles, '.jhp-status > svg').color, 'var(--jhp-status-accent)')
+  for (const [tone, accent] of Object.entries(STATUS_ACCENT)) {
+    // The pinned accent is the one the kit draws, so a kit copy that changes it fails here.
+    const rule = new RegExp(`\\.jhp-status\\[data-tone="${tone}"\\] \\{[^}]*--jhp-status-accent: ([^;]+);`)
+    assert.equal(styles.match(rule)?.[1], accent, `kit status accent for ${tone}`)
+  }
+  assert.equal(kitRule(styles, '.jhp-status[data-tone="warning"]').color, 'var(--accent-warning-text)')
+  assert.equal(themes.light['--t-meta'], '12px', 'status text is 12px: normal text, 4.5:1')
+
+  const low: string[] = []
+  const check = (label: string, pair: Omit<Pair, 'id' | 'spec'>) => {
+    for (const theme of THEMES) {
+      const ratio = measure({ id: label, spec: '', ...pair }, themes[theme])
+      if (!(ratio >= pair.min)) low.push(`${label} ${theme}: ${fmt(ratio)} < ${pair.min}`)
+    }
+  }
+  check('status text', { fg: 'var(--text-primary)', bg: STATUS_FILL, on: '--bg-surface', min: TEXT })
+  check('warning status text', { fg: 'var(--accent-warning-text)', bg: STATUS_FILL, on: '--bg-surface', min: TEXT })
+  for (const [name, fg] of Object.entries(STATUS_INLINE)) check(`${name} in a status line`, { fg, bg: STATUS_FILL, on: '--bg-surface', min: TEXT })
+  for (const [tone, accent] of Object.entries(STATUS_ACCENT)) {
+    check(`${tone} icon on the fill`, { fg: accent, bg: STATUS_FILL, on: '--bg-surface', min: NON_TEXT })
+    for (const surround of STATUS_SURROUNDS) {
+      check(`${tone} bar against ${surround.name}`, { fg: accent, bg: [], on: surround.on, against: 'outside', min: NON_TEXT })
+    }
+  }
+  assert.deepEqual(low, [])
+})
+
 // --- lib/contrast helpers ---------------------------------------------------
 
 const close = (actual: number, expected: number, tolerance: number, label: string) =>
