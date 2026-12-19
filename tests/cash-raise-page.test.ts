@@ -4,7 +4,7 @@ import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
 import { NO_TAX, type CashRaisePlan, type YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, lotsHref, missingWonCost, moveFor, raiseParts, taxAfterDeductionKrw, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
+import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, lotsHref, missingWonCost, moveFor, raiseParts, taxAfterDeductionKrw, whyBest, saleYears, salesState, shortfallSources, taxEffect, yearTax } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -335,4 +335,39 @@ test('a plan’s tax with the loss deduction takes the saving off, and moves are
   assert.equal(moveFor(shown, 'A', 2027), null)
   assert.equal(moveFor(shown, 'B', 2026), null)
   assert.equal(parseCashRaiseParams({ plan: 'losses_first' }, '2026-12-06').plan, 'losses_first')
+})
+
+test('lists where the money the plan does not reach sits, largest first', () => {
+  const cash = (id: string, krw: number, extra: Partial<CashRaiseInput['cash'][number]> = {}): CashRaiseInput['cash'][number] => ({
+    id, label: id, currency: 'KRW', krw, asOf: '2026-12-05', excludedByPolicy: false, kind: 'cash', derived: false, offByDefault: null, ...extra,
+  })
+  const shown = plan([year(2026, [pick('A', 1, 1, 1000, 10)], [held('ETF', 5000)])], [{ positionId: 'A', reason: 'wash_sale', date: '2026-12-01', quantity: 3 }])
+  const choices = { excluded: new Set(['B']), sellFirst: new Set(['ETF']), excludedCash: new Set(['c2']), includedCash: new Set<string>(), keepBackKrw: 700 }
+  const out = shortfallSources(
+    shown,
+    input({
+      heldBack: [held('ETF', 5000), held('FUND', null), held('M', 400, 'managed')],
+      cash: [cash('c1', 900, { offByDefault: 'housing_subscription' }), cash('c2', 100), cash('c3', 50, { excludedByPolicy: true })],
+      outOfScope: [{ kind: 'isa', accounts: 1, holdings: 2, valueKrw: 8000 }],
+    }),
+    choices,
+    500
+  )
+  assert.deepEqual(out, [
+    { kind: 'out_of_scope', scope: 'isa', count: 1, valueKrw: 8000 },
+    // Held B (excluded) at 3000; A is sold but 2 of its 3 shares are still unsold and held back.
+    { kind: 'excluded', count: 1, valueKrw: 3000 },
+    { kind: 'wash_sale', count: 1, valueKrw: 2000 },
+    { kind: 'cash_off', count: 3, valueKrw: 1050 },
+    // Only the cash actually counted can be kept back.
+    { kind: 'keep_back', valueKrw: 500 },
+    { kind: 'held_other', count: 1, valueKrw: 400 },
+    // ETF is put first and sold; FUND has no value, so its source has none.
+    { kind: 'not_computed', count: 1, valueKrw: null },
+  ])
+})
+
+test('has no source when nothing is left out', () => {
+  const none = { excluded: new Set<string>(), sellFirst: new Set<string>(), excludedCash: new Set<string>(), includedCash: new Set<string>(), keepBackKrw: 0 }
+  assert.deepEqual(shortfallSources(plan([]), input({ heldBack: [] }), none, 0), [])
 })
