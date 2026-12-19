@@ -997,6 +997,7 @@ const KIT_WRAPPERS = [
   'components/Disclosure.tsx',
   'components/FormNotice.tsx',
   'components/form.tsx',
+  'components/LinkChips.tsx',
 ]
 
 /** An import or re-export of the kit's primitives module, by alias or relative path. */
@@ -1703,7 +1704,7 @@ export const CHECKS = [
     allow: true,
     id: 'hand-built-box',
     title: 'rounded, bordered, padded box built by hand instead of Card, Panel or Callout',
-    // LinkChips' segmented-control container is a control frame, not a card.
+    // LinkChips' bordered, padded chips are controls, not cards. Its segmented track is the kit's now.
     exclude: ['components/card.tsx', 'components/LinkChips.tsx', ...KIT_COPIES],
     find: findHandBuiltBox,
   },

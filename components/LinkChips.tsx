@@ -149,12 +149,13 @@ export function ChipGroup({ label, children, className }: { label: string; child
 }
 
 /**
- * The segmented control's look (components/controls.tsx) as links, for a choice that lives in
- * the URL: one current option in a bordered track. The button form takes an onChange and so
- * needs a client component; a filter is a URL, so this one renders on the server. From `sm` up
- * the track stays on one line. Below it, beside a ChipGroup's label column, nine periods do not
- * fit, so the options wrap inside the track: a sideways scroll would hide the last ones with
- * no sign they are there.
+ * The kit's segmented control as links (K3), for a choice that lives in the URL: one current
+ * option in a bordered track. The button form (components/controls.tsx) takes an onChange and
+ * so needs a client component; a filter is a URL, so this one renders on the server with the
+ * router's own Link. The compact size matches the dense rows it sits in (32px links). The kit
+ * track wraps, so beside a ChipGroup's label column nine periods wrap inside the track rather
+ * than scroll sideways and hide the last ones. `max-w-full` is placement only (S5 ruling R6):
+ * the kit draws every other property.
  */
 export function LinkSegmentedControl<K extends string>({
   items,
@@ -168,28 +169,20 @@ export function LinkSegmentedControl<K extends string>({
   label?: string
 }) {
   return (
-    <div
-      role={label ? 'group' : undefined}
-      aria-label={label}
-      className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-line-control bg-sunken p-0.5 sm:flex-nowrap"
-    >
-      {items.map((item) => {
-        const active = item.key === current
-        return (
-          <Link
-            key={item.key}
-            href={item.href}
-            scroll={false}
-            title={item.title}
-            aria-current={active ? 'true' : undefined}
-            className={`inline-flex min-h-8 shrink-0 items-center rounded-[4px] border px-2 text-caption font-medium sm:px-2.5 leading-none transition-colors ${
-              active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
-            }`}
-          >
-            {item.label}
-          </Link>
-        )
-      })}
+    <div role={label ? 'group' : undefined} aria-label={label} className="jhp-segmented jhp-segmented--sm max-w-full">
+      {items.map((item) => (
+        // Only the current link carries aria-current; the others carry none at all.
+        <Link
+          key={item.key}
+          href={item.href}
+          scroll={false}
+          title={item.title}
+          aria-current={item.key === current ? 'true' : undefined}
+          className="jhp-segmented__link"
+        >
+          {item.label}
+        </Link>
+      ))}
     </div>
   )
 }

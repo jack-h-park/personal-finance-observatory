@@ -154,7 +154,8 @@ Guidelines D22 asks React apps to take these primitives from the kit's
 of the third refactor. Until then the rule above stands. S5 is moving the
 primitives to the kit; IconButton, SegmentedControl, Skeleton, Badge and Button
 (both sizes, and `Button href` as the kit classes on the app's `Link`) are the
-kit's. `Button variant="link"` stays local as `TextLink`'s twin.
+kit's, and so is `LinkSegmentedControl`, the kit's segmented link classes on
+the app's `Link`. `Button variant="link"` stays local as `TextLink`'s twin.
 `ConfirmSubmitButton` renders the kit's `ConfirmButton`; only its form guards
 stay local.
 
@@ -329,7 +330,8 @@ from the options at a glance. The rules, from
 - `FilterBar` renders its rows through `ChipGroup`, so the table filters and the
   chart controls look the same.
 - Inside a card toolbar, a single choice is a `<LinkSegmentedControl>` (one
-  bordered track, one current option): period, view, scope, metric.
+  bordered track, one current option, drawn with the kit's compact
+  `jhp-segmented__link` classes): period, view, scope, metric.
   `TrendRangeLinks`, the 1M…All period, is a `LinkSegmentedControl`. An on/off
   toggle or a multi-select stays as chips (`LinkChip` with `ariaCurrent="none"`,
   or its `checkbox` / `swatch` forms). `FilterBar`'s table filters keep their
@@ -728,7 +730,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
-| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`, `Disclosure`, `FormError`, the form controls); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`, `Disclosure`, `FormError`, the form controls, `LinkSegmentedControl`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -754,8 +756,9 @@ excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `components/PageSkeleton.tsx`, `components/ConfirmSubmitButton.tsx`,
 `components/Disclosure.tsx`, `components/FormNotice.tsx`, whose
 `NoticeLine` is the one door to the kit's status line, for `FormError` and a
-role'd `Callout` alike, and `components/form.tsx`, the kit's field and form
-controls), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
+role'd `Callout` alike, `components/form.tsx`, the kit's field and form
+controls, and `components/LinkChips.tsx`, whose `LinkSegmentedControl` draws the
+kit's segmented link classes), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.
 
