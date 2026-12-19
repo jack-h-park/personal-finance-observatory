@@ -163,11 +163,17 @@ test('the saved loan is capped at the deposit, and a deposit within it is loan c
   assert.equal(row.cells[0].partial, false)
 })
 
-test('a deposit that cannot be fully raised says how much is short, and one with no funding read is short of all of it', () => {
-  const rows = jeonseAtAGlance(G, new Map([[300_000_000, { ...funded(300_000_000), unfundedKrw: 50_000_000 }]]), null)
+test('money cash and sales cannot raise is priced at the return, like sold holdings, and marked', () => {
+  // 300M: 100M cash, 150M sold, 50M that cannot be raised.
+  const short: Funding = { targetKrw: 300_000_000, cashKrw: 100_000_000, soldKrw: 150_000_000, saleTaxKrw: 1_500_000, unfundedKrw: 50_000_000, incomplete: false }
+  const rows = jeonseAtAGlance(G, new Map([[300_000_000, short]]), null)
   assert.equal(rows[0].unfundedKrw, 50_000_000)
-  assert.equal(rows[1].unfundedKrw, 500_000_000) // 500M: no funding in the map
+  const asSold = compareHousing({ ...G, depositKrw: 300_000_000, rentKrw: 0, wolseDepositKrw: 0, returnPct: 5 }, { ...short, soldKrw: 200_000_000, unfundedKrw: 0 }, NONE).jeonse.monthlyKrw
+  near(rows[0].cells[1].monthlyKrw, asSold)
   assert.ok(rows[0].cells.every((c) => c.partial))
+  // 500M: no funding in the map, so all of it is priced at the return.
+  assert.equal(rows[1].unfundedKrw, 500_000_000)
+  near(rows[1].cells[1].monthlyKrw, (500_000_000 * 0.05) / 12)
   assert.equal(jeonseAtAGlance(G, FUNDING, null)[0].unfundedKrw, 0)
 })
 

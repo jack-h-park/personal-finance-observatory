@@ -195,9 +195,10 @@ type GlanceTableRow = GlanceRow & { label: string }
 /** The table at a glance: what each jeonse costs a month, so a monthly rent below it costs less. */
 function Glance({ copy, rows, ceiling, years }: { copy: Copy; rows: GlanceRow[]; ceiling: number | null; years: number }) {
   const g = copy.glance
-  // A row that cannot be raised shows no figure, so partial here is the uncomputed sale tax alone.
-  const partial = rows.some((r) => r.unfundedKrw === 0 && r.cells.some((c) => c.partial))
+  // Money the planner cannot raise is priced at the return and gets its own note; partial is the uncomputed tax.
   const short = rows.some((r) => r.unfundedKrw > 0)
+  const partial = rows.some((r) => r.cells.some((c) => c.partial))
+  const taxPartial = rows.some((r) => r.unfundedKrw === 0 && r.cells.some((c) => c.partial))
   const columns: DataTableColumn<GlanceTableRow>[] = [
     {
       key: 'deposit',
@@ -216,7 +217,6 @@ function Glance({ copy, rows, ceiling, years }: { copy: Copy; rows: GlanceRow[];
       align: 'right',
       render: (r) => {
         const cell = r.cells[i]
-        if (r.unfundedKrw > 0) return <span className="text-ink-3">{EMPTY_VALUE}</span>
         return (
           <>
             <span className="tabular-nums">{fmtKrw(cell.monthlyKrw)}</span>
@@ -240,7 +240,7 @@ function Glance({ copy, rows, ceiling, years }: { copy: Copy; rows: GlanceRow[];
       <div className="mt-3 flex flex-col gap-1">
         <Note size="caption">{ceiling == null ? g.ceilingNone : g.ceiling(fmtKrw(ceiling))}</Note>
         {short && <Note size="caption">{g.shortNote}</Note>}
-        {partial && <Note size="caption">{g.partial}</Note>}
+        {taxPartial && <Note size="caption">{g.partial}</Note>}
         <Note size="caption">{g.assumptions(years)}</Note>
       </div>
     </Card>

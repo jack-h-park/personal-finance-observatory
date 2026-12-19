@@ -107,7 +107,7 @@ export const GLANCE_DEPOSITS_KRW = [300_000_000, 500_000_000, 700_000_000, 1_000
 export const GLANCE_RETURNS_PCT = [3, 5, 7] as const
 
 export type GlanceCell = { returnPct: number; monthlyKrw: number; partial: boolean; aboveCeiling: boolean }
-/** `unfundedKrw` is what cash and sales cannot raise; above 0 the cells leave that money out, so a page shows no figure. */
+/** `unfundedKrw` is what cash and sales cannot raise; the cells price it at the return, without a sale tax, and are partial. */
 export type GlanceRow = { depositKrw: number; unfundedKrw: number; cells: GlanceCell[] }
 
 /** The saved loan for a deposit of the table: never more than the deposit itself. */
@@ -118,8 +118,9 @@ export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
 /**
  * A jeonse priced as monthly rent: for each deposit and return, its monthly cost with no monthly-rent
  * deposit to compare against, which is the rent at which the two cost the same. `funding` holds the
- * funding of each deposit less its loan; a deposit missing from it is left unfunded, so its cells are
- * partial. The listing fields of `p` (deposit, rent, monthly-rent deposit, return) are not used.
+ * funding of each deposit less its loan; a deposit missing from it is all unfunded. Money that cash and
+ * sales cannot raise would still come out of some investment, so it is priced at the return like sold
+ * holdings, with no sale tax known for it, and its cells are partial. The listing fields of `p` (deposit, rent, monthly-rent deposit, return) are not used.
  * A cell is above the ceiling when it costs more than `ceilingKrw`, the rent the cash flow covers.
  */
 export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, Funding>, ceilingKrw: number | null): GlanceRow[] {
@@ -129,12 +130,13 @@ export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, F
     const targetKrw = depositKrw - loanKrw
     const jeonse = funding.get(depositKrw) ?? { ...none, targetKrw, unfundedKrw: targetKrw }
     const at: CompareParams = { ...p, depositKrw, loanKrw, wolseDepositKrw: 0, rentKrw: 0 }
+    const priced: Funding = { ...jeonse, soldKrw: jeonse.soldKrw + jeonse.unfundedKrw, unfundedKrw: 0 }
     return {
       depositKrw,
       unfundedKrw: jeonse.unfundedKrw,
       cells: GLANCE_RETURNS_PCT.map((returnPct) => {
-        const cost = costs(at, jeonse, none, returnPct).jeonse
-        return { returnPct, monthlyKrw: cost.monthlyKrw, partial: cost.partial, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
+        const cost = costs(at, priced, none, returnPct).jeonse
+        return { returnPct, monthlyKrw: cost.monthlyKrw, partial: cost.partial || jeonse.unfundedKrw > 0, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
       }),
     }
   })

@@ -133,8 +133,8 @@ export const housing = defineCopy({
         above: 'above what the cash flow covers',
         assumptions: (years: number) => `Each deposit is raised from cash first, then from sales of holdings in Korean accounts, with the tax on the sales spread over ${years} years. The loan, rates and allowances are the ones saved on Settings › Housing.`,
         partial: 'The tax on some sales could not be computed, so those cells understate the cost.',
-        short: (amount: string) => `${amount} short`,
-        shortNote: 'A deposit that cash and sales cannot fully raise shows no figure: the money it is short of would need a loan or other money this table does not know about.',
+        short: (amount: string) => `${amount} at the return`,
+        shortNote: 'Where cash and the holdings the cash raise planner can sell fall short, the rest is priced at the expected return, as money taken out of other investments, with no sale tax for it.',
       },
       returnNote: 'Enter the return after tax, as one blended rate for what would be sold.',
       reference: {
@@ -330,8 +330,8 @@ export const housing = defineCopy({
         above: '감당 초과',
         assumptions: (years: number) => `보증금은 현금부터 쓰고, 모자라면 국내 계좌의 보유 자산을 팔아 마련하며, 매도 세금은 ${years}년에 나눠 계산합니다. 대출, 이율, 충당률은 설정 › 주거에 저장한 값입니다.`,
         partial: '일부 매도 세금을 계산하지 못해, 해당 칸의 비용이 실제보다 낮게 나옵니다.',
-        short: (amount: string) => `${amount} 부족`,
-        shortNote: '현금과 매도로 다 마련하지 못하는 보증금은 금액을 보여 주지 않습니다. 모자라는 돈은 대출이나 이 표가 모르는 다른 돈으로 채워야 하기 때문입니다.',
+        short: (amount: string) => `${amount}은 기대 수익률로 계산`,
+        shortNote: '현금과, 현금 마련 계획이 팔 수 있는 보유 자산으로 모자라는 돈은 다른 투자에서 빼 온 돈으로 보고 기대 수익률로 계산하며, 그 매도 세금은 넣지 않았습니다.',
       },
       returnNote: '수익률은 세후, 팔게 될 자산 전체를 하나로 묶은 비율로 입력하세요.',
       reference: {
