@@ -1,5 +1,6 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
 import type { GiftEntry, OpenStockLot, PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
+import { pairRemittances, purchaseDates, type PoolBalance, type PoolInflow, type PoolSale, type Region, type SaleTraceInput, type ShareMove, type TraceLot } from '@/lib/domain/sale-trace'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
 import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
@@ -5951,6 +5952,122 @@ export function getOpenStockLots(): OpenStockLot[] {
   return getTaxPlanningLots(-1, undefined, { allWrappers: true, selfOnly: true })
     .filter((lot) => lot.market !== 'CRYPTO' && ['taxable', 'isa'].includes(lot.account_wrapper ?? 'taxable'))
     .map((lot) => ({ acquired: String(lot.acquired_date).slice(0, 10), costKrw: Number(lot.cost_basis_krw ?? 0), valueKrw: lotValueKrw(lot) }))
+}
+
+/** What the sale-money trace needs besides the arrivals (lib/domain/sale-trace.ts). */
+export type SaleTraceSource = Omit<SaleTraceInput, 'arrivals' | 'end'> & { stocks: TraceLot[]; crypto: TraceLot[] }
+
+/**
+ * The balances, inflows, sales and remittances the sale-money trace runs on, and the open lots it
+ * shares out. Cash is the total-assets trend's: statement balances, the estimates for accounts no
+ * statement covers, brokerage cash outside the pensions and the Hana USD pass-through. So a closed
+ * deposit, or money lent and paid back, stays in the pool while it is away, with no entry of its own.
+ */
+export function getSaleTraceSource(): SaleTraceSource {
+  const lots = getTaxPlanningLots(-1, undefined, { allWrappers: true, selfOnly: true }).filter((lot) => ['taxable', 'isa'].includes(lot.account_wrapper ?? 'taxable'))
+  const conn = db()
+  try {
+    const hasTable = (name: string) => Boolean(conn.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name))
+    const rateAt = usdKrwRateAt(conn)
+    const rates = new Map<string, number | null>()
+    const rateOn = (date: string) => {
+      if (!rates.has(date)) rates.set(date, rateAt(date))
+      return rates.get(date) ?? null
+    }
+    const toKrw = (amount: number, currency: string, date: string) => (currency === 'KRW' ? amount : currency === 'USD' ? amount * (rateOn(date) ?? 0) : 0)
+    const brokerRegion = (brokerage: string | null | undefined, account: string): Region => (isUsBrokerage(brokerage, account) ? 'US' : 'KR')
+
+    // An estimate and a brokerage row carry a prefixed institution, so no key is shared.
+    const balances: PoolBalance[] = [...cashBalanceRows(conn), ...cashEstimateRows(conn), ...brokerageCashRows(conn), ...hanaUsdRows(conn)].map((row) => {
+      const [prefix, name] = row.institution.includes(':') ? row.institution.split(':', 2) : ['', row.institution]
+      const region: Region = prefix === 'brokerage' ? brokerRegion(name, row.account) : isUsCashInstitution(name) ? 'US' : 'KR'
+      return { region, account: `${row.institution}|${row.account}`, currency: row.currency, date: row.date, balance: row.balance }
+    })
+
+    // Own-account moves and household money are not new money; sale proceeds come from the property ledger.
+    const bank = hasTable('bank_inflows')
+      ? (conn.prepare('select institution, currency, date, amount, category from bank_inflows order by date, id').all() as {
+          institution: string; currency: string; date: string; amount: number; category: string
+        }[])
+      : []
+    const bankRegion = (institution: string): Region => (isUsCashInstitution(institution) ? 'US' : 'KR')
+    const inflows: PoolInflow[] = bank
+      .filter((row) => !['transfer', 'household', 'asset_sale'].includes(row.category))
+      .map((row) => ({ region: bankRegion(row.institution), date: row.date, amountKrw: toKrw(row.amount, row.currency, row.date) }))
+
+    const ownedStock = (alias: string) => `coalesce(${alias}.account_wrapper, 'taxable') in ('taxable', 'isa') and coalesce(${alias}.owner, 'self') = 'self'`
+    const buys: ShareMove[] = []
+    const moves: ShareMove[] = []
+    if (hasTable('transactions_all')) {
+      const rows = conn
+        .prepare(
+          `select substr(date, 1, 10) as date, brokerage, account, currency, type, ticker, quantity, coalesce(native_unit_price, unit_price) as unitPrice,
+             coalesce(native_amount, 0) as amount
+           from transactions_all t
+           where type in ('BUY', 'TRANSFER_IN', 'DIVIDEND', 'INTEREST') and ${ownedStock('t')} order by date, id`
+        )
+        .all() as { date: string; brokerage: string | null; account: string; currency: string; type: string; ticker: string | null; quantity: number | null; unitPrice: number | null; amount: number }[]
+      for (const row of rows) {
+        if (row.type === 'DIVIDEND' || row.type === 'INTEREST')
+          inflows.push({ region: brokerRegion(row.brokerage, row.account), date: row.date, amountKrw: toKrw(Math.abs(row.amount), row.currency, row.date) })
+        else if (row.ticker && row.quantity)
+          (row.type === 'BUY' ? buys : moves).push({ account: row.account, ticker: row.ticker, date: row.date, quantity: Math.abs(row.quantity), unitPrice: row.unitPrice })
+      }
+    }
+    const purchased = purchaseDates(buys, moves)
+
+    // The replay walk has an acquisition date for every sale; a filed 1099-B row repeats one of its lots.
+    const sales: PoolSale[] = hasTable('realized_lots_all')
+      ? (
+          conn
+            .prepare(
+              `select substr(sold_date, 1, 10) as date, substr(acquired_date, 1, 10) as acquired, brokerage, account, ticker, quantity_sold as quantity,
+                 native_cost_basis as cost, coalesce(proceeds_krw, cost_basis_krw + realized_gl_krw, 0) as proceedsKrw
+               from realized_lots_all r where basis = 'replay' and sold_date is not null and ${ownedStock('r')} order by sold_date, id`
+            )
+            .all() as { date: string; acquired: string | null; brokerage: string | null; account: string; ticker: string; quantity: number | null; cost: number | null; proceedsKrw: number }[]
+        ).map((row) => ({
+          region: brokerRegion(row.brokerage, row.account),
+          date: row.date,
+          purchased: row.acquired ? purchased({ account: row.account, ticker: row.ticker, acquired: row.acquired, unitCost: row.quantity && row.cost != null ? row.cost / row.quantity : null }) : null,
+          proceedsKrw: row.proceedsKrw,
+        }))
+      : []
+
+    const wires = hasTable('fx_events')
+      ? (conn
+          .prepare("select date, usd_amount as amount from fx_events where institution = 'Hana Bank' and event_type = 'TRANSFER' and direction = 'OUT' and usd_amount > 0 order by date, id")
+          .all() as { date: string; amount: number }[])
+      : []
+    const landed = bank.filter((row) => row.category === 'transfer' && row.currency === 'USD' && bankRegion(row.institution) === 'US')
+    const remittances = pairRemittances(wires, landed).map((row) => ({ sent: row.sent, arrived: row.arrived, amountKrw: toKrw(row.amount, 'USD', row.sent) }))
+
+    const traced = lots.map((lot) => ({
+      market: lot.market,
+      lot: {
+        region: brokerRegion(lot.brokerage, lot.account),
+        account: displayAccount(lot.brokerage, lot.account),
+        ticker: lot.ticker,
+        name: lot.name || lot.ticker,
+        purchased: lot.acquired_date
+          ? purchased({ account: lot.account, ticker: lot.ticker, acquired: String(lot.acquired_date).slice(0, 10), unitCost: lot.open_quantity ? Number(lot.native_cost_basis) / lot.open_quantity : null })
+          : null,
+        costKrw: Number(lot.cost_basis_krw ?? 0),
+        valueKrw: lotValueKrw(lot),
+      } satisfies TraceLot,
+    }))
+    return {
+      balances,
+      inflows,
+      sales,
+      remittances,
+      rateOn,
+      stocks: traced.filter((row) => row.market !== 'CRYPTO').map((row) => row.lot),
+      crypto: traced.filter((row) => row.market === 'CRYPTO').map((row) => row.lot),
+    }
+  } finally {
+    conn.close()
+  }
 }
 
 /**

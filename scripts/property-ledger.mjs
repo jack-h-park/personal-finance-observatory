@@ -132,3 +132,26 @@ export function unfiledProceeds(arrivals, bankInflows) {
   }
   return out
 }
+
+/**
+ * The arrivals as deposits, one per bank inflow row. An external inflow joins deposits up to months
+ * apart into one amount dated at its first, which is too coarse to follow the money by day. A
+ * `counterparty:<name>` arrival is split over the KRW rows from that name within its dates, in
+ * proportion, so its amount never changes: the external inflow is net of small sums sent back, so the
+ * two can differ a little. Rows further from the amount than the match tolerance are not its deposits,
+ * and the arrival stays whole.
+ * @param {any[]} arrivals
+ * @param {any[]} bankInflows
+ */
+export function datedArrivals(arrivals, bankInflows) {
+  return arrivals.flatMap((arrival) => {
+    const name = arrival.group.startsWith('counterparty:') ? arrival.group.slice('counterparty:'.length) : ''
+    const rows = name
+      ? bankInflows.filter((row) => row.counterparty === name && row.currency === 'KRW' && row.date >= arrival.date && row.date <= arrival.lastDate)
+      : []
+    const total = rows.reduce((sum, row) => sum + row.amount, 0)
+    const tolerance = Math.max(MATCH_TOLERANCE_KRW, arrival.amountKrw * MATCH_TOLERANCE_SHARE)
+    if (!(total > 0) || Math.abs(total - arrival.amountKrw) > tolerance) return [arrival]
+    return rows.map((row) => ({ ...arrival, date: row.date, lastDate: row.date, amountKrw: (row.amount / total) * arrival.amountKrw }))
+  })
+}

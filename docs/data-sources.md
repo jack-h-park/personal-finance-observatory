@@ -399,7 +399,7 @@ property adds `sold`, `proceedsKrw`, and optionally `saleCostsKrw`, `taxPaidKrw`
 reached an account) and `loanRepaidAtSaleKrw`, plus `inflowGroups`: the
 `external_inflows` groups that carried the proceeds, each `{ "group", "from", "to" }`
 matched like an asset event label. `scripts/property-ledger.mjs` validates the file;
-the ingest stores it in `property_ledger` and each matched inflow in
+the ingest stores it in `property_ledger` and the matched inflows in
 `property_arrivals`.
 
 - **Gain** = proceeds − sale costs − acquisition cost − improvements − the tax when
@@ -421,15 +421,41 @@ than 1M KRW or 1%, whichever is larger, given as a share), and
 `property_proceeds_filed` (bank inflows from a matched `counterparty:<name>` group,
 within its dates, that are not `asset_sale`).
 
-For each sold property with matched inflows, the view also estimates how much of
-today's unrealized stock gain the sale money accounts for (`saleFunding` in
-`lib/domain/asset-sources.ts`). It is a convention, not a measurement, because the
-money was pooled. The lots counted are open KR and US lots in `taxable` and `isa`
-accounts acquired on or after the first arrival. The proceeds are spread over them in
-proportion to cost, capped at their whole cost. The estimate is a range: one end takes
-all the proceeds as invested, the other takes all cash held now as proceeds not
-invested yet. Lots without a price are left out and counted. Two sales are each
-measured on their own, so their parts can overlap.
+`property_arrivals` holds the proceeds as deposits, one row per bank deposit, so the
+bridge puts each in its own month. The external inflow joins them into one amount
+dated at its first; it is split over the KRW bank rows from the same counterparty
+within its dates when they agree within the tolerance above, and stays whole when
+they do not (an older statement, or a group that is not a counterparty's name).
+
+For each sold property with matched inflows, the view also follows the sale money
+(`lib/domain/sale-trace.ts`) and estimates how much of today's unrealized stock gain
+it accounts for. It is a convention, not a measurement, because the money was pooled:
+
+- **Share by day.** From the first arrival, each day's cash has a share that is sale
+  money. An arrival raises it and other money coming in lowers it: bank inflows that
+  are not `transfer`, `household` or `asset_sale`, and brokerage dividends and
+  interest. Spending and buying leave it unchanged. A lot takes the share of the day
+  it was bought, and selling it brings that share back with the proceeds.
+- **Two pools.** Korean and US accounts are followed apart, so US pay does not dilute
+  the cash in Korea. A wire out of the Hana USD account that lands in a US bank within
+  seven days, to the cent, carries the Korean share with it. Money sent from the US to
+  Korea is not followed.
+- **Cash** is the total-assets trend's, `cash_estimates` and the household transit
+  included. A deposit with no statement, or money lent and paid back, therefore stays
+  in the pool while it is away, with no rule or correction of its own.
+- **Lots moved between brokers.** A Korean statement dates a moved lot by the move
+  (`타사대체입고`) but prints the price first paid. The trace matches it to the purchase
+  at the sending broker: same ticker and unit price, the same quantity first, then the
+  latest. With no such purchase the shares were not bought with cash (stock received
+  as pay) and hold no sale money. Only the trace uses that date; `acquired_date` in the
+  lot tables is unchanged.
+
+The lots counted are open KR and US lots in `taxable` and `isa` accounts. What is in no
+stock, cash or crypto is shown as elsewhere. As a cross-check the view also gives the
+range from ignoring dates (`saleFunding` in `lib/domain/asset-sources.ts`): the
+proceeds spread by cost over every lot bought since the first arrival, with all of them
+invested at one end and all cash held now still uninvested at the other. Two sales are
+each followed on their own.
 
 #### The gift ledger
 
