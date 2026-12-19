@@ -87,7 +87,7 @@ export function Sidebar({
           label={copy.navLabel}
         />
 
-        {/* guardrail:allow bare-footnote: the sidebar footer container (switchers and two status lines), not a footnote; S4 restructures the sidebar */}
+        {/* guardrail:allow bare-footnote: the sidebar footer container (switchers and two status lines), not a footnote; the restructured sidebar keeps it as its footer */}
         <div className="mt-auto px-2 pt-6 text-micro leading-relaxed text-ink-3">
           <div className="mt-6 grid gap-2 px-1">
             <div>

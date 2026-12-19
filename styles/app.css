@@ -1,8 +1,8 @@
-/* The app's one stylesheet entry, imported once by app/layout.tsx (S5 ruling R5).
+/* The app's one stylesheet entry, imported once by app/layout.tsx.
    Next.js splits separately imported global stylesheets into chunks and orders
    the chunks' <link> tags by its own rules, not by import order, so six imports
-   in the layout let the utilities load before the kit. One entry keeps the R5
-   order inside one chunk: theme, preflight, kit primitives, app tokens,
+   in the layout let the utilities load before the kit. One entry keeps the
+   cascade order inside one chunk: theme, preflight, kit primitives, app tokens,
    Tailwind components and utilities, then the nav kit. */
 @import './jhp-app-theme.css';
 @import './tw-base.css';

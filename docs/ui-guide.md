@@ -93,7 +93,7 @@ a leading substring instead.
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
 | a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `layout` on any other variant fails typecheck; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
-| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `outline` `tone="danger"` its danger, `ghost` its ghost); `sm` (the default) is the kit's 32px compact button; `Button` takes the same mapping, and its `tone` is neutral or danger only |
+| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `ghost` its ghost); `sm` (the default) is the kit's 32px compact button; `Button` takes the same mapping, plus `tone` (neutral or danger only), where `outline` `tone="danger"` is the kit's danger button |
 | an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`, at any `size` (it stays app-local: the kit has no link primitive); `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one |
 | a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper; a scroll table is named once, by an sr-only `<caption>` (`DataTable` `caption`) holding its visible heading's copy, so a table with a caption takes no `label`, and `label` (the visible heading text of its card, never new copy) names the wrapper as a region only for a scroll table that cannot take a caption; every `DataTable` call site passes `caption` or carries a `guardrail:allow uncaptioned-table: <reason>` comment on the tag's line or the line above (a unit test reads it, not the scanner); `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
@@ -161,21 +161,27 @@ reaches them only through the app's wrappers, one place per primitive:
 
 | primitive | app wrapper |
 |---|---|
-| button, compact button, link styled as a button | `Button`, `SubmitButton` (`components/controls.tsx`; `href` draws the kit's `.jhp-btn` classes on the app's `Link`) |
+| button, compact button, link styled as a button | `Button` (`components/controls.tsx`; `href` draws the kit's `.jhp-btn` classes on the app's `Link`), and `SubmitButton` (`components/SubmitButton.tsx`), which renders `Button` |
 | icon button | `IconButton` (`components/controls.tsx`) |
-| segmented control | `SegmentedControl` (`components/controls.tsx`); `LinkSegmentedControl` and `TrendRangeLinks` draw its link classes (`components/LinkChips.tsx`) |
+| segmented control | `SegmentedControl` (`components/controls.tsx`); `LinkSegmentedControl` (`components/LinkChips.tsx`) draws its link classes, and `TrendRangeLinks` (`components/TrendRangeLinks.tsx`) renders `LinkSegmentedControl` and writes no kit class itself |
 | badge | `Badge` (`components/controls.tsx`) |
 | skeleton | `PageSkeleton` (`components/PageSkeleton.tsx`) |
 | in-place confirmation | `ConfirmSubmitButton` (`components/ConfirmSubmitButton.tsx`; the form guards are the app's) |
 | disclosure | `Disclosure` (`components/Disclosure.tsx`) |
 | status line | `NoticeLine` (`components/FormNotice.tsx`), which `FormError` and a role'd `Callout` render through |
 | field, input, select, textarea, check | `LabeledControl`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `CheckField`, `CompactCheck` (`components/form.tsx`) |
+| dialog | none: the app has no dialog today; the first one goes through a new kit wrapper, which joins `KIT_WRAPPERS` in `scripts/ui-guardrails.mjs` |
 
 The rules that keep it that way:
 
-- **A wrapper keeps the app's props.** Call sites did not change when a
-  primitive moved to the kit, and a prop the kit has no use for is accepted and
-  ignored (with a deprecation note) rather than removed from under its callers.
+- **A wrapper keeps the app's props, except where no call site used the
+  dropped part.** Most call sites did not change when a primitive moved to the
+  kit. The exceptions, each made once the type checker showed no caller relied
+  on the dropped part: `ConfirmSubmitButton` dropped `variant` and
+  `confirmLabel` (and `question` became required); a role'd `Callout` no longer
+  reads `emphasis`, `size` or `relaxed`, so its call sites stopped passing them;
+  `Button`'s `tone` narrowed to neutral or danger, and `SegmentedControl`'s
+  `label` to a string.
 - **Nothing else imports the kit module or writes a kit class.** G30
   (`kit-bypass`) fails an import from `components/studio-ui/ui`, or a literal
   holding a kit primitive class, anywhere outside the wrapper files, so when
@@ -823,7 +829,7 @@ the owning component's own file is excluded: `components/controls.tsx`,
 `components/PageHeader.tsx` (its breadcrumb link is the header's own control)
 and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
 `components/PageHeader.tsx` for G26; `components/card.tsx` for G27;
-`components/Swatch.tsx` for G28. G22, G23,
+`components/Swatch.tsx` for G28; `app/global-error.tsx` for G22. G23,
 G24 and G29 have no file exclusion. `components/studio-ui/` and `lib/studio-ui/`
 hold the Studio kit copies, maintained upstream, and are never scanned by G17 to
 G30.
@@ -885,10 +891,10 @@ After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G30: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
 or allowed on its own line with a reason; it is never re-baselined. Four hits
-are allowed, each waiting on a later phase or kept as a domain control:
+are allowed, each for the reason it names:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
-  a footnote; S4 restructures the sidebar.
+  a footnote; the restructured sidebar keeps it as its footer.
 - G17, 2: the auto-refresh toggle, a status readout that toggles; and a
   tax-plan timeline month column, a chart bar tile with `aria-pressed`. Both
   are domain controls, not kit buttons, and stay raw buttons (see
