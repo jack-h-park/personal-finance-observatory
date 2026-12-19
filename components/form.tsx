@@ -1,52 +1,54 @@
 import { clsx } from 'clsx'
 import { Children, cloneElement, useId } from 'react'
 import type { InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
+import { Panel } from '@/components/card'
 import { HelpPopover } from '@/components/HelpPopover'
-import { Label } from '@/components/ui'
+import {
+  Check as KitCheck,
+  Input as KitInput,
+  Select as KitSelect,
+  Textarea as KitTextarea,
+} from '@/components/studio-ui/ui'
 
 /**
- * The form controls, in one place.
+ * The form controls, in one place, drawn by the Studio kit (S5-5e).
  *
- * There were 27 raw `<input>` and `<select>` elements across nine files and no
- * Select primitive at all, so selects alone carried three different paddings
- * and two different text sizes for the same job. `app/tax-settings/fields.tsx`
- * was a generic form kit misfiled under one page; it is promoted here.
+ * This file is the app's one door to the kit's field and control primitives
+ * (S5 ruling R3; G30 lists it as a wrapper): `Input`, `Select` and `Textarea`
+ * render the kit's standalone controls (`.jhp-input`), `CheckField` and
+ * `CompactCheck` the kit's `Check`, and `LabeledControl` and `Field` the kit's
+ * field markup (`.jhp-field`). Each keeps the app's props, so call sites do
+ * not change.
  *
- * Every control here shows a visible focus ring. That is not a style choice:
- * nine of the controls this replaced set `outline-none` and put nothing in its
- * place, so tabbing through the tax settings form moved an invisible cursor.
- * The ring is the kit's `:focus-visible` ring (`--focus-ring`, in
- * jhp-app-theme.css), so it appears for keyboard users and stays out of the way
- * of the mouse. No control here may set its own ring or remove the outline:
- * a Tailwind `ring-*` replaces the kit's box-shadow, and `outline-none` drops
- * its forced-colors fallback (G24).
+ * Every control shows the kit's `:focus-visible` ring (`--focus-ring`). No
+ * control here may set its own ring or remove the outline: a Tailwind `ring-*`
+ * replaces the kit's box-shadow, and `outline-none` drops its forced-colors
+ * fallback (G24).
+ *
+ * `className` on a control is placement only (S5 ruling R6): margin, width,
+ * flex and grid placement. Utilities load after the kit, so a height,
+ * padding, font-size, border or colour utility would silently win over the
+ * kit's size. A width utility is placement, and it matters here: the kit's
+ * control fills its container (`inline-size: 100%`), so a control that should
+ * keep its content width in a flex row or a table cell passes `w-auto`.
  */
-const CONTROL_BASE =
-  'rounded-md border border-line-control bg-control text-ink transition-colors placeholder:text-ink-3 hover:border-line-strong ' +
-  'focus-visible:border-info ' +
-  'disabled:cursor-not-allowed disabled:border-line disabled:text-ink-3'
 
 /**
- * Three densities, derived from what the app already used rather than imposed.
- *
- * The sixteen controls this replaces fell into three padding/size clusters: a
- * chip-sized control inside a dense row, a slightly roomier one inside a
- * settings table, and a proper form field. Six recipes collapse onto these,
- * moving one site's font down a pixel, two sites' up, and three sites' vertical
- * padding by two — the rest keep their exact geometry.
- *
- * Font size travels WITH the padding here on purpose. Letting a caller pass its
- * own `text-*` through className would put two font-size classes on one
- * element, and which one wins comes down to the order Tailwind emits them in —
- * the trap that had already made two sizes in this codebase dead letters.
+ * The app's three sizes on the kit's two. `sm` and `md` were the dense-row
+ * densities (about 24px and 28px tall) and become the kit's compact control
+ * (32px, 12px text); `lg`, the form field, becomes the kit's default (44px,
+ * 14px text).
  */
-const CONTROL_SIZE = {
-  sm: 'px-2 py-1 text-label',
-  md: 'px-2 py-1.5 text-caption',
-  lg: 'px-3 py-2 text-body',
-} as const
+const KIT_SIZE = { sm: 'sm', md: 'sm', lg: 'md' } as const
 
-type ControlSize = keyof typeof CONTROL_SIZE
+type ControlSize = keyof typeof KIT_SIZE
+
+/**
+ * The kit leaves the placeholder to the browser, whose default ink is not
+ * held to 4.5:1 in either theme. Tertiary ink is, and it is not a property the
+ * kit class sets, so it does not fight the kit.
+ */
+const PLACEHOLDER = 'placeholder:text-ink-3'
 
 // `size` is ours, not the DOM's: <input size> and <select size> are numbers,
 // and leaving both in scope resolves the prop to `never`.
@@ -56,7 +58,7 @@ export function Input({
   className,
   ...rest
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'size'> & { size?: ControlSize }) {
-  return <input className={clsx(CONTROL_BASE, CONTROL_SIZE[size], className)} {...rest} />
+  return <KitInput {...rest} size={KIT_SIZE[size]} className={clsx(PLACEHOLDER, className)} />
 }
 
 export function Select({
@@ -66,16 +68,16 @@ export function Select({
   ...rest
 }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: ControlSize }) {
   return (
-    <select className={clsx(CONTROL_BASE, CONTROL_SIZE[size], className)} {...rest}>
+    <KitSelect {...rest} size={KIT_SIZE[size]} className={className}>
       {children}
-    </select>
+    </KitSelect>
   )
 }
 
 /**
- * A multi-line text field on the same recipe as `Input`. `w-full` but not
- * `block`: the textareas this replaces are inline-block, and `block` would
- * remove the descender gap beneath them. `mono` is for pasted ticker lists.
+ * A multi-line text field: the kit's textarea, full width like every kit
+ * control. `mono` is for pasted ticker lists; the mono face changes the font
+ * family only, not the kit's size.
  */
 export function Textarea({
   size = 'lg',
@@ -83,27 +85,37 @@ export function Textarea({
   className,
   ...rest
 }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> & { size?: ControlSize; mono?: boolean }) {
-  return <textarea className={clsx(CONTROL_BASE, CONTROL_SIZE[size], 'w-full', mono && 'font-mono', className)} {...rest} />
-}
-
-export function Checkbox({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      type="checkbox"
-      className={clsx(
-        'h-4 w-4 shrink-0 accent-info',
-        className
-      )}
-      {...rest}
-    />
-  )
+  return <KitTextarea {...rest} size={KIT_SIZE[size]} className={clsx(PLACEHOLDER, mono && 'font-mono', className)} />
 }
 
 /**
- * A labelled control, with an optional unit and an optional hint beneath.
+ * A bare checkbox, for a table cell whose column header names it (with an
+ * `aria-label`) or as the control of a `LabeledControl layout="checkbox"`.
+ * It is drawn as the kit's `.jhp-check` input rule draws one (18px, brand
+ * accent, no margin), so it looks the same inside a kit label and outside one.
+ * The utilities stay because that kit rule is scoped to `.jhp-check`: it never
+ * reaches a bare checkbox in a table cell, which would otherwise be the
+ * browser's 13px box in its own accent. tests/form-kit.test.ts pins the values
+ * to the kit rule, so a kit change to the check size fails there.
+ */
+const CHECK_INPUT = 'm-0 h-[18px] w-[18px] shrink-0 accent-[var(--brand-blue)]'
+
+export function Checkbox({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return <input type="checkbox" className={clsx(CHECK_INPUT, className)} {...rest} />
+}
+
+/** A hint or error shows only when it holds something: null, undefined, false and '' are absent. */
+const isPresent = (node: ReactNode) => node != null && node !== false && node !== ''
+
+/**
+ * A labelled number or text field, with an optional unit and an optional hint.
  *
- * The `suffix` is inside the control's border rather than after it, so "5" and
- * "years" read as one field instead of a number next to a word.
+ * The kit's field: its label above, its hint between the label and the
+ * control. Without a `suffix` the input is the kit's field control. With one,
+ * the unit sits inside the control's edge, so "5" and "years" read as one
+ * field; that box is the app's own control (S5 mapping, category c for the
+ * suffix only), drawn to the kit's height, edge and focus ring. The unit is
+ * read after the value through `aria-describedby`.
  */
 export function Field({
   label,
@@ -122,61 +134,83 @@ export function Field({
   hint?: ReactNode
   className?: string
 }) {
+  const id = useId()
+  const hintId = `${id}-hint`
+  const suffixId = `${id}-suffix`
+  const hasHint = isPresent(hint)
+  const input = (
+    <input
+      name={name}
+      type={type}
+      // A number input with no step validates against step 1, counted from
+      // its default value: a field showing 1061.2 accepts 1062.2 and refuses
+      // 1243.12, and the browser cancels the submit without a word. Amounts
+      // here are cents and rates are decimals, so any value is valid.
+      step={type === 'number' ? 'any' : undefined}
+      defaultValue={defaultValue ?? ''}
+      // id and aria-describedby last, in the order the kit's Field adds them.
+      id={id}
+      aria-describedby={clsx(suffix && suffixId, hasHint && hintId) || undefined}
+      // Inside the suffix box the kit's field rule still reaches this input:
+      // the box draws the edge, the height and the ring, so the input drops
+      // its own (the box's overflow-hidden would clip the input's ring).
+      className={suffix ? 'min-h-0 min-w-0 flex-1 border-0 bg-transparent focus-visible:shadow-none' : undefined}
+    />
+  )
   return (
-    <label className={clsx('block', className)}>
-      <Label as="span" className="mb-1 block">
+    <div className={clsx('jhp-field', className)}>
+      <label className="jhp-field__label" htmlFor={id}>
         {label}
-      </Label>
-      <span className="flex items-center overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong focus-within:border-info has-[:focus-visible]:[box-shadow:var(--focus-ring)] forced-colors:has-[:focus-visible]:outline forced-colors:has-[:focus-visible]:outline-2">
-        <input
-          name={name}
-          type={type}
-          // A number input with no step validates against step 1, counted from
-          // its default value: a field showing 1061.2 accepts 1062.2 and refuses
-          // 1243.12, and the browser cancels the submit without a word. Amounts
-          // here are cents and rates are decimals, so any value is valid.
-          step={type === 'number' ? 'any' : undefined}
-          defaultValue={defaultValue ?? ''}
-          // The wrapper's overflow-hidden would clip this input's own kit ring, so the wrapper draws it.
-          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-body text-ink outline-none"
-        />
-        {suffix && <span className="border-l border-line-subtle px-2 text-label text-ink-3">{suffix}</span>}
-      </span>
-      {hint && <span className="mt-1 block text-label leading-snug text-ink-3">{hint}</span>}
-    </label>
+      </label>
+      {hasHint && (
+        <span className="jhp-field__hint" id={hintId}>
+          {hint}
+        </span>
+      )}
+      {suffix ? (
+        <span className="flex min-h-11 items-stretch overflow-hidden rounded-md border border-line-control bg-control hover:border-line-strong has-[:focus-visible]:[box-shadow:var(--focus-ring)] forced-colors:has-[:focus-visible]:outline forced-colors:has-[:focus-visible]:outline-2">
+          {input}
+          <span id={suffixId} className="flex items-center border-l border-line-subtle px-2 text-label text-ink-3">
+            {suffix}
+          </span>
+        </span>
+      ) : (
+        input
+      )}
+    </div>
   )
 }
 
-const LABELED_ROW_SIZE = {
-  label: 'text-label',
-  caption: 'text-caption',
-  body: 'text-body',
-} as const
-
-const MESSAGE = 'mt-1 block text-label leading-snug'
-
-/** A hint or error shows only when it holds something: null, undefined, false and '' are absent. */
-const isPresent = (node: ReactNode) => node != null && node !== false && node !== ''
-
-type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
+type ControlProps = { id?: string; className?: string; 'aria-describedby'?: string; 'aria-invalid'?: unknown }
 
 /**
- * A label, one control, and an optional hint or error tied to it.
+ * Checkbox messages start under the label text: the kit's 18px box plus its
+ * 8px gap (`.jhp-check`).
+ */
+const CHECK_TEXT_INDENT = 'pl-[26px]'
+
+/**
+ * A label, one control, and an optional hint or error tied to it: the kit's
+ * field.
  *
- * The kit's `Field` links its parts through a render-prop child, which a server
- * component cannot pass. This clones its single child instead: the child keeps
- * its own `id` (or gets one from `useId`), the label names it, and the hint and
- * error describe it through `aria-describedby`. Both render outside the
- * `<label>`, so they describe the control without joining its name. Any child
- * that forwards `id` and `aria-*` to its focusable node works: `Input`,
- * `Select`, `Textarea`, `Checkbox`, or a raw native element; not `Field`,
- * which brings its own label.
+ * The kit's `Field` component clones its child on the client. A server page
+ * hands it a child React has already rendered, which can arrive as an array
+ * or a lazy reference instead of an element, so the cloning happens here, on
+ * the server, and this renders the kit's field markup itself (`.jhp-field`,
+ * its label, hint and error classes, in the kit's order). The child keeps its
+ * own `id` (or gets one from `useId`), the label names it, and the hint and
+ * error describe it through `aria-describedby`; an error marks it invalid.
+ * Any child that forwards `id` and `aria-*` to its focusable node works:
+ * `Input`, `Select`, `Textarea`, `Checkbox`, or a raw native element; not
+ * `Field`, which brings its own label.
  *
- *   stacked   label above the control (`caps`, `caps-micro`, `muted`, or
- *             `plain`: sentence-case label text in inherited ink, the tax
- *             calculators' look)
- *   inline    label text, then the control, on one row
- *   checkbox  the control, then its text, on one row
+ *   stacked   the kit's field: label, hint, control, error
+ *   inline    the kit's label text, then the control, on one row
+ *   checkbox  the kit's check: the control, then its text, on a 44px row
+ *
+ * Owner ruling QB (S5-5e): every layout takes the kit's label (14px, medium,
+ * primary ink). `labelStyle` and `size` are accepted and ignored, so call
+ * sites stay as they are.
  *
  * `className` is placement only (basis-*, flex-1, min-w-0, max-w-*).
  */
@@ -184,8 +218,6 @@ export function LabeledControl({
   label,
   children,
   layout = 'stacked',
-  labelStyle = 'caps',
-  size = 'label',
   align = 'center',
   hint,
   error,
@@ -196,10 +228,10 @@ export function LabeledControl({
   /** Exactly one control element that forwards id and aria-* to the focusable node. */
   children: ReactElement
   layout?: 'stacked' | 'inline' | 'checkbox'
-  /** Stacked only. */
+  /** @deprecated Ignored since S5-5e: every layout takes the kit's label (owner ruling QB). */
   labelStyle?: 'caps' | 'caps-micro' | 'muted' | 'plain'
-  /** Inline and checkbox row text. */
-  size?: keyof typeof LABELED_ROW_SIZE
+  /** @deprecated Ignored since S5-5e: the label text is the kit's size (owner ruling QB). */
+  size?: 'label' | 'caption' | 'body'
   /** Checkbox only; `start` for a wrapping description. */
   align?: 'center' | 'start'
   hint?: ReactNode
@@ -215,87 +247,84 @@ export function LabeledControl({
   const errorId = `${id}-error`
   const hasHint = isPresent(hint)
   const hasError = isPresent(error)
+  // A wrapping description keeps the checkbox on its first line: `self-start`
+  // on the control, which the kit leaves unset (placement, S5 ruling R6).
+  const startAligned = layout === 'checkbox' && align === 'start'
   const control = cloneElement(child, {
     id,
+    ...(startAligned ? { className: clsx(child.props.className, 'self-start') } : {}),
     'aria-describedby': clsx(child.props['aria-describedby'], hasHint && hintId, hasError && errorId) || undefined,
     'aria-invalid': hasError ? true : child.props['aria-invalid'],
   })
-  const indent = layout === 'checkbox' && 'pl-6'
-  const messages = (
-    <>
-      {hasHint && (
-        <span id={hintId} className={clsx(MESSAGE, 'text-ink-3', indent)}>
-          {hint}
-        </span>
-      )}
-      {hasError && (
-        <span id={errorId} className={clsx(MESSAGE, 'text-danger', indent)}>
-          {error}
-        </span>
-      )}
-    </>
+  const indent = layout === 'checkbox' && CHECK_TEXT_INDENT
+  const hintLine = hasHint && (
+    <span className={clsx('jhp-field__hint', indent)} id={hintId}>
+      {hint}
+    </span>
+  )
+  const errorLine = hasError && (
+    <span className={clsx('jhp-field__error', indent)} id={errorId}>
+      {error}
+    </span>
   )
 
   if (layout === 'stacked') {
-    const name = info != null ? (
-      <div className="mb-1.5 flex items-center">
-        <Label as="label" htmlFor={id} size="micro">
-          {label}
-        </Label>
-        <HelpPopover align="left">{info}</HelpPopover>
-      </div>
-    ) : labelStyle === 'muted' ? (
-      <label htmlFor={id} className="block text-label text-ink-3">
+    const name = (
+      <label className="jhp-field__label" htmlFor={id}>
         {label}
       </label>
-    ) : labelStyle === 'plain' ? (
-      <label htmlFor={id} className="mb-1 block text-label">
-        {label}
-      </label>
-    ) : (
-      <Label as="label" htmlFor={id} size={labelStyle === 'caps-micro' ? 'micro' : 'label'} className="mb-1 block">
-        {label}
-      </Label>
     )
     return (
-      <div className={clsx('block', className)}>
-        {name}
+      <div className={clsx('jhp-field', className)}>
+        {/* The popover's button stays outside the label, so it does not join the control's name. */}
+        {info != null ? (
+          <div className="flex items-center">
+            {name}
+            <HelpPopover align="left">{info}</HelpPopover>
+          </div>
+        ) : (
+          name
+        )}
+        {hintLine}
         {control}
-        {messages}
+        {errorLine}
       </div>
     )
   }
 
   const hasMessages = hasHint || hasError
-  const rowClass =
-    layout === 'inline'
-      ? clsx('flex items-center gap-1.5', LABELED_ROW_SIZE[size], !hasMessages && className)
-      : clsx('flex gap-2', align === 'start' ? 'items-start' : 'min-h-6 items-center', LABELED_ROW_SIZE[size], !hasMessages && className)
-  const row = (
-    <label className={rowClass}>
-      {layout === 'inline' ? (
-        <>
-          {label}
-          {control}
-        </>
-      ) : (
-        <>
-          {control}
-          {label}
-        </>
-      )}
-    </label>
-  )
+  const placement = !hasMessages && className
+  const row =
+    layout === 'inline' ? (
+      <label className={clsx('flex items-center gap-2', placement)}>
+        <span className="jhp-field__label">{label}</span>
+        {control}
+      </label>
+    ) : (
+      // The kit's Check markup (a label around its input), around the app's
+      // control element.
+      <label className={clsx('jhp-check', placement)}>
+        {control}
+        {label}
+      </label>
+    )
   if (!hasMessages) return row
   return (
     <div className={className}>
       {row}
-      {messages}
+      {hintLine}
+      {errorLine}
     </div>
   )
 }
 
-/** A checkbox with its label, laid out as a settings row. */
+/**
+ * A checkbox with its label, as a settings row: the kit's `Check` inside an
+ * outlined inset panel. The kit's 44px row sets the height, so the panel adds
+ * only its row padding. The panel has no fill: the kit's checked box
+ * (`--brand-blue`) is 2.99:1 on the light sunken fill and 3.23:1 on a card
+ * (tests/token-contrast.test.ts, F1).
+ */
 export function CheckField({
   label,
   name,
@@ -306,14 +335,13 @@ export function CheckField({
   defaultChecked: boolean
 }) {
   return (
-    <label className="flex items-center justify-between gap-3 rounded-md border border-line-subtle bg-sunken px-3 py-2 text-caption text-ink-2">
-      <span>{label}</span>
-      <Checkbox name={name} defaultChecked={defaultChecked} />
-    </label>
+    <Panel pad="row" fill="none">
+      <KitCheck label={label} name={name} defaultChecked={defaultChecked} className="w-full" />
+    </Panel>
   )
 }
 
-/** A checkbox inside a table cell, where the column header carries the label. */
+/** A checkbox inside a table cell, where the column header carries the label: the kit's `Check` with a visually hidden label. */
 export function CompactCheck({
   name,
   defaultChecked,
@@ -323,10 +351,5 @@ export function CompactCheck({
   defaultChecked: boolean
   label: string
 }) {
-  return (
-    <label className="inline-flex items-center justify-center">
-      <span className="sr-only">{label}</span>
-      <Checkbox name={name} defaultChecked={defaultChecked} />
-    </label>
-  )
+  return <KitCheck label={<span className="sr-only">{label}</span>} name={name} defaultChecked={defaultChecked} />
 }

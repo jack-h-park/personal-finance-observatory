@@ -229,7 +229,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                   label: copy.accounts.lotMethod,
                   render: (r) => (
                     <div>
-                      <Select size="sm" name={`acct_lot_${r.index}`} defaultValue={r.rule.lotMethod} aria-label={copy.accounts.lotMethod}>
+                      <Select size="sm" name={`acct_lot_${r.index}`} defaultValue={r.rule.lotMethod} aria-label={copy.accounts.lotMethod} className="w-auto">
                         <option value="fifo">{copy.accounts.lotMethods.fifo}</option>
                         <option value="specific">{copy.accounts.lotMethods.specific}</option>
                         <option value="average">{copy.accounts.lotMethods.average}</option>
@@ -247,7 +247,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                 {
                   key: 'managedBy',
                   label: copy.accounts.managedBy,
-                  render: (r) => <Input size="sm" type="text" name={`acct_managedBy_${r.index}`} defaultValue={r.rule.managedBy ?? ''} placeholder={copy.accounts.managedByPlaceholder} aria-label={copy.accounts.managedBy} />,
+                  render: (r) => <Input size="sm" type="text" name={`acct_managedBy_${r.index}`} defaultValue={r.rule.managedBy ?? ''} placeholder={copy.accounts.managedByPlaceholder} aria-label={copy.accounts.managedBy} className="w-auto" />,
                 },
                 {
                   key: 'excludedCash',
@@ -296,7 +296,7 @@ export default async function RebalanceSettingsPage({ searchParams }: { searchPa
                         <span className="text-label text-ink-3">{copy.classes.auto}</span>
                       </div>
                     ) : (
-                      <Select size="sm" name={`class_${r.key}`} defaultValue={classes[r.key] ?? ''} aria-label={`${r.market}:${r.ticker}`}>
+                      <Select size="sm" name={`class_${r.key}`} defaultValue={classes[r.key] ?? ''} aria-label={`${r.market}:${r.ticker}`} className="w-auto">
                         <option value="">{copy.classes.unclassified}</option>
                         {SLEEVES.map((sleeve) => (
                           <option key={sleeve} value={sleeve}>

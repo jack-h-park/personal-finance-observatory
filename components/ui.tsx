@@ -7,7 +7,7 @@
 // plus FormError, the form error alert in FormNotice.tsx,
 // Disclosure, the shared <details>, in Disclosure.tsx, and Swatch and
 // LegendItem, the legend colour dot, in Swatch.tsx. The form controls in
-// form.tsx are imported from their own file: form.tsx imports Label from here.
+// form.tsx are imported from their own file.
 export { Callout, Card, EmptyState, HeroAside, HeroFigure, MetricHeroCard, Panel } from './card'
 export { Badge, Button, IconButton, SegmentedControl, TextLink } from './controls'
 export { Disclosure } from '@/components/Disclosure'

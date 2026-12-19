@@ -62,7 +62,7 @@ function ExecutionStatusControl({
         <Select
           name="status"
           defaultValue={status}
-          aria-label={copy.executionStatus} size="sm">
+          aria-label={copy.executionStatus} size="sm" className="w-auto">
           <option value="planned">{copy.plannedStatus}</option>
           <option value="reviewed">{copy.reviewedStatus}</option>
           <option value="executed">{copy.executedStatus}</option>
