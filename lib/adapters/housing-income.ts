@@ -1,7 +1,7 @@
 import { getCashFlow, type CashFlowDeps, type CashFlowRead } from '@/lib/adapters/cash-flow'
 import { getCashInflow, getCashInflowRows, portfolioToday } from '@/lib/adapters/portfolio-db'
 import type { CapacityMonth } from '@/lib/housing/affordable'
-import { koreaMonths, recentMonths, recentParts, type RecentParts } from '@/lib/housing/bases'
+import { completeByCashFlow, koreaMonths, recentMonths, recentParts, type RecentParts } from '@/lib/housing/bases'
 import { attributionYearEarned, EARNED_CATEGORIES, incentiveRuleFrom, KOREA_BASIS_YEAR } from '@/lib/housing/income'
 import type { HousingSettings } from '@/lib/housing/settings'
 
@@ -17,6 +17,8 @@ export type HousingBases = {
   parts: RecentParts
   spendingState: CashFlowRead['spendingState']
   completeThrough: string | null
+  /** False when no month is complete yet, so the months before the current one are counted. */
+  completeCounted: boolean
 }
 
 export function getHousingBases(now: Date, settings: HousingSettings, deps: CashFlowDeps = {}): HousingBases {
@@ -45,5 +47,6 @@ export function getHousingBases(now: Date, settings: HousingSettings, deps: Cash
     parts: recentParts(flow.months, recent),
     spendingState: flow.spendingState,
     completeThrough: flow.completeThrough,
+    completeCounted: completeByCashFlow(flow.months, flow.completeThrough),
   }
 }

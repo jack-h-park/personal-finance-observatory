@@ -99,3 +99,10 @@ test('a missing amount reads as empty, never as ₩0', async () => {
   assert.equal(wonOrEmpty(0), '₩0')
   assert.equal(wonOrEmpty(1_234_567.4), '₩1,234,567')
 })
+
+test('nothing relies on bonuses when an ordinary month covers more than the average', () => {
+  // One salary month well above the average of the rest: the ordinary month beats the average.
+  const c = rentCapacity([m('2026-01', 9_000_000, 9_000_000, 5_000_000), m('2026-02', 1_000_000, 0, 5_000_000)], OPTS)
+  assert.ok(c.ordinaryKrw! > c.availableKrw!)
+  assert.equal(c.bonusShareKrw, 0)
+})

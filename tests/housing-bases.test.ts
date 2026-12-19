@@ -40,6 +40,11 @@ test('with no complete date, the months before the current one count', () => {
   assert.deepEqual(recentMonths(open, SALARY, null, '2026-03').map((m) => m.counted), [true, true, false])
 })
 
+test('when no month is complete yet, the months before the current one count too', () => {
+  const open = CF.map((m) => ({ ...m, complete: false }))
+  assert.deepEqual(recentMonths(open, SALARY, '2025-12-31', '2026-03').map((m) => m.counted), [true, true, false])
+})
+
 test('the 2023 months carry the recent averages for financial income and expenses', () => {
   const recent = recentMonths(CF, SALARY, '2026-01-31', '2026-03')
   const months = koreaMonths([{ month: '2023-01', earned: 15_000_000, salary: 5_000_000 }, { month: '2023-02', earned: 5_000_000, salary: 5_000_000 }], recent)

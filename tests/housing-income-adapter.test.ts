@@ -55,6 +55,7 @@ test('the recent basis is Cash Flow’s last 12 months, complete months counted,
   const { getHousingBases, DEFAULT_HOUSING_SETTINGS } = await load()
   const b = getHousingBases(NOW, DEFAULT_HOUSING_SETTINGS, deps)
   assert.equal(b.completeThrough, '2026-10-12')
+  assert.equal(b.completeCounted, true)
   assert.deepEqual(b.recent.filter((m) => m.counted).map((m) => m.month), ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09'])
   const jan = b.recent[0]
   assert.deepEqual(jan, { month: '2026-01', earned: 17_000_000, salary: 8_000_000, financial: 100_000, expenses: 3_000_000, counted: true })

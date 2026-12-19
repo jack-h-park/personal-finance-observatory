@@ -4,18 +4,25 @@ import { mean, type CapacityMonth } from '@/lib/housing/affordable'
 /**
  * The recent basis, month by month, from Cash Flow's last 12 months: earned and financial income
  * from its income parts, and its expenses less rent, since rent is what the tab works out. A month
- * counts when Cash Flow calls it complete; when no source reports how far it reaches, the months
- * before the current one count instead, so the basis is never empty for want of a statement.
+ * counts when Cash Flow calls it complete; when no month is complete yet, or no source reports how
+ * far it reaches, the months before the current one count instead (`completeCounted` in
+ * HousingBases says which), so the basis is never empty for want of a statement.
  */
 export function recentMonths(months: CashFlowMonth[], salaryByMonth: ReadonlyMap<string, number>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
+  const byComplete = completeByCashFlow(months, completeThrough)
   return months.map((m) => ({
     month: m.month,
     earned: m.incomeParts.earned,
     salary: salaryByMonth.get(m.month) ?? 0,
     financial: m.incomeParts.financial,
     expenses: m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0),
-    counted: completeThrough == null ? m.month < currentMonth : m.complete,
+    counted: byComplete ? m.complete : m.month < currentMonth,
   }))
+}
+
+/** Whether Cash Flow's own complete months are used, rather than the months before the current one. */
+export function completeByCashFlow(months: CashFlowMonth[], completeThrough: string | null): boolean {
+  return completeThrough != null && months.some((m) => m.complete)
 }
 
 /**

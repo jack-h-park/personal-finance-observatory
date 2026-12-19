@@ -36,9 +36,10 @@ export const housing = defineCopy({
         none: 'Expenses are more than income, so the cash flow covers no rent.',
         ordinaryNone: 'In a month with only salary, expenses are more than income, so the rent depends on bonuses.',
         expensesEntered: 'Expenses are the expected monthly spending you entered.',
-        expensesCashFlow: (months: number) => `Expenses are Cash Flow’s, averaged over ${months} complete months and mostly spent overseas. Enter your expected spending in Korea to replace them.`,
+        expensesCashFlow: (months: number) => `Expenses are Cash Flow’s, averaged over ${months} months and mostly spent overseas. Enter your expected spending in Korea to replace them.`,
         expensesNone: 'Cash Flow has no spending snapshot, so expenses are unknown. Enter your expected spending in Korea to work out the rent.',
         cashFlowLink: 'Open Cash Flow',
+        notComplete: 'No month is complete on Cash Flow yet, so the months before this one are counted, and their figures can still grow.',
       },
       chart: { income: 'Income', expenses: 'Expenses without rent', notCounted: 'not counted', axis: 'KRW', empty: 'No income or expenses on this basis.' },
       months: {
@@ -47,7 +48,7 @@ export const housing = defineCopy({
         income: 'Income',
         expenses: 'Expenses without rent',
         available: 'Left for rent',
-        notCounted: 'not complete, left out of the averages',
+        notCounted: 'left out of the averages',
         koreaNote: 'Earned income is 2023’s; financial income and expenses are the last 12 months’ averages, the same every month.',
       },
       parts: {
@@ -66,7 +67,7 @@ export const housing = defineCopy({
         rent: 'Rent now',
         rentHint: 'Left out: rent is what this tab works out.',
         expenses: 'Expenses without rent',
-        recentOnly: (months: number) => `Cash Flow’s last 12 months, averaged over ${months} complete months, on both bases.`,
+        recentOnly: (months: number) => `Cash Flow’s last 12 months, averaged over ${months} months, on both bases.`,
         entered: 'You entered expected spending, so these parts are for reference only.',
       },
       income: {
@@ -212,9 +213,10 @@ export const housing = defineCopy({
         none: '지출이 수입보다 많아 현금 흐름으로 감당할 수 있는 월세가 없습니다.',
         ordinaryNone: '급여만 들어온 달에는 지출이 수입보다 많아, 월세는 상여에 기대야 합니다.',
         expensesEntered: '지출은 입력한 국내 예상 월 지출입니다.',
-        expensesCashFlow: (months: number) => `지출은 현금 흐름의 값으로, 완결된 ${months}개월 평균이며 대부분 해외에서 쓴 돈입니다. 국내 예상 지출을 입력하면 그 값으로 바뀝니다.`,
+        expensesCashFlow: (months: number) => `지출은 현금 흐름의 값으로, ${months}개월 평균이며 대부분 해외에서 쓴 돈입니다. 국내 예상 지출을 입력하면 그 값으로 바뀝니다.`,
         expensesNone: '현금 흐름에 소비 스냅샷이 없어 지출을 알 수 없습니다. 국내 예상 지출을 입력하면 월세를 계산합니다.',
         cashFlowLink: '현금 흐름 열기',
+        notComplete: '현금 흐름에 아직 완결된 달이 없어 이번 달 이전의 달을 셉니다. 금액이 더 늘어날 수 있습니다.',
       },
       chart: { income: '수입', expenses: '월세를 뺀 지출', notCounted: '평균 제외', axis: '원', empty: '이 기준에는 수입도 지출도 없습니다.' },
       months: {
@@ -223,7 +225,7 @@ export const housing = defineCopy({
         income: '수입',
         expenses: '월세를 뺀 지출',
         available: '월세로 쓸 수 있는 돈',
-        notCounted: '미완결, 평균에서 제외',
+        notCounted: '평균에서 제외',
         koreaNote: '근로소득은 2023년 값이고, 금융소득과 지출은 최근 12개월 평균이라 매달 같습니다.',
       },
       parts: {
@@ -242,7 +244,7 @@ export const housing = defineCopy({
         rent: '지금 내는 월세',
         rentHint: '계산에서 뺐습니다. 이 탭이 구하는 값이 월세입니다.',
         expenses: '월세를 뺀 지출',
-        recentOnly: (months: number) => `두 기준 모두 현금 흐름의 최근 12개월 값이며, 완결된 ${months}개월 평균입니다.`,
+        recentOnly: (months: number) => `두 기준 모두 현금 흐름의 최근 12개월 값이며, ${months}개월 평균입니다.`,
         entered: '예상 지출을 입력했으므로 이 구성은 참고용입니다.',
       },
       income: {

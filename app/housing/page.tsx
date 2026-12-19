@@ -110,6 +110,7 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
     : capacity.expensesSource === 'cashFlow' ? copy.lead.expensesCashFlow(recentCounted)
     : copy.lead.expensesNone
   const notes: ReactNode[] = [
+    bases.completeCounted ? null : copy.lead.notComplete,
     available != null && available <= 0 ? copy.lead.none : null,
     available != null && available > 0 && capacity.ordinaryKrw != null && capacity.ordinaryKrw <= 0 ? copy.lead.ordinaryNone : null,
     capacity.shareCeilingKrw != null ? copy.lead.shareCeiling(params.ratioPct, fmtKrw(capacity.shareCeilingKrw)) : null,
