@@ -36,8 +36,12 @@ const MAX_STEPS = 192
 const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 
-/** What is left of one lot, valued for the sale date. */
-type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean }
+/**
+ * What is left of one lot, valued for the sale date. `blocked`: it may not be sold (no price, a wash
+ * sale, held for long-term status). `skipped`: `onlyLosses` leaves it unsold; unlike a block it is
+ * never reported, since nothing outside the plan keeps it.
+ */
+type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean; skipped: boolean }
 /** A pick still being scored: when it can be sold is worked out only for the ones taken. */
 type Part = Omit<SalePick, 'earliest' | 'longTermOn'>
 type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
@@ -69,6 +73,10 @@ type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
  * In an average-cost account every lot gives its pro-rata share, so the gain is the one at average
  * cost: a lot's `quantity` may be a fraction of a share while the position's total is tradable.
  *
+ * With `onlyLosses` only lots at a US loss (a won loss with no rate) are offered, as far as the lot
+ * method reaches them without selling a gain: a fifo queue up to its first gain, every loss lot of a
+ * specific-lot account, and an average-cost position only when its lots are at a loss in all.
+ *
  * In an account without fractional shares every chunk is a whole number of shares, while lots may
  * hold fractions. A fifo queue is then walked until the whole shares of the prefix raise the need, not
  * merely its value; a specific-lot account also offers each fractional lot topped up with the next
@@ -87,6 +95,7 @@ export function selectForYear(args: {
   excluded: Set<string>
   taxKrw: (candidates: TaxPlanCandidate[]) => number
   compact?: (candidates: TaxPlanCandidate[]) => TaxPlanCandidate[]
+  onlyLosses?: boolean
 }): YearSelection {
   const { needKrw, saleDate, usdKrwRate, sellFirst, taxKrw } = args
   const compact = args.compact ?? ((rows: TaxPlanCandidate[]) => rows)
@@ -123,6 +132,7 @@ export function selectForYear(args: {
 
   // Only the US rate depends on the holding period; with no stored rate the won gain stands in.
   const atUsGain = (c: TaxPlanCandidate) => (usGain(c) ?? Number(c.gainKrw)) > LOSS_EPS
+  const atLoss = (c: TaxPlanCandidate) => (usGain(c) ?? Number(c.gainKrw)) < -LOSS_EPS
 
   const block = (positionId: string, reason: Blocked['reason'], date: string) => {
     const seen = blocked.find((b) => b.positionId === positionId && b.reason === reason)
@@ -151,7 +161,13 @@ export function selectForYear(args: {
           isBlocked = true
         }
       }
-      lots.push({ lot, quantity, candidate, blocked: isBlocked })
+      lots.push({ lot, quantity, candidate, blocked: isBlocked, skipped: false })
+    }
+    if (args.onlyLosses) {
+      // An average-cost sale takes every lot pro rata, so only the position's net counts.
+      const average = position.rule.lotMethod === 'average'
+      const net = lots.reduce((n, l) => n + (usGain(l.candidate) ?? Number(l.candidate.gainKrw)), 0)
+      for (const l of lots) l.skipped = average ? !(net < -LOSS_EPS) : !atLoss(l.candidate)
     }
     open.set(position.id, lots)
 
@@ -268,9 +284,9 @@ export function selectForYear(args: {
     const lots = open.get(position.id)!
     if (!lots.length) return []
     const options = (() => {
-      if (position.rule.lotMethod === 'average') return lots.some((l) => l.blocked) ? [] : [chunk(position, lots, stillNeeded)]
+      if (position.rule.lotMethod === 'average') return lots.some((l) => l.blocked || l.skipped) ? [] : [chunk(position, lots, stillNeeded)]
       if (position.rule.lotMethod === 'specific') {
-        const free = lots.filter((l) => !l.blocked)
+        const free = lots.filter((l) => !l.blocked && !l.skipped)
         return [...free.map((l) => [l]), ...(position.rule.fractional ? [] : toppedUp(free))].map((group) => chunk(position, group, stillNeeded))
       }
       // The prefixes that can be sold, up to the one whose tradable part covers the need: a longer one
@@ -279,7 +295,7 @@ export function selectForYear(args: {
       let proceeds = 0
       let quantity = 0
       for (const [i, l] of lots.entries()) {
-        if (l.blocked) break
+        if (l.blocked || l.skipped) break
         proceeds += Number(l.candidate.proceedsKrw)
         quantity += l.quantity
         reach.push(proceeds)

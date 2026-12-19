@@ -28,7 +28,15 @@ export type CashRaisePosition = {
   quantity: number
   valueKrw: number | null
   rule: AccountRule
+  /** The account's wrapper (`taxable` or `isa`); absent on a row read before wrappers existed: taxable. */
+  wrapper?: string
 }
+/**
+ * Holdings of the maintainer's own accounts that the plan never reads, by why: an ISA left out (by
+ * the form or by the tax settings), a pension wrapper, another wrapper, or a US brokerage.
+ * `valueKrw` is null when a holding there has no value.
+ */
+export type OutOfScope = { kind: 'isa' | 'pension' | 'other_wrapper' | 'us_brokerage'; accounts: number; holdings: number; valueKrw: number | null }
 export type SellablePosition = CashRaisePosition & { lots: TaxPlanningLot[] } // oldest first
 /**
  * `atGain`: every open lot is priced, the lots cover the holding, and each is at a gain on the won and,
@@ -67,6 +75,7 @@ export type CashRaiseInput = {
   caveats: ('isa_not_measurable' | 'no_fx_rate' | 'no_fund_list')[]
   /** In-scope cash the overview leaves out: a negative balance, or two sources that disagree on one date. */
   cashOmissions: { label: string; currency: string; reason: 'negative' | 'conflicting' }[]
+  outOfScope: OutOfScope[]
 }
 
 /** The allocation policy example's staleDataDays, for a host with no allocation policy. */
@@ -119,6 +128,50 @@ function priced(lot: TaxPlanningLot, prices: Map<string, number>): TaxPlanningLo
   if (price == null) return lot
   const value = lot.open_quantity * price
   return { ...lot, native_market_value: value, native_unrealized_gl: value - lot.native_cost_basis }
+}
+
+const PENSION_WRAPPERS = new Set(['irp', 'pension_savings'])
+
+/**
+ * Each in-scope account's wrapper, and the maintainer's own holdings the plan does not read, summed by
+ * why. Only holdings with a quantity count.
+ */
+function readScope(conn: Database.Database, wrappers: string[]): { wrapperOf: Map<string, string>; outOfScope: OutOfScope[] } {
+  const table = allAssetsTable(conn, 'holdings')
+  const columns = new Set((conn.prepare(`pragma table_info(${table})`).all() as { name: string }[]).map((c) => c.name))
+  const wrapper = columns.has('account_wrapper') ? "coalesce(account_wrapper, 'taxable')" : "'taxable'"
+  const rows = conn
+    .prepare(
+      `select brokerage, account, ${wrapper} as wrapper, ticker,
+              case when count(base_market_value) = count(*) then sum(base_market_value) end as valueKrw
+         from ${table} where quantity > 0${selfOnlyAnd(conn, table)}
+        group by brokerage, account, ${wrapper}, ticker`
+    )
+    .all() as { brokerage: string | null; account: string; wrapper: string; ticker: string; valueKrw: number | null }[]
+  const wrapperOf = new Map<string, string>()
+  const groups = new Map<OutOfScope['kind'], { accounts: Set<string>; holdings: number; valueKrw: number | null }>()
+  for (const row of rows) {
+    const account = accountKey(row.brokerage, row.account)
+    const inScope = wrappers.includes(row.wrapper)
+    const kind: OutOfScope['kind'] | null = !inScope
+      ? row.wrapper === 'isa' ? 'isa' : PENSION_WRAPPERS.has(row.wrapper) ? 'pension' : 'other_wrapper'
+      : isUsBrokerage(row.brokerage, row.account) ? 'us_brokerage' : null
+    if (!kind) {
+      wrapperOf.set(account, row.wrapper)
+      continue
+    }
+    const group = groups.get(kind) ?? { accounts: new Set<string>(), holdings: 0, valueKrw: 0 }
+    group.accounts.add(account)
+    group.holdings += 1
+    group.valueKrw = group.valueKrw == null || row.valueKrw == null ? null : group.valueKrw + row.valueKrw
+    groups.set(kind, group)
+  }
+  const order: OutOfScope['kind'][] = ['isa', 'pension', 'other_wrapper', 'us_brokerage']
+  const outOfScope = order.flatMap((kind) => {
+    const group = groups.get(kind)
+    return group ? [{ kind, accounts: group.accounts.size, holdings: group.holdings, valueKrw: group.valueKrw }] : []
+  })
+  return { wrapperOf, outOfScope }
 }
 
 type PoolFlags = { derived: boolean; transit: boolean }
@@ -233,11 +286,13 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
   let prices: Map<string, number>
   let realized: RealizedLotRow[]
   let pools: ReturnType<typeof readPools>
+  let scope: ReturnType<typeof readScope>
   const conn = new Database(dbPath, { readonly: true, fileMustExist: true })
   try {
     prices = readUnitPrices(conn)
     realized = readRealizedLots(conn)
     pools = readPools(conn)
+    scope = readScope(conn, wrappers)
   } finally {
     conn.close()
   }
@@ -288,6 +343,7 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
       quantity: row.quantity,
       valueKrw: row.valueKrw,
       rule,
+      wrapper: scope.wrapperOf.get(account) ?? 'taxable',
     }
     if (staleAccount(staleCtx, account)) stale.add(accountLabel)
 
@@ -347,5 +403,6 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
     staleAccounts: [...stale].sort(),
     caveats,
     cashOmissions,
+    outOfScope: scope.outOfScope,
   }
 }

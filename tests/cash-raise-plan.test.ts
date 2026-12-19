@@ -52,7 +52,7 @@ const input = (extra: Partial<CashRaiseInput> = {}): CashRaiseInput => ({
   asOf: '2026-12-06', usdKrwRate: RATE, fxAsOf: '2026-12-05', priceAsOf: '2026-12-05',
   positions: [], heldBack: [], cash: [], recentBuys: [],
   ytd: { year: 2026, krTaxableGainKrw: 0, usShortUsd: 0, usLongUsd: 0, usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0 },
-  staleAccounts: [], caveats: [], cashOmissions: [], ...extra,
+  staleAccounts: [], caveats: [], cashOmissions: [], outOfScope: [], ...extra,
 })
 const build = (cashRaiseInput: CashRaiseInput, extra: Partial<Parameters<typeof buildCashRaisePlans>[0]> = {}): CashRaiseResult =>
   buildCashRaisePlans({
@@ -342,4 +342,69 @@ test('only the first year of a split waits for a lot to turn long-term', () => {
   const split = plan(out, 'split')
   assert.equal(split.years.length, 2)
   assert.deepEqual(split.years[0].picks.map((p) => p.positionId), ['OTHR'])
+})
+
+const withWages = () => withUs(examplePolicy(), { wageBaseUsd: 200_000, wageBaseYear: 2026, annualIncomeGrowthPct: 0 })
+
+test('the losses-first plan sells every reachable loss this year and leaves every gain to next year', () => {
+  const positions = [
+    position('LOSS', [usdLot('LOSS', 100, 100, 50)]),
+    position('GAIN', [usdLot('GAIN', 100, 100, 1000)]),
+  ]
+  // More than the holdings are worth: every plan sells all of both.
+  const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE, policy: withWages() })
+  assert.deepEqual(out.plans.map((p) => p.kind), ['this_year', 'next_year', 'split', 'losses_first'])
+  const losses = plan(out, 'losses_first')
+  const [y1, y2] = losses.years
+  assert.deepEqual([y1.year, y2.year], [2026, 2027])
+  assert.deepEqual([...new Set(y1.picks.map((p) => p.positionId))], ['LOSS'])
+  assert.deepEqual([...new Set(y2.picks.map((p) => p.positionId))], ['GAIN'])
+  assert.ok(y1.taxKrw <= 0)
+  // 5,000 lost this year: 3,000 deducted from wages, 2,000 carried in long-term and used by GAIN.
+  assert.deepEqual(y1.carry, { shortUsd: 0, longUsd: 2_000 })
+  assert.ok(losses.deductionSavingKrw > 0, 'a net loss this year is deducted from ordinary income')
+  // Selling both in one year nets the loss against the gain, and no deduction is left.
+  assert.ok(Math.abs(plan(out, 'this_year').deductionSavingKrw) < 1)
+})
+
+test('the losses-first plan reaches only the losses the lot method can sell without a gain', () => {
+  const lots = () => [usdLot('MIX', 10, 100, 1000, '2020-01-02'), usdLot('MIX', 10, 5000, 1000, '2021-01-04')]
+  const fifo = position('MIX', lots())
+  // In a fifo account the loss lot sits behind a gain: there is no loss to sell first, so no such plan.
+  const fifoOut = build(input({ positions: [fifo] }), { targetKrw: 100_000 * RATE })
+  assert.ok(!fifoOut.plans.some((p) => p.kind === 'losses_first'))
+
+  const specific = { ...position('MIX', lots()), rule: { ...fifo.rule, lotMethod: 'specific' as const } }
+  const out = build(input({ positions: [specific] }), { targetKrw: 100_000 * RATE })
+  const losses = plan(out, 'losses_first')
+  assert.deepEqual(losses.years[0].picks.map((p) => p.lotId), [specific.lots[1].id])
+  assert.deepEqual(losses.years[1].picks.map((p) => p.lotId), [specific.lots[0].id])
+})
+
+test('moving a holding to the other year changes the tax by what the other year would charge for it', () => {
+  const positions = [position('GAIN', [usdLot('GAIN', 100, 100, 1000)])]
+  const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE })
+  const thisYear = plan(out, 'this_year')
+  const nextYear = plan(out, 'next_year')
+  assert.deepEqual(thisYear.moves.map((m) => [m.positionId, m.fromYear, m.toYear, m.blocked]), [['GAIN', 2026, 2027, null]])
+  const move = thisYear.moves[0]
+  assert.ok(move.blocked === null)
+  assert.ok(Math.abs(move.taxKrw - (nextYear.taxKrw - thisYear.taxKrw)) <= 1)
+  const back = nextYear.moves[0]
+  assert.ok(back.blocked === null)
+  assert.ok(Math.abs(back.taxKrw - (thisYear.taxKrw - nextYear.taxKrw)) <= 1)
+})
+
+test('a move into a year where a recent buy washes the loss is not offered', () => {
+  const positions = [position('LOSS', [usdLot('LOSS', 100, 100, 50)])]
+  const out = build(input({ positions, recentBuys: [{ ticker: 'LOSS', date: '2026-12-01' }] }), { targetKrw: 1_000_000 * RATE })
+  const nextYear = plan(out, 'next_year')
+  assert.deepEqual(nextYear.years[0].picks.map((p) => p.positionId), ['LOSS'])
+  assert.deepEqual(nextYear.moves.map((m) => [m.toYear, m.blocked]), [[2026, 'wash_sale']])
+})
+
+test('with only this year offered there is nothing to move to', () => {
+  const positions = [position('GAIN', [usdLot('GAIN', 100, 100, 1000)])]
+  const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE, neededBy: '2026-12-30' })
+  assert.deepEqual(out.plans.map((p) => p.moves), [[]])
 })

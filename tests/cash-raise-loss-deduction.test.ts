@@ -45,7 +45,7 @@ const plans = (position: SellablePosition, extra: { ytdShortUsd?: number; needed
       year: 2026, krTaxableGainKrw: 0, usShortUsd: extra.ytdShortUsd ?? 0, usLongUsd: 0,
       usSourceShortUsd: 0, usSourceLongUsd: 0, lotCount: 0,
     },
-    staleAccounts: [], caveats: [], cashOmissions: [],
+    staleAccounts: [], caveats: [], cashOmissions: [], outOfScope: [],
   }
   const result = buildCashRaisePlans({
     input, policy: policy(), targetKrw: 1_000_000_000, keepBackKrw: 0, neededBy: extra.neededBy ?? '2027-03-01',
