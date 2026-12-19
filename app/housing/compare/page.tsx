@@ -17,9 +17,9 @@ import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
 import { rentCapacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
-import { compareHousing, fundingFrom, type CostLine, type Funding, type OptionCost } from '@/lib/housing/compare'
-import { HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
-import { getHousingSettingsState, type HousingSettings } from '@/lib/housing/settings'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glancePartial, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
+import { detailsChanged, glanceParams, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
+import { getHousingSettingsState } from '@/lib/housing/settings'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { getTaxPolicyState } from '@/lib/tax-policy'
@@ -49,51 +49,66 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   const params = parseCompareParams(await searchParams, settings, today)
   const messages = params.unreadable.map(([key, text]) => copy.unreadable(LABEL_FOR[key] ? copy.form[LABEL_FOR[key]] : key, text))
 
+  // The rent the cash flow covers, on the Affordable rent tab's default basis and saved spending.
+  const bases = getHousingBases(new Date(), settings)
+  const ceiling: Ceiling = {
+    krw: rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null }).availableKrw,
+    partialMonths: bases.koreaInfo.partial ? bases.koreaInfo.salaryMonths : null,
+  }
+
+  // One planner input for the table and the listing; an unreadable exclusions list stops both.
+  let input: CashRaiseInput | null = null
+  let exclusionsError: string | null = null
+  try {
+    input = getCashRaiseInput({ today, includeIsa: false })
+  } catch (error) {
+    if (!(error instanceof ExclusionListError)) throw error
+    exclusionsError = error.message
+  }
+  const policy = getTaxPolicyState().policy
+  const fundWith = (p: CompareParams, targetKrw: number): Funding => {
+    if (!input || !(targetKrw > 0)) return fundingFrom(null, 0, 0)
+    const result = buildCashRaisePlans({
+      input, policy, targetKrw, keepBackKrw: p.keepBackKrw, neededBy: p.neededBy,
+      excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set(),
+    })
+    return fundingFrom(result, targetKrw, p.keepBackKrw)
+  }
+  const fund = (targetKrw: number) => fundWith(params, targetKrw)
+
+  // The table reads settings and defaults only, so nothing typed into the listing form moves it.
+  let glance: ReactNode = null
+  if (exclusionsError == null) {
+    const g = glanceParams(settings, today)
+    const funding = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d as number, fundWith(g, d - glanceLoanKrw(g, d))]))
+    glance = <Glance copy={copy} rows={jeonseAtAGlance(g, funding, ceiling.krw)} partial={glancePartial(g, funding)} ceiling={ceiling} years={g.years} />
+  }
+
   let body: ReactNode
   if (params.error) {
     body = <FormError messages={[cashRaise.errors[params.error]]} />
-  } else if (!(params.depositKrw > 0) || !(params.rentKrw > 0)) {
+  } else if (exclusionsError != null) {
     body = (
-      <Card spacing="below">
-        <EmptyState hint={copy.noDepositHint}>{copy.noDeposit}</EmptyState>
-      </Card>
+      <>
+        <FormError title={cashRaise.exclusionsError.title} messages={[cashRaise.exclusionsError.body]} />
+        <div className="mb-5">
+          <OperatorDetails language={language}>
+            <code className="break-all">{exclusionsError}</code>
+          </OperatorDetails>
+        </div>
+      </>
     )
   } else {
-    const jeonseTarget = Math.max(params.depositKrw - params.loanKrw, 0)
-    let input: CashRaiseInput | null = null
-    let exclusionsError: string | null = null
-    if (jeonseTarget > 0 || params.wolseDepositKrw > 0) {
-      try {
-        input = getCashRaiseInput({ today, includeIsa: false })
-      } catch (error) {
-        if (!(error instanceof ExclusionListError)) throw error
-        exclusionsError = error.message
-      }
-    }
-    if (exclusionsError != null) {
+    if (!(params.depositKrw > 0) || !(params.rentKrw > 0)) {
       body = (
-        <>
-          <FormError title={cashRaise.exclusionsError.title} messages={[cashRaise.exclusionsError.body]} />
-          <div className="mb-5">
-            <OperatorDetails language={language}>
-              <code className="break-all">{exclusionsError}</code>
-            </OperatorDetails>
-          </div>
-        </>
+        <Card spacing="below">
+          <EmptyState hint={copy.noDepositHint}>{copy.noDeposit}</EmptyState>
+        </Card>
       )
     } else {
-      const policy = getTaxPolicyState().policy
-      const fund = (targetKrw: number): Funding => {
-        if (!input || !(targetKrw > 0)) return fundingFrom(null, 0, 0)
-        const result = buildCashRaisePlans({
-          input, policy, targetKrw, keepBackKrw: params.keepBackKrw, neededBy: params.neededBy,
-          excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set(),
-        })
-        return fundingFrom(result, targetKrw, params.keepBackKrw)
-      }
-      const jeonse = fund(jeonseTarget)
+      const jeonse = fund(Math.max(params.depositKrw - params.loanKrw, 0))
       const wolse = fund(params.wolseDepositKrw)
-      body = <Comparison copy={copy} params={params} settings={settings} jeonse={jeonse} wolse={wolse} today={today} />
+      body = <Comparison copy={copy} params={params} ceiling={ceiling} jeonse={jeonse} wolse={wolse} today={today} />
     }
   }
 
@@ -102,8 +117,10 @@ export default async function HousingComparePage({ searchParams }: { searchParam
       <PageHeader route="/housing/compare" language={language} title={housing.page.title} emphasis={housing.page.emphasis} subtitle={housing.page.subtitle} autoRefresh={false} />
       <PageTabs page="/housing" current="/housing/compare" language={language} />
       <SectionHeading spacing="mb-2">{copy.title}</SectionHeading>
-      <CompareForm copy={copy} params={params} />
+      {glance}
       <ReferenceReturn copy={copy} />
+      <SectionHeading spacing="mb-2">{copy.form.listing}</SectionHeading>
+      <CompareForm copy={copy} params={params} detailsOpen={detailsChanged(params, settings, today)} />
       {messages.length > 0 && <FormError messages={messages} />}
       {body}
       <div className="space-y-1">
@@ -114,7 +131,7 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   )
 }
 
-function CompareForm({ copy, params }: { copy: Copy; params: CompareParams }) {
+function CompareForm({ copy, params, detailsOpen }: { copy: Copy; params: CompareParams; detailsOpen: boolean }) {
   const typed = new Map(params.unreadable)
   const won = (key: string, value: number | null) => typed.get(key) ?? (value != null && value > 0 ? fmtNumber(value) : '')
   const num = (key: string, value: number) => typed.get(key) ?? String(value)
@@ -126,60 +143,132 @@ function CompareForm({ copy, params }: { copy: Copy; params: CompareParams }) {
   const f = copy.form
   return (
     <form method="get" action={HOUSING_COMPARE_PATH} className="mb-5 space-y-4">
-      <div>
-        <Note weight="medium" spacing="below-2">{f.jeonse}</Note>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          {field('D', f.deposit, won('D', params.depositKrw), 'numeric')}
-          {field('L', f.loan, won('L', params.loanKrw), 'numeric')}
-          {field('rl', f.loanRate, num('rl', params.loanRatePct), 'decimal', 'w-28')}
-          {field('off', f.officialRate, num('off', params.officialRatePct), 'decimal', 'w-28')}
-          {field('B', f.base, won('B', params.taxableBaseKrw), 'numeric')}
-          <LabeledControl layout="checkbox" size="caption" label={f.loanTax}>
-            {/* Checked sends tax=1 before the hidden tax=0, and the first value wins; unchecked sends only tax=0. */}
-            <Checkbox id="housing-tax" name="tax" value="1" defaultChecked={params.loanTax} />
-          </LabeledControl>
-          <input type="hidden" name="tax" value="0" />
-        </div>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        {field('D', f.deposit, won('D', params.depositKrw), 'numeric')}
+        {field('d', f.wolseDeposit, won('d', params.wolseDepositKrw), 'numeric')}
+        {field('R', f.rent, won('R', params.rentKrw), 'numeric')}
+        {field('e', f.returnPct, num('e', params.returnPct), 'decimal', 'w-28')}
+        <Button type="submit" variant="solid" size="md">{f.submit}</Button>
       </div>
-      <div>
-        <Note weight="medium" spacing="below-2">{f.wolse}</Note>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          {field('d', f.wolseDeposit, won('d', params.wolseDepositKrw), 'numeric')}
-          {field('R', f.rent, won('R', params.rentKrw), 'numeric')}
-          {field('conv', f.conversion, num('conv', params.conversionRatePct), 'decimal', 'w-28')}
+      {/* Folded fields still submit, so the comparison always runs on every condition. */}
+      <Disclosure variant="boxed" summary={f.details} defaultOpen={detailsOpen}>
+        <div className="mt-3 space-y-4">
+          <div>
+            <Note weight="medium" spacing="below-2">{f.jeonse}</Note>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              {field('L', f.loan, won('L', params.loanKrw), 'numeric')}
+              {field('rl', f.loanRate, num('rl', params.loanRatePct), 'decimal', 'w-28')}
+              {field('off', f.officialRate, num('off', params.officialRatePct), 'decimal', 'w-28')}
+              {field('B', f.base, won('B', params.taxableBaseKrw), 'numeric')}
+              <LabeledControl layout="checkbox" size="caption" label={f.loanTax}>
+                {/* Checked sends tax=1 before the hidden tax=0, and the first value wins; unchecked sends only tax=0. */}
+                <Checkbox id="housing-tax" name="tax" value="1" defaultChecked={params.loanTax} />
+              </LabeledControl>
+              <input type="hidden" name="tax" value="0" />
+            </div>
+          </div>
+          <div>
+            <Note weight="medium" spacing="below-2">{f.wolse}</Note>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              {field('conv', f.conversion, num('conv', params.conversionRatePct), 'decimal', 'w-28')}
+            </div>
+          </div>
+          <div>
+            <Note weight="medium" spacing="below-2">{f.assumptions}</Note>
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              {field('c', f.cashRate, num('c', params.cashRatePct), 'decimal', 'w-28')}
+              {field('T', f.years, num('T', params.years), 'numeric', 'w-20')}
+              {field('ins', f.insurance, num('ins', params.insuranceRatePct), 'decimal', 'w-28')}
+              {field('loss', f.lossAllowance, num('loss', params.lossAllowancePct), 'decimal', 'w-28')}
+              {field('keep', f.keep, won('keep', params.keepBackKrw), 'numeric')}
+              <LabeledControl label={f.neededBy}>
+                <Input id="housing-by" name="by" type="date" defaultValue={params.neededBy} className="w-44" />
+              </LabeledControl>
+            </div>
+          </div>
         </div>
-      </div>
-      <div>
-        <Note weight="medium" spacing="below-2">{f.assumptions}</Note>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-          {field('e', f.returnPct, num('e', params.returnPct), 'decimal', 'w-28')}
-          {field('c', f.cashRate, num('c', params.cashRatePct), 'decimal', 'w-28')}
-          {field('T', f.years, num('T', params.years), 'numeric', 'w-20')}
-          {field('ins', f.insurance, num('ins', params.insuranceRatePct), 'decimal', 'w-28')}
-          {field('loss', f.lossAllowance, num('loss', params.lossAllowancePct), 'decimal', 'w-28')}
-          {field('keep', f.keep, won('keep', params.keepBackKrw), 'numeric')}
-          <LabeledControl label={f.neededBy}>
-            <Input id="housing-by" name="by" type="date" defaultValue={params.neededBy} className="w-44" />
-          </LabeledControl>
-          <Button type="submit" variant="solid" size="md">{f.submit}</Button>
-        </div>
-      </div>
+      </Disclosure>
     </form>
   )
 }
 
-function Comparison({ copy, params, settings, jeonse, wolse, today }: {
+type Ceiling = { krw: number | null; partialMonths: number | null }
+
+type GlanceTableRow = GlanceRow & { label: string }
+
+/** The table at a glance: what each jeonse costs a month, so a monthly rent below it costs less. */
+function Glance({ copy, rows, partial: why, ceiling, years }: {
+  copy: Copy
+  rows: GlanceRow[]
+  partial: { saleTax: boolean; baseMissing: boolean }
+  ceiling: Ceiling
+  years: number
+}) {
+  const g = copy.glance
+  // Each reason a cell is partial gets its own note: money priced at the return, a sale tax, the loan tax.
+  const short = rows.some((r) => r.unfundedKrw > 0)
+  const partial = rows.some((r) => r.cells.some((c) => c.partial))
+  const columns: DataTableColumn<GlanceTableRow>[] = [
+    {
+      key: 'deposit',
+      label: g.deposit,
+      nowrap: true,
+      render: (r) => (
+        <>
+          {r.label}
+          {r.unfundedKrw > 0 && <span className="block text-caption text-ink-3">{g.short(fmtKrw(r.unfundedKrw))}</span>}
+        </>
+      ),
+    },
+    ...GLANCE_RETURNS_PCT.map((returnPct, i): DataTableColumn<GlanceTableRow> => ({
+      key: `at-${returnPct}`,
+      label: g.at(pct(returnPct)),
+      align: 'right',
+      render: (r) => {
+        const cell = r.cells[i]
+        return (
+          <>
+            <span className="tabular-nums">{fmtKrw(cell.monthlyKrw)}</span>
+            {cell.aboveCeiling && <span className="block text-caption text-ink-3">{g.above}</span>}
+          </>
+        )
+      },
+    })),
+  ]
+  return (
+    <Card accent spacing="below" title={g.title} action={partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
+      <Note spacing="below-3">{g.intro}</Note>
+      <DataTable
+        caption={g.title}
+        columns={columns}
+        rows={rows.map((r) => ({ ...r, label: fmtKrw(r.depositKrw) }))}
+        getRowKey={(r) => String(r.depositKrw)}
+        minWidth="28rem"
+        pinFirstColumn
+      />
+      <div className="mt-3 flex flex-col gap-1">
+        <Note size="caption">
+          {ceiling.krw == null ? g.ceilingNone : g.ceiling(fmtKrw(ceiling.krw))}
+          {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
+        </Note>
+        {short && <Note size="caption">{g.shortNote}</Note>}
+        {why.saleTax && <Note size="caption">{g.partial}</Note>}
+        {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
+        <Note size="caption">{g.assumptions(years)}</Note>
+      </div>
+    </Card>
+  )
+}
+
+function Comparison({ copy, params, ceiling, jeonse, wolse, today }: {
   copy: Copy
   params: CompareParams
-  settings: HousingSettings
+  ceiling: Ceiling
   jeonse: Funding
   wolse: Funding
   today: string
 }) {
   const r = compareHousing(params, jeonse, wolse)
-  // The rent the cash flow covers, on the Affordable rent tab's default basis and saved spending.
-  const bases = getHousingBases(new Date(), settings)
-  const ceiling = rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null }).availableKrw
   const planHref = cashRaiseHref(parseCashRaiseParams({}, today), {
     targetKrw: jeonse.targetKrw, neededBy: params.neededBy, keepBackKrw: params.keepBackKrw,
   })
@@ -190,15 +279,15 @@ function Comparison({ copy, params, settings, jeonse, wolse, today }: {
         <OptionCard copy={copy} title={copy.options.jeonse} cost={r.jeonse} funding={jeonse} baseMissing={baseMissing} />
         <OptionCard copy={copy} title={copy.options.wolse} cost={r.wolse} funding={wolse} baseMissing={false} />
       </CardRow>
-      <Card accent spacing="below" title={copy.breakEven.title} action={r.partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
+      <Card spacing="below" title={copy.breakEven.title} action={r.partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
         {r.partial && <Callout tone="warning" emphasis="soft" size="label" spacing="mb-3">{copy.breakEven.partial}</Callout>}
         <KpiBand>
           <MetricField label={copy.breakEven.rent} value={fmtKrw(r.breakEvenRentKrw)} hint={copy.breakEven.rentNote} />
           {r.legalRentKrw != null && <MetricField label={copy.breakEven.legalRent} value={fmtKrw(r.legalRentKrw)} />}
           <MetricField
             label={copy.breakEven.ceiling}
-            value={ceiling == null ? EMPTY_VALUE : fmtSigned(ceiling, fmtKrw)}
-            hint={ceiling == null ? copy.breakEven.ceilingNone : bases.koreaInfo.partial ? copy.breakEven.ceilingPartial(bases.koreaInfo.salaryMonths) : copy.breakEven.ceilingNote}
+            value={ceiling.krw == null ? EMPTY_VALUE : fmtSigned(ceiling.krw, fmtKrw)}
+            hint={ceiling.krw == null ? copy.breakEven.ceilingNone : ceiling.partialMonths != null ? copy.breakEven.ceilingPartial(ceiling.partialMonths) : copy.breakEven.ceilingNote}
           />
         </KpiBand>
         <Note size="body" spacing="above-3">

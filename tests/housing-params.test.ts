@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
-import { affordableHref, compareHref, parseAffordableParams, parseCompareParams } from '../lib/housing/params'
+import { affordableHref, compareHref, DEFAULT_RETURN_PCT, detailsChanged, glanceParams, parseAffordableParams, parseCompareParams } from '../lib/housing/params'
 
 // Invented figures only.
 
@@ -49,7 +49,7 @@ test('compare defaults come from settings', () => {
   const p = parseCompareParams({ D: '400000000' }, settings, TODAY)
   assert.deepEqual(
     [p.loanKrw, p.loanRatePct, p.officialRatePct, p.taxableBaseKrw, p.cashRatePct, p.insuranceRatePct, p.conversionRatePct, p.returnPct, p.lossAllowancePct],
-    [100_000_000, 2, 4.6, 80_000_000, 3, 0.2, 4.5, 0, 0]
+    [100_000_000, 2, 4.6, 80_000_000, 3, 0.2, 4.5, 5, 0]
   )
 })
 
@@ -78,4 +78,40 @@ test('affordableHref round-trips through parseAffordableParams', () => {
   const p = parseAffordableParams({ basis: 'recent', ratio: '30', spend: '4000000' }, DEFAULT_HOUSING_SETTINGS)
   assert.deepEqual(parseAffordableParams(queryOf(affordableHref(p, {})), DEFAULT_HOUSING_SETTINGS), p)
   assert.equal(affordableHref(p, { basis: '2023' }).includes('basis=2023'), true)
+})
+
+test('the expected return defaults to 5%', () => {
+  assert.equal(DEFAULT_RETURN_PCT, 5)
+  assert.equal(parseCompareParams({}, DEFAULT_HOUSING_SETTINGS, TODAY).returnPct, 5)
+})
+
+test('details are unchanged with no query, or with every detail at its default', () => {
+  const settings = { ...DEFAULT_HOUSING_SETTINGS, loanKrw: 400_000_000, loanRatePct: 2 }
+  const defaults = parseCompareParams({}, settings, TODAY)
+  assert.equal(detailsChanged(defaults, settings, TODAY), false)
+  // A submitted form carries every field; the listing fields alone do not count as details.
+  const submitted = parseCompareParams(queryOf(compareHref(defaults, { depositKrw: 500_000_000, wolseDepositKrw: 50_000_000, rentKrw: 1_500_000, returnPct: 7 })), settings, TODAY)
+  assert.equal(detailsChanged(submitted, settings, TODAY), false)
+  // A deposit below the saved loan caps the loan; that is not a change either.
+  assert.equal(detailsChanged(parseCompareParams({ D: '300000000' }, settings, TODAY), settings, TODAY), false)
+})
+
+test('a changed detail is reported', () => {
+  for (const query of [{ T: '3' }, { tax: '0' }, { by: '2027-09-01' }, { L: '100000000' }, { keep: '10000000' }, { ins: '0.1' }]) {
+    assert.equal(detailsChanged(parseCompareParams(query, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), true, JSON.stringify(query))
+  }
+})
+
+test('the table reads the defaults, so a listing below the saved loan does not move it', () => {
+  const settings = { ...DEFAULT_HOUSING_SETTINGS, loanKrw: 400_000_000, loanRatePct: 2 }
+  const listing = parseCompareParams({ D: '200000000', L: '200000000', T: '5', keep: '9000000' }, settings, TODAY)
+  assert.equal(listing.loanKrw, 200_000_000)
+  const g = glanceParams(settings, TODAY)
+  assert.deepEqual(g, parseCompareParams({}, settings, TODAY))
+  assert.equal(g.loanKrw, 400_000_000)
+})
+
+test('a detail that could not be read opens the details', () => {
+  assert.equal(detailsChanged(parseCompareParams({ T: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), true)
+  assert.equal(detailsChanged(parseCompareParams({ D: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), false)
 })
