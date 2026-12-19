@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { config } from '@/config'
 import { displayAccount } from '@/lib/account-label'
-import { getCashInflow, portfolioToday } from '@/lib/adapters/portfolio-db'
+import { getCashInflow, portfolioToday, type CashInflowRange } from '@/lib/adapters/portfolio-db'
 import { readSpendingFxRates } from '@/lib/adapters/spending-fx'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import type { DisplayCurrency } from '@/lib/adapters/income-fx'
@@ -49,11 +49,26 @@ function hasTable(conn: Database.Database, name: string) {
 export type CashFlowDeps = { rates?: ReadonlyMap<string, SpendingFxRate>; spending?: ReturnType<typeof loadSpendingPilot> }
 
 export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, now: Date = new Date(), deps: CashFlowDeps = {}): CashFlowRead {
-  const today = portfolioToday(now)
-  const window = cashFlowWindow(period, today)
-
+  const window = cashFlowWindow(period, portfolioToday(now))
   // 24 months always reach every period, including last year in December.
-  const income: IncomeMonth[] = getCashInflow('month', display, now, 'All', { range: '24m' }).periods.map((p) => ({
+  return { ...getCashFlowForWindow(window, display, now, deps, '24m'), period }
+}
+
+/**
+ * The same figures over any run of calendar months, for a page that is not
+ * limited to the period list (the asset sources bridge reads every month).
+ * `incomeRange` must reach back to `window.start`.
+ */
+export function getCashFlowForWindow(
+  window: { start: string; end: string; months: string[] },
+  display: DisplayCurrency,
+  now: Date = new Date(),
+  deps: CashFlowDeps = {},
+  incomeRange: CashInflowRange = 'all'
+): Omit<CashFlowRead, 'period'> {
+  const today = portfolioToday(now)
+
+  const income: IncomeMonth[] = getCashInflow('month', display, now, 'All', { range: incomeRange }).periods.map((p) => ({
     month: p.period,
     earned: p.salary + p.bonus + p.expense,
     financial: p.dividend + p.interest,
@@ -139,7 +154,6 @@ export function getCashFlow(period: CashFlowPeriod, display: DisplayCurrency, no
 
   return {
     ...result,
-    period,
     window,
     spendingState: pilot.status === 'available' ? 'available' : pilot.status === 'disabled' ? 'notPublished' : 'unreadable',
     unclassifiedGroups: [...groups.values()]

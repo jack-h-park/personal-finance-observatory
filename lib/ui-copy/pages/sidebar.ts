@@ -36,6 +36,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/net-worth', label: 'Trend' },
               { href: '/net-worth/pension', label: 'Pension', supplementary: true },
+              { href: '/net-worth/sources', label: 'Sources', supplementary: true },
             ],
           },
           { href: '/review', label: 'Portfolio Review' },
@@ -161,6 +162,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/net-worth', label: '추이' },
               { href: '/net-worth/pension', label: '연금', supplementary: true },
+              { href: '/net-worth/sources', label: '자산 출처', supplementary: true },
             ],
           },
           { href: '/review', label: '포트폴리오 검토' },

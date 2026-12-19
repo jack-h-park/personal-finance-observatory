@@ -1,0 +1,217 @@
+import { ChangeWaterfall, type WaterfallStep } from '@/components/ChangeWaterfall'
+import { DataTable } from '@/components/DataTable'
+import { ChipGroup, LinkChips } from '@/components/LinkChips'
+import { PageHeader } from '@/components/PageHeader'
+import { PageTabs } from '@/components/PageTabs'
+import { StackedBarChart } from '@/components/charts'
+import { Columns } from '@/components/layout'
+import { Callout, Card, EmptyState, MetricField, Note, Signed, TextLink } from '@/components/ui'
+import { getAssetSources } from '@/lib/adapters/asset-sources'
+import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
+import { convertMoney, createMoneyFormatter } from '@/lib/currency'
+import { getCurrencyPreferences } from '@/lib/currency-server'
+import {
+  BRIDGE_PERIODS,
+  periodMonths,
+  resolveBridgePeriod,
+  SOURCE_KEYS,
+  sourceShares,
+  summarizeBridge,
+  yearlyBridges,
+  type BridgePeriod,
+  type BridgeSummary,
+} from '@/lib/domain/asset-sources'
+import { fmtDate, fmtMonth, fmtPct } from '@/lib/format'
+import { getLanguage } from '@/lib/i18n-server'
+import { routeMetadata } from '@/lib/page-names'
+import { ASSET_SOURCE_COLOR } from '@/lib/palette'
+import { getPageCopy } from '@/lib/ui-copy'
+
+export const dynamic = 'force-dynamic'
+export const generateMetadata = routeMetadata('/net-worth/sources')
+
+const BASE = '/net-worth/sources'
+const periodHref = (period: BridgePeriod) => (period === 'all' ? BASE : `${BASE}?period=${period}`)
+type Figure = (typeof SOURCE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined'
+
+export default async function AssetSourcesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams
+  const period = resolveBridgePeriod(Array.isArray(params.period) ? params.period[0] : params.period)
+  const language = await getLanguage()
+  const copy = getPageCopy('assetSources', language)
+  const netWorthCopy = getPageCopy('netWorth', language)
+  const preferences = await getCurrencyPreferences()
+  // Every figure is won; the formatter shows it in the display currency.
+  const money = createMoneyFormatter(preferences)
+  const krw = (value: number) => money(value)
+
+  const header = (
+    <>
+      <PageHeader route="/net-worth/sources" language={language} title={netWorthCopy.title} emphasis={netWorthCopy.emphasis} subtitle={copy.subtitle} />
+      <PageTabs page="/net-worth" current="/net-worth/sources" language={language} />
+    </>
+  )
+  const empty = (text: string) => (
+    <>
+      {header}
+      <Card spacing="below">
+        <EmptyState>{text}</EmptyState>
+      </Card>
+    </>
+  )
+
+  if (!dbAvailable()) return empty(netWorthCopy.empty ?? copy.noMonths)
+  const read = getAssetSources()
+  if (read.state === 'noStart') return empty(read.reason === 'noIncome' ? copy.noIncome : copy.noOverlap)
+
+  const months = periodMonths(read.months, period, portfolioToday())
+  const summary = summarizeBridge(months)
+  const chips = (
+    <ChipGroup label={copy.periodLabel}>
+      <LinkChips variant="ink" current={period} items={BRIDGE_PERIODS.map((key) => ({ key, href: periodHref(key), label: copy.periods[key] }))} />
+    </ChipGroup>
+  )
+  if (!summary)
+    return (
+      <>
+        {header}
+        <Card spacing="below">
+          {chips}
+          <EmptyState>{copy.noMonths}</EmptyState>
+        </Card>
+      </>
+    )
+
+  const monthLabel = (month: string) => fmtMonth(month, language, { year: true })
+  const amountOf = (summary: BridgeSummary, figure: Figure) =>
+    figure === 'expenses' ? -summary.expenses : figure === 'notExplained' ? summary.notExplained : figure === 'combined' ? summary.combined : summary.sources[figure]
+  // Expenses and the plain remainder exist only for months with spending data; the combined figure only for months without.
+  const measuredMonths = months.length - summary.combinedMonths.length
+  const figures: Figure[] = [
+    ...SOURCE_KEYS,
+    ...(measuredMonths ? (['expenses', 'notExplained'] as const) : []),
+    ...(summary.combinedMonths.length ? (['combined'] as const) : []),
+  ]
+  const steps: WaterfallStep[] = figures.map((key) => ({ key, value: amountOf(summary, key), color: ASSET_SOURCE_COLOR[key] }))
+  const shares = sourceShares(summary.sources)
+  const missingText = (key: Figure) => {
+    const list = key in summary.missing ? summary.missing[key as keyof typeof summary.missing] : []
+    return list.length ? copy.missing(list.length > 3 ? `${monthLabel(list[0])} … ${monthLabel(list.at(-1)!)} (${list.length})` : list.map(monthLabel).join(', ')) : null
+  }
+
+  // One stacked bar per year in the display currency; sources above zero, expenses and losses below.
+  // Without a rate the conversion keeps won, and the axis says so.
+  const chartCurrency = convertMoney(0, 'KRW', preferences.displayCurrency, preferences.usdKrwRate).currency as 'KRW' | 'USD'
+  const toDisplay = (value: number) => convertMoney(value, 'KRW', preferences.displayCurrency, preferences.usdKrwRate).value
+  const years = yearlyBridges(months).map(({ year, summary: y }) => ({
+    year,
+    partial: read.partialMonth?.startsWith(year) ?? false,
+    ...Object.fromEntries(figures.map((key) => [key, toDisplay(amountOf(y, key))])),
+  }))
+
+  return (
+    <>
+      {header}
+      <Card spacing="below" accent title={copy.bridgeTitle}>
+        <div className="space-y-4">
+          {chips}
+          <Note relaxed>{copy.bridgeNote}</Note>
+          <Note relaxed>{`${copy.window(monthLabel(summary.from), monthLabel(summary.to))}${read.partialMonth === summary.to ? ` ${copy.partial}` : ''}`}</Note>
+          <ChangeWaterfall
+            start={summary.start}
+            end={summary.end}
+            steps={steps}
+            labels={{ start: copy.start, end: copy.end, steps: copy.steps, summary: copy.summary }}
+            money={krw}
+          />
+          {period === 'all' ? <Note relaxed>{copy.startUnknown(fmtDate(read.startDate, language))}</Note> : null}
+          {summary.combinedMonths.length ? (
+            <Note relaxed>
+              {copy.combinedMonths(summary.combinedMonths.length, `${monthLabel(summary.combinedMonths[0])} – ${monthLabel(summary.combinedMonths.at(-1)!)}`)}
+            </Note>
+          ) : null}
+          {period === 'all' && (read.unclassified.inflows || read.unclassified.outflows) ? (
+            <Callout tone="warning" emphasis="soft" size="label">
+              {copy.unclassified(krw(read.unclassified.inflows), krw(read.unclassified.outflows))}{' '}
+              <TextLink href="/cash-flow/inflow">{copy.unclassifiedLink}</TextLink>
+            </Callout>
+          ) : null}
+        </div>
+      </Card>
+
+      <Card spacing="below" title={copy.sharesTitle}>
+        <Note relaxed spacing="below-3">{copy.sharesNote}</Note>
+        {shares.positive.length ? (
+          <ul className="space-y-2">
+            {shares.positive.map((item) => (
+              <li key={item.key} className="flex items-center gap-3">
+                <span className="w-28 shrink-0 text-label text-ink-2">{copy.steps[item.key]}</span>
+                <span className="relative h-3 flex-1 rounded-[2px] bg-line-subtle" aria-hidden="true">
+                  <span className="absolute inset-y-0 left-0 rounded-[2px]" style={{ width: `${item.share * 100}%`, backgroundColor: ASSET_SOURCE_COLOR[item.key] }} />
+                </span>
+                <span className="w-32 shrink-0 text-right text-label tabular-nums text-ink">{`${fmtPct(item.share * 100, { digits: 0 })} · ${krw(item.value)}`}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState>{copy.sharesEmpty}</EmptyState>
+        )}
+        {shares.negative.length ? (
+          <Note relaxed spacing="above-2">{copy.sharesNegative(shares.negative.map((item) => `${copy.steps[item.key]} ${krw(item.value)}`).join(', '))}</Note>
+        ) : null}
+      </Card>
+
+      <Card spacing="below" title={copy.yearsTitle}>
+        <Note relaxed spacing="below-3">{copy.yearsNote}</Note>
+        <StackedBarChart
+          data={years}
+          xKey="year"
+          series={figures.map((key) => ({ key, label: copy.steps[key], color: ASSET_SOURCE_COLOR[key] }))}
+          partial={{ key: 'partial', label: copy.partial }}
+          height={280}
+          allowDecimals={chartCurrency === 'USD'}
+          unit={{ kind: 'money', currency: chartCurrency }}
+          language={language}
+          emptyMessage={copy.noMonths}
+          toggleable
+        />
+      </Card>
+
+      <Card spacing="below" title={copy.tableTitle}>
+        <DataTable
+          caption={copy.tableTitle}
+          rows={figures.map((key) => ({ key, amount: amountOf(summary, key) }))}
+          getRowKey={(row) => row.key}
+          columns={[
+            { key: 'figure', label: copy.columns.figure, render: (row) => <span className="text-ink">{copy.steps[row.key]}</span> },
+            { key: 'amount', label: copy.columns.amount, align: 'right', nowrap: true, render: (row) => <Signed value={row.amount} format={krw} /> },
+            {
+              key: 'measured',
+              label: copy.columns.measured,
+              render: (row) => (
+                <>
+                  {copy.measured[row.key]}
+                  {missingText(row.key) ? <span className="mt-1 block text-caption text-ink-3">{missingText(row.key)}</span> : null}
+                </>
+              ),
+            },
+            { key: 'leaves', label: copy.columns.leaves, priority: 'secondary', render: (row) => copy.leaves[row.key] },
+            { key: 'open', label: copy.open, priority: 'secondary', nowrap: true, render: (row) => <TextLink href={copy.links[row.key]}>{copy.open}</TextLink> },
+          ]}
+        />
+      </Card>
+
+      <Card spacing="below" title={copy.pensionsTitle}>
+        <Note relaxed spacing="below-3">{copy.pensionsNote}</Note>
+        <Columns columns="1-sm-3" gap={4}>
+          <MetricField label={copy.pensionsStart} value={summary.pensions.start == null ? copy.none : krw(summary.pensions.start)} />
+          <MetricField label={copy.pensionsEnd} value={summary.pensions.end == null ? copy.none : krw(summary.pensions.end)} />
+          <MetricField
+            label={copy.pensionsChange}
+            value={<Signed value={summary.pensions.start == null || summary.pensions.end == null ? null : summary.pensions.end - summary.pensions.start} format={krw} nullText={copy.none} />}
+          />
+        </Columns>
+      </Card>
+    </>
+  )
+}

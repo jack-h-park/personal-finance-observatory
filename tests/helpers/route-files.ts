@@ -9,6 +9,7 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/': 'app/page.tsx',
   '/net-worth': 'app/net-worth/page.tsx',
   '/net-worth/pension': 'app/net-worth/pension/page.tsx',
+  '/net-worth/sources': 'app/net-worth/sources/page.tsx',
   '/net-worth/settings': 'app/net-worth/settings/page.tsx',
   '/daily-briefing': 'app/daily-briefing/page.tsx',
   '/holdings': 'app/holdings/page.tsx',
