@@ -118,7 +118,7 @@ a leading substring instead.
 | an icon-only button | `<IconButton label>` — the kit's, 44px; `variant` ghost (default) or default; `className` is placement only |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
-| a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary, and `row`'s full-width 44px one |
+| a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; the kit's `Disclosure` through this wrapper (plain and link → kit inline, 24px summary; boxed and card → kit boxed; row → kit default, 44px summary with a rule above) |
 | a labelled control with a hint or an error | `<LabeledControl>` — `layout` stacked / inline / checkbox, any single control child, hint and error tied by `aria-describedby`; a stacked label's `labelStyle` is caps (default: the uppercase ink-3 field label) / caps-micro (the same at micro size) / plain (label size, as written, in body ink) / muted (label size, as written, in ink-3) |
 | a multi-line text field | `<Textarea>` |
 | equal columns of fields, panels or cards inside a card | `<Columns>` — `columns` (a recipe key such as `sm-2`, `2-md-4`), `gap`, `as` div / dl; `className` never carries `grid-cols-*` or `gap-*` |
@@ -135,7 +135,7 @@ re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 `Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
 (`Button`, `IconButton`, `SegmentedControl`, `TextLink`, `Badge`; `Badge` is the
 kit's, through this wrapper), plus `Disclosure`
-(`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
+(`components/Disclosure.tsx`, the kit's, through this wrapper) and `Swatch` and `LegendItem`
 (`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
 internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
 are imported from their own files: `components/form.tsx` (`Input`, `Select`,
@@ -163,19 +163,17 @@ four. The language, currency and asset-view controls sit in the sidebar's
 footer rather than the header. `KpiBand is two across on a phone` in
 `tests/ui-primitives.test.ts` pins the band.
 
-Touch targets are at least 24 px. A `<summary>` gets `min-h-6
-leading-6` (never `flex`, which drops the disclosure marker in Chromium);
-`Disclosure` owns that recipe, so use it rather than a raw `<details>`. A
-list row that opens takes `variant="row"`, the one `flex` summary: it hides
-the native marker and draws its own chevron at the end, so the Chromium problem
-does not arise. It is a full-width row with a 44px minimum height. A
+Touch targets are at least 24 px. A disclosure takes `Disclosure`, never a
+raw `<details>`: the kit draws its summary, a flex row with its own chevron at
+the start, 24px tall in the inline variants (plain, link) and 44px in the
+boxed ones (boxed, card) and in `variant="row"`, the full-width list row. A
 text link that stands on its own gets `inline-flex min-h-6 items-center` (the
 inline variant, inside a sentence, takes no minimum height); `TextLink`'s cell and quiet
 links take a `layout` of block or flex instead when they stack or line up their
 own children. `pnpm ui:mobile` checks
-the routes, and the unit tests pin the primitives (`Disclosure summary has a
-24px target`, `OperatorDetails summary has a 24px target`, `AnnualTaxSummary
-links…`, `AssetCoverageNote summaries and links…`).
+the routes, and the unit tests pin the primitives (`Disclosure maps each app
+variant onto a kit variant`, `AnnualTaxSummary links…`, `AssetCoverageNote
+summaries and links…`).
 
 ### Loading
 
@@ -711,7 +709,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
-| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`, `ConfirmSubmitButton`, `Disclosure`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -910,11 +908,9 @@ tab. One deliberately uses `outline-none`: the input inside a suffixed `Field` i
 is `text-ink-3` on `bg-card` with `border-line`, the kit's `.jhp-btn:disabled`
 recipe, never opacity (G23).
 
-A disclosure `<summary>` keeps its 24px target with `min-h-6 … leading-6`, not
-`flex`: `flex` drops the disclosure marker in Chromium. `variant="row"` is the
-one exception: it hides the native marker and draws its own chevron (see the
-doc comment in `components/Disclosure.tsx`). `Disclosure` owns the
-recipe (`Disclosure summary has a 24px target`). A text link that stands on its
+A disclosure summary takes its target from the kit (see the doc comment in
+`components/Disclosure.tsx`), which hides the native marker and draws its own
+chevron (`Disclosure maps each app variant onto a kit variant`). A text link that stands on its
 own, including a cell or quiet link in a table, uses `inline-flex min-h-6
 items-center`, or `layout="block"` / `"flex"` with `min-h-6` (`Cell and quiet
 links have a 24px rounded target…`).

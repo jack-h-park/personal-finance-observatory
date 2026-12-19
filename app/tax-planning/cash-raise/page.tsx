@@ -116,7 +116,8 @@ function Fold({ id, title, count, open, children }: { id?: string; title: string
         {count ? <span className="ml-2 text-caption font-normal text-ink-3">{count}</span> : null}
       </>}
     >
-      <div className="border-t border-line-subtle p-4">{children}</div>
+      {/* px-1 widens the kit's 12px padding to the 16px a scroll table bleeds by, so the tables end on the box edge. */}
+      <div className="border-t border-line-subtle px-1 pt-3">{children}</div>
     </Disclosure>
   )
 }

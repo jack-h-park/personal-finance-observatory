@@ -395,7 +395,8 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
 
             {/* The portfolio pages already show holdings; here the table is kept for looking back, closed by default. */}
             <Disclosure variant="card" spacing="mb-5" size="body" tone="ink-2" summary={copy.largestToggle(m.aggregates!.largest.length)}>
-              <div className="border-t border-line-subtle p-4">
+              {/* px-1 widens the kit's 12px padding to the 16px the scroll table bleeds by, so it ends on the box edge. */}
+              <div className="border-t border-line-subtle px-1 pt-3">
                 <Note spacing="none" relaxed>{copy.largestInfo}</Note>
                 <Table scroll>
                   <caption className="sr-only">{copy.largestToggle(m.aggregates!.largest.length)}</caption>
@@ -444,7 +445,7 @@ export default async function DailyBriefingPage({ searchParams }: { searchParams
       <Disclosure variant="card" spacing="mb-5" size="body" tone="ink-2" summary={copy.marketContext}>
         {/* Pipeline-generated HTML (<b> emphasis only), from our own cron — not user input. */}
         <div
-          className="briefing-macro border-t border-line-subtle p-4 text-body leading-relaxed text-ink-2"
+          className="briefing-macro border-t border-line-subtle pt-3 text-body leading-relaxed text-ink-2"
           dangerouslySetInnerHTML={{ __html: doc.narrative.macro }}
         />
       </Disclosure>

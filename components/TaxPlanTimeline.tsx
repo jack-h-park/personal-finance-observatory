@@ -71,7 +71,7 @@ function ExecutionStatusControl({
         <SubmitButton>{copy.save}</SubmitButton>
       </div>
       <div className="mt-1.5 text-micro text-ink-3">
-        <Disclosure summary={copy.actualsAndNote}>
+        <Disclosure tone="ink-3" summary={copy.actualsAndNote}>
           <div className="mt-2 grid gap-1.5">
             <Input
               type="date"

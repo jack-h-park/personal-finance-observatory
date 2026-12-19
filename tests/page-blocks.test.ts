@@ -303,10 +303,9 @@ test('app/rebalance/actions.ts no longer saves a market split', () => {
   assert.ok(!source('lib/rebalance-policy.ts').includes('saveRebalancePolicy'))
 })
 
-// A phone tap needs a 24px target; the summary stays a block (flex drops the
-// disclosure marker in Chromium), so the height comes from min-h-6 and leading-6.
+// A phone tap needs a 24px target; the kit's disclosure summary holds it.
 test('app/tax-planning/page.tsx gives the lot-candidates summary a 24px target', () => {
-  // The 24px recipe lives in Disclosure (pinned by `Disclosure summary has a 24px target`);
+  // The target lives in the kit's Disclosure (reached through components/Disclosure.tsx);
   // this guards that the summary goes through it rather than a hand-styled <summary>.
   const text = source('app/tax-planning/page.tsx')
   const at = text.indexOf('summary={copy.page.allOpenLotCandidates}')
@@ -379,4 +378,46 @@ test('/net-worth renders the trend card before every other card', () => {
   const trend = text.indexOf('id="net-worth-trend"')
   for (const other of ['id="net-worth-composition"', 'id="net-worth-history"', 'title={copy.balances}'])
     assert.ok(trend > 0 && trend < text.indexOf(other), `the trend card comes before ${other}`)
+})
+
+// Under the kit, a boxed disclosure pads its own body and the default variant
+// draws its own rule above: a call site adds neither a second time.
+test('kit disclosures carry no second padding or rule from their call sites', () => {
+  for (const file of ['app/tax-planning/page.tsx', 'app/tax-planning/cash-raise/page.tsx', 'app/daily-briefing/page.tsx']) {
+    assert.doesNotMatch(source(file), /border-t border-line-subtle p-4/, file)
+  }
+  // The events toggle's rule is the kit's, not its wrapper's.
+  const netWorth = source('app/net-worth/page.tsx')
+  const toggle = netWorth.indexOf('summary={copy.eventsToggle(')
+  const wrapper = netWorth.lastIndexOf('<div', toggle)
+  assert.ok(toggle > 0 && !netWorth.slice(wrapper, toggle).includes('border-t'))
+  // Each triage group is one kit boxed disclosure, not a row inside a Panel edge.
+  const inflow = source('app/cash-flow/inflow/page.tsx')
+  const group = inflow.slice(inflow.indexOf('unclassifiedGroups.map('), inflow.indexOf('copy.triage.group('))
+  assert.match(group, /variant="boxed"/)
+  assert.doesNotMatch(group, /<Panel|variant="row"/)
+  // The held rows on the spending review tab: the kit rule is the one line between rows.
+  const spending = source('app/cash-flow/spending/page.tsx')
+  const held = spending.indexOf('defaultOpen={items.length <= 5}')
+  const list = spending.lastIndexOf('[...byAccount].map(', held)
+  const listWrapper = spending.lastIndexOf('<div', list)
+  assert.ok(held > 0 && list > 0 && listWrapper > 0)
+  assert.doesNotMatch(spending.slice(listWrapper, held), /divide-y|border-t|border-b/)
+})
+
+// The kit summary draws primary ink and does not inherit its parent's, so an
+// inline summary in a muted or toned parent names that ink as a tone.
+test('inline summaries in a muted or toned parent keep its ink through tone', () => {
+  const cases = [
+    ['components/TaxPlanTimeline.tsx', 'summary={copy.actualsAndNote}', 'tone="ink-3"'],
+    ['app/net-worth/page.tsx', 'summary={<>{allocationCopy.marketDefaults(', 'tone="ink-3"'],
+    ['app/cash-flow/page.tsx', 'summary={copy.technicalReason}', 'tone="danger"'],
+  ] as const
+  for (const [file, summary, tone] of cases) {
+    const text = source(file)
+    const at = text.indexOf(summary)
+    const open = text.lastIndexOf('<Disclosure', at)
+    assert.ok(at > 0 && open >= 0, `${file}: ${summary}`)
+    assert.ok(text.slice(open, at).includes(tone), `${file}: ${tone}`)
+  }
 })

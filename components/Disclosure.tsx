@@ -1,35 +1,37 @@
 import { clsx } from 'clsx'
 import type { ReactNode } from 'react'
+import { Disclosure as KitDisclosure } from '@/components/studio-ui/ui'
 
 /**
- * A section that opens on demand: one `<details>` with its `<summary>`.
+ * A section that opens on demand: the kit's `Disclosure`, one `<details>` with
+ * its `<summary>`.
  *
- * There were 33 raw disclosures, each styling its own summary, and the 24px
- * press area for the toggle survived only where someone remembered it. This
- * owns that recipe: `min-h-6` holds the target and `leading-6` centres one line
- * of text in it. The summary is never `flex`, which drops the disclosure
- * triangle in Chromium (`Disclosure summary has a 24px target`).
+ * The kit draws the summary: a flex row with its chevron at the start, turned
+ * when the section opens, a 44px target in the default and boxed variants and
+ * 24px in the inline one, and the focus ring. This wrapper maps the app's
+ * variants onto the kit's (`row` → default, `boxed` and `card` → boxed,
+ * `plain` and `link` → inline) and keeps the app's summary type.
  *
- * Prop names follow the kit's `Disclosure` (`summary`, `defaultOpen`). The
- * `card` variant is the collapsible card the daily briefing and the tax pages
- * draw. Children render as-is after the summary, with no wrapper: the caller
- * owns the body's spacing. Hook-free, so it renders in a server component.
+ * The summary type sits on a `<span>` the wrapper puts around `summary`: size,
+ * tone, weight and the `link` variant's info ink. The kit sets the summary's
+ * own font and ink, so a summary no longer inherits them from the `<details>`;
+ * when `size` or `tone` is omitted, the span takes the size and ink of `text`
+ * instead, as the summary did before. The span fills the row, so a summary node
+ * laid out on two sides keeps its layout.
  *
- * The `row` variant is the one exception to the never-flex rule: a list row
- * whose whole width is a 44px press target. Its summary is `flex`, hides the
- * native marker and draws its own chevron at the end, turned when the row
- * opens. The summary node fills the space before the chevron, laid out as the
- * caller passes it (one side or two). Focus is the kit's `:focus-visible` ring
- * on `summary`, so the variant sets no ring or outline of its own.
+ * `text` and `spacing` go on the kit's `className`: body text and placement
+ * only (S5 ruling R6). Padding, border, fill and summary height are the kit's.
+ * Children render as-is after the summary, with no wrapper: the caller owns the
+ * body's spacing. Hook-free, so it renders in a server component.
  */
 export type DisclosureVariant = 'plain' | 'boxed' | 'link' | 'card' | 'row'
 
-const DISCLOSURE_BOX = {
-  plain: '',
-  boxed: 'rounded-md border border-line-subtle p-3',
-  link: '',
-  card: 'rounded-md border border-line bg-card',
-  row: '',
+const KIT_VARIANT = {
+  plain: 'inline',
+  boxed: 'boxed',
+  link: 'inline',
+  card: 'boxed',
+  row: 'default',
 } as const
 
 const DISCLOSURE_TEXT = {
@@ -60,7 +62,18 @@ const SUMMARY_SIZE = {
 const SUMMARY_TONE = {
   ink: 'text-ink',
   'ink-2': 'text-ink-2',
+  'ink-3': 'text-ink-3',
+  danger: 'text-danger',
 } as const
+
+/** The summary size and ink each `text` value gave the summary when it inherited them. */
+const TEXT_SUMMARY: Record<keyof typeof DISCLOSURE_TEXT, { size?: keyof typeof SUMMARY_SIZE; tone?: keyof typeof SUMMARY_TONE }> = {
+  none: {},
+  'label-2': { size: 'label', tone: 'ink-2' },
+  'label-3': { size: 'label', tone: 'ink-3' },
+  caption: { size: 'caption' },
+  'caption-3': { size: 'caption', tone: 'ink-3' },
+}
 
 export function Disclosure({
   summary,
@@ -78,9 +91,13 @@ export function Disclosure({
   /** Rendered as-is after the summary: no wrapper, the caller owns body spacing. */
   children: ReactNode
   variant?: DisclosureVariant
-  /** Summary text size; omitted inherits. */
+  /** Summary text size; omitted takes the size of `text`, else the kit's. */
   size?: keyof typeof SUMMARY_SIZE
-  /** Summary ink; ignored by `link`, which is always info. Omitted inherits. */
+  /**
+   * Summary ink; ignored by `link`, which is always info. Omitted takes the ink
+   * of `text`, else the kit's primary ink: the kit summary does not inherit its
+   * parent's ink, so a summary in a muted or toned parent names that ink here.
+   */
   tone?: keyof typeof SUMMARY_TONE
   /** Defaults to medium for boxed, link and card, regular for plain and row. */
   weight?: 'regular' | 'medium'
@@ -89,40 +106,32 @@ export function Disclosure({
   spacing?: keyof typeof DISCLOSURE_SPACING
   /** Sets the initial open attribute. */
   defaultOpen?: boolean
-  /** Anchor target. */
+  /** Anchor target, on the `<details>`. */
   id?: string
 }) {
+  const fallback = TEXT_SUMMARY[text]
+  const summarySize = size ?? fallback.size
+  const summaryTone = tone ?? fallback.tone
   return (
-    <details
-      className={clsx(spacing && DISCLOSURE_SPACING[spacing], DISCLOSURE_BOX[variant], DISCLOSURE_TEXT[text]) || undefined}
-      open={defaultOpen || undefined}
+    <KitDisclosure
+      variant={KIT_VARIANT[variant]}
       id={id}
+      defaultOpen={defaultOpen || undefined}
+      className={clsx(spacing && DISCLOSURE_SPACING[spacing], DISCLOSURE_TEXT[text]) || undefined}
+      summary={
+        <span
+          className={clsx(
+            'min-w-0 flex-1',
+            summarySize && SUMMARY_SIZE[summarySize],
+            weight === 'medium' ? 'font-medium' : 'font-normal',
+            variant === 'link' ? 'text-info' : summaryTone && SUMMARY_TONE[summaryTone]
+          )}
+        >
+          {summary}
+        </span>
+      }
     >
-      <summary
-        className={clsx(
-          variant === 'row'
-            ? 'flex min-h-11 cursor-pointer list-none items-center gap-2 py-2 [&::-webkit-details-marker]:hidden'
-            : 'min-h-6 cursor-pointer',
-          variant === 'card' && 'px-4 py-2.5',
-          size && SUMMARY_SIZE[size],
-          weight === 'medium' && 'font-medium',
-          variant !== 'row' && 'leading-6',
-          variant === 'link' ? 'text-info' : tone && SUMMARY_TONE[tone]
-        )}
-      >
-        {variant === 'row' ? (
-          <>
-            <span className="min-w-0 flex-1">{summary}</span>
-            {/* Scoped to this row's own details, so a nested disclosure that opens does not turn it. */}
-            <span aria-hidden className="shrink-0 text-ink-3 transition-transform motion-reduce:transition-none [details[open]>summary>&]:rotate-90">
-              ›
-            </span>
-          </>
-        ) : (
-          summary
-        )}
-      </summary>
       {children}
-    </details>
+    </KitDisclosure>
   )
 }

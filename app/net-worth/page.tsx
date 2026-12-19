@@ -382,7 +382,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
           </KpiBand>
         </div>
         {eventMarkers.length ? (
-          <div className="-mx-4 -mb-4 mt-4 border-t border-line-subtle px-4">
+          <div className="-mx-4 -mb-4 mt-4 px-4">
             <Disclosure variant="row" size="label" tone="ink-2" summary={copy.eventsToggle(eventsCopy.title, eventMarkers.length)}>
               {/* The list keeps its full-bleed placement: undo the wrapper's side padding. */}
               <div className="-mx-4">
@@ -450,7 +450,7 @@ export default async function NetWorthPage({ searchParams }: { searchParams: Pro
         {allocation.marketDefaults.length || allocation.unclassified.length ? (
           <div className="-mx-4 -mb-4 mt-4 flex flex-col gap-1 border-t border-line-subtle bg-sunken px-4 py-3 text-label leading-relaxed text-ink-3">
             {allocation.marketDefaults.length ? (
-              <Disclosure summary={<>{allocationCopy.marketDefaults(allocation.marketDefaults.length)} {allocationCopy.showDefaults}</>}>
+              <Disclosure tone="ink-3" summary={<>{allocationCopy.marketDefaults(allocation.marketDefaults.length)} {allocationCopy.showDefaults}</>}>
                 <span className="mt-1 block">
                   {allocation.marketDefaults.map((row) => `${row.market}:${row.ticker} ${row.name} (${allocationCopy.classes[row.market === 'US' ? 'us_equity' : 'kr_equity']})`).join(' · ')}
                 </span>

@@ -221,9 +221,10 @@ export default async function SpendingPage({ searchParams }: {
                 <dd className="shrink-0 font-mono">{count(total)}</dd>
               </div>)}
           </dl> : null}
-          <div className="mt-2 divide-y divide-line-subtle">
+          {/* Each row's kit rule is the line between rows: no divide-y of its own. */}
+          <div className="mt-2">
             {[...byAccount].map(([id, items]) => (
-              <div key={id} className="py-1">
+              <div key={id}>
                 <Disclosure variant="row" size="body" defaultOpen={items.length <= 5} summary={<>
                   <span className="font-medium">{name(id)}</span>
                   <span className="ml-2 text-caption text-ink-2">{copy.heldCount(count(items.length))}</span>
