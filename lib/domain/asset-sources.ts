@@ -338,6 +338,8 @@ export type BridgeSummary = {
   moves: Moves
   /** Expenses of the months that have them. */
   expenses: number
+  /** Earned income of the months that have expenses, so the earned-income-first reading can net the two. */
+  earnedMeasured: number
   /** The remainder of the months that have expenses. */
   notExplained: number
   /** Expenses and remainder together, of the months without spending data. */
@@ -362,6 +364,7 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
   const moves = zeroMoves()
   const missing = Object.fromEntries(SOURCE_KEYS.map((key) => [key, [] as string[]])) as Record<SourceKey, string[]>
   let expenses = 0
+  let earnedMeasured = 0
   let notExplained = 0
   let combined = 0
   const combinedMonths: string[] = []
@@ -374,6 +377,7 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
       combinedMonths.push(month.month)
     } else {
       expenses += month.expenses ?? 0
+      earnedMeasured += month.sources.earned
       notExplained += month.notExplained
     }
   }
@@ -385,11 +389,39 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
     sources,
     moves,
     expenses,
+    earnedMeasured,
     notExplained,
     combined,
     combinedMonths,
     missing,
     pensions: { start: first.pensions.start, end: last.pensions.end },
+  }
+}
+
+/**
+ * How spending is read. The bridge does not allocate expenses to any source. The earned-income-first
+ * reading is a convention, labelled as one: expenses come out of earned income first, so the view can
+ * say whether pay alone covered living. Allocating in proportion is not offered: the balances it gives
+ * per source are artefacts of the rule.
+ */
+export const BRIDGE_READINGS = ['bridge', 'earnedFirst'] as const
+export type BridgeReading = (typeof BRIDGE_READINGS)[number]
+
+export function resolveReading(value: string | undefined): BridgeReading {
+  return (BRIDGE_READINGS as readonly string[]).includes(value ?? '') ? (value as BridgeReading) : 'bridge'
+}
+
+/**
+ * The earned-income-first reading of a summary: earned income less expenses over the months that have
+ * spending data (`kept`, negative when spending was more), and the earned income of the months without
+ * it, which has no expenses to net against. The two replace earned income and expenses in the bridge;
+ * every other figure is unchanged, so it still balances.
+ */
+export function earnedFirst(summary: BridgeSummary): { earnedMeasured: number; kept: number; earnedUnmatched: number } {
+  return {
+    earnedMeasured: summary.earnedMeasured,
+    kept: summary.earnedMeasured - summary.expenses,
+    earnedUnmatched: summary.sources.earned - summary.earnedMeasured,
   }
 }
 

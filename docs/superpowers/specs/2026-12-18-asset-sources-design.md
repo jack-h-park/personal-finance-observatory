@@ -96,7 +96,7 @@ Pension contributions mostly never pass through a bank account (withheld from pa
 
 The default is the bridge above: sources positive, expenses one negative bar, no allocation. Two optional readings are offered as a toggle, each labelled as a convention:
 
-- **Earned income first.** Expenses come out of earned income first. The view shows "earned income kept" = earned income − expenses, which can be negative, beside the other bars unchanged. It answers "did salary alone cover living, and what did investing add on top".
+- **Earned income first.** Expenses come out of earned income first. The view shows "earned income kept" = earned income − expenses, which can be negative, beside the other bars unchanged. It answers "did salary alone cover living, and what did investing add on top". Only months with spending data are netted: earned income of months without it has no expenses to net against and stays a bar of its own, "earned income, months without spending data", since its expenses are inside "expenses and not explained". The reading is chosen with `?reading=earnedFirst`; the shares and the "earned and received" panel do not change with it.
 - **In proportion.** Not offered. Sharing expenses across sources by their size produces source-labelled balances that are artefacts of the rule, which is exactly the misreading this design avoids.
 
 ## The view
