@@ -63,7 +63,6 @@ const SUMMARY_TONE = {
   ink: 'text-ink',
   'ink-2': 'text-ink-2',
   'ink-3': 'text-ink-3',
-  danger: 'text-danger',
 } as const
 
 /** The summary size and ink each `text` value gave the summary when it inherited them. */
