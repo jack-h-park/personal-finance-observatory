@@ -1,41 +1,75 @@
-import { analyzeSpending, type SpendingFxRate, type SpendingViewRow } from '@/lib/domain/spending-view'
-import { withCanonicalCategories } from '@/lib/spending-categories'
 import { EMPTY_VALUE, fmtKrw } from '@/lib/format'
 
-/** Completed months the actual-spending reference needs before it is shown. */
-export const MIN_SPENDING_MONTHS = 6
-
 /**
- * The rent ceiling as a share of monthly take-home income, and, when expected spending is entered,
- * what is left after it. The safer ceiling is the smaller of the ceiling and that surplus.
+ * One month of a basis, in KRW, with Cash Flow's definitions: `earned` is salary, bonus and expense
+ * payouts, `salary` the salary alone, `financial` interest and dividends, and `expenses` Cash Flow's
+ * expenses less rent (null when consumption is unknown). Only `counted` months enter the averages.
  */
-export function affordableRent(args: { incomeMonthlyKrw: number; ratioPct: number; expectedSpendKrw: number | null }) {
-  const ceilingKrw = Math.round((args.incomeMonthlyKrw * args.ratioPct) / 100)
-  if (args.expectedSpendKrw == null) {
-    return { ceilingKrw, surplusKrw: null, fits: null, leftAfterCeilingKrw: null, saferCeilingKrw: ceilingKrw }
-  }
-  const surplusKrw = Math.round(args.incomeMonthlyKrw - args.expectedSpendKrw)
-  return {
-    ceilingKrw,
-    surplusKrw,
-    fits: surplusKrw >= ceilingKrw,
-    leftAfterCeilingKrw: surplusKrw - ceilingKrw,
-    saferCeilingKrw: Math.min(ceilingKrw, Math.max(surplusKrw, 0)),
-  }
+export type CapacityMonth = { month: string; earned: number; salary: number; financial: number; expenses: number | null; counted: boolean }
+
+export type CapacityRow = CapacityMonth & { income: number; available: number | null }
+
+export type Capacity = {
+  months: CapacityRow[]
+  countedMonths: number
+  earnedKrw: number | null
+  financialKrw: number | null
+  /** Earned plus financial income a month; null when the counted months hold no earned income. */
+  incomeKrw: number | null
+  expensesKrw: number | null
+  /** Where the expenses come from: what was entered, Cash Flow, or nowhere. */
+  expensesSource: 'entered' | 'cashFlow' | 'none'
+  /** The rent the cash flow covers: income less expenses without rent, Cash Flow's left over before rent. */
+  availableKrw: number | null
+  /** The same for a month with only salary: the median salary month, plus financial income, less expenses. */
+  ordinaryKrw: number | null
+  /** The part of `availableKrw` that relies on bonuses. */
+  bonusShareKrw: number | null
+  /** The share-of-income convention, for reference. */
+  shareCeilingKrw: number | null
 }
 
-/**
- * Average monthly spending in KRW over the last 12 completed months, leaving out housing so rent is
- * not counted twice. Null when fewer than MIN_SPENDING_MONTHS completed months have converted rows.
- */
-export function actualMonthlySpending(rows: SpendingViewRow[], rates: ReadonlyMap<string, SpendingFxRate>, today: string): { averageKrw: number; months: number } | null {
-  const nonHousing = withCanonicalCategories(rows).filter((row) => row.category !== 'housing')
-  const current = today.slice(0, 7)
-  const covered = analyzeSpending(nonHousing, { today, period: 12, rates })
-    .combined.months.filter((m) => m.month < current && m.amount !== null)
-    .map((m) => m.amount as number)
-  if (covered.length < MIN_SPENDING_MONTHS) return null
-  return { averageKrw: Math.round(covered.reduce((sum, amount) => sum + amount, 0) / covered.length), months: covered.length }
+export function mean(values: number[]): number | null {
+  return values.length ? values.reduce((sum, v) => sum + v, 0) / values.length : null
+}
+
+function median(values: number[]): number | null {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+/** What rent the cash flow covers, on average and in an ordinary month, from a basis's months. */
+export function rentCapacity(input: CapacityMonth[], opts: { ratioPct: number; expectedSpendKrw: number | null }): Capacity {
+  const entered = opts.expectedSpendKrw
+  const months: CapacityRow[] = input.map((m) => {
+    const expenses = entered ?? m.expenses
+    const income = m.earned + m.financial
+    return { ...m, expenses, income, available: expenses == null ? null : income - expenses }
+  })
+  const counted = months.filter((m) => m.counted)
+  const earned = mean(counted.map((m) => m.earned))
+  const financial = mean(counted.map((m) => m.financial))
+  const incomeKrw = earned == null || earned <= 0 ? null : earned + (financial ?? 0)
+  const expensesKrw = mean(counted.flatMap((m) => (m.expenses == null ? [] : [m.expenses])))
+  const expensesSource = entered != null ? 'entered' : expensesKrw != null ? 'cashFlow' : 'none'
+  const availableKrw = incomeKrw == null || expensesKrw == null ? null : incomeKrw - expensesKrw
+  const salary = median(counted.flatMap((m) => (m.salary > 0 ? [m.salary] : [])))
+  const ordinaryKrw = availableKrw == null || salary == null ? null : salary + (financial ?? 0) - expensesKrw!
+  return {
+    months,
+    countedMonths: counted.length,
+    earnedKrw: earned,
+    financialKrw: financial,
+    incomeKrw,
+    expensesKrw,
+    expensesSource,
+    availableKrw,
+    ordinaryKrw,
+    bonusShareKrw: availableKrw == null || ordinaryKrw == null ? null : availableKrw - ordinaryKrw,
+    shareCeilingKrw: incomeKrw == null ? null : (incomeKrw * opts.ratioPct) / 100,
+  }
 }
 
 /** A won amount for the housing tabs: a missing one reads as empty, so it is never mistaken for ₩0. */
