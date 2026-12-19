@@ -4,12 +4,14 @@ import {
   bridgeStartIndex,
   monthlyBridge,
   periodMonths,
+  propertyMonths,
   sourceShares,
   summarizeBridge,
   yearlyBridges,
   type BridgeMonth,
   type MonthEnd,
   type MonthFlows,
+  type PropertyEntry,
 } from '../lib/domain/asset-sources'
 
 // Every figure below is invented, in won.
@@ -21,7 +23,7 @@ const flat = (months: MonthEnd[]) => months.map((m) => ({ date: m.date, unrealiz
 
 /** Each month's bars add up to the month's change in assets less pensions. */
 function assertBalances(month: BridgeMonth) {
-  const sources = Object.values(month.sources).reduce((sum, value) => sum + value, 0)
+  const sources = [...Object.values(month.sources), ...Object.values(month.moves)].reduce((sum, value) => sum + value, 0)
   assert.equal(sources - (month.expenses ?? 0) + month.notExplained, month.endTotal - month.startTotal, month.month)
 }
 
@@ -35,7 +37,7 @@ test('a month is the change in assets less pensions, split into sources, expense
   assert.equal(feb.month, '2026-02')
   assert.equal(feb.startTotal, 950 * M)
   assert.equal(feb.endTotal, 959 * M)
-  assert.deepEqual(feb.sources, { earned: 8 * M, financial: 1 * M, investment: 5 * M, fx: 0, other: 0 })
+  assert.deepEqual(feb.sources, { earned: 8 * M, financial: 1 * M, investment: 5 * M, fx: 0, realEstate: 0, other: 0 })
   assert.equal(feb.expenses, 5 * M)
   // 9M change, 14M of sources, 5M spent: nothing left over.
   assert.equal(feb.notExplained, 0)
@@ -135,7 +137,7 @@ test('a summary adds the months up and keeps the combined months apart', () => {
   assert.equal(summary.notExplained, -1 * M)
   assert.equal(summary.combined, 2 * M)
   assert.deepEqual(summary.combinedMonths, ['2026-02'])
-  const total = Object.values(summary.sources).reduce((a, b) => a + b, 0) - summary.expenses + summary.notExplained + summary.combined
+  const total = [...Object.values(summary.sources), ...Object.values(summary.moves)].reduce((a, b) => a + b, 0) - summary.expenses + summary.notExplained + summary.combined
   assert.equal(total, summary.end - summary.start)
   assert.equal(summarizeBridge([]), null)
 })
@@ -154,12 +156,70 @@ test('periods pick calendar months, and years split the bridge', () => {
 })
 
 test('shares are of the positive sources only; a negative source is listed apart', () => {
-  const shares = sourceShares({ earned: 60, financial: 10, investment: -30, fx: 0, other: 30 })
+  const shares = sourceShares({ earned: 60, financial: 10, investment: -30, fx: 0, realEstate: 0, other: 30 })
   assert.deepEqual(shares.positive, [
     { key: 'earned', value: 60, share: 0.6 },
     { key: 'other', value: 30, share: 0.3 },
     { key: 'financial', value: 10, share: 0.1 },
   ])
   assert.deepEqual(shares.negative, [{ key: 'investment', value: -30 }])
-  assert.deepEqual(sourceShares({ earned: 0, financial: 0, investment: -5, fx: 0, other: 0 }).positive, [])
+  assert.deepEqual(sourceShares({ earned: 0, financial: 0, investment: -5, fx: 0, realEstate: 0, other: 0 }).positive, [])
+})
+
+const entry = (over: Partial<PropertyEntry>): PropertyEntry => ({
+  id: 'flat-a',
+  label: 'Flat A',
+  acquired: '2018-04-01',
+  acquisitionCostKrw: 500 * M,
+  improvementsKrw: 20 * M,
+  loanAtPurchaseKrw: 200 * M,
+  sold: '2026-02-20',
+  proceedsKrw: 800 * M,
+  saleCostsKrw: 8 * M,
+  taxPaidKrw: 30 * M,
+  taxPaidFromProceeds: false,
+  loanRepaidAtSaleKrw: 150 * M,
+  ...over,
+})
+
+test('a sale splits what arrived into gain and principal, spread over the arrivals', () => {
+  const arrivals = [
+    { propertyId: 'flat-a', date: '2026-02-20', amountKrw: 64.2 * M },
+    { propertyId: 'flat-a', date: '2026-03-05', amountKrw: 577.8 * M },
+  ]
+  const { byMonth, ignored } = propertyMonths([entry({})], arrivals, '2025-12-31')
+  assert.deepEqual(ignored, [])
+  // Gain 800 − 8 − 520 = 272; principal 520 − 150 = 370; together the 642 that arrived.
+  const feb = byMonth.get('2026-02')!
+  const mar = byMonth.get('2026-03')!
+  assert.ok(Math.abs(feb.gain - 27.2 * M) < 1 && Math.abs(mar.gain - 244.8 * M) < 1)
+  assert.ok(Math.abs(feb.principal + mar.principal - 370 * M) < 1)
+  assert.equal(feb.purchase, 0)
+})
+
+test('tax paid out of the proceeds comes off the gain; without arrivals the sale month carries it', () => {
+  const { byMonth } = propertyMonths([entry({ taxPaidFromProceeds: true })], [], '2025-12-31')
+  assert.deepEqual(byMonth.get('2026-02'), { gain: 242 * M, principal: 370 * M, purchase: 0 })
+})
+
+test('a purchase after the start puts in its cost less the loan; a sale before the start is ignored', () => {
+  const bought = entry({ id: 'flat-b', acquired: '2026-01-15', sold: null, proceedsKrw: null, saleCostsKrw: null, taxPaidKrw: null, loanRepaidAtSaleKrw: null })
+  const early = entry({ id: 'flat-c', sold: '2024-06-01' })
+  const { byMonth, ignored } = propertyMonths([bought, early], [], '2025-12-31')
+  assert.deepEqual(byMonth.get('2026-01'), { gain: 0, principal: 0, purchase: -320 * M })
+  assert.deepEqual(ignored, ['flat-c'])
+})
+
+test('real estate enters the bridge as a source and two moves, and the month still balances', () => {
+  const months = [monthEnd('2026-01', 1_000 * M), monthEnd('2026-02', 1_650 * M)]
+  const property = new Map([['2026-02', { gain: 272 * M, principal: 370 * M, purchase: 0 }]])
+  const [feb] = monthlyBridge({ months, investment: flat(months), flows: new Map([['2026-02', flows(8 * M)]]), usd: [], property })
+  assert.equal(feb.sources.realEstate, 272 * M)
+  assert.deepEqual(feb.moves, { propertyPrincipal: 370 * M, propertyPurchase: 0 })
+  assert.equal(feb.notExplained, 0)
+  assertBalances(feb)
+  const summary = summarizeBridge([feb])!
+  assert.equal(summary.moves.propertyPrincipal, 370 * M)
+  // The principal is old money: it is not a share of what was added.
+  assert.deepEqual(sourceShares(summary.sources).positive.map((s) => s.key), ['realEstate', 'earned'])
 })

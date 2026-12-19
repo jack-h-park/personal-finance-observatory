@@ -129,11 +129,17 @@ export const SERIES_COLORS = Array.from({ length: 8 }, (_, i) => `var(--series-$
 export const OTHER_SERIES_COLOR = 'var(--text-tertiary)'
 
 /** /net-worth/sources: one colour per source; expenses take the cash flow's expense colour, the remainders stay neutral. */
-export const ASSET_SOURCE_COLOR: Record<'earned' | 'financial' | 'investment' | 'fx' | 'other' | 'expenses' | 'notExplained' | 'combined', string> = {
+export const ASSET_SOURCE_COLOR: Record<
+  'earned' | 'financial' | 'investment' | 'fx' | 'realEstate' | 'other' | 'propertyPrincipal' | 'propertyPurchase' | 'expenses' | 'notExplained' | 'combined',
+  string
+> = {
   earned: 'var(--brand-blue)',
   financial: 'var(--chart-cyan)',
   investment: 'var(--brand-purple)',
   fx: 'var(--chart-purple-3)',
+  realEstate: 'var(--series-4)',
+  propertyPrincipal: 'var(--series-3)',
+  propertyPurchase: 'var(--series-3)',
   other: 'var(--chart-cyan-3)',
   expenses: 'var(--brand-pink)',
   notExplained: 'var(--text-tertiary)',

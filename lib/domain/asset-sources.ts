@@ -13,9 +13,79 @@ import { investmentResultBetween, type InvestmentPoint } from '@/lib/total-asset
  * per month, and the dollar exposure; this combines them. Amounts are won.
  */
 
-export const SOURCE_KEYS = ['earned', 'financial', 'investment', 'fx', 'other'] as const
+/** What added money (or took it away, when negative). `realEstate` is the gain on properties sold. */
+export const SOURCE_KEYS = ['earned', 'financial', 'investment', 'fx', 'realEstate', 'other'] as const
 export type SourceKey = (typeof SOURCE_KEYS)[number]
 export type Sources = Record<SourceKey, number>
+
+/**
+ * Money that moved between the measured accounts and real estate without being earned: the
+ * principal a sale returned, and what was put into a property bought inside the bridge (negative).
+ * Kept apart from the sources, so the share of money added never counts old money.
+ */
+export const MOVE_KEYS = ['propertyPrincipal', 'propertyPurchase'] as const
+export type MoveKey = (typeof MOVE_KEYS)[number]
+export type Moves = Record<MoveKey, number>
+
+/** One month's real estate figures, from the property ledger. */
+export type PropertyMonth = { gain: number; principal: number; purchase: number }
+
+/** A property ledger entry, as the ingest stores it (amounts won; sale fields null when not sold). */
+export type PropertyEntry = {
+  id: string
+  label: string
+  acquired: string
+  acquisitionCostKrw: number
+  improvementsKrw: number
+  loanAtPurchaseKrw: number
+  sold: string | null
+  proceedsKrw: number | null
+  saleCostsKrw: number | null
+  taxPaidKrw: number | null
+  taxPaidFromProceeds: boolean
+  loanRepaidAtSaleKrw: number | null
+}
+export type PropertyArrival = { propertyId: string; date: string; amountKrw: number }
+
+/**
+ * The ledger as real estate figures per month, for a bridge whose base month end is `startDate`.
+ *
+ * A sale's gain is proceeds less sale costs, acquisition cost, improvements and, when it was paid
+ * out of the proceeds, the tax. The principal returned is acquisition cost plus improvements less the
+ * loan paid off at closing, so the two add up to what reached the accounts. Both are spread over the
+ * months the proceeds arrived, in proportion to each arrival; with no arrival on file they sit in the
+ * sale month. A property bought after the start puts in acquisition cost plus improvements less the
+ * loan taken out, in its purchase month: the loan principal repaid while it was held is then the
+ * difference between the two, and it was counted as expenses (loan repayments) when paid.
+ *
+ * A property sold on or before the start date is ignored: its proceeds are already inside the assets
+ * at the start, and an entry would count them twice. Its id is returned so the page can say so.
+ */
+export function propertyMonths(entries: readonly PropertyEntry[], arrivals: readonly PropertyArrival[], startDate: string): { byMonth: Map<string, PropertyMonth>; ignored: string[] } {
+  const byMonth = new Map<string, PropertyMonth>()
+  const add = (date: string, part: Partial<PropertyMonth>) => {
+    const month = date.slice(0, 7)
+    const current = byMonth.get(month) ?? { gain: 0, principal: 0, purchase: 0 }
+    byMonth.set(month, { gain: current.gain + (part.gain ?? 0), principal: current.principal + (part.principal ?? 0), purchase: current.purchase + (part.purchase ?? 0) })
+  }
+  const ignored: string[] = []
+  for (const entry of entries) {
+    if (entry.sold && entry.sold <= startDate) {
+      ignored.push(entry.id)
+      continue
+    }
+    const cost = entry.acquisitionCostKrw + entry.improvementsKrw
+    if (entry.acquired > startDate) add(entry.acquired, { purchase: -(cost - entry.loanAtPurchaseKrw) })
+    if (!entry.sold) continue
+    const gain = (entry.proceedsKrw ?? 0) - (entry.saleCostsKrw ?? 0) - cost - (entry.taxPaidFromProceeds ? entry.taxPaidKrw ?? 0 : 0)
+    const principal = cost - (entry.loanRepaidAtSaleKrw ?? 0)
+    const mine = arrivals.filter((arrival) => arrival.propertyId === entry.id && arrival.date > startDate)
+    const total = mine.reduce((sum, arrival) => sum + arrival.amountKrw, 0)
+    if (!mine.length || total <= 0) add(entry.sold, { gain, principal })
+    else for (const arrival of mine) add(arrival.date, { gain: (gain * arrival.amountKrw) / total, principal: (principal * arrival.amountKrw) / total })
+  }
+  return { byMonth, ignored }
+}
 
 export type MonthEnd = { month: string; date: string; total: number; pensions: number | null }
 
@@ -35,6 +105,7 @@ export type BridgeMonth = {
   startTotal: number
   endTotal: number
   sources: Sources
+  moves: Moves
   /** Spent in the month, positive. Null when spending data does not cover it: then `notExplained` holds the expenses too. */
   expenses: number | null
   notExplained: number
@@ -45,7 +116,8 @@ export type BridgeMonth = {
   pensions: { start: number | null; end: number | null }
 }
 
-const zeroSources = (): Sources => ({ earned: 0, financial: 0, investment: 0, fx: 0, other: 0 })
+const zeroSources = (): Sources => ({ earned: 0, financial: 0, investment: 0, fx: 0, realEstate: 0, other: 0 })
+const zeroMoves = (): Moves => ({ propertyPrincipal: 0, propertyPurchase: 0 })
 const withoutPensions = (m: MonthEnd) => m.total - (m.pensions ?? 0)
 
 /** The calendar months after `from` up to and including `to`, both 'YYYY-MM'. */
@@ -89,8 +161,9 @@ export function monthlyBridge(input: {
   investment: readonly InvestmentPoint[]
   flows: ReadonlyMap<string, MonthFlows>
   usd: readonly UsdExposure[]
+  property?: ReadonlyMap<string, PropertyMonth>
 }): BridgeMonth[] {
-  const { months, investment, flows, usd } = input
+  const { months, investment, flows, usd, property = new Map() } = input
   return months.slice(1).map((current, offset) => {
     const previous = months[offset]
     const startTotal = withoutPensions(previous)
@@ -109,6 +182,16 @@ export function monthlyBridge(input: {
     }
     if (spanned.some((flow) => !flow)) missing.push('earned', 'financial', 'other')
 
+    // The property ledger has no gaps: a month without an entry had no real estate money.
+    const moves = zeroMoves()
+    for (const month of monthsAfter(previous.month, current.month)) {
+      const figures = property.get(month)
+      if (!figures) continue
+      sources.realEstate += figures.gain
+      moves.propertyPrincipal += figures.principal
+      moves.propertyPurchase += figures.purchase
+    }
+
     const result = investmentResultBetween([...investment], previous.date, current.date)
     if (result) sources.investment = result.total
     else missing.push('investment')
@@ -121,13 +204,14 @@ export function monthlyBridge(input: {
     const expenses = spanned.every((flow) => flow?.complete && flow.expenses != null)
       ? spanned.reduce((sum, flow) => sum + (flow?.expenses ?? 0), 0)
       : null
-    const added = SOURCE_KEYS.reduce((sum, key) => sum + sources[key], 0)
+    const added = SOURCE_KEYS.reduce((sum, key) => sum + sources[key], 0) + MOVE_KEYS.reduce((sum, key) => sum + moves[key], 0)
     const notExplained = endTotal - startTotal - added + (expenses ?? 0)
     return {
       month: current.month,
       startTotal,
       endTotal,
       sources,
+      moves,
       expenses,
       notExplained,
       combined: expenses === null,
@@ -144,6 +228,7 @@ export type BridgeSummary = {
   start: number
   end: number
   sources: Sources
+  moves: Moves
   /** Expenses of the months that have them. */
   expenses: number
   /** The remainder of the months that have expenses. */
@@ -167,6 +252,7 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
   const last = months.at(-1)
   if (!first || !last) return null
   const sources = zeroSources()
+  const moves = zeroMoves()
   const missing = Object.fromEntries(SOURCE_KEYS.map((key) => [key, [] as string[]])) as Record<SourceKey, string[]>
   let expenses = 0
   let notExplained = 0
@@ -174,6 +260,7 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
   const combinedMonths: string[] = []
   for (const month of months) {
     for (const key of SOURCE_KEYS) sources[key] += month.sources[key]
+    for (const key of MOVE_KEYS) moves[key] += month.moves[key]
     for (const key of month.missing) missing[key].push(month.month)
     if (month.combined) {
       combined += month.notExplained
@@ -189,6 +276,7 @@ export function summarizeBridge(months: readonly BridgeMonth[]): BridgeSummary |
     start: first.startTotal,
     end: last.endTotal,
     sources,
+    moves,
     expenses,
     notExplained,
     combined,

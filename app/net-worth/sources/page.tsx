@@ -12,6 +12,7 @@ import { convertMoney, createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import {
   BRIDGE_PERIODS,
+  MOVE_KEYS,
   periodMonths,
   resolveBridgePeriod,
   SOURCE_KEYS,
@@ -32,7 +33,7 @@ export const generateMetadata = routeMetadata('/net-worth/sources')
 
 const BASE = '/net-worth/sources'
 const periodHref = (period: BridgePeriod) => (period === 'all' ? BASE : `${BASE}?period=${period}`)
-type Figure = (typeof SOURCE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined'
+type Figure = (typeof SOURCE_KEYS)[number] | (typeof MOVE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined'
 
 export default async function AssetSourcesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
@@ -84,11 +85,18 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
 
   const monthLabel = (month: string) => fmtMonth(month, language, { year: true })
   const amountOf = (summary: BridgeSummary, figure: Figure) =>
-    figure === 'expenses' ? -summary.expenses : figure === 'notExplained' ? summary.notExplained : figure === 'combined' ? summary.combined : summary.sources[figure]
+    figure === 'expenses' ? -summary.expenses
+    : figure === 'notExplained' ? summary.notExplained
+    : figure === 'combined' ? summary.combined
+    : figure === 'propertyPrincipal' || figure === 'propertyPurchase' ? summary.moves[figure]
+    : summary.sources[figure]
   // Expenses and the plain remainder exist only for months with spending data; the combined figure only for months without.
   const measuredMonths = months.length - summary.combinedMonths.length
+  // Real estate shows once the ledger has an entry; a principal or purchase figure only when the period has one.
+  const ledgerEntries = read.propertyLedger?.entries ?? 0
   const figures: Figure[] = [
-    ...SOURCE_KEYS,
+    ...SOURCE_KEYS.filter((key) => key !== 'realEstate' || ledgerEntries > 0),
+    ...MOVE_KEYS.filter((key) => summary.moves[key] !== 0),
     ...(measuredMonths ? (['expenses', 'notExplained'] as const) : []),
     ...(summary.combinedMonths.length ? (['combined'] as const) : []),
   ]
@@ -136,6 +144,8 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
               <TextLink href="/cash-flow/inflow">{copy.unclassifiedLink}</TextLink>
             </Callout>
           ) : null}
+          {ledgerEntries === 0 ? <Note relaxed>{copy.noLedger}</Note> : null}
+          {read.propertyLedger?.ignored.length ? <Note relaxed>{copy.ignoredProperties(read.propertyLedger.ignored.join(', '))}</Note> : null}
         </div>
       </Card>
 

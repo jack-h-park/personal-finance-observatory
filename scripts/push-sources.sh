@@ -49,6 +49,9 @@
 # asset-event-labels.local.json names the money that arrived from outside (a
 # sale, an inheritance) for the asset events list; its groups carry real
 # counterparties, so it is gitignored too, and edited here.
+# property-ledger.local.json is the property ledger (prices, loans and the inflow
+# groups that carried each sale's proceeds); gitignored and edited here for the
+# same reason.
 #
 # Copying the generated database back over the one being served would replace
 # live data with whatever this machine last happened to build. So the directory
@@ -135,6 +138,7 @@ CONFIG=(
   manual-mappings.json
   accounts.local.json
   asset-event-labels.local.json
+  property-ledger.local.json
 )
 
 [ -d "$LOCAL_DIR" ] || { echo "ERROR: no data directory at $LOCAL_DIR" >&2; exit 1; }

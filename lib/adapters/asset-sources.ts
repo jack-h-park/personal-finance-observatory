@@ -3,12 +3,13 @@ import {
   getCashInflow,
   getNetWorth,
   getPortfolioSnapshots,
+  getPropertyLedger,
   getSnapshotDates,
   getTotalAssetsSeries,
   getUsdExposureSeries,
   portfolioToday,
 } from '@/lib/adapters/portfolio-db'
-import { bridgeStartIndex, monthlyBridge, type BridgeMonth, type MonthEnd, type MonthFlows } from '@/lib/domain/asset-sources'
+import { bridgeStartIndex, monthlyBridge, propertyMonths, type BridgeMonth, type MonthEnd, type MonthFlows } from '@/lib/domain/asset-sources'
 import type { InvestmentPoint } from '@/lib/total-assets-change'
 
 export type AssetSourcesRead =
@@ -23,6 +24,8 @@ export type AssetSourcesRead =
       /** Unclassified bank inflows and outflows over the bridge's months: neither income nor expenses, so both sit in "not explained". */
       unclassified: { inflows: number; outflows: number }
       completeThrough: string | null
+      /** Null when the database has no ledger tables yet; `entries` 0 when the ledger is empty or absent. */
+      propertyLedger: { entries: number; ignored: string[] } | null
     }
 
 const monthsBetween = (start: string, end: string) => {
@@ -82,15 +85,20 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
     ])
   )
 
+  const ledger = getPropertyLedger()
+  const property = ledger ? propertyMonths(ledger.entries, ledger.arrivals, months[0].date) : null
+  const labelOf = new Map(ledger?.entries.map((entry) => [entry.id, entry.label]) ?? [])
+
   return {
     state: 'available',
     startDate: months[0].date,
-    months: monthlyBridge({ months, investment, flows, usd: getUsdExposureSeries(months.map((m) => m.date)) }),
+    months: monthlyBridge({ months, investment, flows, usd: getUsdExposureSeries(months.map((m) => m.date)), property: property?.byMonth }),
     partialMonth: months.at(-1)!.month === today.slice(0, 7) ? today.slice(0, 7) : null,
     unclassified: {
       inflows: income.filter((p) => p.period >= window.start && p.period <= window.end).reduce((sum, p) => sum + p.unclassified, 0),
       outflows: cashFlow.unclassified.amount,
     },
     completeThrough: cashFlow.completeThrough,
+    propertyLedger: ledger ? { entries: ledger.entries.length, ignored: (property?.ignored ?? []).map((id) => labelOf.get(id) ?? id) } : null,
   }
 }

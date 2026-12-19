@@ -1,4 +1,5 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
+import type { PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
 import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
@@ -1786,6 +1787,32 @@ export function getUsdExposureSeries(dates: string[]): { date: string; usd: numb
       const cashUsd = accounts.reduce((sum, list) => sum + (list.filter((row) => row.date <= date).at(-1)?.balance ?? 0), 0)
       return { date, usd: snapshot ? Number(snapshot.usd ?? 0) + cashUsd : null, rate: rateAt(date) }
     })
+  } finally {
+    conn.close()
+  }
+}
+
+/**
+ * The property ledger and the arrivals of each sale, as the ingest stored them
+ * (scripts/property-ledger.mjs). Null when the database predates the tables.
+ */
+export function getPropertyLedger(): { entries: PropertyEntry[]; arrivals: PropertyArrival[] } | null {
+  const conn = db()
+  try {
+    const has = (name: string) => Boolean(conn.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name))
+    if (!has('property_ledger') || !has('property_arrivals')) return null
+    const entries = (
+      conn
+        .prepare(
+          `select id, label, acquired, acquisition_cost_krw as acquisitionCostKrw, improvements_krw as improvementsKrw,
+             loan_at_purchase_krw as loanAtPurchaseKrw, sold, proceeds_krw as proceedsKrw, sale_costs_krw as saleCostsKrw,
+             tax_paid_krw as taxPaidKrw, tax_paid_from_proceeds as taxPaidFromProceeds, loan_repaid_at_sale_krw as loanRepaidAtSaleKrw
+           from property_ledger order by acquired, id`
+        )
+        .all() as (Omit<PropertyEntry, 'taxPaidFromProceeds'> & { taxPaidFromProceeds: number })[]
+    ).map((row) => ({ ...row, taxPaidFromProceeds: row.taxPaidFromProceeds === 1 }))
+    const arrivals = conn.prepare('select property_id as propertyId, date, amount_krw as amountKrw from property_arrivals order by date').all() as PropertyArrival[]
+    return { entries, arrivals }
   } finally {
     conn.close()
   }
@@ -3665,7 +3692,7 @@ export function cashInflowCategories(filter: CashInflowFilter): CashInflowCatego
 // pre-conversion FX difference (선환전차액입금), which returns the user's own money.
 const NON_CASH_DIVIDEND_TYPES = ['SHARE_REWARD', 'STAKING_REWARD', '선환전차액입금']
 
-// Bank credits (transfers between own accounts and money from the spouse are never read) unioned with
+// Bank credits (transfers between own accounts, money from the spouse and asset sale proceeds are never read) unioned with
 // dividend-table rows, one shape: date, source, category, label, account,
 // currency, native, amount (display currency, own-date rate), dated (0/1),
 // reason, reason_kind, ticker, gross, withheld.
@@ -3680,7 +3707,7 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
          ${datedAmountSql(display, 'amount')} as amount, usd_krw_rate_dated as dated, ${reason} as reason,
          case when rule is not null then 'rule' when category in ('dividend', 'interest') then 'default' else 'none' end as reason_kind,
          null as ticker, null as gross, null as withheld, ${bankCountrySql()} as country
-       from bank_inflows where category not in ('transfer', 'household')`
+       from bank_inflows where category not in ('transfer', 'household', 'asset_sale')`
     : `select null as date, null as source, null as category, null as label, null as account, null as currency, 0 as native, 0 as amount, 1 as dated,
          null as reason, null as reason_kind, null as ticker, null as gross, null as withheld, null as country where 0`
   // A dividend row's market is the side its record came from; a crypto row's is `CRYPTO`, so its venue
