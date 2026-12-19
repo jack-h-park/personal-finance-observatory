@@ -160,7 +160,7 @@ export default async function RealizedCrossBorderPage({
     summaryBody = <EmptyState hint={copy.missing.hint}>{copy.missing.title}</EmptyState>
   } else if (read.kind === 'invalid') {
     summaryBody = (
-      <Callout tone="danger" role="alert" size="caption">
+      <Callout tone="danger" role="alert">
         <p>{copy.invalid.title}</p>
         <Note size="caption">{copy.invalid.hint(read.reason)}</Note>
       </Callout>

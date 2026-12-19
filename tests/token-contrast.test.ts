@@ -96,7 +96,7 @@ const PAIRS: Pair[] = [
   { id: 'V2-ink3-selected', spec: 'month count on a selected fill', fg: 'text-ink-2', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
   // controls.tsx Button is the kit's: .jhp-btn:disabled (styles/jhp-ui.css) is --text-tertiary on --bg-card, no opacity
   { id: 'V3-button-disabled', spec: 'disabled button label', fg: 'var(--text-tertiary)', bg: ['var(--bg-card)'], on: '--bg-card', min: TEXT },
-  // A disabled input's text, if one is ever drawn: the kit's controls (form.tsx since S5-5e) have no
+  // A disabled input's text, if one is ever drawn: the kit's controls (form.tsx) have no
   // disabled look of their own, and no call site disables one; ink-3 on the control fill is the floor
   { id: 'V3-control-disabled', spec: 'disabled input text', fg: 'text-ink-3', bg: ['bg-control'], on: '--bg-card', min: TEXT },
   // CoverageCalendar.tsx squareClass: outside and unavailable squares take a border-line-control edge, no opacity
@@ -119,7 +119,7 @@ const PAIRS: Pair[] = [
   { id: 'V6-div-none', spec: 'no-country dividend band', fg: CASH_INFLOW_SPLIT_COLOR.dividend.none, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-us', spec: 'US interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.US, bg: [], on: '--bg-card', min: NON_TEXT },
   { id: 'V6-int-none', spec: 'no-country interest band', fg: CASH_INFLOW_SPLIT_COLOR.interest.none, bg: [], on: '--bg-card', min: NON_TEXT },
-  // controls.tsx Button (every variant but link, both sizes) is the kit's .jhp-btn since S5-5a. The pairs below are
+  // controls.tsx Button (every variant but link, both sizes) is the kit's .jhp-btn. The pairs below are
   // the kit's own declarations, pinned against styles/jhp-ui.css by 'the kit button pairs are the ones the kit
   // draws'. Fills are opaque, so a label is measured on its fill; edges against the card or body around them.
   // A ghost label is --text-primary straight on the card or body (base-ink-card, base-ink-body), and on hover
@@ -135,14 +135,15 @@ const PAIRS: Pair[] = [
   { id: 'K1-btn-danger-edge-body', spec: 'kit danger button edge on the page', fg: 'var(--accent-danger)', bg: [], on: '--bg-surface', against: 'outside', min: NON_TEXT },
   // Sidebar.tsx below lg: the drawer (bg-raised) against the page dimmed by the bg-scrim overlay
   { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
-  // A bg-hover skeleton block on the body (the route skeleton is the kit's since S5; kept as the floor for one)
+  // A bg-hover skeleton block on the body (the route skeleton is the kit's; kept as the floor for one)
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
   // app/cash-flow/spending/loading.tsx:12 bg-hover in a card
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
-  // card.tsx CALLOUT_STRONG.info (a strong info Callout; badges are the kit's since S5)
+  // card.tsx CALLOUT_STRONG.info (a strong info Callout; badges are the kit's)
   { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
-  // CALLOUT_STRONG.info on the page body
+  // CALLOUT_STRONG.info on the page body: no current user (its source, the page header's info
+  // pill, became a kit badge); kept as the floor for a strong info Callout outside a card
   { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
   // LinkChips.tsx:16
   { id: 'D2-info-on-selected', spec: 'selected chip label', fg: 'text-info-text', bg: ['bg-selected'], on: '--bg-card', min: TEXT },
@@ -187,7 +188,7 @@ const PAIRS: Pair[] = [
   { id: 'L3-ink3-hover', spec: 'tertiary text on hover', fg: 'text-ink-3', bg: ['bg-row-hover'], on: '--bg-card', min: TEXT },
   // F1. The kit's checked checkbox: its fill is --brand-blue (.jhp-check :where(input) accent-color, and
   // form.tsx Checkbox's accent-[var(--brand-blue)]), measured against the backdrop each one sits on.
-  // On the light sunken fill it is 2.99:1, so the panels that hold checkboxes have no fill (S5-5e):
+  // On the light sunken fill it is 2.99:1, so the panels that hold checkboxes have no fill:
   // form.tsx CheckField <Panel fill="none"> on /tax-settings, app/realized/page.tsx export Panel
   // fill="none", and app/rebalance/proposals/[id]/page.tsx skipped-list Panel fill="none", each inside a
   // Card. Every other checkbox sits on a card or the control fill. A hovered table row (bg-row-hover, the
@@ -331,7 +332,7 @@ test('the kit button pairs are the ones the kit draws', () => {
 // --- kit badge text on every backdrop a badge sits on -----------------------
 
 /**
- * Badges are the kit's since S5 (owner decision Q8): a transparent fill, so the
+ * Badges are the kit's: a transparent fill, so the
  * text sits straight on whatever is behind the badge. The text colours are the
  * kit's (`.jhp-badge` in styles/jhp-ui.css), and the backdrops are every place
  * a badge sits today: a card, the page body, the kit page, an inset Panel
@@ -387,7 +388,7 @@ test('kit badge text on every backdrop a badge sits on', () => {
 // --- kit status lines --------------------------------------------------------
 
 /**
- * Form errors and role'd Callouts are the kit's `StatusLine` since S5-5d:
+ * Form errors and role'd Callouts are the kit's `StatusLine`:
  * `.jhp-status` in styles/jhp-ui.css, an opaque `--bg-card` fill with
  * `--text-primary` text (`--accent-warning-text` for warning), and a tone
  * accent drawn twice, as the 18px icon on the fill and as the 3px bar at the

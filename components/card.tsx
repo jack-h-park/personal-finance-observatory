@@ -200,7 +200,7 @@ export function Panel({
 
 /** The strong Callout's fill, border and text: a 10% tone tint, the accent at
  *  30% for the border, and the tone's text colour (neutral: the sunken fill).
- *  It was the Badge's triplet until badges became the kit's (S5). */
+ *  It was the Badge's triplet until badges became the kit's. */
 export const CALLOUT_STRONG: Record<Tone, string> = {
   neutral: 'bg-sunken text-ink-2 border-line',
   info: 'border-info/30 bg-info/10 text-info-text',
@@ -244,8 +244,8 @@ const CALLOUT_LAYOUT = {
  * A Callout with `role="status"` or `role="alert"` is a notice, not a content
  * box: it renders `NoticeLine` (components/FormNotice.tsx, the kit's
  * `StatusLine`) in the same tone (the five tone names are the kit's), with
- * `children` as its text and `spacing` as the only class (placement, S5
- * ruling R6). The kit sets the role from the tone, `alert` for
+ * `children` as its text and `spacing` as the only class (placement, the
+ * one kind of utility a kit class may take). The kit sets the role from the tone, `alert` for
  * danger and `status` for every other tone, so the type pairs them: an alert
  * is danger, and a status is any other tone. `emphasis`, `size` and `relaxed`
  * do not apply to a notice, and it takes no `as` or `label`. A role'd Callout with `emphasis="rule"` or

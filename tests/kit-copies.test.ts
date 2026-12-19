@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { test } from 'node:test'
 
-// The Studio kit copies, pinned by SHA-256 (S5 ruling R4). They are maintained
+// The Studio kit copies, pinned by SHA-256. They are maintained
 // in workspace-governance (docs/ux/kit) and compared byte for byte by its
 // conformance check, which does not run in this repo's CI, so an edit to a copy
 // fails here first.

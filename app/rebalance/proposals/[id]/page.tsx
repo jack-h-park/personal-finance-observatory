@@ -978,9 +978,9 @@ export default async function RebalanceProposalPage({
         {copy.disclaimer}
       </Panel>
 
-      {doneMessage && <Callout tone="success" emphasis="strong" size="caption" role="status" spacing="mb-4">{doneMessage}</Callout>}
+      {doneMessage && <Callout tone="success" role="status" spacing="mb-4">{doneMessage}</Callout>}
       {errorMessage && (
-        <Callout tone="warning" emphasis="strong" size="caption" role="status" spacing="mb-4">
+        <Callout tone="warning" role="status" spacing="mb-4">
           <strong className="font-medium">{copy.errorTitle}:</strong> {errorMessage}
         </Callout>
       )}

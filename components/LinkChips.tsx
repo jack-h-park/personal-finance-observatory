@@ -154,8 +154,9 @@ export function ChipGroup({ label, children, className }: { label: string; child
  * so needs a client component; a filter is a URL, so this one renders on the server with the
  * router's own Link. The compact size matches the dense rows it sits in (32px links). The kit
  * track wraps, so beside a ChipGroup's label column nine periods wrap inside the track rather
- * than scroll sideways and hide the last ones. `max-w-full` is placement only (S5 ruling R6):
- * the kit draws every other property.
+ * than scroll sideways and hide the last ones. `max-w-full` is placement only, the one kind of
+ * utility a kit class may take (docs/ui-guide.md, Kit primitives): the kit draws every other
+ * property.
  */
 export function LinkSegmentedControl<K extends string>({
   items,

@@ -93,11 +93,14 @@ a leading substring instead.
 | a row of cards under the header | `<CardRow>` — `columns` 1 / 2 / 3 / `hero` / `main` / `side-main`, `spacing` below / above / none |
 | the metric strip inside a hero card | `<KpiBand>` |
 | a text link | `<TextLink>` — `variant` action (default: the link beside a card or page heading, info blue, 24px target) / underlined (a standalone link in body ink) / inline (a link inside a sentence or a cell's text: info blue, underlined) / cell (a link that names a table row: info blue, medium; `mono` for a code or ticker) / quiet (a row or list link in inherited ink that underlines on hover; `tone="ink-3"` for a faint one); cell and quiet links have a 24px target with rounded focus corners, and `layout` block / flex (default inline) sets their display, never `className`; `layout` on any other variant fails typecheck; `size`, `current` for the selected item of a quiet or cell list; external URLs go through it too |
-| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `outline` `tone="danger"` its danger, `ghost` its ghost); `sm` (the default) is the kit's 32px compact button; `Button` takes the same mapping, and its `tone` is neutral or danger only |
+| a submit button | `<SubmitButton>` — shows a pending state; `size="md"` is the kit's 44px button (`solid` its brand-blue primary, `outline` its default, `ghost` its ghost); `sm` (the default) is the kit's 32px compact button; `Button` takes the same mapping, plus `tone` (neutral or danger only), where `outline` `tone="danger"` is the kit's danger button |
 | an action that is not a navigation but reads as a link | `<Button variant="link">` — TextLink's action look on a `<button>`, at any `size` (it stays app-local: the kit has no link primitive); `linkSize` caption (default) / label / body; `tone="danger"` for a destructive one |
 | a table | `Table` with `size`, or `DataTable`; `Table scroll` scrolls sideways in a focusable wrapper; a scroll table is named once, by an sr-only `<caption>` (`DataTable` `caption`) holding its visible heading's copy, so a table with a caption takes no `label`, and `label` (the visible heading text of its card, never new copy) names the wrapper as a region only for a scroll table that cannot take a caption; every `DataTable` call site passes `caption` or carries a `guardrail:allow uncaptioned-table: <reason>` comment on the tag's line or the line above (a unit test reads it, not the scanner); `Th` / `Td` `density` flush (default) / padded / spacious / grid (a bordered matrix: 8px, 16px sides from `sm`; headers top, cells middle); `Th scope` col / row (a row header pads like a `Td` and aligns left); `Tr hover={false}` for rows that are not scanned across, `Tr id` for a row that is a link target (`#version-…`) |
 | a missing value in a table cell | `<EmptyCell>` — a dash by default; pass a word such as `copy.none` as children |
 | a boxed strip of figures | `<StatStrip>` of `<Stat>`; `<MiniStatGrid>` of `<MiniStat>` for small tiles; `<TotalsStrip>` of `<Total>` above a list table. The label+value atom is `<LabeledValue>`: `MiniStat`, `Total` and `MetaItem` are its named forms, and `as="dl"` renders a dt/dd pair inside a `<dl>` |
+| a status or category tag | `<Badge tone>` — the kit's badge; see [Badges](#badges) |
+| a choice among a few options held in client state | `<SegmentedControl label options value onChange>` — the kit's segmented control: native radios, so arrow keys move the choice; option labels are strings |
+| a single choice that lives in the URL (period, view, scope) | `<LinkSegmentedControl>` — the kit's segmented link classes on the app's `Link`, compact; see [Chip groups](#chip-groups) |
 | a row of link chips (filters, scopes) | `<LinkChips>` or one `<LinkChip>` — a selection carries `aria-current`, a toggle does not |
 | a named group of chips ("Scope: All / KR / US") | `<ChipGroup label>` around the chips — never a bare `text-label` span in front of them; see [Chip groups](#chip-groups) |
 | tabs that change the page | `<Tabs>` — the current tab carries `aria-current="page"` |
@@ -149,15 +152,96 @@ file allowed to write `grid-cols-*`), `components/bars.tsx`,
 `components/Tabs.tsx`, `components/PageTabs.tsx`, `components/FormNotice.tsx` and
 `components/ConfirmSubmitButton.tsx`.
 
-Guidelines D22 asks React apps to take these primitives from the kit's
-`react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
-of the third refactor. Until then the rule above stands. S5 is moving the
-primitives to the kit; IconButton, SegmentedControl, Skeleton, Badge and Button
-(both sizes, and `Button href` as the kit classes on the app's `Link`) are the
-kit's, and so is `LinkSegmentedControl`, the kit's segmented link classes on
-the app's `Link`. `Button variant="link"` stays local as `TextLink`'s twin.
-`ConfirmSubmitButton` renders the kit's `ConfirmButton`; only its form guards
-stay local.
+### Kit primitives
+
+Guidelines D22 makes the Studio kit the source of the shared primitives, and
+this app takes them from its kit copies: the React components in
+`components/studio-ui/ui.tsx` and their classes in `styles/jhp-ui.css`. App code
+reaches them only through the app's wrappers, one place per primitive:
+
+| primitive | app wrapper |
+|---|---|
+| button, compact button, link styled as a button | `Button` (`components/controls.tsx`; `href` draws the kit's `.jhp-btn` classes on the app's `Link`), and `SubmitButton` (`components/SubmitButton.tsx`), which renders `Button` |
+| icon button | `IconButton` (`components/controls.tsx`) |
+| segmented control | `SegmentedControl` (`components/controls.tsx`); `LinkSegmentedControl` (`components/LinkChips.tsx`) draws its link classes, and `TrendRangeLinks` (`components/TrendRangeLinks.tsx`) renders `LinkSegmentedControl` and writes no kit class itself |
+| badge | `Badge` (`components/controls.tsx`) |
+| skeleton | `PageSkeleton` (`components/PageSkeleton.tsx`) |
+| in-place confirmation | `ConfirmSubmitButton` (`components/ConfirmSubmitButton.tsx`; the form guards are the app's) |
+| disclosure | `Disclosure` (`components/Disclosure.tsx`) |
+| status line | `NoticeLine` (`components/FormNotice.tsx`), which `FormError` and a role'd `Callout` render through |
+| field, input, select, textarea, check | `LabeledControl`, `Field`, `Input`, `Select`, `Textarea`, `Checkbox`, `CheckField`, `CompactCheck` (`components/form.tsx`) |
+| dialog | none: the app has no dialog today; the first one goes through a new kit wrapper, which joins `KIT_WRAPPERS` in `scripts/ui-guardrails.mjs` |
+
+The rules that keep it that way:
+
+- **A wrapper keeps the app's props, except where no call site used the
+  dropped part.** Most call sites did not change when a primitive moved to the
+  kit. The exceptions, each made once the type checker showed no caller relied
+  on the dropped part: `ConfirmSubmitButton` dropped `variant` and
+  `confirmLabel` (and `question` became required); a role'd `Callout` no longer
+  reads `emphasis`, `size` or `relaxed`, so its call sites stopped passing them;
+  `Button`'s `tone` narrowed to neutral or danger, and `SegmentedControl`'s
+  `label` to a string.
+- **Nothing else imports the kit module or writes a kit class.** G30
+  (`kit-bypass`) fails an import from `components/studio-ui/ui`, or a literal
+  holding a kit primitive class, anywhere outside the wrapper files, so when
+  the kit moves only the wrappers change.
+- **A utility on a kit element is placement only**: margin, width, flex or
+  grid placement, display at a breakpoint. `styles/app.css` loads the Tailwind
+  utilities after the kit, so a utility for padding, height, font, colour,
+  border or radius would silently override the kit's value.
+- **The kit copies are never edited.** They change only by copying a released
+  kit file unchanged from workspace-governance `origin/main`, in a commit of its
+  own that also updates the SHA-256 pins in `tests/kit-copies.test.ts`; an edit
+  to a copy fails that test.
+- **Hide a kit element by not rendering it.** The `hidden` attribute hides
+  through a `display: none` rule (the browser's and Tailwind preflight's) that
+  weighs no more than a class and loads before the kit, so a kit class that
+  sets `display` (`.jhp-btn`, `.jhp-badge`, `.jhp-field`, `.jhp-segmented`,
+  `.jhp-status`) wins and the element stays visible. Render it conditionally, or use the kit's
+  own pattern for the case (a `Disclosure`, a `ConfirmButton`'s armed state).
+
+Two wrappers do more than pass props through:
+
+- `LabeledControl` and `Field` write the kit `Field`'s markup themselves
+  (`.jhp-field`, its label, hint and error, in the kit's order) instead of
+  rendering the kit component. The kit `Field` clones its child on the client,
+  and a server page hands it a child that can arrive as an array or a lazy
+  reference rather than an element, which it rejects. `tests/labeled-control.test.ts`
+  and `tests/form-kit.test.ts` render the real kit `Field` beside them and
+  require the same markup, so the copy cannot drift from the kit's.
+- `ConfirmSubmitButton` adds the form guard against a submission with no
+  submitter around the kit's `ConfirmButton`.
+
+These stay app components, because the kit has no primitive for them or D22
+does not ask for one:
+
+- `Button variant="link"`: `TextLink`'s action look on a `<button>`; `TextLink`
+  is app-local (the kit has no link primitive), so the two stay one recipe.
+- `Callout` without a role: an explanatory content box, not a notice, and D22
+  lists no content boxes.
+- `Field`'s suffix box: the kit has no control with a unit inside its edge, so
+  the box is the app's, drawn to the kit's height, edge and focus ring.
+- `Tabs`, `PageTabs`, `TextLink`, `LinkChips`, `LinkChip`, `ChipGroup`:
+  navigation and link patterns, which D22 does not list.
+- `Card`, `Panel`, `MetricHeroCard`, `HeroFigure`, `Table`, `DataTable`,
+  `Swatch` and the chart and bar components: content and data display, not D22
+  primitives.
+- `HelpPopover`: a domain control, inline help at text size.
+- The auto-refresh toggle and the tax-plan timeline's month tile: domain
+  controls (a status readout that toggles; a chart bar tile with
+  `aria-pressed`), raw buttons with a G17 allow marker.
+
+`PageHeader`, `EmptyState` and `FilterBar` are the kit's console pieces
+(`components/studio-ui/console.tsx`), outside D22's list and outside G30.
+
+**One known limit of the load order.** Every stylesheet loads through
+`styles/app.css` (see [Type and colour](#type-and-colour)), except in
+`app/global-error.tsx`, which replaces the whole document when the layout
+throws and so imports the kit theme itself. That import becomes a chunk of its
+own, and its place among the other chunks is Next.js's choice, not the entry's.
+It holds tokens only, so nothing in it competes with a later rule, and
+`tests/css-order.test.ts` allows that one import and no other.
 
 ### Phone width
 
@@ -578,9 +662,10 @@ and `EntranceMotion` tests sit in `tests/gradient-budget.test.ts`.
 borders. Warning text uses `--accent-warning-text` (`#8F5A0E` light, `#FFA344`
 dark), and Tailwind's `warning` maps to that text token. In light, the text token
 is 4.67:1 in its 10% pill (a strong `Callout`) on the surface, 5.03:1 in the
-pill on a card, 5.77:1 as plain text on a card and 5.34:1 on the surface (a
-badge, which has no fill); in dark it is 6.35:1 in the
-pill and 7.72:1 as plain text (computed with `lib/contrast.ts`). The
+pill on a card, 5.77:1 as plain text on a card and 5.34:1 on the surface; in
+dark it is 6.35:1 in the pill and 7.72:1 as plain text (computed with
+`lib/contrast.ts`). A badge has no fill, so the plain-text figures are a
+warning badge's ratios, on a card and on the surface alike. The
 `EmptyState` hint is `text-ink-3`. `the warning token clears AA inside its own
 pill` and `EmptyState hint is full-strength tertiary` in
 `tests/ui-primitives.test.ts` hold the ratios, and `pnpm ui:a11y` (axe) checks
@@ -672,7 +757,7 @@ of `status` or `alert` is a notice too, with `children` as its text; without a
 role it stays the app's content box. The kit sets the role from the tone
 (`alert` for danger, `status` for the rest), so the `Callout` type pairs them,
 and `emphasis`, `size` and `relaxed` do not apply to a notice. `spacing` is the
-only class the kit element takes (placement, S5 ruling R6). A notice's text is
+only class the kit element takes (placement only). A notice's text is
 `--text-primary`, or `--accent-warning-text` for warning; links and inline
 emphasis inside it keep their own ink. `kit status line accents and text` in
 `tests/token-contrast.test.ts` pins the tones on the card fill and on the
@@ -743,14 +828,15 @@ the owning component's own file is excluded: `components/controls.tsx`,
 `components/LinkChips.tsx`, `components/DataTable.tsx`,
 `components/PageHeader.tsx` (its breadcrumb link is the header's own control)
 and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
-`components/PageHeader.tsx` for G26; `components/card.tsx` and
-`components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
+`components/PageHeader.tsx` for G26; `components/card.tsx` for G27;
+`components/Swatch.tsx` for G28; `app/global-error.tsx` for G22. G23,
 G24 and G29 have no file exclusion. `components/studio-ui/` and `lib/studio-ui/`
 hold the Studio kit copies, maintained upstream, and are never scanned by G17 to
 G30.
 
 G30 is the other way round: it keeps the kit's primitives behind the app's
-wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
+wrappers, so when the kit moves only the wrapper changes (see
+[Kit primitives](#kit-primitives)). It
 excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `scripts/ui-guardrails.mjs` (`components/controls.tsx`,
 `components/PageSkeleton.tsx`, `components/ConfirmSubmitButton.tsx`,
@@ -758,7 +844,10 @@ excludes the wrapper files, listed as `KIT_WRAPPERS` in
 `NoticeLine` is the one door to the kit's status line, for `FormError` and a
 role'd `Callout` alike, `components/form.tsx`, the kit's field and form
 controls, and `components/LinkChips.tsx`, whose `LinkSegmentedControl` draws the
-kit's segmented link classes), and grows that list as S5 moves more primitives. The kit copies themselves are pinned by hash in
+kit's segmented link classes); a new wrapper joins that list. G30 reads a
+template literal's opening line only, so a kit class on a middle or closing
+line of a multi-line template literal is not caught: keep a kit class on the
+line that opens the literal, or in a plain string. The kit copies themselves are pinned by hash in
 `tests/kit-copies.test.ts`; the pins change only in a commit that copies
 released kit files unchanged from governance `origin/main`.
 
@@ -802,13 +891,14 @@ After the third refactor's S3 the baseline holds nothing for G11 and G17 to
 G30: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
 or allowed on its own line with a reason; it is never re-baselined. Four hits
-are allowed, each waiting on a later phase or kept as a domain control:
+are allowed, each for the reason it names:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
-  a footnote; S4 restructures the sidebar.
+  a footnote; the restructured sidebar keeps it as its footer.
 - G17, 2: the auto-refresh toggle, a status readout that toggles; and a
   tax-plan timeline month column, a chart bar tile with `aria-pressed`. Both
-  are domain controls, not kit buttons, and stay raw buttons (S5 ruling R19).
+  are domain controls, not kit buttons, and stay raw buttons (see
+  [Kit primitives](#kit-primitives)).
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 

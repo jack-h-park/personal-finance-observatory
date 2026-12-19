@@ -1182,7 +1182,7 @@ test('tag checks read only the tag\'s own className, never one inside a JSX prop
   assert.deepEqual(findCardMargin('<Card bodyClassName="mb-5">'), [])
 })
 
-test('G25 skips DataTable and PageHeader and G27 skips LinkChips, which own those controls', () => {
+test('G25 skips DataTable and PageHeader, which own those controls, and G27 excludes no chip file', () => {
   type Check = { code: string; exclude: string[]; find: (source: string, file: string) => Hit[] }
   const byCode = Object.fromEntries((CHECKS as Check[]).map((c) => [c.code, c]))
   // The runner's own filter: an excluded file is never read.
@@ -1194,9 +1194,11 @@ test('G25 skips DataTable and PageHeader and G27 skips LinkChips, which own thos
   const crumb = '<Link href={parent} className="text-caption text-ink-2 hover:underline">'
   assert.deepEqual(scan(byCode.G25, crumb, 'components/PageHeader.tsx'), [])
   assert.equal(scan(byCode.G25, crumb, 'components/Planted.tsx').length, 1)
-  const segmented = '<div className="inline-flex rounded-md border border-line-control bg-surface p-0.5">'
-  assert.deepEqual(scan(byCode.G27, segmented, 'components/LinkChips.tsx'), [])
-  assert.equal(scan(byCode.G27, segmented, 'components/Planted.tsx').length, 1)
+  // LinkChips' segmented track is the kit's now and its chips are links, which G27 never
+  // matches, so the file needs no exclusion: a hand-built box there is a hit like anywhere.
+  const box = '<div className="inline-flex rounded-md border border-line-control bg-surface p-0.5">'
+  assert.equal(scan(byCode.G27, box, 'components/LinkChips.tsx').length, 1)
+  assert.equal(scan(byCode.G27, box, 'components/Planted.tsx').length, 1)
 })
 
 test('withoutAllowed drops a hit marked on its line or the line above, with a reason', () => {

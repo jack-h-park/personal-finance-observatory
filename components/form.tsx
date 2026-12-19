@@ -11,10 +11,10 @@ import {
 } from '@/components/studio-ui/ui'
 
 /**
- * The form controls, in one place, drawn by the Studio kit (S5-5e).
+ * The form controls, in one place, drawn by the Studio kit.
  *
  * This file is the app's one door to the kit's field and control primitives
- * (S5 ruling R3; G30 lists it as a wrapper): `Input`, `Select` and `Textarea`
+ * (G30 lists it as a wrapper): `Input`, `Select` and `Textarea`
  * render the kit's standalone controls (`.jhp-input`), `CheckField` and
  * `CompactCheck` the kit's `Check`, and `LabeledControl` and `Field` the kit's
  * field markup (`.jhp-field`). Each keeps the app's props, so call sites do
@@ -25,7 +25,7 @@ import {
  * replaces the kit's box-shadow, and `outline-none` drops its forced-colors
  * fallback (G24).
  *
- * `className` on a control is placement only (S5 ruling R6): margin, width,
+ * `className` on a control is placement only: margin, width,
  * flex and grid placement. Utilities load after the kit, so a height,
  * padding, font-size, border or colour utility would silently win over the
  * kit's size. A width utility is placement, and it matters here: the kit's
@@ -113,8 +113,8 @@ const isPresent = (node: ReactNode) => node != null && node !== false && node !=
  * The kit's field: its label above, its hint between the label and the
  * control. Without a `suffix` the input is the kit's field control. With one,
  * the unit sits inside the control's edge, so "5" and "years" read as one
- * field; that box is the app's own control (S5 mapping, category c for the
- * suffix only), drawn to the kit's height, edge and focus ring. The unit is
+ * field; that box is the app's own control (the kit has no suffixed control,
+ * so the suffix box stays local), drawn to the kit's height, edge and focus ring. The unit is
  * read after the value through `aria-describedby`.
  */
 export function Field({
@@ -208,7 +208,7 @@ const CHECK_TEXT_INDENT = 'pl-[26px]'
  *   inline    the kit's label text, then the control, on one row
  *   checkbox  the kit's check: the control, then its text, on a 44px row
  *
- * Owner ruling QB (S5-5e): every layout takes the kit's label (14px, medium,
+ * Owner ruling QB: every layout takes the kit's label (14px, medium,
  * primary ink). `labelStyle` and `size` are accepted and ignored, so call
  * sites stay as they are.
  *
@@ -228,9 +228,9 @@ export function LabeledControl({
   /** Exactly one control element that forwards id and aria-* to the focusable node. */
   children: ReactElement
   layout?: 'stacked' | 'inline' | 'checkbox'
-  /** @deprecated Ignored since S5-5e: every layout takes the kit's label (owner ruling QB). */
+  /** @deprecated Ignored: every layout takes the kit's label (owner ruling QB). */
   labelStyle?: 'caps' | 'caps-micro' | 'muted' | 'plain'
-  /** @deprecated Ignored since S5-5e: the label text is the kit's size (owner ruling QB). */
+  /** @deprecated Ignored: the label text is the kit's size (owner ruling QB). */
   size?: 'label' | 'caption' | 'body'
   /** Checkbox only; `start` for a wrapping description. */
   align?: 'center' | 'start'
@@ -248,7 +248,7 @@ export function LabeledControl({
   const hasHint = isPresent(hint)
   const hasError = isPresent(error)
   // A wrapping description keeps the checkbox on its first line: `self-start`
-  // on the control, which the kit leaves unset (placement, S5 ruling R6).
+  // on the control, which the kit leaves unset (placement only).
   const startAligned = layout === 'checkbox' && align === 'start'
   const control = cloneElement(child, {
     id,
