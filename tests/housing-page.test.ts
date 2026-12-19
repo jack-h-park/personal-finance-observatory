@@ -74,3 +74,28 @@ test('the break-even card can say its figures are partial, and the ceiling names
     assert.match(b.ceilingPartial(8), /8/)
   }
 })
+
+test('the expense notes name where the expenses come from', () => {
+  for (const language of LANGUAGES) {
+    const lead = getPageCopy('housing', language).affordable.lead
+    assert.match(lead.expensesCashFlow(9), /9/)
+    assert.ok(lead.expensesEntered.trim() && lead.expensesNone.trim())
+  }
+  assert.match(getPageCopy('housing', 'en').affordable.lead.expensesCashFlow(9), /Cash Flow/)
+  assert.match(getPageCopy('housing', 'ko').affordable.lead.expensesCashFlow(9), /현금 흐름/)
+})
+
+test('the share-of-income line is a reference, with the share and the amount', () => {
+  for (const language of LANGUAGES) {
+    const text = getPageCopy('housing', language).affordable.lead.shareCeiling(25, '₩3,000,000')
+    assert.match(text, /25%/)
+    assert.match(text, /₩3,000,000/)
+  }
+})
+
+test('the lead uses Cash Flow’s names for income and expenses', () => {
+  const en = getPageCopy('housing', 'en').affordable
+  const ko = getPageCopy('housing', 'ko').affordable
+  assert.deepEqual([en.lead.income, en.parts.earned, en.parts.financial, en.parts.other], ['Income', 'Earned income', 'Financial income', 'Other'])
+  assert.deepEqual([ko.lead.income, ko.parts.earned, ko.parts.financial, ko.parts.other], ['수입', '근로소득', '금융소득', '기타'])
+})

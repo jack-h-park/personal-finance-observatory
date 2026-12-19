@@ -8,14 +8,14 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { Badge, Button, Callout, Card, Disclosure, EmptyState, MetricField, Note, SectionHeading, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashRaiseInput } from '@/lib/adapters/cash-raise-input'
-import { getHousingIncome } from '@/lib/adapters/housing-income'
+import { getHousingBases } from '@/lib/adapters/housing-income'
 import { periodChangeView } from '@/app/holdings/period-change-view'
 import { getHoldings, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { cashRaiseHref, parseCashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { fmtKrw, fmtNumber } from '@/lib/format'
-import { affordableRent } from '@/lib/housing/affordable'
+import { rentCapacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
 import { compareHousing, fundingFrom, type CostLine, type Funding, type OptionCost } from '@/lib/housing/compare'
 import { HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
@@ -177,9 +177,9 @@ function Comparison({ copy, params, settings, jeonse, wolse, today }: {
   today: string
 }) {
   const r = compareHousing(params, jeonse, wolse)
-  const income = getHousingIncome(new Date(), settings)
-  const total = income.korea.earnedMonthlyKrw == null ? null : income.korea.earnedMonthlyKrw + (income.financial.monthlyKrw ?? 0)
-  const ceiling = total == null ? null : affordableRent({ incomeMonthlyKrw: total, ratioPct: settings.ratioPct, expectedSpendKrw: null }).ceilingKrw
+  // The rent the cash flow covers, on the Affordable rent tab's default basis and saved spending.
+  const bases = getHousingBases(new Date(), settings)
+  const ceiling = rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null }).availableKrw
   const planHref = cashRaiseHref(parseCashRaiseParams({}, today), {
     targetKrw: jeonse.targetKrw, neededBy: params.neededBy, keepBackKrw: params.keepBackKrw,
   })
@@ -195,7 +195,7 @@ function Comparison({ copy, params, settings, jeonse, wolse, today }: {
         <KpiBand>
           <MetricField label={copy.breakEven.rent} value={fmtKrw(r.breakEvenRentKrw)} hint={copy.breakEven.rentNote} />
           {r.legalRentKrw != null && <MetricField label={copy.breakEven.legalRent} value={fmtKrw(r.legalRentKrw)} />}
-          {ceiling != null && <MetricField label={copy.breakEven.ceiling} value={fmtKrw(ceiling)} hint={income.korea.partial ? copy.breakEven.ceilingPartial(income.korea.salaryMonths) : copy.breakEven.ceilingNote} />}
+          {ceiling != null && <MetricField label={copy.breakEven.ceiling} value={fmtKrw(ceiling)} hint={bases.koreaInfo.partial ? copy.breakEven.ceilingPartial(bases.koreaInfo.salaryMonths) : copy.breakEven.ceilingNote} />}
         </KpiBand>
         <Note size="body" spacing="above-3">
           {r.direction === 'no_flip' ? copy.breakEven.no_flip : copy.breakEven[r.direction](pct(r.breakEvenReturnPct ?? 0))}
