@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { StackedBarChart } from '@/components/charts'
 import { Columns } from '@/components/layout'
-import { Callout, Card, EmptyState, MetricField, Note, Signed, TextLink } from '@/components/ui'
+import { Callout, Card, EmptyState, MetricField, Note, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getAssetSources } from '@/lib/adapters/asset-sources'
 import { dbAvailable, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { convertMoney, createMoneyFormatter } from '@/lib/currency'
@@ -27,6 +27,7 @@ import {
   type BridgeReading,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
+import type { TracedGroup } from '@/lib/domain/sale-trace'
 import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -37,6 +38,8 @@ export const dynamic = 'force-dynamic'
 export const generateMetadata = routeMetadata('/net-worth/sources')
 
 const BASE = '/net-worth/sources'
+/** Stocks listed under the sale money, the most of it first. */
+const FUNDING_STOCK_LIMIT = 10
 const pageHref = (period: BridgePeriod, reading: BridgeReading) => {
   const query = new URLSearchParams()
   if (period !== 'all') query.set('period', period)
@@ -234,34 +237,56 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
       </Card>
 
       {read.saleFunding.map((sale) => {
-        const [low, high] = [sale.cashUnspent, sale.allInvested].sort((a, b) => a.gainKrw - b.gainKrw)
-        const range = (a: string, b: string) => (a === b ? a : `${a} – ${b}`)
-        const share =
-          low.ofTotal == null || high.ofTotal == null ? copy.none
-          : fmtPct(low.ofTotal * 100, { digits: 0 }) === fmtPct(high.ofTotal * 100, { digits: 0 }) ? fmtPct(high.ofTotal * 100, { digits: 0 })
-          : fmtPctRange(low.ofTotal * 100, high.ofTotal * 100, 0)
+        const traced = sale.traced
+        const pct = (fraction: number) => fmtPct(fraction * 100, { digits: 0 })
+        const [low, high] = [sale.cashUnspent.ofTotal, sale.allInvested.ofTotal].sort((a, b) => (a ?? 0) - (b ?? 0))
+        const simple = low == null || high == null ? null : pct(low) === pct(high) ? pct(high) : fmtPctRange(low * 100, high * 100, 0)
+        const columns = (label: string) => [
+          { key: 'label', label, render: (row: TracedGroup) => <span className="text-ink">{row.label}</span> },
+          { key: 'cost', label: copy.fundingColumns.cost, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => krw(row.costKrw) },
+          { key: 'saleCost', label: copy.fundingColumns.saleCost, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => krw(row.saleCostKrw) },
+          { key: 'share', label: copy.fundingColumns.share, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => pct(row.saleCostKrw / row.costKrw) },
+          { key: 'gain', label: copy.fundingColumns.gain, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => <Signed value={row.saleGainKrw} format={krw} /> },
+        ]
+        const stocks = traced.stocks.slice(0, FUNDING_STOCK_LIMIT)
+        const more = traced.stocks.length - stocks.length
         return (
           <Card key={sale.id} spacing="below" title={copy.fundingTitle}>
             <Note relaxed spacing="below-3">{copy.fundingNote(sale.label)}</Note>
-            {sale.costKrw > 0 ? (
-              <div className="space-y-4">
+            <div className="space-y-4">
+              {traced.accounts.length ? (
                 <MetricField
                   size="metric"
                   label={copy.fundingShare}
-                  value={share}
-                  hint={copy.fundingShareHint(range(fmtSigned(low.gainKrw, krw), fmtSigned(high.gainKrw, krw)), fmtSigned(sale.totalGainKrw, krw))}
+                  value={traced.ofTotal == null ? copy.none : pct(traced.ofTotal)}
+                  hint={copy.fundingShareHint(fmtSigned(traced.gainKrw, krw), fmtSigned(sale.totalGainKrw, krw))}
                 />
-                <Columns columns="1-sm-3" gap={4}>
-                  <MetricField label={copy.fundingProceeds} value={krw(sale.proceedsKrw)} hint={copy.fundingSince(fmtDate(sale.from, language))} />
-                  <MetricField label={copy.fundingCost} value={krw(sale.costKrw)} hint={copy.fundingCostHint} />
-                  <MetricField label={copy.fundingGain} value={<Signed value={sale.gainKrw} format={krw} />} hint={copy.fundingGainHint} />
-                </Columns>
-                <Note relaxed>{copy.fundingMethod}</Note>
-                {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
-              </div>
-            ) : (
-              <EmptyState>{copy.fundingEmpty}</EmptyState>
-            )}
+              ) : null}
+              <Note relaxed>{copy.fundingProceeds(krw(sale.proceedsKrw), fmtDate(sale.from, language))}</Note>
+              <Columns columns="2-md-4" gap={4}>
+                <MetricField label={copy.fundingStocks} value={krw(traced.stockKrw)} hint={copy.fundingStocksHint} />
+                <MetricField label={copy.fundingCash} value={krw(traced.cashKrw)} hint={copy.fundingCashHint} />
+                <MetricField label={copy.fundingCrypto} value={krw(traced.cryptoKrw)} hint={copy.fundingCryptoHint} />
+                <MetricField label={copy.fundingRest} value={krw(traced.restKrw)} hint={copy.fundingRestHint} />
+              </Columns>
+              {traced.accounts.length ? (
+                <>
+                  <div>
+                    <SectionHeading level={3} size="minor" spacing="mb-2">{copy.fundingAccounts}</SectionHeading>
+                    <DataTable caption={copy.fundingAccounts} rows={traced.accounts} getRowKey={(row) => row.key} columns={columns(copy.fundingColumns.account)} minWidth="20rem" size="caption" />
+                  </div>
+                  <div>
+                    <SectionHeading level={3} size="minor" spacing="mb-2">{copy.fundingByStock}</SectionHeading>
+                    <DataTable caption={copy.fundingByStock} rows={stocks} getRowKey={(row) => row.key} columns={columns(copy.fundingColumns.stock)} minWidth="20rem" size="caption" />
+                    {more ? <Note relaxed spacing="above-2">{copy.fundingMore(stocks.length, traced.stocks.length)}</Note> : null}
+                  </div>
+                </>
+              ) : (
+                <EmptyState>{copy.fundingEmpty}</EmptyState>
+              )}
+              <Note relaxed>{simple ? `${copy.fundingMethod} ${copy.fundingCheck(simple)}` : copy.fundingMethod}</Note>
+              {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
+            </div>
           </Card>
         )
       })}

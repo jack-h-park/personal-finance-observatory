@@ -23,7 +23,7 @@ import { pensionProductId } from './pension-ids.mjs'
 import { matchGoldLots } from './gold-lots.mjs'
 import { buildPathFor, publishBuiltDb, removeAbandonedBuilds, removeDbFiles } from './db-swap.mjs'
 import { BANK_INFLOW_CATEGORIES, BANK_OUTFLOW_CATEGORIES } from './bank-inflow-rules.mjs'
-import { matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from './property-ledger.mjs'
+import { datedArrivals, matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from './property-ledger.mjs'
 import { giftDuplicates, validGiftEntries } from './gift-ledger.mjs'
 import { bankRuleMatches, matchesHousehold, validBankRules } from './bank-rules.mjs'
 import { loadConnectorShadow, compareConnectorPositions } from './connector-import.mjs'
@@ -1236,7 +1236,6 @@ create table property_ledger (
   loan_repaid_at_sale_krw real
 );
 
--- The external inflows that carried each sold property's proceeds, dated at their first arrival.
 -- The gift ledger (scripts/gift-ledger.mjs): gifts and inheritances received that no bank statement shows.
 create table gift_ledger (
   id text primary key,
@@ -1246,6 +1245,8 @@ create table gift_ledger (
   kind text not null
 );
 
+-- Each sold property's proceeds as they reached the accounts: one row per bank deposit, or per external
+-- inflow (dated at its first arrival) where the deposits behind it are not on file.
 create table property_arrivals (
   property_id text not null,
   date text not null,
@@ -5677,7 +5678,7 @@ insertMany(
 insertMany(
   db,
   'property_arrivals',
-  propertyMatch.arrivals.map((a) => ({ property_id: a.propertyId, date: a.date, amount_krw: a.amountKrw })),
+  datedArrivals(propertyMatch.arrivals, bankInflowRows).map((a) => ({ property_id: a.propertyId, date: a.date, amount_krw: a.amountKrw })),
   ['property_id', 'date', 'amount_krw']
 )
 // The wrapper and asset class are the account's, by the same rules as its

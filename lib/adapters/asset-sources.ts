@@ -6,12 +6,14 @@ import {
   getPortfolioSnapshots,
   getPropertyLedger,
   getReceivedMoney,
+  getSaleTraceSource,
   getSnapshotDates,
   getTotalAssetsSeries,
   getUsdExposureSeries,
   portfolioToday,
 } from '@/lib/adapters/portfolio-db'
 import { bridgeStartIndex, monthlyBridge, propertyMonths, receivedMonths, saleFunding, type BridgeMonth, type MonthEnd, type MonthFlows, type SaleFunding } from '@/lib/domain/asset-sources'
+import { tracedFunding, traceSaleMoney, type TracedFunding } from '@/lib/domain/sale-trace'
 import type { InvestmentPoint } from '@/lib/total-assets-change'
 
 export type AssetSourcesRead =
@@ -34,7 +36,7 @@ export type AssetSourcesRead =
        */
       receivedBeforeStart: { amount: number; entries: number } | null
       /** One per property sold inside the bridge whose proceeds are on file: the stocks bought since, as of today. */
-      saleFunding: SaleFunding[]
+      saleFunding: (SaleFunding & { traced: TracedFunding })[]
     }
 
 const monthsBetween = (start: string, end: string) => {
@@ -100,6 +102,23 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
   const receivedMoney = getReceivedMoney()
   const received = receivedMonths(receivedMoney.bankByMonth, receivedMoney.ledger ?? [], months[0].date)
 
+  const funding = ledger?.arrivals.length
+    ? saleFunding({ ...ledger, lots: getOpenStockLots(), cashKrw: netWorth.byClass.cash, startDate: months[0].date })
+    : []
+  const source = funding.length ? getSaleTraceSource() : null
+  const traced = source
+    ? funding.map((sale) => {
+        const trace = traceSaleMoney({
+          ...source,
+          arrivals: ledger!.arrivals.filter((arrival) => arrival.propertyId === sale.id),
+          // Another property's proceeds are other money to this sale.
+          inflows: [...source.inflows, ...ledger!.arrivals.filter((arrival) => arrival.propertyId !== sale.id).map((arrival) => ({ region: 'KR' as const, date: arrival.date, amountKrw: arrival.amountKrw }))],
+          end: today,
+        })
+        return { ...sale, traced: tracedFunding({ proceedsKrw: sale.proceedsKrw, trace, stocks: source.stocks, crypto: source.crypto }) }
+      })
+    : []
+
   return {
     state: 'available',
     startDate: months[0].date,
@@ -114,8 +133,6 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
     receivedBeforeStart: receivedMoney.ledger
       ? { amount: received.beforeStart.reduce((sum, entry) => sum + entry.amountKrw, 0), entries: received.beforeStart.length }
       : null,
-    saleFunding: ledger?.arrivals.length
-      ? saleFunding({ ...ledger, lots: getOpenStockLots(), cashKrw: netWorth.byClass.cash, startDate: months[0].date })
-      : [],
+    saleFunding: traced,
   }
 }

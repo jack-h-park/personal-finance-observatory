@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import Database from 'better-sqlite3'
-import { expectedArrival, matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from '../scripts/property-ledger.mjs'
+import { datedArrivals, expectedArrival, matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from '../scripts/property-ledger.mjs'
 import { runIngest } from './ingest-harness'
 import { writeSheetPayloads } from './sheet-payloads'
 
@@ -90,6 +90,19 @@ test('bank inflows from a sale counterparty that are not filed as asset_sale are
     { counterparty: 'Someone Else', date: '2025-06-01', category: 'other' },
   ]
   assert.deepEqual(unfiledProceeds(arrivals, rows), [rows[1]])
+})
+
+test('an arrival is split into the deposits behind it, and stays whole when they do not add up', () => {
+  const arrival = { propertyId: 'flat-a', date: '2025-05-10', lastDate: '2025-06-30', amountKrw: 642 * M, group: 'counterparty:Example Buyer' }
+  const row = (date: string, amount: number, over = {}) => ({ counterparty: 'Example Buyer', currency: 'KRW', date, amount, ...over })
+  const rows = [row('2025-05-10', 42 * M), row('2025-06-30', 600 * M), row('2025-07-01', M), row('2025-06-01', M, { counterparty: 'Someone Else' })]
+  assert.deepEqual(datedArrivals([arrival], rows).map((a: any) => [a.propertyId, a.date, Math.round(a.amountKrw)]), [['flat-a', '2025-05-10', 42 * M], ['flat-a', '2025-06-30', 600 * M]])
+  // Within the tolerance the amount stays the arrival's own, shared in proportion.
+  const near = datedArrivals([{ ...arrival, amountKrw: 641 * M }], rows)
+  assert.equal(near.length, 2)
+  assert.ok(Math.abs(near.reduce((sum: number, a: any) => sum + a.amountKrw, 0) - 641 * M) < 1)
+  assert.deepEqual(datedArrivals([arrival], rows.slice(1)), [arrival])
+  assert.deepEqual(datedArrivals([{ ...arrival, group: 'term|mg' }], rows), [{ ...arrival, group: 'term|mg' }])
 })
 
 test('the ingest stores the ledger and its arrivals, and leaves asset_sale out of nothing it should keep', () => {

@@ -399,3 +399,36 @@ test('same-day Hana USD events without a time are chained by their printed balan
   const [jul] = getTotalAssetsSeries(['2025-07-31']).points
   assert.equal(jul.cash, 0, 'the day closes at zero, not at the balance printed on the last listed row')
 })
+
+test('the sale trace reads estimates as cash, keeps own transfers out of the inflows, and dates a moved lot by its purchase', async () => {
+  const dbPath = ingest()
+  const db = new Database(dbPath)
+  for (const table of ['bank_inflows', 'cash_estimates', 'fx_events', 'transactions_all', 'realized_lots_all', 'tax_lots_all']) db.exec(`delete from ${table}`)
+  const inflow = db.prepare("insert into bank_inflows (institution, account, currency, date, amount, category) values (?, 'Checking', ?, ?, ?, ?)")
+  inflow.run('mg', 'KRW', '2025-03-01', 3_000_000, 'salary')
+  inflow.run('mg', 'KRW', '2025-03-02', 9_000_000, 'transfer')
+  inflow.run('mg', 'KRW', '2025-03-03', 9_000_000, 'asset_sale')
+  inflow.run('chase', 'USD', '2025-03-06', 500, 'transfer')
+  db.prepare("insert into cash_estimates (institution, account, currency, as_of_date, balance) values ('mg', 'Closed deposit', 'KRW', '2025-03-01', 7000000)").run()
+  db.prepare(
+    "insert into fx_events (institution, account, date, event_type, direction, usd_amount, rate_status, match_status, confidence, method, source) values ('Hana Bank', 'USD', '2025-03-04', 'TRANSFER', 'OUT', 500, 'none', 'none', 'high', 'test', 'test')"
+  ).run()
+  const trade = db.prepare(
+    `insert into transactions_all (market, currency, base_currency, brokerage, date, account, type, ticker, quantity, unit_price)
+     values ('KR', 'KRW', 'KRW', ?, ?, ?, ?, 'AAA', 5, 1000)`
+  )
+  trade.run('Old Broker', '2024-02-01', 'Old', 'BUY')
+  trade.run('New Broker', '2025-04-01', 'New', 'TRANSFER_IN')
+  db.prepare(
+    `insert into realized_lots_all (market, currency, base_currency, brokerage, account, ticker, name, acquired_date, sold_date, quantity_sold, native_cost_basis, proceeds_krw, basis)
+     values ('KR', 'KRW', 'KRW', 'New Broker', 'New', 'AAA', 'Invented Corp', '2025-04-01', '2025-05-01', 2, 2000, 2600, 'replay')`
+  ).run()
+  db.close()
+  config.stockDbPath = dbPath
+  const { getSaleTraceSource } = await import('../lib/adapters/portfolio-db')
+  const source = getSaleTraceSource()
+  assert.deepEqual(source.inflows, [{ region: 'KR', date: '2025-03-01', amountKrw: 3_000_000 }])
+  assert.ok(source.balances.some((row) => row.region === 'KR' && row.date === '2025-03-01' && row.balance === 7_000_000))
+  assert.deepEqual(source.remittances.map((row) => [row.sent, row.arrived]), [['2025-03-04', '2025-03-06']])
+  assert.deepEqual(source.sales, [{ region: 'KR', date: '2025-05-01', purchased: '2024-02-01', proceedsKrw: 2600 }])
+})
