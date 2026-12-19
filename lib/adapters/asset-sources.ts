@@ -4,12 +4,13 @@ import {
   getNetWorth,
   getPortfolioSnapshots,
   getPropertyLedger,
+  getReceivedMoney,
   getSnapshotDates,
   getTotalAssetsSeries,
   getUsdExposureSeries,
   portfolioToday,
 } from '@/lib/adapters/portfolio-db'
-import { bridgeStartIndex, monthlyBridge, propertyMonths, type BridgeMonth, type MonthEnd, type MonthFlows } from '@/lib/domain/asset-sources'
+import { bridgeStartIndex, monthlyBridge, propertyMonths, receivedMonths, type BridgeMonth, type MonthEnd, type MonthFlows } from '@/lib/domain/asset-sources'
 import type { InvestmentPoint } from '@/lib/total-assets-change'
 
 export type AssetSourcesRead =
@@ -26,6 +27,11 @@ export type AssetSourcesRead =
       completeThrough: string | null
       /** Null when the database has no ledger tables yet; `entries` 0 when the ledger is empty or absent. */
       propertyLedger: { entries: number; ignored: string[] } | null
+      /**
+       * Money received before the start, from the gift ledger: inside the assets at the start, so it
+       * is not a step of the bridge. Null when the database has no gift ledger table yet.
+       */
+      receivedBeforeStart: { amount: number; entries: number } | null
     }
 
 const monthsBetween = (start: string, end: string) => {
@@ -88,11 +94,13 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
   const ledger = getPropertyLedger()
   const property = ledger ? propertyMonths(ledger.entries, ledger.arrivals, months[0].date) : null
   const labelOf = new Map(ledger?.entries.map((entry) => [entry.id, entry.label]) ?? [])
+  const receivedMoney = getReceivedMoney()
+  const received = receivedMonths(receivedMoney.bankByMonth, receivedMoney.ledger ?? [], months[0].date)
 
   return {
     state: 'available',
     startDate: months[0].date,
-    months: monthlyBridge({ months, investment, flows, usd: getUsdExposureSeries(months.map((m) => m.date)), property: property?.byMonth }),
+    months: monthlyBridge({ months, investment, flows, usd: getUsdExposureSeries(months.map((m) => m.date)), property: property?.byMonth, received: received.byMonth }),
     partialMonth: months.at(-1)!.month === today.slice(0, 7) ? today.slice(0, 7) : null,
     unclassified: {
       inflows: income.filter((p) => p.period >= window.start && p.period <= window.end).reduce((sum, p) => sum + p.unclassified, 0),
@@ -100,5 +108,8 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
     },
     completeThrough: cashFlow.completeThrough,
     propertyLedger: ledger ? { entries: ledger.entries.length, ignored: (property?.ignored ?? []).map((id) => labelOf.get(id) ?? id) } : null,
+    receivedBeforeStart: receivedMoney.ledger
+      ? { amount: received.beforeStart.reduce((sum, entry) => sum + entry.amountKrw, 0), entries: received.beforeStart.length }
+      : null,
   }
 }

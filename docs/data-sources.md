@@ -237,7 +237,7 @@ ingest loads them into
 6. Otherwise `unclassified`.
 
 A `bankInflowRules` entry is `{ "id", "match", "category", "note" }`. `category`
-is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement`, `transfer`, `household` (set by the account map's household names) or `asset_sale`. `asset_sale` is the proceeds of selling a property the property ledger tracks (see [The property ledger](#the-property-ledger)); like `transfer` and `household` it is never income, so `/cash-flow/inflow` and `/cash-flow` leave it out. `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
+is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement`, `transfer`, `household` (set by the account map's household names), `asset_sale` or `gift`. `asset_sale` is the proceeds of selling a property the property ledger tracks (see [The property ledger](#the-property-ledger)), and `gift` is money given or left to the owner, a gift or an inheritance (see [The gift ledger](#the-gift-ledger)). Like `transfer` and `household` neither is income, so `/cash-flow/inflow` and `/cash-flow` leave both out; the asset sources view counts `gift` as money received. `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
 `institution`, `accountIncludes`, `descriptionIncludes`, `counterpartyIncludes`
 and `currency`; every key given must hit, and at least one must have a non-empty
 value after trimming (an empty or blank needle matches everything, so a rule with
@@ -420,6 +420,32 @@ Three checks report on it, naming entries by id and never an amount:
 than 1M KRW or 1%, whichever is larger, given as a share), and
 `property_proceeds_filed` (bank inflows from a matched `counterparty:<name>` group,
 within its dates, that are not `asset_sale`).
+
+#### The gift ledger
+
+The asset sources view (`/net-worth/sources`) separates money the owner earned from
+money given or left to them. A gift or inheritance a bank statement shows is filed
+as `gift` with a `bankInflowRules` entry. One no statement shows, most often one older
+than the statements, goes in a gitignored ledger the owner edits:
+`STOCK_GIFT_LEDGER_PATH`, default `<state>/gift-ledger.local.json`, shaped like
+`data/gift-ledger.example.json`. `push-sources.sh` carries it to the refresh host,
+and it is durable state: include it in the finance-state backup.
+
+Each entry of `gifts` has `id`, `label`, `date` (`YYYY-MM-DD`; an approximate date
+is fine), `amountKrw` and `kind` (`gift` or `inheritance`).
+`scripts/gift-ledger.mjs` validates the file and the ingest stores it in
+`gift_ledger`.
+
+- An entry dated on or before the bridge's start is already inside the assets at
+  the start. It is not a step of the bridge; the view says how much of the start
+  was received.
+- An entry dated after the start adds to "gifts and inheritances" in its month,
+  like a `gift` bank inflow.
+- What received money later earned counts as earned: money mixes in the accounts.
+
+Two checks report on it, naming entries by id and never an amount:
+`gift_ledger_valid` and `gift_ledger_not_in_bank` (an entry within seven days and
+1% of a bank inflow filed as `gift`, which would count twice).
 
 The asset events list under the total-assets trend (Overview in the all-assets
 view, and `/net-worth`) merges two kinds of event:
