@@ -133,7 +133,8 @@ re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 `components/metric.tsx` (`MetricField`, `Signed`, `Label`, `LabeledValue`,
 `MetaRow`, `MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
 `Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
-(`Button`, `IconButton`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
+(`Button`, `IconButton`, `SegmentedControl`, `TextLink`, `Badge`; `Badge` is the
+kit's, through this wrapper), plus `Disclosure`
 (`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
 (`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
 internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
@@ -149,7 +150,8 @@ file allowed to write `grid-cols-*`), `components/bars.tsx`,
 Guidelines D22 asks React apps to take these primitives from the kit's
 `react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
 of the third refactor. Until then the rule above stands. S5 is moving the
-primitives to the kit; IconButton, SegmentedControl and Skeleton are the kit's.
+primitives to the kit; IconButton, SegmentedControl, Skeleton and Badge are the
+kit's.
 
 ### Phone width
 
@@ -518,7 +520,7 @@ card, which fades below 3:1. `tests/chart-colors.test.ts` checks all of this.
 renders `data-theme` from the shared `jhp_theme` cookie. A fill that marks a
 state on a card must not be `bg-surface`: in dark, `--bg-surface` equals
 `--bg-card` (both `#252525`), so the fill disappears. G22 counts those fills.
-Use a role instead: `bg-sunken` for an inset, band, well, neutral badge or bar
+Use a role instead: `bg-sunken` for an inset, band, well or bar
 track; `bg-row-hover` for a table row's hover; `bg-hover` for a control's hover
 and a skeleton; `bg-selected` with `line-selected` for a chosen option. App
 tokens live in `styles/jp-theme.css`. They alias kit values where one serves;
@@ -527,7 +529,8 @@ dark only (light aliases `--accent-info`), the `--series-*` colours in both
 themes, and the `--chart-*` shades in both themes (dark `--chart-cyan` aliases
 `--brand-cyan`).
 Text on an info tint or a selected fill takes `text-info-text`, and a selected
-option is marked by its fill plus a `line-selected` edge or outline.
+option is marked by its fill plus a `line-selected` edge or outline. A badge
+never sits on either (see "Badges" below).
 `tests/token-contrast.test.ts` computes the
 WCAG contrast of the token pairs the app combines, in both themes, compositing
 `/NN` tints onto their real backdrop. Its `KNOWN_FAILURES` list is a ratchet: a
@@ -565,8 +568,9 @@ and `EntranceMotion` tests sit in `tests/gradient-budget.test.ts`.
 `--accent-warning` (`#BA7517` light, `#FFA344` dark) is for fills, dots and
 borders. Warning text uses `--accent-warning-text` (`#8F5A0E` light, `#FFA344`
 dark), and Tailwind's `warning` maps to that text token. In light, the text token
-is 4.67:1 in its 10% pill on the surface, 5.03:1 in the pill on a card, 5.77:1
-as plain text on a card and 5.34:1 on the surface; in dark it is 6.35:1 in the
+is 4.67:1 in its 10% pill (a strong `Callout`) on the surface, 5.03:1 in the
+pill on a card, 5.77:1 as plain text on a card and 5.34:1 on the surface (a
+badge, which has no fill); in dark it is 6.35:1 in the
 pill and 7.72:1 as plain text (computed with `lib/contrast.ts`). The
 `EmptyState` hint is `text-ink-3`. `the warning token clears AA inside its own
 pill` and `EmptyState hint is full-strength tertiary` in
@@ -610,6 +614,27 @@ status light, and a second one means none of them stands out (G8). A card that
 lists problems says so with `issues={{ count, severity? }}`, which puts a count
 badge beside the title (`attention` unless you pass `problem`) and needs a
 `title`. Give that card an `id` so a header status can link to it.
+
+### Badges
+
+`<Badge tone>` is the kit's badge (owner decision Q8): `<span class="jhp-badge"
+data-tone>`, a transparent fill, a 1px border in the tone's accent (neutral: the
+control edge), the tone's text colour (`--text-secondary` for neutral,
+`--accent-warning-text` for warning, the accent for the rest) and 12px medium
+text that does not wrap. It takes `tone` and `children` only, never a
+`className`. A strong `Callout` keeps the app's tinted look (`CALLOUT_STRONG` in
+`components/card.tsx`); Q8 covers badges only.
+
+**A badge never sits on a tinted or selected fill.** With no fill of its own, its
+text is measured against whatever is behind it. Dark info text (`--accent-info`)
+drops below 4.5:1 on a 10% tone tint (4.39:1) and on `--bg-selected` (3.68:1),
+and dark danger text drops below it on `--bg-selected` (4.17:1). So a badge goes
+on a card, the page, an inset `Panel` (`bg-sunken`), an open or hovered table
+row, and the wash-sale banner's 6% danger wash (the one tint measured and
+allowed), and nowhere else: not inside a strong `Callout`, a selected chip or a
+selected row. `kit badge text on every backdrop a badge sits on` in
+`tests/token-contrast.test.ts` pins each tone on each allowed backdrop in both
+themes; a new backdrop for badges joins that list first.
 
 ### Words in badges
 
@@ -679,7 +704,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
-| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `PageSkeleton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `Badge`, `PageSkeleton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 

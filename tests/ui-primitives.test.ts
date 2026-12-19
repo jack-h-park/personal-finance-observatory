@@ -16,7 +16,8 @@ import { RankedBarList } from '@/components/RankedBars'
 import { Table, Tr } from '@/components/table'
 import { EmptyCell, HeroFigure, LegendItem, Swatch, Td, Th } from '@/components/ui'
 import type { TableDensity } from '@/components/table'
-import { TEXT_LINK_ACTION, TONE_STYLES, TextLink } from '@/components/controls'
+import { CALLOUT_STRONG } from '@/components/card'
+import { TEXT_LINK_ACTION, TextLink } from '@/components/controls'
 import { BLOCK_SPACING } from '@/components/spacing'
 import { EMPTY_VALUE } from '@/lib/format'
 import { PageSkeleton } from '@/components/PageSkeleton'
@@ -563,7 +564,7 @@ test('Panel takes label and live only as a section', () => {
   assert.ok(labelled && live && tile && section)
 })
 
-test('Callout strong caption is the proposal banner, toned by the Badge triplet', () => {
+test('Callout strong caption is the proposal banner, toned by the strong triplet', () => {
   const props = { emphasis: 'strong', size: 'caption', role: 'status', spacing: 'mb-4' } as const
   const success = outer(renderToStaticMarkup(h(Callout, { ...props, tone: 'success', children: 'x' })))
   assert.equal(success.tag, 'div')
@@ -659,7 +660,7 @@ for (const [name, props, expected] of NOTE_CASES) {
 
 test('Note forwards title and keeps a Badge child inside the paragraph', () => {
   const html = renderToStaticMarkup(h(Note, { row: true, spacing: 'below-4', title: 'why', children: h(Badge, { tone: 'warning', children: 'b' }) }))
-  assert.match(html, /^<p class="[^"]*" title="why"><span class="[^"]*">b<\/span><\/p>$/)
+  assert.match(html, /^<p class="[^"]*" title="why"><span class="jhp-badge" data-tone="warning">b<\/span><\/p>$/)
 })
 
 // — SectionHeading ————————————————————————————————————————————————————————————
@@ -787,7 +788,7 @@ test('PositionCell stacked: market badge and ticker link over the name', () => {
   assert.match(
     html,
     new RegExp(
-      '^<div class="min-w-\\[14rem\\]"><div class="flex items-center gap-2"><span class="[^"]*">US</span>' +
+      '^<div class="min-w-\\[14rem\\]"><div class="flex items-center gap-2"><span class="jhp-badge" data-tone="info">US</span>' +
         TICKER_LINK.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
         '</div><div class="mt-1 max-w-\\[20rem\\] truncate text-caption font-medium text-ink">Alpha</div></div>$'
     )
@@ -843,12 +844,12 @@ function cardHeader(html: string): string {
 test('Card issues with a count shows a warning badge in the header', () => {
   const html = renderToStaticMarkup(h(Card, { title: 'T', issues: { count: 3 }, children: 'x' }))
   const header = cardHeader(html)
-  assert.match(header, /<span class="[^"]*border-warning\/30 bg-warning\/10 text-warning[^"]*">3 to review<\/span>/)
+  assert.ok(header.includes('<span class="jhp-badge" data-tone="warning">3 to review</span>'), header)
 })
 
 test('Card issues with problem severity shows a danger badge', () => {
   const html = renderToStaticMarkup(h(Card, { title: 'T', issues: { count: 2, severity: 'problem' }, children: 'x' }))
-  assert.match(cardHeader(html), /<span class="[^"]*text-danger[^"]*">2 to review<\/span>/)
+  assert.ok(cardHeader(html).includes('<span class="jhp-badge" data-tone="danger">2 to review</span>'), html)
 })
 
 test('Card issues with a zero count renders no badge', () => {
@@ -930,11 +931,11 @@ function renderHeader(props: Record<string, unknown>): string {
   )
 }
 
-test('the info badge uses the info text token', () => {
-  const html = renderToStaticMarkup(h(Badge, { tone: 'info', children: 'x' }))
-  const cls = (html.match(/class="([^"]*)"/)?.[1] ?? '').split(' ')
-  assert.ok(cls.includes('text-info-text'), html)
-  assert.ok(!cls.includes('text-info'), html)
+test('Badge is the kit badge', () => {
+  for (const tone of ['neutral', 'info', 'success', 'warning', 'danger'] as const) {
+    assert.equal(renderToStaticMarkup(h(Badge, { tone, children: 'x' })), `<span class="jhp-badge" data-tone="${tone}">x</span>`)
+  }
+  assert.equal(renderToStaticMarkup(h(Badge, { children: 'x' })), '<span class="jhp-badge" data-tone="neutral">x</span>')
 })
 
 test('the current sidebar item has a selected outline and no ring', () => {
@@ -1713,14 +1714,14 @@ test('Card spacing leads the class list with the CardRow values; the default add
   }
 })
 
-test('Callout neutral: soft, strong (the Badge neutral triplet) and rule', () => {
+test('Callout neutral: soft, strong (the strong neutral triplet) and rule', () => {
   assert.equal(
     outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'soft', children: 'x' }))).className,
     'rounded-md border px-3 py-2 border-line bg-card text-ink-2'
   )
   assert.equal(
     outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', children: 'x' }))).className,
-    `rounded-md border px-3 py-2 ${TONE_STYLES.neutral}`
+    `rounded-md border px-3 py-2 ${CALLOUT_STRONG.neutral}`
   )
   assert.equal(
     outer(renderToStaticMarkup(h(Callout, { tone: 'neutral', emphasis: 'rule', children: 'x' }))).className,

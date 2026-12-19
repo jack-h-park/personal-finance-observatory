@@ -2,8 +2,8 @@ import { clsx } from 'clsx'
 import { Children, Fragment, createElement, isValidElement, type ComponentProps, type MouseEventHandler, type ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { IssueCountLabel } from '@/components/LanguageProvider'
-import { severityTone, type IssueSeverity } from '@/lib/tone'
-import { Badge, TONE_STYLES } from './controls'
+import { severityTone, type IssueSeverity, type Tone } from '@/lib/tone'
+import { Badge } from './controls'
 import { Label } from './metric'
 import { BLOCK_SPACING } from './spacing'
 
@@ -197,6 +197,17 @@ export function Panel({
   )
 }
 
+/** The strong Callout's fill, border and text: a 10% tone tint, the accent at
+ *  30% for the border, and the tone's text colour (neutral: the sunken fill).
+ *  It was the Badge's triplet until badges became the kit's (S5). */
+export const CALLOUT_STRONG: Record<Tone, string> = {
+  neutral: 'bg-sunken text-ink-2 border-line',
+  info: 'border-info/30 bg-info/10 text-info-text',
+  success: 'border-success/30 bg-success/10 text-success',
+  warning: 'border-warning/30 bg-warning/10 text-warning',
+  danger: 'border-danger/30 bg-danger/10 text-danger',
+}
+
 const CALLOUT_SOFT = {
   neutral: 'border-line bg-card text-ink-2',
   info: 'border-info/30 bg-info/5 text-ink-2',
@@ -221,7 +232,7 @@ const CALLOUT_LAYOUT = {
 } as const
 
 /**
- * A toned message box. `strong` tints with the Badge triplet and colours the
+ * A toned message box. `strong` tints with `CALLOUT_STRONG` and colours the
  * text (a result or an error); `soft` tints lightly and keeps neutral text (a
  * caution inside a card); `rule` is a left rule with no fill. A soft box with
  * no `size` sets no font size, for content that sizes itself. `neutral` is the
@@ -263,7 +274,7 @@ export function Callout({
           layout === 'page' ? 'px-5 py-6' : 'px-3 py-2',
           size === 'label' ? 'text-label' : size === 'caption' ? 'text-caption' : size === 'body' ? 'text-body' : null,
           relaxed && 'leading-relaxed',
-          emphasis === 'strong' ? TONE_STYLES[tone] : CALLOUT_SOFT[tone],
+          emphasis === 'strong' ? CALLOUT_STRONG[tone] : CALLOUT_SOFT[tone],
           layout && CALLOUT_LAYOUT[layout]
         )
   return createElement(as, { 'aria-label': label, className, role }, children)

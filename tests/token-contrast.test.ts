@@ -130,9 +130,9 @@ const PAIRS: Pair[] = [
   // app/cash-flow/spending/loading.tsx:12 bg-hover in a card
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
-  // controls.tsx:32
+  // card.tsx CALLOUT_STRONG.info (a strong info Callout; badges are the kit's since S5)
   { id: 'D1-info-pill-card', spec: 'info pill on a card', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
-  // PageHeader.tsx:112
+  // CALLOUT_STRONG.info on the page body
   { id: 'D1-info-pill-body', spec: 'info pill on the page', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-surface', min: TEXT },
   // controls.tsx:81 BTN_OUTLINE_TONE.info
   { id: 'D1-info-button', spec: 'info outline button label', fg: 'text-info-text', bg: ['bg-info/10'], on: '--bg-card', min: TEXT },
@@ -143,7 +143,7 @@ const PAIRS: Pair[] = [
   { id: 'D3-row-open', spec: 'open table row', fg: 'bg-sunken/60', bg: [], on: '--bg-card', min: STEP },
   // SidebarNav.tsx hover:bg-hover; the drawer's kit ghost buttons hover to --bg-hover too
   { id: 'D3-sidebar-hover', spec: 'hovered sidebar item', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
-  // card.tsx Panel, metric.tsx bottom band, controls.tsx wells and neutral badge: bg-sunken
+  // card.tsx Panel and strong neutral Callout, metric.tsx bottom band, controls.tsx wells: bg-sunken
   { id: 'D4-inset-panel', spec: 'inset panel in a card', fg: 'bg-sunken', bg: [], on: '--bg-card', min: STEP },
   // bars.tsx:11 TRACK.sunken, RangeBreakdownPanel.tsx:231
   { id: 'D5-bar-track', spec: 'bar track in a card', fg: 'bg-sunken', bg: [], on: '--bg-card', min: STEP },
@@ -273,6 +273,62 @@ test('KNOWN_FAILURES holds only real failures', () => {
     .filter((r) => KNOWN_FAILURES[r.pair.id]?.[r.theme] && r.ratio >= r.pair.min)
     .map((r) => `${r.pair.id} ${r.theme} now passes at ${fmt(r.ratio)}; remove it from KNOWN_FAILURES`)
   assert.equal(stale.length, 0, stale.join('\n'))
+})
+
+// --- kit badge text on every backdrop a badge sits on -----------------------
+
+/**
+ * Badges are the kit's since S5 (owner decision Q8): a transparent fill, so the
+ * text sits straight on whatever is behind the badge. The text colours are the
+ * kit's (`.jhp-badge` in styles/jhp-ui.css), and the backdrops are every place
+ * a badge sits today: a card, the page body, the kit page, an inset Panel
+ * (`bg-sunken`), an open table row (`bg-sunken/60`), a hovered table row
+ * (`bg-row-hover`) and the wash-sale banner's 6% danger wash on the page body
+ * (components/WashSaleBanner.tsx, `bg-danger/[0.06]`).
+ *
+ * A badge must not sit on a 10% tone tint (a strong Callout) or on
+ * `--bg-selected` (a selected chip or row): dark info text (`--accent-info`)
+ * falls below 4.5:1 on both (4.39 and 3.68 when this block was added), and
+ * dark danger text falls below it on `--bg-selected` (4.17) (ruling R9;
+ * docs/ui-guide.md records the rule). The tightest allowed pair is dark info
+ * on a hovered row (4.51). The app's lighter `--accent-info-text` is not the
+ * kit badge's colour.
+ */
+const BADGE_TEXT = {
+  neutral: 'var(--text-secondary)',
+  info: 'var(--accent-info)',
+  success: 'var(--accent-success)',
+  warning: 'var(--accent-warning-text)',
+  danger: 'var(--accent-danger)',
+} as const
+
+const BADGE_BACKDROPS: { name: string; bg: string[]; on: Backdrop }[] = [
+  { name: 'a card', bg: [], on: '--bg-card' },
+  { name: 'the page body', bg: [], on: '--bg-surface' },
+  { name: 'the kit page', bg: [], on: '--bg-page' },
+  { name: 'an inset panel', bg: ['bg-sunken'], on: '--bg-card' },
+  { name: 'an open table row', bg: ['bg-sunken/60'], on: '--bg-card' },
+  { name: 'a hovered table row', bg: ['bg-row-hover'], on: '--bg-card' },
+  { name: 'the wash-sale banner', bg: ['color-mix(in srgb, var(--accent-danger) 6%, transparent)'], on: '--bg-surface' },
+]
+
+test('kit badge text on every backdrop a badge sits on', () => {
+  const styles = read('styles/jhp-ui.css')
+  for (const [tone, fg] of Object.entries(BADGE_TEXT)) {
+    // The pinned colour is the one the kit draws, so a kit copy that changes it fails here.
+    const rule = tone === 'neutral' ? /\.jhp-badge \{[^}]*\bcolor: ([^;]+);/ : new RegExp(`\\.jhp-badge\\[data-tone="${tone}"\\][^}]*\\bcolor: ([^;]+);`)
+    assert.equal(styles.match(rule)?.[1], fg, `kit badge text colour for ${tone}`)
+  }
+  const low: string[] = []
+  for (const [tone, fg] of Object.entries(BADGE_TEXT)) {
+    for (const backdrop of BADGE_BACKDROPS) {
+      for (const theme of THEMES) {
+        const ratio = measure({ id: `badge-${tone}`, spec: '', fg, bg: backdrop.bg, on: backdrop.on, min: TEXT }, themes[theme])
+        if (!(ratio >= TEXT)) low.push(`${tone} badge on ${backdrop.name} ${theme}: ${fmt(ratio)} < ${TEXT}`)
+      }
+    }
+  }
+  assert.deepEqual(low, [])
 })
 
 // --- lib/contrast helpers ---------------------------------------------------
