@@ -3,7 +3,7 @@ import { afterSellingCosts, sellingCostKrw } from '@/lib/cash-raise/costs'
 import { selectForYear, type Blocked, type SalePick } from '@/lib/cash-raise/select'
 import { withDerivedYtd, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { KRW_EPS, scaleLot } from '@/lib/rebalance/sell-selection'
-import { compactSaleSet, estimateSaleSet, repriceForSaleDate, usGainUsd, type TaxPlanningLot } from '@/lib/tax-planning'
+import { compactSaleSet, estimateSaleSet, repriceForSaleDate, usGainUsd, type SaleSetEstimate, type TaxPlanningLot } from '@/lib/tax-planning'
 import { annualProfileForYear, assumptionNumber, assumptionString, projectedWagesUsd, scenarioFromTaxYearProfile, type FilingScenario, type TaxPolicy } from '@/lib/tax-policy'
 import { lossDeductionSavingUsd, netUsCapitalGains, type CapitalGainNetting } from '@/lib/us-tax-engine'
 
@@ -12,6 +12,26 @@ import { lossDeductionSavingUsd, netUsCapitalGains, type CapitalGainNetting } fr
  * need goes), and the rest of the need next year, so this year's gains are not realized at all.
  */
 export type PlanKind = 'this_year' | 'next_year' | 'split' | 'losses_first'
+/**
+ * A year's tax by part, in won at the plan's rate. `krCreditForUsTaxKrw` is Korea's credit for the US
+ * tax on US-market gains: at most Korea's tax, the US federal tax on those gains and the year's whole
+ * US tax, so a Korean-stock loss that lowers the US tax can lower it. `usCreditForKrTaxKrw` is the US
+ * credit for Korea's tax (another credit mode). `totalKrw` is the parts net of both credits, never
+ * below zero. Holdings put first are not in it.
+ */
+export type TaxParts = {
+  usFederalKrw: number
+  niitKrw: number
+  stateKrw: number
+  krTaxKrw: number
+  krCreditForUsTaxKrw: number
+  usCreditForKrTaxKrw: number
+  totalKrw: number
+}
+export const NO_TAX: TaxParts = { usFederalKrw: 0, niitKrw: 0, stateKrw: 0, krTaxKrw: 0, krCreditForUsTaxKrw: 0, usCreditForKrTaxKrw: 0, totalKrw: 0 }
+const PART_KEYS = ['usFederalKrw', 'niitKrw', 'stateKrw', 'krTaxKrw', 'krCreditForUsTaxKrw', 'usCreditForKrTaxKrw', 'totalKrw'] as const
+const combineParts = (a: TaxParts, b: TaxParts, sign: 1 | -1): TaxParts =>
+  Object.fromEntries(PART_KEYS.map((key) => [key, a[key] + sign * b[key]])) as TaxParts
 /** A US capital loss left unused at the end of a year, by character, in dollars. */
 export type Carry = { shortUsd: number; longUsd: number }
 /**
@@ -35,6 +55,8 @@ export type YearPlan = {
   /** What the tax change falls by if those costs come off the gain; not in `taxKrw`. */
   costsTaxEffectKrw: number
   carry: Carry
+  /** The year's whole tax by part without the plan's sales and with them; `taxKrw` is their totals' difference. */
+  breakdown: { without: TaxParts; with: TaxParts }
 }
 /**
  * `lossCarried` is the US loss left unused at the end of the year before `lossCarriedInto`. When more
@@ -50,11 +72,12 @@ export type YearPlan = {
 /**
  * What moving one holding's sales of one year to the other year of the plan does: `taxKrw` is the
  * change in the plan's tax, `deductionSavingKrw` the change in its deduction saving (both in won,
- * measured as the plan's own figures are). `blocked` says why the move is not offered: a loss there
+ * measured as the plan's own figures are), and `parts` the change in each part of the tax, both years
+ * together. `blocked` says why the move is not offered: a loss there
  * would be washed by a recent buy.
  */
 export type Move = { positionId: string; fromYear: number; toYear: number } & (
-  | { blocked: null; taxKrw: number; deductionSavingKrw: number }
+  | { blocked: null; taxKrw: number; deductionSavingKrw: number; parts: TaxParts }
   | { blocked: 'wash_sale' }
 )
 export type CashRaisePlan = {
@@ -124,7 +147,7 @@ const emptyYtd = (year: number): YtdRealized => ({
   lotCount: 0,
 })
 
-type Year = { year: number; windowStart: string; saleDate: string; policy: TaxPolicy; scenario: FilingScenario; baseUsd: number }
+type Year = { year: number; windowStart: string; saleDate: string; policy: TaxPolicy; scenario: FilingScenario; base: SaleSetEstimate; baseUsd: number }
 type YearRun = { plan: YearPlan; unmetKrw: number; blocked: Blocked[] }
 /** The holdings put first that may be sold on a day, and those a recent buy washes. */
 type Forced = { allowed: HeldBack[]; blocked: Blocked[] }
@@ -183,8 +206,8 @@ export function buildCashRaisePlans(args: {
   const firstYear = Number(input.asOf.slice(0, 4))
   const makeYear = (year: number, windowStart: string, saleDate: string, policy: TaxPolicy): Year => {
     const scenario = scenarioFromTaxYearProfile(annualProfileForYear(policy, year))
-    const baseUsd = estimateSaleSet({ candidates: [], policy, scenario, year, usdKrwRate: rate }).totalUsd
-    return { year, windowStart, saleDate, policy, scenario, baseUsd }
+    const base = estimateSaleSet({ candidates: [], policy, scenario, year, usdKrwRate: rate })
+    return { year, windowStart, saleDate, policy, scenario, base, baseUsd: base.totalUsd }
   }
 
   // This year: realized gains to date, and the policy's carryovers only if they are this year's.
@@ -264,6 +287,21 @@ export function buildCashRaisePlans(args: {
     return { costsKrw, costsTaxEffectKrw: (addedUsd(candidates) - addedUsd(net)) * rate }
   }
 
+  const partsOf = (e: SaleSetEstimate): TaxParts => ({
+    usFederalKrw: e.federalUsd * rate,
+    niitKrw: e.niitUsd * rate,
+    stateKrw: e.stateUsd * rate,
+    krTaxKrw: e.krTaxKrw,
+    krCreditForUsTaxKrw: e.krCreditForUsTaxKrw,
+    usCreditForKrTaxKrw: e.usCreditForKrTaxUsd * rate,
+    totalKrw: e.totalUsd * rate,
+  })
+  const estimateFor = (year: Year, picks: SalePick[]) =>
+    picks.length
+      ? estimateSaleSet({ candidates: picks.map((p) => p.candidate), policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate })
+      : year.base
+  const breakdownOf = (year: Year, picks: SalePick[]) => ({ without: partsOf(year.base), with: partsOf(estimateFor(year, picks)) })
+
   const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, waitUntil?: string, onlyLosses = false): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
@@ -299,6 +337,7 @@ export function buildCashRaisePlans(args: {
         netGainUsd: hasRate ? candidates.reduce((n, c) => n + usGainUsd(c, rate), 0) : 0,
         ...sellingCosts(year, candidates, addedUsd),
         carry: carryOut(year, picks),
+        breakdown: breakdownOf(year, picks),
       },
       unmetKrw: selection.unmetKrw,
       blocked: [...selection.blocked, ...forcedHere.blocked],
@@ -334,12 +373,12 @@ export function buildCashRaisePlans(args: {
 
   const lotsById = new Map<number, TaxPlanningLot>(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot] as [number, TaxPlanningLot])))
   const tickerOf = new Map(input.positions.map((p) => [p.id, p.ticker]))
-  /** What these sales add to a year's tax, in won, as runYear measures it. */
-  const addedKrw = (year: Year, picks: SalePick[]) =>
-    picks.length
-      ? (estimateSaleSet({ candidates: picks.map((p) => p.candidate), policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd - year.baseUsd) * rate
-      : 0
-  const pairTax = (one: SalePick[], two: SalePick[]) => addedKrw(yearOne, one) + addedKrw(yearTwo(carryOut(yearOne, one)), two)
+  /** What these sales add to each part of the two years' tax, in won, as runYear measures it. */
+  const added = (year: Year, picks: SalePick[]) => {
+    const { without, with: withSales } = breakdownOf(year, picks)
+    return combineParts(withSales, without, -1)
+  }
+  const pairParts = (one: SalePick[], two: SalePick[]) => combineParts(added(yearOne, one), added(yearTwo(carryOut(yearOne, one)), two), 1)
   /** The pick valued for the other year's sale date instead. */
   type Window = Pick<Year, 'saleDate' | 'windowStart'>
   const movedTo = (pick: SalePick, year: Window): SalePick => {
@@ -359,7 +398,7 @@ export function buildCashRaisePlans(args: {
     if (!hasRate) return []
     const one = plan.years.find((y) => y.year === firstYear)?.picks ?? []
     const two = plan.years.find((y) => y.year === firstYear + 1)?.picks ?? []
-    const tax = pairTax(one, two)
+    const parts = pairParts(one, two)
     const saving = savingOver(one, two)
     const moves: Move[] = []
     for (const [from, to, fromYear, toYear] of [[one, two, firstYear, firstYear + 1], [two, one, firstYear + 1, firstYear]] as const) {
@@ -373,12 +412,14 @@ export function buildCashRaisePlans(args: {
         }
         const kept = from.filter((p) => p.positionId !== positionId)
         const [newOne, newTwo] = fromYear === firstYear ? [kept, [...to, ...moved]] : [[...to, ...moved], kept]
+        const change = combineParts(pairParts(newOne, newTwo), parts, -1)
         moves.push({
           positionId,
           fromYear,
           toYear,
           blocked: null,
-          taxKrw: pairTax(newOne, newTwo) - tax,
+          taxKrw: change.totalKrw,
+          parts: change,
           deductionSavingKrw: (savingOver(newOne, newTwo) - saving) * rate,
         })
       }

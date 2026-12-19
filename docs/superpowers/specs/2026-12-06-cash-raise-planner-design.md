@@ -131,6 +131,15 @@ A plan that sells a few loss lots and a fifo prefix of a large long-term gain th
 - **Tax with the loss deduction.** The comparison shows, beside the tax change, the tax change less the deduction saving, and each plan card says it too, whenever any plan's sales change the deduction. The ranking still uses the tax change alone.
 - **If sold in the other year.** Each computed row shows what the plan's tax would do if only that holding's sales of that year moved to the plan's other year (repriced for that year's sale date, the carryover recomputed), with the deduction-inclusive change beside it. A move into a year where a recent buy would wash a loss is shown as not possible. Holdings put first are not moved.
 
+## Reading the plan (added 2026-12-18, second pass)
+
+With the first pass in place the page still did not lead with the answer: the plan cards, the comparison and the per-row deltas came before any list of what to sell, the single net tax figure could rise when a gain moved out of a year with no visible reason, and an "other year" column that read "no change" on most rows looked broken. Added:
+
+- **The decision first.** The page opens with the plan shown as an order list: per year with sales, per account, then per first day of sale (any day, or on or after a date), each line a holding with quantity (or all of it) and estimated proceeds, and a year total. The plan cards, the comparison and how the plan was chosen move into one fold under it.
+- **Why the tax changes.** Per year with sales, the estimate is split into parts, without the plan's sales and with them: US federal, NIIT, state, Korea's tax on overseas stocks, Korea's credit for US tax, the US credit for Korean tax, and the total. Korea's credit is the smallest of Korea's tax, the US tax on US-market gains and the base US tax, so a Korea-listed loss that lowers US tax can shrink the credit and bring Korean tax back; the table names it when the credit falls. `estimateSaleSet` now returns both credits so the parts add up.
+- **Why this year.** The other-year column becomes one short reason per row, derived from the move delta and its parts: put first; a loss or the least tax per won (single-year plans); the loss offsets this year's gains; the gain keeps US tax high enough for Korea's credit (when at least half of the move's extra tax is the credit shrinking); cheaper here; cheaper in the other year (the plan as a whole still wins); no difference between years; or a wash sale rules the other year out. A row that waits shows whether it waits for long-term status or for a wash-sale window.
+- **Plain Korean copy.** "Lot" became the plain word for one purchase of a holding, defined once where the lots are listed; first-in-first-out, the wrapper names and the wash-sale rule are each explained once in plain words.
+
 ## Constraints
 
 - Read-only over the portfolio database; no schema change expected.
