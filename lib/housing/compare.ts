@@ -101,3 +101,39 @@ export function compareHousing(p: CompareParams, jeonse: Funding, wolse: Funding
     legalRentKrw: p.conversionRatePct > 0 ? ((p.depositKrw - p.wolseDepositKrw) * (p.conversionRatePct / 100)) / 12 : null,
   }
 }
+
+/** The jeonse deposits and expected returns the table at a glance shows. */
+export const GLANCE_DEPOSITS_KRW = [300_000_000, 500_000_000, 700_000_000, 1_000_000_000] as const
+export const GLANCE_RETURNS_PCT = [3, 5, 7] as const
+
+export type GlanceCell = { returnPct: number; monthlyKrw: number; partial: boolean; aboveCeiling: boolean }
+export type GlanceRow = { depositKrw: number; cells: GlanceCell[] }
+
+/** The saved loan for a deposit of the table: never more than the deposit itself. */
+export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
+  return Math.min(p.loanKrw, depositKrw)
+}
+
+/**
+ * A jeonse priced as monthly rent: for each deposit and return, its monthly cost with no monthly-rent
+ * deposit to compare against, which is the rent at which the two cost the same. `funding` holds the
+ * funding of each deposit less its loan; a deposit missing from it is left unfunded, so its cells are
+ * partial. The listing fields of `p` (deposit, rent, monthly-rent deposit, return) are not used.
+ * A cell is above the ceiling when it costs more than `ceilingKrw`, the rent the cash flow covers.
+ */
+export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, Funding>, ceilingKrw: number | null): GlanceRow[] {
+  const none = fundingFrom(null, 0, 0)
+  return GLANCE_DEPOSITS_KRW.map((depositKrw) => {
+    const loanKrw = glanceLoanKrw(p, depositKrw)
+    const targetKrw = depositKrw - loanKrw
+    const jeonse = funding.get(depositKrw) ?? { ...none, targetKrw, unfundedKrw: targetKrw }
+    const at: CompareParams = { ...p, depositKrw, loanKrw, wolseDepositKrw: 0, rentKrw: 0 }
+    return {
+      depositKrw,
+      cells: GLANCE_RETURNS_PCT.map((returnPct) => {
+        const cost = costs(at, jeonse, none, returnPct).jeonse
+        return { returnPct, monthlyKrw: cost.monthlyKrw, partial: cost.partial, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
+      }),
+    }
+  })
+}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaisePlan, CashRaiseResult } from '../lib/cash-raise/plan'
-import { compareHousing, fundingFrom, type Funding } from '../lib/housing/compare'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
 import { parseCompareParams, type CompareParams } from '../lib/housing/params'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
 
@@ -120,4 +120,59 @@ test('the comparison as a whole is partial when either option is', () => {
   assert.equal(compareHousing(P, J, W).partial, false)
   assert.equal(compareHousing({ ...P, taxableBaseKrw: null }, J, W).partial, true)
   assert.equal(compareHousing(P, J, { ...W, unfundedKrw: 1 }).partial, true)
+})
+
+// The table at a glance: invented funding for each deposit, all from cash and holdings.
+const NONE: Funding = fundingFrom(null, 0, 0)
+const funded = (targetKrw: number, cashKrw = Math.min(targetKrw, 100_000_000)): Funding =>
+  ({ targetKrw, cashKrw, soldKrw: targetKrw - cashKrw, saleTaxKrw: (targetKrw - cashKrw) * 0.01, unfundedKrw: 0, incomplete: false })
+const G: CompareParams = { ...P, loanKrw: 0, loanTax: false }
+const FUNDING = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d, funded(d)]))
+
+test('the table has a row per deposit and a cell per return', () => {
+  const rows = jeonseAtAGlance(G, FUNDING, null)
+  assert.deepEqual(rows.map((r) => r.depositKrw), [...GLANCE_DEPOSITS_KRW])
+  assert.ok(rows.every((r) => r.cells.map((c) => c.returnPct).join() === GLANCE_RETURNS_PCT.join()))
+})
+
+test('a cell is the jeonse cost with nothing to compare against', () => {
+  const [row] = jeonseAtAGlance(G, FUNDING, null)
+  const d = row.depositKrw
+  for (const cell of row.cells) {
+    const expected = compareHousing({ ...G, depositKrw: d, rentKrw: 0, wolseDepositKrw: 0, returnPct: cell.returnPct }, funded(d), NONE).jeonse.monthlyKrw
+    near(cell.monthlyKrw, expected)
+  }
+})
+
+test('the table does not depend on the listing entered', () => {
+  const listing = { ...G, depositKrw: 123_000_000, wolseDepositKrw: 45_000_000, rentKrw: 999_000, returnPct: 11 }
+  assert.deepEqual(jeonseAtAGlance(listing, FUNDING, null), jeonseAtAGlance(G, FUNDING, null))
+})
+
+test('a higher return costs more when holdings are sold', () => {
+  const [row] = jeonseAtAGlance(G, FUNDING, null)
+  assert.ok(row.cells[0].monthlyKrw < row.cells[1].monthlyKrw && row.cells[1].monthlyKrw < row.cells[2].monthlyKrw)
+})
+
+test('the saved loan is capped at the deposit, and a deposit within it is loan cost only', () => {
+  const loaned = { ...G, loanKrw: 400_000_000, loanRatePct: 2 }
+  assert.equal(glanceLoanKrw(loaned, 300_000_000), 300_000_000)
+  assert.equal(glanceLoanKrw(loaned, 500_000_000), 400_000_000)
+  const [row] = jeonseAtAGlance(loaned, new Map([[300_000_000, NONE]]), null)
+  near(row.cells[0].monthlyKrw, (300_000_000 * 0.02) / 12)
+  assert.equal(row.cells[0].partial, false)
+})
+
+test('a deposit with no funding read, or short funding, is partial', () => {
+  const rows = jeonseAtAGlance(G, new Map([[300_000_000, { ...funded(300_000_000), unfundedKrw: 50_000_000 }]]), null)
+  assert.ok(rows[0].cells.every((c) => c.partial))
+  assert.ok(rows[1].cells.every((c) => c.partial)) // 500M: no funding in the map
+})
+
+test('cells above the rent the cash flow covers are marked, and none without it', () => {
+  const rows = jeonseAtAGlance(G, FUNDING, 1_500_000)
+  const cells = rows.flatMap((r) => r.cells)
+  assert.ok(cells.some((c) => c.aboveCeiling) && cells.some((c) => !c.aboveCeiling))
+  assert.ok(cells.every((c) => c.aboveCeiling === c.monthlyKrw > 1_500_000))
+  assert.ok(jeonseAtAGlance(G, FUNDING, null).flatMap((r) => r.cells).every((c) => !c.aboveCeiling))
 })
