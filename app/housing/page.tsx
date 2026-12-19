@@ -133,7 +133,8 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
         <Callout tone={EXPENSE_NOTE_TONE[capacity.expensesSource]} emphasis="soft" size="label">
           {expensesNote} <TextLink href="/cash-flow">{copy.lead.cashFlowLink}</TextLink>
         </Callout>
-        {capacity.ordinaryKrw != null && capacity.bonusShareKrw != null && (
+        {/* With nothing covered, an ordinary month and a bonus share have nothing to split. */}
+        {available != null && available > 0 && capacity.ordinaryKrw != null && capacity.bonusShareKrw != null && (
           <KpiBand className="border-t border-line-subtle pt-4">
             <MetricField size="caption" label={copy.lead.ordinary} value={signedWon(capacity.ordinaryKrw)} tone={signTone(capacity.ordinaryKrw)} hint={copy.lead.ordinaryHint} />
             <MetricField size="caption" label={copy.lead.bonusShare} value={fmtKrw(capacity.bonusShareKrw)} hint={copy.lead.bonusShareHint} />
