@@ -13,7 +13,7 @@ import type { HousingSettings } from '@/lib/housing/settings'
 export type HousingBases = {
   recent: CapacityMonth[]
   korea: CapacityMonth[]
-  koreaInfo: { salaryMonths: number; partial: boolean; ruleSet: boolean; shiftedOutKrw: number; shiftedInKrw: number }
+  koreaInfo: { salaryMonths: number; partial: boolean; ruleSet: boolean; ruleMonth: number | null; shiftedOutKrw: number; shiftedInKrw: number }
   parts: RecentParts
   spendingState: CashFlowRead['spendingState']
   completeThrough: string | null
@@ -41,6 +41,7 @@ export function getHousingBases(now: Date, settings: HousingSettings, deps: Cash
       salaryMonths: korea.salaryMonths,
       partial: korea.salaryMonths < 12,
       ruleSet: rule != null,
+      ruleMonth: rule?.month ?? null,
       shiftedOutKrw: korea.shiftedOutKrw,
       shiftedInKrw: korea.shiftedInKrw,
     },

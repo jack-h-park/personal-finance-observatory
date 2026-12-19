@@ -69,7 +69,7 @@ test('the 2023 basis moves the incentive within the year and carries the recent 
   assert.equal(b.korea.length, 12)
   assert.deepEqual(b.korea[0], { month: '2023-01', earned: 35_000_000, salary: 5_000_000, financial: 100_000, expenses: 3_000_000, counted: true })
   assert.equal(b.korea.reduce((s, m) => s + m.earned, 0), 60_000_000 + 30_000_000)
-  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000 })
+  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000 })
 })
 
 test('with no rule the 2023 basis is by deposit date, and says so', async () => {

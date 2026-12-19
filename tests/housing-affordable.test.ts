@@ -106,3 +106,11 @@ test('nothing relies on bonuses when an ordinary month covers more than the aver
   assert.ok(c.ordinaryKrw! > c.availableKrw!)
   assert.equal(c.bonusShareKrw, 0)
 })
+
+test('the bonus share is never more than the rent covered: a short salary-only month leaves all of it to bonuses', () => {
+  // Salary 3M a month and one 12M bonus; expenses 4M. Average covers 4.1M - 4M ... ordinary month is short.
+  const c = rentCapacity([m('2026-01', 15_000_000, 3_000_000, 4_000_000), m('2026-02', 3_000_000, 3_000_000, 4_000_000)], OPTS)
+  assert.equal(c.availableKrw, 9_100_000 - 4_000_000)
+  assert.equal(c.ordinaryKrw, 3_100_000 - 4_000_000)
+  assert.equal(c.bonusShareKrw, c.availableKrw)
+})

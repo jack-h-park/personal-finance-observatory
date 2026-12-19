@@ -99,3 +99,14 @@ test('the lead uses Cash Flow’s names for income and expenses', () => {
   assert.deepEqual([en.lead.income, en.parts.earned, en.parts.financial, en.parts.other], ['Income', 'Earned income', 'Financial income', 'Other'])
   assert.deepEqual([ko.lead.income, ko.parts.earned, ko.parts.financial, ko.parts.other], ['수입', '근로소득', '금융소득', '기타'])
 })
+
+test('the incentive note names the rule’s month', () => {
+  for (const language of LANGUAGES) {
+    const text = getPageCopy('housing', language).affordable.income.shifted('₩1', '₩2', 'MONTHNAME')
+    assert.equal(text.split('MONTHNAME').length - 1, 3)
+  }
+})
+
+test('the compare tab says why it has no rent figure', () => {
+  for (const language of LANGUAGES) assert.ok(getPageCopy('housing', language).compare.breakEven.ceilingNone.trim())
+})

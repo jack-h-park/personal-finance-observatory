@@ -14,7 +14,7 @@ import { getHoldings, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { cashRaiseHref, parseCashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
-import { fmtKrw, fmtNumber } from '@/lib/format'
+import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
 import { rentCapacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
 import { compareHousing, fundingFrom, type CostLine, type Funding, type OptionCost } from '@/lib/housing/compare'
@@ -195,7 +195,11 @@ function Comparison({ copy, params, settings, jeonse, wolse, today }: {
         <KpiBand>
           <MetricField label={copy.breakEven.rent} value={fmtKrw(r.breakEvenRentKrw)} hint={copy.breakEven.rentNote} />
           {r.legalRentKrw != null && <MetricField label={copy.breakEven.legalRent} value={fmtKrw(r.legalRentKrw)} />}
-          {ceiling != null && <MetricField label={copy.breakEven.ceiling} value={fmtKrw(ceiling)} hint={bases.koreaInfo.partial ? copy.breakEven.ceilingPartial(bases.koreaInfo.salaryMonths) : copy.breakEven.ceilingNote} />}
+          <MetricField
+            label={copy.breakEven.ceiling}
+            value={ceiling == null ? EMPTY_VALUE : fmtSigned(ceiling, fmtKrw)}
+            hint={ceiling == null ? copy.breakEven.ceilingNone : bases.koreaInfo.partial ? copy.breakEven.ceilingPartial(bases.koreaInfo.salaryMonths) : copy.breakEven.ceilingNote}
+          />
         </KpiBand>
         <Note size="body" spacing="above-3">
           {r.direction === 'no_flip' ? copy.breakEven.no_flip : copy.breakEven[r.direction](pct(r.breakEvenReturnPct ?? 0))}

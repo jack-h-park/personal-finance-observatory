@@ -45,6 +45,16 @@ test('when no month is complete yet, the months before the current one count too
   assert.deepEqual(recentMonths(open, SALARY, '2025-12-31', '2026-03').map((m) => m.counted), [true, true, false])
 })
 
+test('months counted without being complete bring their income but not their expenses', () => {
+  // An incomplete month can show consumption of 0 because the ledger does not reach it yet: not a figure to average.
+  const open = CF.map((m) => ({ ...m, complete: false }))
+  for (const completeThrough of ['2025-12-31', null]) {
+    const months = recentMonths(open, SALARY, completeThrough, '2026-03')
+    assert.ok(months.every((m) => m.expenses === null))
+    assert.equal(months[0].earned, 9_000_000)
+  }
+})
+
 test('the 2023 months carry the recent averages for financial income and expenses', () => {
   const recent = recentMonths(CF, SALARY, '2026-01-31', '2026-03')
   const months = koreaMonths([{ month: '2023-01', earned: 15_000_000, salary: 5_000_000 }, { month: '2023-02', earned: 5_000_000, salary: 5_000_000 }], recent)

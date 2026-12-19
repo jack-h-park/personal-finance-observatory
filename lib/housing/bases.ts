@@ -15,7 +15,9 @@ export function recentMonths(months: CashFlowMonth[], salaryByMonth: ReadonlyMap
     earned: m.incomeParts.earned,
     salary: salaryByMonth.get(m.month) ?? 0,
     financial: m.incomeParts.financial,
-    expenses: m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0),
+    // A month counted without being complete keeps its income but not its expenses: its consumption
+    // can read 0 only because the ledger does not reach it yet.
+    expenses: !byComplete || m.expenses == null ? null : m.expenses - (m.expenseParts.rent ?? 0),
     counted: byComplete ? m.complete : m.month < currentMonth,
   }))
 }

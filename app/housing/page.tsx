@@ -108,10 +108,11 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
   const available = capacity.availableKrw
   const expensesNote = capacity.expensesSource === 'entered' ? copy.lead.expensesEntered
     : capacity.expensesSource === 'cashFlow' ? copy.lead.expensesCashFlow(recentCounted)
-    : copy.lead.expensesNone
+    // Unknown because no month is complete, not because Cash Flow has no snapshot: say which.
+    : bases.completeCounted ? copy.lead.expensesNone : copy.lead.notComplete
   const notes: ReactNode[] = [
-    bases.completeCounted ? null : copy.lead.notComplete,
-    available != null && available <= 0 ? copy.lead.none : null,
+    bases.completeCounted || capacity.expensesSource === 'none' ? null : copy.lead.notComplete,
+    available != null && available < 0 ? copy.lead.none : null,
     available != null && available > 0 && capacity.ordinaryKrw != null && capacity.ordinaryKrw <= 0 ? copy.lead.ordinaryNone : null,
     capacity.shareCeilingKrw != null ? copy.lead.shareCeiling(params.ratioPct, fmtKrw(capacity.shareCeilingKrw)) : null,
     copy.takeHomeNote,
@@ -148,7 +149,9 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
                 {copy.income.noRule} <TextLink href={HOUSING_SETTINGS_PATH}>{copy.income.settingsLink}</TextLink>
               </Callout>
             )}
-            {info.ruleSet && (info.shiftedOutKrw > 0 || info.shiftedInKrw > 0) && <Note>{copy.income.shifted(fmtKrw(info.shiftedOutKrw), fmtKrw(info.shiftedInKrw))}</Note>}
+            {info.ruleSet && info.ruleMonth != null && (info.shiftedOutKrw > 0 || info.shiftedInKrw > 0) && (
+              <Note>{copy.income.shifted(fmtKrw(info.shiftedOutKrw), fmtKrw(info.shiftedInKrw), fmtMonth(`2023-${String(info.ruleMonth).padStart(2, '0')}`, language))}</Note>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-1">

@@ -23,7 +23,7 @@ export type Capacity = {
   availableKrw: number | null
   /** The same for a month with only salary: the median salary month, plus financial income, less expenses. */
   ordinaryKrw: number | null
-  /** The part of `availableKrw` that relies on bonuses; never below 0. */
+  /** The part of `availableKrw` that an ordinary month does not cover, so bonuses must: from 0 up to the whole. */
   bonusShareKrw: number | null
   /** The share-of-income convention, for reference. */
   shareCeilingKrw: number | null
@@ -68,7 +68,8 @@ export function rentCapacity(input: CapacityMonth[], opts: { ratioPct: number; e
     availableKrw,
     ordinaryKrw,
     // An ordinary month can cover more than the average (bonuses are not what pays the rent): nothing relies on them.
-    bonusShareKrw: availableKrw == null || ordinaryKrw == null ? null : Math.max(0, availableKrw - ordinaryKrw),
+    // What an ordinary month covers is at most the whole and at least nothing; bonuses cover the rest.
+    bonusShareKrw: availableKrw == null || ordinaryKrw == null ? null : availableKrw - Math.min(Math.max(ordinaryKrw, 0), Math.max(availableKrw, 0)),
     shareCeilingKrw: incomeKrw == null ? null : (incomeKrw * opts.ratioPct) / 100,
   }
 }
