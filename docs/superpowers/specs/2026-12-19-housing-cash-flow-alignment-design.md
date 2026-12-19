@@ -10,7 +10,7 @@ The tab's lead figure was a share of income (25% by default), a convention rathe
 
 - The lead figure is the rent the cash flow can cover: monthly income less monthly expenses without rent. It is Cash Flow's "left over" before rent. No savings goal is taken off.
 - Income and expenses use Cash Flow's definitions, names and figures, so a reader can find the same numbers on `/cash-flow`.
-- A second figure says what ordinary months cover: the median salary-only month, plus financial income, less expenses. The difference is the part of the lead figure that depends on bonuses.
+- A second figure says what ordinary months cover: the median salary month, plus expense payouts and financial income at their monthly averages, less expenses. Expense payouts are regular reimbursements, so they count toward ordinary months rather than the bonus share. The difference is the part of the lead figure that depends on bonuses.
 - The share-of-income ceiling stays, as a reference line.
 
 ## Non-goals

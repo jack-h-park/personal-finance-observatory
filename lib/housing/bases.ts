@@ -8,12 +8,13 @@ import { mean, type CapacityMonth } from '@/lib/housing/affordable'
  * far it reaches, the months before the current one count instead (`completeCounted` in
  * HousingBases says which), so the basis is never empty for want of a statement.
  */
-export function recentMonths(months: CashFlowMonth[], salaryByMonth: ReadonlyMap<string, number>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
+export function recentMonths(months: CashFlowMonth[], regularByMonth: ReadonlyMap<string, { salary: number; payouts: number }>, completeThrough: string | null, currentMonth: string): CapacityMonth[] {
   const byComplete = completeByCashFlow(months, completeThrough)
   return months.map((m) => ({
     month: m.month,
     earned: m.incomeParts.earned,
-    salary: salaryByMonth.get(m.month) ?? 0,
+    salary: regularByMonth.get(m.month)?.salary ?? 0,
+    payouts: regularByMonth.get(m.month)?.payouts ?? 0,
     financial: m.incomeParts.financial,
     // A month counted without being complete keeps its income but not its expenses: its consumption
     // can read 0 only because the ledger does not reach it yet.
@@ -31,7 +32,7 @@ export function completeByCashFlow(months: CashFlowMonth[], completeThrough: str
  * The 2023 basis, month by month: earned income by attribution year, with financial income and
  * expenses at the recent basis's monthly averages, since Cash Flow has no Korea spending for 2023.
  */
-export function koreaMonths(earned: { month: string; earned: number; salary: number }[], recent: CapacityMonth[]): CapacityMonth[] {
+export function koreaMonths(earned: { month: string; earned: number; salary: number; payouts: number }[], recent: CapacityMonth[]): CapacityMonth[] {
   const counted = recent.filter((m) => m.counted)
   const financial = mean(counted.map((m) => m.financial)) ?? 0
   const expenses = mean(counted.flatMap((m) => (m.expenses == null ? [] : [m.expenses])))

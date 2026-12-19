@@ -43,6 +43,7 @@ test('a matching salary row, or a match in another month, is not shifted', () =>
 test('expense payouts count as earned income, as on Cash Flow; financial rows do not', () => {
   const rows = [...ROWS, { date: '2023-03-01', category: 'expense', label: 'EXAMPLE EMPLOYER', amount: 900_000 }, { date: '2023-03-02', category: 'interest', label: 'EXAMPLE', amount: 50_000 }]
   assert.equal(attributionYearEarned(rows, 2023, null).totalKrw, 40_900_000)
+  assert.equal(attributionYearEarned(rows, 2023, null).months[2].payouts, 900_000)
 })
 
 test('the 2023 months keep the incentive in the month it is paid', () => {
@@ -50,9 +51,9 @@ test('the 2023 months keep the incentive in the month it is paid', () => {
   assert.equal(months.length, 12)
   assert.deepEqual(months.map((m) => m.month), Array.from({ length: 12 }, (_, i) => `2023-${String(i + 1).padStart(2, '0')}`))
   // January loses the year before's incentive and gains this year's, paid the next January.
-  assert.deepEqual(months[0], { month: '2023-01', earned: 6_000_000 + 4_000_000 + 40_000_000, salary: 6_000_000 })
-  assert.deepEqual(months[4], { month: '2023-05', earned: 10_000_000, salary: 0 })
-  assert.deepEqual(months[1], { month: '2023-02', earned: 0, salary: 0 })
+  assert.deepEqual(months[0], { month: '2023-01', earned: 6_000_000 + 4_000_000 + 40_000_000, salary: 6_000_000, payouts: 0 })
+  assert.deepEqual(months[4], { month: '2023-05', earned: 10_000_000, salary: 0, payouts: 0 })
+  assert.deepEqual(months[1], { month: '2023-02', earned: 0, salary: 0, payouts: 0 })
   assert.equal(months.reduce((s, m) => s + m.earned, 0), attributionYearEarned(ROWS, 2023, RULE).totalKrw)
 })
 

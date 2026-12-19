@@ -20,13 +20,13 @@ const CF = [
   month('2026-02', 7_000_000, 300_000, 0, 6_000_000, 2_000_000, true),
   month('2026-03', 7_000_000, 200_000, 0, 4_000_000, 2_000_000, false),
 ]
-const SALARY = new Map([['2026-01', 7_000_000], ['2026-02', 7_000_000], ['2026-03', 7_000_000]])
+const SALARY = new Map([['2026-01', { salary: 7_000_000, payouts: 0 }], ['2026-02', { salary: 7_000_000, payouts: 400_000 }], ['2026-03', { salary: 7_000_000, payouts: 0 }]])
 
 test('recent months take Cash Flow figures, with rent taken out of expenses', () => {
   assert.deepEqual(recentMonths(CF, SALARY, '2026-01-31', '2026-03'), [
-    { month: '2026-01', earned: 9_000_000, salary: 7_000_000, financial: 100_000, expenses: 3_000_000, counted: true },
-    { month: '2026-02', earned: 7_000_000, salary: 7_000_000, financial: 300_000, expenses: 4_000_000, counted: true },
-    { month: '2026-03', earned: 7_000_000, salary: 7_000_000, financial: 200_000, expenses: 2_000_000, counted: false },
+    { month: '2026-01', earned: 9_000_000, salary: 7_000_000, payouts: 0, financial: 100_000, expenses: 3_000_000, counted: true },
+    { month: '2026-02', earned: 7_000_000, salary: 7_000_000, payouts: 400_000, financial: 300_000, expenses: 4_000_000, counted: true },
+    { month: '2026-03', earned: 7_000_000, salary: 7_000_000, payouts: 0, financial: 200_000, expenses: 2_000_000, counted: false },
   ])
 })
 
@@ -57,16 +57,16 @@ test('months counted without being complete bring their income but not their exp
 
 test('the 2023 months carry the recent averages for financial income and expenses', () => {
   const recent = recentMonths(CF, SALARY, '2026-01-31', '2026-03')
-  const months = koreaMonths([{ month: '2023-01', earned: 15_000_000, salary: 5_000_000 }, { month: '2023-02', earned: 5_000_000, salary: 5_000_000 }], recent)
+  const months = koreaMonths([{ month: '2023-01', earned: 15_000_000, salary: 5_000_000, payouts: 0 }, { month: '2023-02', earned: 5_000_000, salary: 5_000_000, payouts: 300_000 }], recent)
   assert.deepEqual(months, [
-    { month: '2023-01', earned: 15_000_000, salary: 5_000_000, financial: 200_000, expenses: 3_500_000, counted: true },
-    { month: '2023-02', earned: 5_000_000, salary: 5_000_000, financial: 200_000, expenses: 3_500_000, counted: true },
+    { month: '2023-01', earned: 15_000_000, salary: 5_000_000, payouts: 0, financial: 200_000, expenses: 3_500_000, counted: true },
+    { month: '2023-02', earned: 5_000_000, salary: 5_000_000, payouts: 300_000, financial: 200_000, expenses: 3_500_000, counted: true },
   ])
 })
 
 test('2023 months get no expenses when the recent months have none', () => {
   const recent = recentMonths(CF.map((m) => ({ ...m, expenses: null })), SALARY, '2026-01-31', '2026-03')
-  assert.equal(koreaMonths([{ month: '2023-01', earned: 1, salary: 1 }], recent)[0].expenses, null)
+  assert.equal(koreaMonths([{ month: '2023-01', earned: 1, salary: 1, payouts: 0 }], recent)[0].expenses, null)
 })
 
 test('the parts are monthly averages over the counted months', () => {

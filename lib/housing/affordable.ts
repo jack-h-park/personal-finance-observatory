@@ -2,10 +2,11 @@ import { EMPTY_VALUE, fmtKrw } from '@/lib/format'
 
 /**
  * One month of a basis, in KRW, with Cash Flow's definitions: `earned` is salary, bonus and expense
- * payouts, `salary` the salary alone, `financial` interest and dividends, and `expenses` Cash Flow's
- * expenses less rent (null when consumption is unknown). Only `counted` months enter the averages.
+ * payouts, `salary` the salary alone, `payouts` the expense payouts alone, `financial` interest and
+ * dividends, and `expenses` Cash Flow's expenses less rent (null when consumption is unknown). Only
+ * `counted` months enter the averages.
  */
-export type CapacityMonth = { month: string; earned: number; salary: number; financial: number; expenses: number | null; counted: boolean }
+export type CapacityMonth = { month: string; earned: number; salary: number; payouts: number; financial: number; expenses: number | null; counted: boolean }
 
 export type CapacityRow = CapacityMonth & { income: number; available: number | null }
 
@@ -21,7 +22,10 @@ export type Capacity = {
   expensesSource: 'entered' | 'cashFlow' | 'none'
   /** The rent the cash flow covers: income less expenses without rent, Cash Flow's left over before rent. */
   availableKrw: number | null
-  /** The same for a month with only salary: the median salary month, plus financial income, less expenses. */
+  /**
+   * The same for a month with no bonus: the median salary month, plus expense payouts and financial
+   * income at their monthly averages, less expenses. Payouts are regular reimbursements, not bonuses.
+   */
   ordinaryKrw: number | null
   /** The part of `availableKrw` that an ordinary month does not cover, so bonuses must: from 0 up to the whole. */
   bonusShareKrw: number | null
@@ -56,7 +60,8 @@ export function rentCapacity(input: CapacityMonth[], opts: { ratioPct: number; e
   const expensesSource = entered != null ? 'entered' : expensesKrw != null ? 'cashFlow' : 'none'
   const availableKrw = incomeKrw == null || expensesKrw == null ? null : incomeKrw - expensesKrw
   const salary = median(counted.flatMap((m) => (m.salary > 0 ? [m.salary] : [])))
-  const ordinaryKrw = availableKrw == null || salary == null ? null : salary + (financial ?? 0) - expensesKrw!
+  const payouts = mean(counted.map((m) => m.payouts)) ?? 0
+  const ordinaryKrw = availableKrw == null || salary == null ? null : salary + payouts + (financial ?? 0) - expensesKrw!
   return {
     months,
     countedMonths: counted.length,

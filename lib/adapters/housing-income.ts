@@ -23,8 +23,8 @@ export type HousingBases = {
 
 export function getHousingBases(now: Date, settings: HousingSettings, deps: CashFlowDeps = {}): HousingBases {
   const flow = getCashFlow('12m', 'KRW', now, deps)
-  const salary = new Map(getCashInflow('month', 'KRW', now, 'All', { range: '12m' }).periods.map((p) => [p.period, p.salary]))
-  const recent = recentMonths(flow.months, salary, flow.completeThrough, portfolioToday(now).slice(0, 7))
+  const regular = new Map(getCashInflow('month', 'KRW', now, 'All', { range: '12m' }).periods.map((p) => [p.period, { salary: p.salary, payouts: p.expense }]))
+  const recent = recentMonths(flow.months, regular, flow.completeThrough, portfolioToday(now).slice(0, 7))
 
   const rule = incentiveRuleFrom(settings)
   const nextYearMonth = `${KOREA_BASIS_YEAR + 1}-${String(rule?.month ?? 1).padStart(2, '0')}`

@@ -4,8 +4,8 @@ import { mean, rentCapacity, wonOrEmpty, type CapacityMonth } from '../lib/housi
 
 // Invented months: salary each month, a bonus in some, interest, and expenses without rent.
 
-const m = (month: string, earned: number, salary: number, expenses: number | null, counted = true, financial = 100_000): CapacityMonth =>
-  ({ month, earned, salary, financial, expenses, counted })
+const m = (month: string, earned: number, salary: number, expenses: number | null, counted = true, financial = 100_000, payouts = 0): CapacityMonth =>
+  ({ month, earned, salary, payouts, financial, expenses, counted })
 const MONTHS = [
   m('2026-01', 26_000_000, 6_000_000, 5_000_000),
   m('2026-02', 6_000_000, 6_000_000, 4_000_000),
@@ -113,4 +113,23 @@ test('the bonus share is never more than the rent covered: a short salary-only m
   assert.equal(c.availableKrw, 9_100_000 - 4_000_000)
   assert.equal(c.ordinaryKrw, 3_100_000 - 4_000_000)
   assert.equal(c.bonusShareKrw, c.availableKrw)
+})
+
+test('expense payouts are regular income: their monthly average joins the ordinary month, not the bonus share', () => {
+  // Salary 6M every month; payouts 600k in one of two months; a 4M bonus in the other. Expenses 5M.
+  const c = rentCapacity([
+    m('2026-01', 6_600_000, 6_000_000, 5_000_000, true, 100_000, 600_000),
+    m('2026-02', 10_000_000, 6_000_000, 5_000_000, true, 100_000, 0),
+  ], OPTS)
+  assert.equal(c.availableKrw, 8_300_000 + 100_000 - 5_000_000)
+  assert.equal(c.ordinaryKrw, 6_000_000 + 300_000 + 100_000 - 5_000_000)
+  assert.equal(c.bonusShareKrw, 2_000_000)
+})
+
+test('payouts in a month that is not counted stay out of the ordinary month', () => {
+  const c = rentCapacity([
+    m('2026-01', 6_000_000, 6_000_000, 5_000_000),
+    m('2026-02', 9_000_000, 6_000_000, 5_000_000, false, 100_000, 3_000_000),
+  ], OPTS)
+  assert.equal(c.ordinaryKrw, 6_000_000 + 100_000 - 5_000_000)
 })
