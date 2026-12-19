@@ -62,7 +62,7 @@ test('the All filter chip reads the shared word in each language', () => {
 })
 
 test('the All trend range reads the shared word; the period codes stay', () => {
-  const element = React.createElement(TrendRangeLinks, { selected: DEFAULT_TREND_RANGE, hrefFor: (key: string) => `/?trend=${key}` })
+  const element = React.createElement(TrendRangeLinks, { selected: DEFAULT_TREND_RANGE, label: 'Period', hrefFor: (key: string) => `/?trend=${key}` })
   const ko = inLanguage('ko', element)
   assert.match(ko, />전체</)
   assert.doesNotMatch(ko, />All</)

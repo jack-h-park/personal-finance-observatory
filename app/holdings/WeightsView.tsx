@@ -139,7 +139,7 @@ export async function WeightsView({ params, rows, language }: { params: Record<s
         title={weightCopy.title}
         info={weightCopy.info}
         spacing="below"
-        action={<TrendRangeLinks selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
+        action={<TrendRangeLinks label={labels.period} selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
       >
         <div className="space-y-3">
           {/* One group per line: side by side, a wrapped row left a label at the end of a line. */}
