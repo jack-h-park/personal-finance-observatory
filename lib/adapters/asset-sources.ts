@@ -2,6 +2,7 @@ import { getCashFlowForWindow } from '@/lib/adapters/cash-flow'
 import {
   getCashInflow,
   getNetWorth,
+  getOpenStockLots,
   getPortfolioSnapshots,
   getPropertyLedger,
   getReceivedMoney,
@@ -10,7 +11,7 @@ import {
   getUsdExposureSeries,
   portfolioToday,
 } from '@/lib/adapters/portfolio-db'
-import { bridgeStartIndex, monthlyBridge, propertyMonths, receivedMonths, type BridgeMonth, type MonthEnd, type MonthFlows } from '@/lib/domain/asset-sources'
+import { bridgeStartIndex, monthlyBridge, propertyMonths, receivedMonths, saleFunding, type BridgeMonth, type MonthEnd, type MonthFlows, type SaleFunding } from '@/lib/domain/asset-sources'
 import type { InvestmentPoint } from '@/lib/total-assets-change'
 
 export type AssetSourcesRead =
@@ -32,6 +33,8 @@ export type AssetSourcesRead =
        * is not a step of the bridge. Null when the database has no gift ledger table yet.
        */
       receivedBeforeStart: { amount: number; entries: number } | null
+      /** One per property sold inside the bridge whose proceeds are on file: the stocks bought since, as of today. */
+      saleFunding: SaleFunding[]
     }
 
 const monthsBetween = (start: string, end: string) => {
@@ -111,5 +114,8 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
     receivedBeforeStart: receivedMoney.ledger
       ? { amount: received.beforeStart.reduce((sum, entry) => sum + entry.amountKrw, 0), entries: received.beforeStart.length }
       : null,
+    saleFunding: ledger?.arrivals.length
+      ? saleFunding({ ...ledger, lots: getOpenStockLots(), cashKrw: netWorth.byClass.cash, startDate: months[0].date })
+      : [],
   }
 }

@@ -115,6 +115,82 @@ export function propertyMonths(entries: readonly PropertyEntry[], arrivals: read
   return { byMonth, ignored }
 }
 
+/** An open stock lot at today's price, in won. `valueKrw` is null when the lot has no price. */
+export type OpenStockLot = { acquired: string; costKrw: number; valueKrw: number | null }
+
+/** What was bought with stocks held now since a property's sale money arrived, and an estimate of the sale's part in it. */
+export type SaleFunding = {
+  id: string
+  label: string
+  /** The first day sale money arrived; lots bought from then on are counted. */
+  from: string
+  proceedsKrw: number
+  /** Priced stock lots bought since `from` and still held. */
+  costKrw: number
+  gainKrw: number
+  /** Unrealized gain of every priced stock lot held now, whenever it was bought. */
+  totalGainKrw: number
+  /** Lots left out because they have no price. */
+  unpriced: number
+  /**
+   * The sale's part of `gainKrw`, shared by cost. `allInvested` takes every won of the proceeds as
+   * invested; `cashUnspent` takes all cash held now as proceeds not invested yet.
+   */
+  allInvested: FundingShare
+  cashUnspent: FundingShare
+}
+/** `ofTotal` is the part of `totalGainKrw`, as a fraction; null when that total is not a gain. */
+export type FundingShare = { ofCost: number; gainKrw: number; ofTotal: number | null }
+
+/**
+ * An estimate, by a stated convention, of how much of today's unrealized stock gain the proceeds of
+ * each property sale account for. Money is pooled, so which lot a won of proceeds bought is not
+ * knowable; the proceeds are spread over every lot bought since they arrived, in proportion to cost.
+ * Spending the proceeds first or last instead would swing the result with the order of purchases.
+ *
+ * Each sale is measured on its own, so the parts of two sales close together can overlap. A sale
+ * the bridge ignores (on or before `startDate`) or with no arrival on file has no row.
+ */
+export function saleFunding(input: {
+  entries: readonly PropertyEntry[]
+  arrivals: readonly PropertyArrival[]
+  lots: readonly OpenStockLot[]
+  cashKrw: number
+  startDate: string
+}): SaleFunding[] {
+  const priced = input.lots.filter((lot): lot is OpenStockLot & { valueKrw: number } => lot.valueKrw != null)
+  const gainOf = (lots: typeof priced) => lots.reduce((sum, lot) => sum + lot.valueKrw - lot.costKrw, 0)
+  const totalGainKrw = gainOf(priced)
+  return input.entries.flatMap((entry) => {
+    if (!entry.sold || entry.sold <= input.startDate) return []
+    const arrivals = input.arrivals.filter((arrival) => arrival.propertyId === entry.id && arrival.date > input.startDate)
+    const proceedsKrw = arrivals.reduce((sum, arrival) => sum + arrival.amountKrw, 0)
+    if (proceedsKrw <= 0) return []
+    const from = arrivals.map((arrival) => arrival.date).sort()[0]
+    const since = priced.filter((lot) => lot.acquired >= from)
+    const costKrw = since.reduce((sum, lot) => sum + lot.costKrw, 0)
+    const gainKrw = gainOf(since)
+    const share = (investedKrw: number): FundingShare => {
+      const ofCost = costKrw > 0 ? Math.min(1, Math.max(0, investedKrw) / costKrw) : 0
+      return { ofCost, gainKrw: gainKrw * ofCost, ofTotal: totalGainKrw > 0 ? (gainKrw * ofCost) / totalGainKrw : null }
+    }
+    return [
+      {
+        id: entry.id,
+        label: entry.label,
+        from,
+        proceedsKrw,
+        costKrw,
+        gainKrw,
+        totalGainKrw,
+        unpriced: input.lots.filter((lot) => lot.valueKrw == null).length,
+        allInvested: share(proceedsKrw),
+        cashUnspent: share(proceedsKrw - Math.max(0, input.cashKrw)),
+      },
+    ]
+  })
+}
+
 export type MonthEnd = { month: string; date: string; total: number; pensions: number | null }
 
 /**
