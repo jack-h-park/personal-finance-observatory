@@ -10,7 +10,9 @@ test('owner review keys identify the exact held observation', () => {
 })
 
 test('owner review requires the owner gateway origin', () => {
+  assert.equal(ownerReviewOrigin('https://finance.jackpark.me', 'same-origin'), true)
   assert.equal(ownerReviewOrigin('https://stock.jackpark.me', 'same-origin'), true)
+  assert.equal(ownerReviewOrigin(null, 'same-origin'), false)
   assert.equal(ownerReviewOrigin('https://other.example', 'same-origin'), false)
-  assert.equal(ownerReviewOrigin('https://stock.jackpark.me', 'cross-site'), false)
+  assert.equal(ownerReviewOrigin('https://finance.jackpark.me', 'cross-site'), false)
 })
