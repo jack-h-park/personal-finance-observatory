@@ -1128,7 +1128,7 @@ test('G30 counts a kit primitive reached outside its wrapper', () => {
   assert.ok(g30)
   assert.equal(g30.allow, true)
   assert.deepEqual(g30.roots, ['app', 'components', 'lib'])
-  for (const path of ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/studio-ui/', 'lib/studio-ui/']) {
+  for (const path of ['components/controls.tsx', 'components/PageSkeleton.tsx', 'components/ConfirmSubmitButton.tsx', 'components/studio-ui/', 'lib/studio-ui/']) {
     assert.ok(g30.exclude.includes(path), path)
   }
 

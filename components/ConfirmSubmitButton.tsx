@@ -1,194 +1,123 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent, ReactNode, Ref } from 'react'
+import { useEffect, useRef } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
-import { Button } from '@/components/ui'
+import { ConfirmButton } from '@/components/studio-ui/ui'
 import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
 
-type ConfirmState = 'idle' | 'armed'
-type ConfirmEvent = 'press' | 'timeout' | 'blur'
-
-/** How long an armed button waits for the second press before it gives up. */
-const ARMED_MS = 6000
-
-/** A press this soon after arming is the same gesture (a double-click, a held key), not a confirmation. */
-export const MIN_CONFIRM_MS = 400
-
 /**
- * The confirmation state machine, kept pure so it can be tested on its own.
- * The first press arms; only a press on an armed button submits. Running out of
- * time or losing focus puts it back to idle without submitting.
- *
- * A press on an armed button is ignored (it stays armed, nothing submits) when
- * it is the second click of a multi-click (`clickCount > 1`) or lands within
- * MIN_CONFIRM_MS of arming, so a double-click or key repeat cannot arm and
- * confirm before the reader has seen the confirm label.
+ * Whether a form's submitter is this wrapper's armed confirm button: the only
+ * submit-type button inside the wrapper (the resting button and Cancel are
+ * `type="button"`).
  */
-export function confirmStep(
-  state: ConfirmState,
-  event: ConfirmEvent,
-  press: { clickCount?: number; msSinceArmed?: number } = {}
-): { state: ConfirmState; submit: boolean } {
-  if (event !== 'press') return { state: 'idle', submit: false }
-  if (state === 'idle') return { state: 'armed', submit: false }
-  const hasty = (press.clickCount ?? 1) > 1 || (press.msSinceArmed ?? Infinity) < MIN_CONFIRM_MS
-  return hasty ? { state: 'armed', submit: false } : { state: 'idle', submit: true }
+export function isArmedConfirm(wrapper: Pick<Node, 'contains'> | null, submitter: unknown): boolean {
+  if (!wrapper || submitter == null) return false
+  return wrapper.contains(submitter as Node) && (submitter as { type?: unknown }).type === 'submit'
 }
 
 /**
- * A submit button for an action that changes policy, which asks for a second press.
+ * Cancels every submission of `form` whose submitter `allows` rejects, before
+ * any later listener sees it. It must be added before the kit's own submit
+ * listener (which the kit adds only on arming), so a cancelled submission never
+ * reaches the kit's latch or React's form action.
+ */
+export function guardForm(form: EventTarget, allows: (submitter: unknown) => boolean): () => void {
+  const guard = (event: Event) => {
+    if (allows((event as SubmitEvent).submitter)) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  form.addEventListener('submit', guard)
+  return () => form.removeEventListener('submit', guard)
+}
+
+/**
+ * Whether a click on the confirm button is the browser's implicit submission
+ * (Enter in a text field fires a synthetic click, `detail` 0, at the form's
+ * default button) rather than a press: a pointer click has `detail` > 0, and
+ * keyboard activation of the button itself happens with the button focused.
+ */
+export function isImplicitClick(detail: number, button: unknown, activeElement: unknown): boolean {
+  return detail === 0 && activeElement !== button
+}
+
+/**
+ * A submit button for an action that changes policy, which asks once, in
+ * place, before it submits: the kit's `ConfirmButton` in submit mode.
  *
  * Approving targets or a plan, closing and rejecting a proposal each rewrite
  * what the portfolio is supposed to look like, and each sat one stray click
- * away. Idle, it looks exactly like the SubmitButton it replaces. The first
- * press arms it and swaps the label for the confirm wording; a second press
- * within six seconds submits; a blur or the timeout disarms it.
+ * away. The first press arms it and shows `question` beside Confirm and
+ * Cancel; Confirm submits the form, and Cancel or Escape returns to rest. There
+ * is no timer (guidelines §5). The kit ignores a confirm press within 400 ms of
+ * arming, a multi-click and a repeated key, and from the form's submit event
+ * until `pending` rises and falls it ignores presses, so one gesture cannot
+ * submit twice.
  *
- * Implicit submission (Enter in a text field) must never confirm:
- * - Idle, the button is `type="button"`, so it is never the form's default
- *   button. A form whose only other control is one text field would still
- *   submit on Enter with no submitter at all, so a submit listener on the form
- *   cancels any submission without a submitter.
- * - Armed, the button is `type="submit"` and can be the default button, in
- *   which case the browser fires a synthetic click at it on Enter. A press only
- *   counts when it is a real pointer click (`detail > 0`) or keyboard activation
- *   of the button itself (it has focus); anything else is cancelled and
- *   disarms it.
- * - The submission itself goes through `form.requestSubmit(button)`, never the
- *   click's default action, so the state change that turns the button back into
- *   `type="button"` cannot race the browser's activation behaviour. The button
- *   is still the submitter, so the form submits to its own action; the button
- *   takes no name, value or formAction of its own to add.
- * - The form guard cancels every submitter-less submission in a form holding this button.
+ * Implicit submission (Enter in a text field) must never confirm, and the kit
+ * does not stop it by itself, so this wrapper keeps two guards:
+ * - A submit listener on the form, added on mount, cancels every submission
+ *   whose submitter is not the armed confirm button: a submitter-less one (a
+ *   form whose only other control is one text field submits on Enter with no
+ *   submitter) or one from any other button. A form holding this button
+ *   therefore submits only through it.
+ * - While armed, the confirm button is the form's default button, so Enter in
+ *   a text field fires a synthetic click at it, which would pass the first
+ *   guard. A capture-phase click handler cancels that click's default action;
+ *   the group stays armed.
  *
- * The click, timer, blur and Enter wiring has no DOM test environment here; it
- * is covered by the browser hand check. The reducer and the rendered markup of
- * both states are unit-tested.
+ * Both guards run before the kit sees the event, so a cancelled submission
+ * never sets the kit's submit latch, and a real confirm submits exactly once.
  */
 export function ConfirmSubmitButton({
   children,
-  confirmLabel,
+  question,
+  tone = 'info',
   pendingLabel,
-  variant = 'outline',
   size = 'sm',
 }: {
   children: ReactNode
-  /** Overrides the shared "Press again to confirm" wording. */
-  confirmLabel?: ReactNode
+  /** What confirming does, as a question; it names the armed group. */
+  question: string
+  /** danger for an action that ends a proposal (close, reject); info otherwise. */
+  tone?: 'danger' | 'info'
   /** Overrides the shared "Saving…" wording where a form does something else. */
   pendingLabel?: string
-  variant?: 'solid' | 'outline' | 'ghost'
-  /**
-   * sm only: an md Button is the kit's, which takes no ref, and the form guard
-   * below needs the ref to find the form. md comes with the kit's ConfirmButton.
-   */
-  size?: 'sm'
+  size?: 'sm' | 'md'
 }) {
   const { pending } = useFormStatus()
-  const [state, setState] = useState<ConfirmState>('idle')
-  const ref = useRef<HTMLButtonElement>(null)
-  const armedAt = useRef(0)
-  const armed = state === 'armed'
+  const copy = getUiCopy(usePageLanguage()).form
+  const ref = useRef<HTMLSpanElement>(null)
 
-  // Disarm after the timeout; the cleanup clears the timer on disarm and unmount.
+  // Added on mount, before the kit adds its own listener on arming.
   useEffect(() => {
-    if (!armed) return
-    const timer = setTimeout(() => setState((s) => confirmStep(s, 'timeout').state), ARMED_MS)
-    return () => clearTimeout(timer)
-  }, [armed])
-
-  // Cancel implicit submissions that have no submitter (see the comment above).
-  useEffect(() => {
-    const form = ref.current?.form
+    const wrapper = ref.current
+    const form = wrapper?.closest('form')
     if (!form) return
-    const guard = (event: SubmitEvent) => {
-      if (event.submitter) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
-    }
-    form.addEventListener('submit', guard)
-    return () => form.removeEventListener('submit', guard)
+    return guardForm(form, (submitter) => isArmedConfirm(wrapper, submitter))
   }, [])
 
-  function onClick(event: MouseEvent<HTMLButtonElement>) {
-    // The click's own default action never submits; requestSubmit below does.
-    event.preventDefault()
-    const button = event.currentTarget
-    const genuine = event.detail > 0 || document.activeElement === button
-    if (!genuine) {
-      setState((s) => confirmStep(s, 'blur').state)
-      return
-    }
-    const now = Date.now()
-    const next = confirmStep(state, 'press', { clickCount: event.detail, msSinceArmed: now - armedAt.current })
-    if (state === 'idle' && next.state === 'armed') armedAt.current = now
-    if (next.submit) button.form?.requestSubmit(button)
-    setState(next.state)
+  function onClickCapture(event: MouseEvent<HTMLSpanElement>) {
+    const button = (event.target as Element).closest('button[type="submit"]')
+    if (button && isImplicitClick(event.detail, button, document.activeElement)) event.preventDefault()
   }
 
   return (
-    <ConfirmSubmitButtonView
-      buttonRef={ref}
-      armed={armed}
-      pending={pending}
-      confirmLabel={confirmLabel}
-      pendingLabel={pendingLabel}
-      variant={variant}
-      size={size}
-      onClick={onClick}
-      onBlur={() => setState((s) => confirmStep(s, 'blur').state)}
-    >
-      {children}
-    </ConfirmSubmitButtonView>
-  )
-}
-
-/**
- * The markup of ConfirmSubmitButton for a given state, with no state of its own,
- * so both states can be rendered in a test. Idle it is `type="button"` with the
- * caller's label; armed it is `type="submit"` with the confirm label.
- */
-export function ConfirmSubmitButtonView({
-  armed,
-  pending,
-  children,
-  confirmLabel,
-  pendingLabel,
-  variant = 'outline',
-  size = 'sm',
-  buttonRef,
-  onClick,
-  onBlur,
-}: {
-  armed: boolean
-  pending: boolean
-  children: ReactNode
-  confirmLabel?: ReactNode
-  pendingLabel?: string
-  variant?: 'solid' | 'outline' | 'ghost'
-  /**
-   * sm only: an md Button is the kit's, which takes no ref, and the form guard
-   * below needs the ref to find the form. md comes with the kit's ConfirmButton.
-   */
-  size?: 'sm'
-  buttonRef?: Ref<HTMLButtonElement>
-  onClick?: (event: MouseEvent<HTMLButtonElement>) => void
-  onBlur?: () => void
-}) {
-  const copy = getUiCopy(usePageLanguage()).form
-  return (
-    <Button
-      ref={buttonRef}
-      type={armed ? 'submit' : 'button'}
-      variant={variant}
-      size={size}
-      loading={pending}
-      onClick={onClick}
-      onBlur={onBlur}
-    >
-      <span aria-live="polite">{pending ? (pendingLabel ?? copy.saving) : armed ? (confirmLabel ?? copy.confirm) : children}</span>
-    </Button>
+    <span ref={ref} className="inline-flex max-w-full" onClickCapture={onClickCapture}>
+      <ConfirmButton
+        submit
+        pending={pending}
+        pendingLabel={pendingLabel ?? copy.saving}
+        question={question}
+        confirmLabel={copy.confirm}
+        cancelLabel={copy.cancel}
+        tone={tone}
+        size={size}
+      >
+        {children}
+      </ConfirmButton>
+    </span>
   )
 }
