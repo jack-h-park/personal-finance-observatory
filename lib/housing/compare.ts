@@ -1,0 +1,103 @@
+import type { CashRaiseResult } from '@/lib/cash-raise/plan'
+import type { CompareParams } from '@/lib/housing/params'
+import { loanBenefitTax } from '@/lib/housing/tax'
+
+/** Tax on deposit interest (national 14% plus local 1.4%). */
+export const DEPOSIT_INTEREST_TAX = 0.154
+/** The sensitivity strip shows the cost gap this many points either side of the entered return. */
+export const SENSITIVITY_STEP_PCT = 2
+const DAYS_IN_YEAR = 365
+
+/**
+ * How a deposit is raised: cash first (what is counted less what is kept back), then the
+ * cash-raise planner's best plan. `saleTaxKrw` is null when the plan could not measure its tax.
+ */
+export type Funding = { targetKrw: number; cashKrw: number; soldKrw: number; saleTaxKrw: number | null; unfundedKrw: number; incomplete: boolean }
+
+const NOTHING: Funding = { targetKrw: 0, cashKrw: 0, soldKrw: 0, saleTaxKrw: 0, unfundedKrw: 0, incomplete: false }
+
+export function fundingFrom(result: CashRaiseResult | null, targetKrw: number, keepBackKrw: number): Funding {
+  if (!result || !(targetKrw > 0)) return { ...NOTHING }
+  const best = result.plans.find((plan) => plan.kind === result.best) ?? result.plans[0]
+  const cashKrw = Math.min(targetKrw, Math.max(result.countedCashKrw - keepBackKrw, 0))
+  if (!best) return { targetKrw, cashKrw, soldKrw: 0, saleTaxKrw: 0, unfundedKrw: Math.max(targetKrw - cashKrw, 0), incomplete: false }
+  const proceeds = best.years.reduce((sum, year) => sum + year.proceedsKrw, 0)
+  return {
+    targetKrw,
+    cashKrw,
+    soldKrw: Math.min(proceeds, result.needKrw),
+    saleTaxKrw: best.incomplete ? null : best.taxKrw,
+    unfundedKrw: best.unmetKrw,
+    incomplete: best.incomplete,
+  }
+}
+
+export type CostKey = 'loanInterest' | 'loanTax' | 'cashForgone' | 'soldForgone' | 'saleTax' | 'insurance' | 'lossAllowance' | 'rent'
+/** A monthly cost line; null when it could not be computed (it counts as 0 and the total is partial). */
+export type CostLine = { key: CostKey; monthlyKrw: number | null }
+export type OptionCost = { lines: CostLine[]; monthlyKrw: number; partial: boolean }
+
+const total = (lines: CostLine[]) => lines.reduce((sum, line) => sum + (line.monthlyKrw ?? 0), 0)
+const fundingPartial = (f: Funding) => f.unfundedKrw > 0 || f.incomplete
+
+/** What the funded money gives up each month, and the sale tax spread over the contract. */
+function fundingLines(p: CompareParams, f: Funding, returnPct: number): CostLine[] {
+  return [
+    { key: 'cashForgone', monthlyKrw: (f.cashKrw * (p.cashRatePct / 100) * (1 - DEPOSIT_INTEREST_TAX)) / 12 },
+    { key: 'soldForgone', monthlyKrw: (f.soldKrw * (returnPct / 100)) / 12 },
+    { key: 'saleTax', monthlyKrw: f.saleTaxKrw == null ? null : f.saleTaxKrw / (p.years * 12) },
+  ]
+}
+
+function costs(p: CompareParams, jeonse: Funding, wolse: Funding, returnPct: number): { jeonse: OptionCost; wolse: OptionCost } {
+  // No loan, or a loan at or above the official rate, has no benefit to tax, whatever the base.
+  const loanTaxLine: number | null = !p.loanTax || p.loanKrw <= 0 || p.loanRatePct >= p.officialRatePct
+    ? 0
+    : p.taxableBaseKrw == null
+      ? null
+      : loanBenefitTax({
+          loanKrw: p.loanKrw, loanRatePct: p.loanRatePct, officialRatePct: p.officialRatePct,
+          taxableBaseKrw: p.taxableBaseKrw, daysUsed: DAYS_IN_YEAR, daysInYear: DAYS_IN_YEAR,
+        }).taxKrw / 12
+  const jeonseLines: CostLine[] = [
+    { key: 'loanInterest', monthlyKrw: (p.loanKrw * (p.loanRatePct / 100)) / 12 },
+    { key: 'loanTax', monthlyKrw: loanTaxLine },
+    ...fundingLines(p, jeonse, returnPct),
+    { key: 'insurance', monthlyKrw: (p.depositKrw * (p.insuranceRatePct / 100)) / 12 },
+    { key: 'lossAllowance', monthlyKrw: (p.depositKrw * (p.lossAllowancePct / 100)) / 12 },
+  ]
+  const wolseLines: CostLine[] = [{ key: 'rent', monthlyKrw: p.rentKrw }, ...fundingLines(p, wolse, returnPct)]
+  const partial = (lines: CostLine[], f: Funding) => lines.some((line) => line.monthlyKrw == null) || fundingPartial(f)
+  return {
+    jeonse: { lines: jeonseLines, monthlyKrw: total(jeonseLines), partial: partial(jeonseLines, jeonse) },
+    wolse: { lines: wolseLines, monthlyKrw: total(wolseLines), partial: partial(wolseLines, wolse) },
+  }
+}
+
+/**
+ * The monthly cost of jeonse and of monthly rent (spec § Tab 2), and where the answer flips. The
+ * return is entered after tax as one blended rate. The gap (jeonse − monthly rent) is linear in the
+ * return, with slope (sold for jeonse − sold for monthly rent) / 12, so the break-even return is
+ * solved directly; equal sales mean the answer does not depend on the return.
+ */
+export function compareHousing(p: CompareParams, jeonse: Funding, wolse: Funding) {
+  const at = (returnPct: number) => {
+    const c = costs(p, jeonse, wolse, returnPct)
+    return c.jeonse.monthlyKrw - c.wolse.monthlyKrw
+  }
+  const now = costs(p, jeonse, wolse, p.returnPct)
+  const gap = now.jeonse.monthlyKrw - now.wolse.monthlyKrw
+  const slopePerPoint = (jeonse.soldKrw - wolse.soldKrw) / 100 / 12
+  const direction = slopePerPoint === 0 ? 'no_flip' : slopePerPoint > 0 ? 'rent_cheaper_above' : 'rent_cheaper_below'
+  return {
+    jeonse: now.jeonse,
+    wolse: now.wolse,
+    /** Either option leaves something out, so every figure built from the gap is partial too. */
+    partial: now.jeonse.partial || now.wolse.partial,
+    breakEvenRentKrw: p.rentKrw + gap,
+    breakEvenReturnPct: slopePerPoint === 0 ? null : p.returnPct - gap / slopePerPoint,
+    direction: direction as 'rent_cheaper_above' | 'rent_cheaper_below' | 'no_flip',
+    sensitivity: [-SENSITIVITY_STEP_PCT, 0, SENSITIVITY_STEP_PCT].map((step) => ({ returnPct: p.returnPct + step, gapKrw: at(p.returnPct + step) })),
+    legalRentKrw: p.conversionRatePct > 0 ? ((p.depositKrw - p.wolseDepositKrw) * (p.conversionRatePct / 100)) / 12 : null,
+  }
+}

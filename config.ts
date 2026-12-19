@@ -49,6 +49,8 @@ export const config = {
   // owned by the host that serves the app and is never pushed.
   // The month-flag thresholds, edited in the app on /net-worth/settings. Owned by the host that serves the app, never pushed.
   stockNetWorthSettingsPath: env('STOCK_NET_WORTH_SETTINGS_PATH', repoPath('data/net-worth-settings.json')),
+  // Loan, tax and affordability defaults for /housing, edited on /housing/settings. Owned by the host that serves the app, never pushed.
+  stockHousingSettingsPath: env('STOCK_HOUSING_SETTINGS_PATH', repoPath('data/housing-settings.json')),
   stockRebalancePolicyPath: env('STOCK_REBALANCE_POLICY_PATH', repoPath('data/rebalance-policy.json')),
   // Sleeve targets, bounds and preferred instruments for the tax-aware rebalancer. Host-owned like
   // rebalance-policy.json: edited on the host that serves the app and never pushed.
