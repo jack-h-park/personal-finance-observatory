@@ -1646,6 +1646,13 @@ export type SaleSetEstimate = {
   krTaxKrw: number
   /** The cross-border credit the policy's foreignTaxCreditMode allows, in dollars. */
   krCreditUsd: number
+  /**
+   * The part of it Korea allows for US tax on US-market gains (estimated-us-source mode), in won: at
+   * most Korea's tax, the US federal tax on those gains and the year's whole US tax.
+   */
+  krCreditForUsTaxKrw: number
+  /** The part of it the US allows for Korea's tax (estimated-us-ftc mode), in dollars. */
+  usCreditForKrTaxUsd: number
   /** usTotalUsd + krTaxKrw at the sale-date rate − krCreditUsd. */
   totalUsd: number
 }
@@ -1687,6 +1694,8 @@ export function estimateSaleSet({
     usTotalUsd: usd(aggregate.usTaxKrw),
     krTaxKrw: aggregate.krTaxKrw,
     krCreditUsd: usd(aggregate.estimatedCrossBorderTaxCreditKrw),
+    krCreditForUsTaxKrw: aggregate.krForeignTaxCreditKrw,
+    usCreditForKrTaxUsd: usd(aggregate.usForeignTaxCreditKrw),
     totalUsd: usd(aggregate.combinedTaxAfterCreditsKrw),
   }
 }

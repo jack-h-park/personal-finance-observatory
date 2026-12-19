@@ -12,7 +12,7 @@ import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRais
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { CASH_RAISE_PATH, cashRaiseHref, parseCashRaiseParams, toggles, type CashRaiseParams } from '@/lib/cash-raise/params'
-import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult } from '@/lib/cash-raise/plan'
+import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult, type TaxParts } from '@/lib/cash-raise/plan'
 import {
   bestMark,
   blockedToShow,
@@ -21,9 +21,10 @@ import {
   forcedOvershootKrw,
   lotsHref,
   missingWonCost,
-  moveFor,
   NOT_COMPUTED,
+  orderGroups,
   raiseParts,
+  rowReason,
   saleYears,
   salesState,
   taxAfterDeductionKrw,
@@ -31,7 +32,9 @@ import {
   whyBest,
   yearTax,
   type LotLine,
+  type RowReason,
   type SaleRow,
+  type SaleYear,
 } from '@/lib/cash-raise/view'
 import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -262,10 +265,16 @@ function Plans({ copy, language, params, input, result }: {
     const planParams: CashRaiseParams = params.plan == null && plan.kind === result.best ? params : { ...params, plan: plan.kind }
     const href = (patch: Partial<CashRaiseParams>) => cashRaiseHref(planParams, patch)
     return {
-      lead: <Verdict copy={copy} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} selling={selling} />,
+      lead: (
+        <>
+          {selling && <Decision copy={copy} language={language} input={input} plan={plan} hasRate={hasRate} />}
+          <Verdict copy={copy} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} selling={selling} />
+        </>
+      ),
       detail: (
         <>
           {selling && <Sales copy={copy} language={language} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} href={href} />}
+          {selling && <TaxBreakdown copy={copy} plan={plan} hasRate={hasRate} />}
           <CashSection copy={copy} language={language} params={planParams} cash={input.cash} counted={result.countedCashKrw} href={href} />
           <UnsoldSection copy={copy} language={language} params={planParams} input={input} plan={plan} positions={positions} href={href} />
         </>
@@ -279,6 +288,7 @@ function Plans({ copy, language, params, input, result }: {
       <PlanSwitch
         initial={selected.kind}
         selectedLabel={copy.comparison.selected}
+        foldTitle={copy.otherPlans}
         between={<PlanComparison copy={copy} result={result} hasRate={hasRate} />}
         plans={result.plans.map((plan) => ({ kind: plan.kind, href: cashRaiseHref(params, { plan: plan.kind }), ...cards(plan), ...sections(plan) }))}
       />
@@ -472,7 +482,9 @@ function PlanComparison({ copy, result, hasRate }: {
 function SaleWhen({ copy, language, row }: { copy: Copy['sales']; language: Language; row: SaleRow }) {
   return (
     <>
-      <span className="block">{row.waits ? copy.onOrAfter(fmtDateShort(row.earliest, language)) : copy.anyDay}</span>
+      <span className="block">
+        {!row.waits ? copy.anyDay : row.waitsFor ? copy.waitsFor[row.waitsFor](fmtDateShort(row.earliest, language)) : copy.onOrAfter(fmtDateShort(row.earliest, language))}
+      </span>
       {row.longTermOn && <span className="block text-warning">{copy.shortTerm(fmtDateShort(row.longTermOn, language))}</span>}
     </>
   )
@@ -549,6 +561,120 @@ function LotDetail({ copy, language, row }: { copy: Copy['sales']; language: Lan
   )
 }
 
+/** Why a row is sold in its year, as one plain sentence, with the deduction-inclusive figure where it differs. */
+function ReasonText({ copy, reason, showDeduction }: { copy: Copy; reason: RowReason; showDeduction: boolean }) {
+  const r = copy.sales.reasons
+  switch (reason.kind) {
+    case 'put_first':
+    case 'loss':
+    case 'least_tax':
+      return r[reason.kind]
+    case 'other_year_washed':
+    case 'same_either_year':
+      return r[reason.kind](reason.year)
+    default: {
+      const differs = showDeduction && Math.abs(reason.afterDeductionKrw - (reason.kind === 'cheaper_other' ? -reason.krw : reason.krw)) >= 1
+      return (
+        <>
+          <span className="block">{r[reason.kind](reason.year, fmtKrw(reason.krw))}</span>
+          {differs && <span className="block text-ink-3">{r.afterDeduction(taxWords(copy, reason.afterDeductionKrw))}</span>}
+        </>
+      )
+    }
+  }
+}
+
+/** One year's orders: by account, then by the first day they can be placed, with quantity and proceeds. */
+function YearOrders({ copy, language, year, first, hasRate }: { copy: Copy; language: Language; year: SaleYear; first: boolean; hasRate: boolean }) {
+  const d = copy.decision
+  const s = copy.sales
+  const count = new Set(year.rows.map((row) => row.positionId)).size
+  const to = fmtDateShort(year.saleDate, language)
+  const heading = first ? d.byYearEnd(to, count) : d.heading(fmtDateShort(year.windowStart, language), to, count)
+  const tax = yearTax(year.taxKrw, year.rows, hasRate)
+  return (
+    <section className="mt-3 first:mt-0">
+      <SectionHeading level={3} size="sub">{heading}</SectionHeading>
+      {orderGroups(year).map((group) => (
+        <div key={group.key} className="mt-2">
+          <p className="text-caption font-medium text-ink-2">{`${group.name} · ${wrapperName(s, group.wrapper)}`}</p>
+          {group.dates.map((date) => (
+            <div key={date.from ?? 'any'} className="mt-1">
+              <Note>{date.from ? d.from(fmtDateShort(date.from, language)) : d.anyDay}</Note>
+              <ul className="list-disc space-y-0.5 pl-5 text-caption text-ink">
+                {date.rows.map((row) => (
+                  <li key={row.positionId}>
+                    <span className="font-medium">{row.position.name}</span>
+                    <span className="text-ink-2">{` (${row.position.ticker}) · ${row.forced ? d.wholeHolding : d.quantity(fmtNumber(row.quantity, QUANTITY_DIGITS, 0))}${row.proceedsKrw == null ? '' : ` · ${d.proceeds(fmtKrw(row.proceedsKrw))}`}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ))}
+      <p className="mt-1 text-caption text-ink-2">
+        {d.yearTotal(fmtKrw(year.proceedsKrw), !tax ? s.taxNotComputed : tax.effect.kind === 'none' ? copy.tax.none : copy.tax[tax.effect.kind](fmtKrw(tax.effect.krw)))}
+      </p>
+    </section>
+  )
+}
+
+/** The answer first: what to sell, by when, in which account. */
+function Decision({ copy, language, input, plan, hasRate }: { copy: Copy; language: Language; input: CashRaiseInput; plan: CashRaisePlan; hasRate: boolean }) {
+  const years = saleYears(plan, input)
+  if (!years.length) return null
+  return (
+    <Card title={copy.decision.title} spacing="below">
+      <Note spacing="below-3">{copy.decision.plan(copy.comparison.plans[plan.kind])}</Note>
+      {years.map((year, i) => <YearOrders key={year.year} copy={copy} language={language} year={year} first={i === 0 && year.year === Number(input.asOf.slice(0, 4))} hasRate={hasRate} />)}
+    </Card>
+  )
+}
+
+const PART_ROWS: (keyof TaxParts)[] = ['usFederalKrw', 'niitKrw', 'stateKrw', 'krTaxKrw', 'krCreditForUsTaxKrw', 'usCreditForKrTaxKrw', 'totalKrw']
+/** Credits lower the total, so they are shown as negative amounts. */
+const CREDIT_PARTS = new Set<keyof TaxParts>(['krCreditForUsTaxKrw', 'usCreditForKrTaxKrw'])
+
+/** Each year's tax by part, without and with the plan's sales: where the tax change comes from. */
+function TaxBreakdown({ copy, plan, hasRate }: { copy: Copy; plan: CashRaisePlan; hasRate: boolean }) {
+  const b = copy.breakdown
+  const years = plan.years.filter((year) => year.picks.length > 0)
+  if (!hasRate || !years.length) return null
+  type Row = { part: keyof TaxParts; without: number; with: number }
+  const signed = (part: keyof TaxParts, krw: number) => (CREDIT_PARTS.has(part) ? -krw : krw)
+  const columns: DataTableColumn<Row>[] = [
+    { key: 'part', label: b.columns.part, render: (row) => (row.part === 'totalKrw' ? <span className="font-medium">{b.parts[row.part]}</span> : b.parts[row.part]) },
+    { key: 'without', label: b.columns.without, align: 'right', nowrap: true, priority: 'secondary', render: (row) => fmtKrw(signed(row.part, row.without)) },
+    { key: 'with', label: b.columns.with, align: 'right', nowrap: true, render: (row) => fmtKrw(signed(row.part, row.with)) },
+    { key: 'change', label: b.columns.change, align: 'right', nowrap: true, render: (row) => <Signed value={signed(row.part, row.with - row.without)} format={fmtKrw} /> },
+  ]
+  const creditFalls = years.some((year) => year.breakdown.with.krCreditForUsTaxKrw < year.breakdown.without.krCreditForUsTaxKrw - 1)
+  return (
+    <Card title={b.title} spacing="below">
+      <Note spacing="below-3">{b.info}</Note>
+      <div className="space-y-4">
+        {years.map((year) => {
+          // A part that is zero with and without the sales says nothing; the total always shows.
+          const rows: Row[] = PART_ROWS.map((part) => ({ part, without: year.breakdown.without[part], with: year.breakdown.with[part] })).filter(
+            (row) => row.part === 'totalKrw' || Math.abs(row.without) >= 1 || Math.abs(row.with) >= 1
+          )
+          return (
+            <section key={year.year}>
+              <SectionHeading level={3} size="sub">{b.heading(year.year)}</SectionHeading>
+              <div className="mt-2">
+                <DataTable columns={columns} rows={rows} getRowKey={(row) => row.part} caption={`${b.title} · ${b.heading(year.year)}`} size="caption" minWidth="20rem" />
+              </div>
+            </section>
+          )
+        })}
+      </div>
+      {creditFalls && <Note spacing="above-2">{b.creditFalls}</Note>}
+      {hasForced(plan) && <Note spacing="above-2">{b.notComputed}</Note>}
+    </Card>
+  )
+}
+
 function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
   copy: Copy
   language: Language
@@ -614,27 +740,13 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
     },
   ]
   const showDeduction = deductionMatters(result.plans, hasRate)
-  const moveColumn = (year: number): DataTableColumn<SaleRow> => ({
-    key: 'move',
-    priority: 'secondary',
-    label: s.move.column,
-    render: (row) => {
-      const move = row.forced ? null : moveFor(plan, row.positionId, year)
-      if (!move) return EMPTY_VALUE
-      if (move.blocked) return <span className="text-ink-3">{s.move.blocked(move.toYear)}</span>
-      const after = move.taxKrw - move.deductionSavingKrw
-      return (
-        <>
-          <span className="block">{s.move.to(move.toYear, taxEffect(move.taxKrw).kind === 'none' ? s.move.same : taxWords(copy, move.taxKrw))}</span>
-          {showDeduction && Math.abs(after - move.taxKrw) >= 1 && (
-            <span className="block text-ink-3">{s.move.afterDeduction(taxWords(copy, after))}</span>
-          )}
-        </>
-      )
-    },
+  const reasonColumn = (year: number): DataTableColumn<SaleRow> => ({
+    key: 'reason',
+    label: s.reasons.column,
+    render: (row) => <ReasonText copy={copy} reason={rowReason(plan, row, year, params.sellFirst)} showDeduction={showDeduction} />,
   })
-  const columnsFor = (year: number) =>
-    plan.moves.length ? [...columns.slice(0, -1), moveColumn(year), columns[columns.length - 1]] : columns
+  // The reason sits before the actions; the gain column, secondary, already hides on a phone.
+  const columnsFor = (year: number) => [...columns.slice(0, -1), reasonColumn(year), columns[columns.length - 1]]
   const yearTaxWords = (taxKrw: number, rows: SaleRow[]) => {
     const tax = yearTax(taxKrw, rows, hasRate)
     if (!tax) return s.taxNotComputed
@@ -681,7 +793,7 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
               ))}
             </section>
           ))}
-          {plan.moves.length > 0 && <Note>{s.move.info}</Note>}
+          {plan.moves.length > 0 && <Note>{s.reasons.info}</Note>}
         </div>
       )}
     </Card>

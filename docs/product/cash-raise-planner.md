@@ -22,12 +22,20 @@ form offers **Clear these choices**.
 
 ## What the page shows
 
-1. **The verdict.** The plan shown, what its sales do to the estimated tax (adds,
+1. **The decision.** For the plan shown, the sales as an order list: one block per
+   year with sales ("By Dec 30, sell these N holdings", then the same for next
+   year by the needed-by date), grouped by account (named with its wrapper) and,
+   inside an account, by the first day a sale may be placed: any day, or on or
+   after a date (a holding that waits for US long-term status, or for a wash-sale
+   window to close). Each line names the holding, the quantity (or all of it) and
+   the estimated proceeds, and each year ends with its total. It is the first
+   thing on the page; everything below explains it.
+2. **The verdict.** The plan shown, what its sales do to the estimated tax (adds,
    reduces or neither), and the amount needed put together from the cash used,
    each year's sales and what is not raised. When the cash counted covers the
    amount, it says so and no plans or sales are shown. The line that this is an
    estimate, not tax advice, sits under it.
-2. **The plans,** one card each: everything this tax year, everything next tax
+3. **The plans** (folded under **Other plans and how they compare**), one card each: everything this tax year, everything next tax
    year, a split across both (see **When a sale is placed** below) and, when this
    year has a loss to sell, **Losses this year, gains next year**: every lot at a
    US loss that the account's lot method reaches without selling a gain is sold
@@ -46,7 +54,7 @@ form offers **Clear these choices**.
    losses-first plan likewise only when it beats the plan marked before it. A
    plan whose figures leave a tax out is labeled incomplete. When a sale next
    year could not settle by the needed-by date only the first plan is offered.
-3. **Plan comparison** (folded): tax, realized gain or loss in won, the US capital
+4. **Plan comparison** (inside the same fold): tax, realized gain or loss in won, the US capital
    loss carried forward and the amount not raised, side by side. The carried loss
    is measured at the same year-end for every plan: the end of next year, with
    nothing sold next year in the this-year plan, so next year's ordinary-income
@@ -70,33 +78,47 @@ form offers **Clear these choices**.
    proceeds or the gains, are not in the tax change or the amount not raised, and
    do not rank the plans or choose what is sold; a currency conversion spread and
    the costs of a holding put first (its sale is not computed) are not counted.
-4. **Recommended sales** of the plan shown. A box at the top says which accounts
+5. **Recommended sales** of the plan shown. A box at the top says which accounts
    the plan sells from (taxable, plus ISA when included) and what it leaves out:
    ISA (with an **Include ISA** link), IRP and pension savings, other wrappers, US
    brokerages and managed accounts, each with its account count and holdings
    value. Then by year and by account (named with its wrapper), one line per
-   holding: quantity, when it can be sold, estimated proceeds, gain or loss, what
-   the plan's tax would do if only that holding's sales of the year moved to the
-   plan's other year (**If sold in the other year**, with the deduction-inclusive
-   change when it differs, or why the move is not possible), and **Exclude** and
-   **Sell first** links. Under each account, a disclosure per holding lists the
+   holding: quantity, when it can be sold (with the reason when it waits),
+   estimated proceeds, gain or loss, **Why this year**, and **Exclude** and
+   **Sell first** links. **Why this year** is one short reason derived from the
+   computation: put first by you; a loss, or the least tax per won, when the plan
+   has one year; otherwise what moving only that holding's sales of the year to
+   the plan's other year would do. It says the loss offsets this year's gains,
+   the gain keeps US tax high enough for Korea's credit (when most of the extra
+   tax of the move is the credit shrinking), the sale costs less here, or costs
+   less in the other year (the plan as a whole still wins), each with the amount
+   and the deduction-inclusive amount when it differs; that the year makes no
+   difference; or that a wash-sale block rules the other year out. Under each account, a disclosure per holding lists the
    lots sold (acquired date, quantity, US term, proceeds, won and dollar gain),
    says how the account's lot method reaches them, and links to the lots page
    filtered to that holding and account.
    **How this plan was chosen** (folded, under the plan comparison) states the
    selection and ranking rules in plain language.
-5. **Cash counted** (folded): each account with its kind, a **Derived** badge when
+6. **Why the tax changes** (one table per year with sales): each part of the
+   estimate without the plan's sales and with them, and the change: US federal,
+   NIIT, state, Korea's tax on overseas stocks, Korea's credit for US tax and the
+   US credit for Korean tax (credits shown negative, a part shown only when it is
+   not zero), and the total. Korea's credit is capped by the US tax on US-market
+   gains and by the US tax as a whole, so a Korea-listed loss that lowers US tax
+   can lower the credit and bring Korean tax back; when the credit falls the
+   table says so. Holdings put first are not in it.
+7. **Cash counted** (folded): each account with its kind, a **Derived** badge when
    the balance is computed from other records rather than read from a statement,
    its data date and an **Exclude** link. Housing-subscription savings and the
    household transit pool (the maintainer's own dollars held in a household
    member's account) are listed but not counted until **Count it** is chosen.
-6. **Not sold, and caveats** (folded, with counts on the heading): what is left
+8. **Not sold, and caveats** (folded, with counts on the heading): what is left
    out and why, the holdings that are not computed, each with a **Sell first**
    link, and the caveats below. A holding that a wash-sale block keeps wholly or
    partly unsold has one row with the quantity held back and every reason. The quantity includes what the account's lot method cannot reach
    behind a blocked lot. An excluded holding, and a holding put first that the
    selected plan does not sell, are listed here with their undo link.
-7. **Before you act** (folded): selling costs are estimated on their own and not
+9. **Before you act** (folded): selling costs are estimated on their own and not
    taken from the proceeds or the gains, the
    ordinary-income deduction of a net US loss is estimated on its own and not
    added to the tax change, this year's trades

@@ -4,7 +4,7 @@ import { POSITION_QUANTITY_TOLERANCE } from '@/lib/adapters/portfolio-db'
 import type { CashRaisePlan, Move, PlanKind } from '@/lib/cash-raise/plan'
 import type { Blocked } from '@/lib/cash-raise/select'
 import { KRW_EPS } from '@/lib/rebalance/sell-selection'
-import { usGainUsd } from '@/lib/tax-planning'
+import { longTermEligibleOn, usGainUsd } from '@/lib/tax-planning'
 
 /** Held-back reasons that are about the kind of instrument: such a holding has its own card. */
 export const NOT_COMPUTED = new Set<HeldBack['reason']>(['fund_or_unknown', 'listed_fund_list', 'gold', 'crypto'])
@@ -35,6 +35,8 @@ export type SaleRow = {
   /** The first day of the window on which the whole row can be sold; `waits` when that is not its start. */
   earliest: string
   waits: boolean
+  /** Why it waits: a lot turns long-term on `earliest`, or a recent buy would wash a loss before it. */
+  waitsFor: 'long_term' | 'wash_sale' | null
   /** Set when some of it is sold short-term shortly before turning long-term on this date. */
   longTermOn?: string
   /** The lots sold, oldest first; empty for a forced holding, whose lots are not computed. */
@@ -63,7 +65,7 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
     for (const pick of year.picks) {
       const position = positions.get(pick.positionId)
       if (!position) continue
-      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false, lots: [], reach: position.rule.lotMethod }
+      const row: SaleRow = rows.get(pick.positionId) ?? { positionId: pick.positionId, position, quantity: 0, proceedsKrw: 0, gainKrw: 0, forced: false, earliest: pick.earliest, waits: false, waitsFor: null, lots: [], reach: position.rule.lotMethod }
       if (pick.earliest > row.earliest) row.earliest = pick.earliest
       if (pick.longTermOn && !(row.longTermOn && row.longTermOn > pick.longTermOn)) row.longTermOn = pick.longTermOn
       row.quantity += pick.quantity
@@ -84,12 +86,17 @@ export function saleYears(plan: CashRaisePlan, input: CashRaiseInput): SaleYear[
       // Not known to be at a gain, so it waits out the 30 days after the latest buy.
       const bought = held.atGain ? undefined : input.recentBuys.filter((buy) => buy.ticker === held.ticker).map((buy) => buy.date).sort().at(-1)
       const earliest = [year.windowStart, bought ? addDays(bought, 31) : year.windowStart].sort()[1]
-      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false, lots: [], reach: held.rule.lotMethod })
+      rows.set(held.id, { positionId: held.id, position: held, quantity: held.quantity, proceedsKrw: held.valueKrw, gainKrw: null, forced: true, earliest, waits: false, waitsFor: null, lots: [], reach: held.rule.lotMethod })
     }
     if (!rows.size) return []
     const list = [...rows.values()].map((row) => ({
       ...row,
       waits: row.earliest > year.windowStart,
+      waitsFor: !(row.earliest > year.windowStart)
+        ? null
+        : row.lots.some((lot) => lot.term === 'long' && lot.acquired && longTermEligibleOn(lot.acquired) === row.earliest)
+          ? ('long_term' as const)
+          : ('wash_sale' as const),
       lots: [...row.lots].sort((a, b) => (a.acquired ?? '').localeCompare(b.acquired ?? '') || a.lotId - b.lotId),
     }))
     return [{
@@ -271,4 +278,55 @@ export function taxAfterDeductionKrw(plan: Pick<CashRaisePlan, 'taxKrw' | 'deduc
 /** What moving this holding's sales of `year` to the plan's other year does, if the plan offers it. */
 export function moveFor(plan: CashRaisePlan, positionId: string, year: number): Move | null {
   return plan.moves.find((move) => move.positionId === positionId && move.fromYear === year) ?? null
+}
+
+/**
+ * Why a row is sold in its year, in terms the computation supports. With the plan's other year to
+ * compare (a move), it says what that year would cost and why: a loss that offsets this year's gains,
+ * a gain that keeps the year's US tax high enough for Korea's credit on US-market gains, or plainly
+ * cheaper here or there. Without one, only whether it is a loss.
+ */
+export type RowReason =
+  | { kind: 'put_first' }
+  | { kind: 'loss' }
+  | { kind: 'least_tax' }
+  | { kind: 'other_year_washed'; year: number }
+  | { kind: 'same_either_year'; year: number }
+  | { kind: 'loss_offsets' | 'keeps_credit' | 'cheaper_here' | 'cheaper_other'; year: number; krw: number; afterDeductionKrw: number }
+
+export function rowReason(plan: CashRaisePlan, row: SaleRow, year: number, sellFirst: Set<string>): RowReason {
+  if (row.forced || sellFirst.has(row.positionId)) return { kind: 'put_first' }
+  const gain = row.lots.reduce((n, lot) => n + (lot.gainUsd ?? lot.gainKrw), 0)
+  const loss = gain < 0
+  const move = moveFor(plan, row.positionId, year)
+  if (!move) return { kind: loss ? 'loss' : 'least_tax' }
+  if (move.blocked) return { kind: 'other_year_washed', year: move.toYear }
+  if (Math.abs(move.taxKrw) < 1) return { kind: 'same_either_year', year: move.toYear }
+  const base = { year: move.toYear, krw: Math.abs(move.taxKrw), afterDeductionKrw: move.taxKrw - move.deductionSavingKrw }
+  if (move.taxKrw < 0) return { kind: 'cheaper_other', ...base }
+  // Korea's credit falling by at least half the rise is what makes the other year dearer.
+  if (-move.parts.krCreditForUsTaxKrw >= move.taxKrw / 2) return { kind: 'keeps_credit', ...base }
+  return { kind: loss ? 'loss_offsets' : 'cheaper_here', ...base }
+}
+
+export type OrderGroup = { key: string; name: string; wrapper: string; dates: { from: string | null; rows: SaleRow[] }[] }
+
+/**
+ * One year's sales as orders to place: by account, then by the first day they can be sold (`from`
+ * null: any day of the window), any-day first and then by date.
+ */
+export function orderGroups(year: SaleYear): OrderGroup[] {
+  return byAccount(year.rows).map((group) => {
+    const dates = new Map<string, SaleRow[]>()
+    for (const row of group.rows) {
+      const key = row.waits ? row.earliest : ''
+      dates.set(key, [...(dates.get(key) ?? []), row])
+    }
+    return {
+      key: group.key,
+      name: group.name,
+      wrapper: group.wrapper,
+      dates: [...dates.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([from, rows]) => ({ from: from || null, rows })),
+    }
+  })
 }

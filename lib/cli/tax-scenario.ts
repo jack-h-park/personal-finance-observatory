@@ -160,11 +160,13 @@ function addEstimates(a: SaleSetEstimate, b: SaleSetEstimate): SaleSetEstimate {
     usTotalUsd: a.usTotalUsd + b.usTotalUsd,
     krTaxKrw: a.krTaxKrw + b.krTaxKrw,
     krCreditUsd: a.krCreditUsd + b.krCreditUsd,
+    krCreditForUsTaxKrw: a.krCreditForUsTaxKrw + b.krCreditForUsTaxKrw,
+    usCreditForKrTaxUsd: a.usCreditForKrTaxUsd + b.usCreditForKrTaxUsd,
     totalUsd: a.totalUsd + b.totalUsd,
   }
 }
 
-const ZERO: SaleSetEstimate = { federalUsd: 0, niitUsd: 0, stateUsd: 0, usTotalUsd: 0, krTaxKrw: 0, krCreditUsd: 0, totalUsd: 0 }
+const ZERO: SaleSetEstimate = { federalUsd: 0, niitUsd: 0, stateUsd: 0, usTotalUsd: 0, krTaxKrw: 0, krCreditUsd: 0, krCreditForUsTaxKrw: 0, usCreditForKrTaxUsd: 0, totalUsd: 0 }
 
 // ---------------------------------------------------------------------------
 // The scenario run

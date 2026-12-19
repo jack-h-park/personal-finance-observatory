@@ -2,6 +2,7 @@
 
 import { useSearchParams } from 'next/navigation'
 import type { MouseEvent, ReactNode } from 'react'
+import { Disclosure } from '@/components/Disclosure'
 import { CardRow } from '@/components/layout'
 import { Badge, Panel } from '@/components/ui'
 
@@ -25,12 +26,14 @@ export type PlanView = {
  * where they were on the page. The address bar follows the choice, so a reload, a shared link and
  * the back button land on the same plan.
  */
-export function PlanSwitch({ plans, initial, selectedLabel, between }: {
+export function PlanSwitch({ plans, initial, selectedLabel, foldTitle, between }: {
   /** Four plans sit two by two; up to three sit in one row. */
   plans: PlanView[]
   /** The plan the server chose for the address it was asked for. */
   initial: string
   selectedLabel: string
+  /** The fold the cards and the comparison sit in: the answer above them comes first. */
+  foldTitle: string
   /** What sits between the cards and the sales: notes and the comparison, the same for every plan. */
   between: ReactNode
 }) {
@@ -52,20 +55,22 @@ export function PlanSwitch({ plans, initial, selectedLabel, between }: {
           {plan.lead}
         </div>
       ))}
-      <div className="mb-5">
-        <CardRow columns={plans.length === 4 ? 2 : 3} spacing="none" className="mb-3">
-          {plans.map((plan) => (
-            <Panel key={plan.kind} as="a" pad="sm" href={plan.href} current={plan.kind === current} onClick={choose(plan)}>
-              <span className="flex flex-wrap items-center gap-1">
-                {plan.heading}
-                {plan.kind === current && <Badge tone="info">{selectedLabel}</Badge>}
-              </span>
-              {plan.figures}
-            </Panel>
-          ))}
-        </CardRow>
-        {between}
-      </div>
+      <Disclosure variant="card" spacing="mb-5" size="body" tone="ink" summary={foldTitle}>
+        <div className="border-t border-line-subtle p-4">
+          <CardRow columns={plans.length === 4 ? 2 : 3} spacing="none" className="mb-3">
+            {plans.map((plan) => (
+              <Panel key={plan.kind} as="a" pad="sm" href={plan.href} current={plan.kind === current} onClick={choose(plan)}>
+                <span className="flex flex-wrap items-center gap-1">
+                  {plan.heading}
+                  {plan.kind === current && <Badge tone="info">{selectedLabel}</Badge>}
+                </span>
+                {plan.figures}
+              </Panel>
+            ))}
+          </CardRow>
+          {between}
+        </div>
+      </Disclosure>
       {plans.map((plan) => (
         <div key={plan.kind} id={plan.kind === current ? 'cash-raise-plan-detail' : undefined} hidden={plan.kind !== current}>
           {plan.detail}

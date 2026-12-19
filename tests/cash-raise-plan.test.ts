@@ -5,7 +5,7 @@ import test from 'node:test'
 import type { CashAccount, CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
 import { buildCashRaisePlans, carryoverByCharacter, type CashRaisePlan, type CashRaiseResult } from '../lib/cash-raise/plan'
 import { estimateSaleSet, type TaxPlanningLot } from '../lib/tax-planning'
-import { blockedToShow } from '../lib/cash-raise/view'
+import { blockedToShow, orderGroups, rowReason, saleYears } from '../lib/cash-raise/view'
 import type { TaxPolicy } from '../lib/tax-policy'
 import { netUsCapitalGains } from '../lib/us-tax-engine'
 
@@ -407,4 +407,64 @@ test('with only this year offered there is nothing to move to', () => {
   const positions = [position('GAIN', [usdLot('GAIN', 100, 100, 1000)])]
   const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE, neededBy: '2026-12-30' })
   assert.deepEqual(out.plans.map((p) => p.moves), [[]])
+})
+
+/** Korea credits the US tax on US-market gains; the year's US tax caps it (lib/tax-planning.ts). */
+const withSourceCredit = (policy: TaxPolicy): TaxPolicy => {
+  const copy = structuredClone(policy)
+  Object.assign(copy.jurisdictions.find((j) => j.code === 'KR')!.manualAssumptions, { foreignTaxCreditMode: 'estimated-us-source' })
+  return copy
+}
+
+test('the breakdown shows Korea’s credit shrinking when a Korean gain leaves this year, and the row says why it stays', () => {
+  // US-stock gains this year, partly offset in the US by Korean-stock losses: the year's whole US tax
+  // is below the US tax on the US-stock gains, so it caps Korea's credit.
+  const ytd = { ...input().ytd, krTaxableGainKrw: 60_000 * RATE, usLongUsd: 20_000, usSourceLongUsd: 60_000, lotCount: 2 }
+  const gain = position('KRGAIN', [krwLot('KRGAIN', 100, 100_000, 380_000, '2020-01-02')])
+  const out = build(input({ positions: [gain], ytd }), { targetKrw: 100 * 380_000, policy: withSourceCredit(withWages()) })
+  const thisYear = plan(out, 'this_year')
+  const [y1] = thisYear.years
+  assert.deepEqual(y1.picks.map((p) => p.positionId), ['KRGAIN'])
+  // Selling it raises this year's US tax, and with it the cap on Korea's credit.
+  assert.ok(y1.breakdown.with.krCreditForUsTaxKrw > y1.breakdown.without.krCreditForUsTaxKrw + 1)
+  assert.ok(Math.abs(y1.breakdown.with.totalKrw - y1.breakdown.without.totalKrw - y1.taxKrw) <= 1)
+  assert.equal(y1.breakdown.without.krTaxKrw, y1.breakdown.with.krTaxKrw, 'a Korea-listed stock is not in Korea’s foreign-stock tax')
+
+  // Moving it to next year lowers this year's credit by more than half of what the plan's tax rises.
+  const [move] = thisYear.moves
+  assert.ok(move.blocked === null)
+  assert.ok(move.taxKrw > 1)
+  assert.ok(-move.parts.krCreditForUsTaxKrw >= move.taxKrw / 2)
+  const [year] = saleYears(thisYear, input({ positions: [gain], ytd }))
+  const reason = rowReason(thisYear, year.rows[0], 2026, new Set())
+  assert.equal(reason.kind, 'keeps_credit')
+})
+
+test('row reasons: a loss, the same tax either year, and a holding put first', () => {
+  const positions = [position('LOSS', [usdLot('LOSS', 100, 100, 50)])]
+  const single = build(input({ positions }), { targetKrw: 1_000_000 * RATE, neededBy: '2026-12-30' })
+  const only = plan(single, 'this_year')
+  const rows = saleYears(only, input({ positions }))[0].rows
+  assert.equal(rowReason(only, rows[0], 2026, new Set()).kind, 'loss')
+  assert.equal(rowReason(only, rows[0], 2026, new Set(['LOSS'])).kind, 'put_first')
+
+  // With no wages and no other sales, a loss sold in either year leaves no tax either way.
+  const both = build(input({ positions }), { targetKrw: 1_000_000 * RATE })
+  const thisYear = plan(both, 'this_year')
+  const reason = rowReason(thisYear, saleYears(thisYear, input({ positions }))[0].rows[0], 2026, new Set())
+  assert.deepEqual(reason, { kind: 'same_either_year', year: 2027 })
+})
+
+test('orders are grouped by account and by the first day they can be placed, any day first', () => {
+  // GAIN turns long-term on 2027-03-02, inside next year's window: it waits for that day.
+  const positions = [
+    position('LATE', [usdLot('LATE', 10, 100, 1000, '2026-03-01')]),
+    position('NOW', [usdLot('NOW', 10, 100, 1000, '2020-01-02')]),
+  ]
+  const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE, neededBy: '2027-06-30' })
+  const next = plan(out, 'next_year')
+  const [year] = saleYears(next, input({ positions }))
+  const [group] = orderGroups(year)
+  assert.deepEqual(group.dates.map((d) => [d.from, d.rows.map((r) => r.positionId)]), [[null, ['NOW']], ['2027-03-02', ['LATE']]])
+  assert.equal(year.rows.find((r) => r.positionId === 'LATE')!.waitsFor, 'long_term')
 })

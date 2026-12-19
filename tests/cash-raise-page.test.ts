@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
 import { cashRaiseHref, parseCashRaiseParams, toggles } from '../lib/cash-raise/params'
-import type { CashRaisePlan, YearPlan } from '../lib/cash-raise/plan'
+import { NO_TAX, type CashRaisePlan, type YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
 import { accountName, bestMark, blockedToShow, byAccount, choicesToUndo, forcedOvershootKrw, lotsHref, missingWonCost, moveFor, raiseParts, taxAfterDeductionKrw, whyBest, saleYears, salesState, taxEffect, yearTax } from '../lib/cash-raise/view'
 import type { TaxPlanCandidate } from '../lib/tax-planning'
@@ -82,7 +82,7 @@ const sellable = (id: string): SellablePosition => ({
 const held = (id: string, valueKrw: number | null, reason: HeldBack['reason'] = 'fund_or_unknown'): HeldBack => ({ ...sellable(id), valueKrw, reason, atGain: false })
 const year = (y: number, picks: SalePick[], forced: HeldBack[] = []): YearPlan => ({
   year: y, windowStart: `${y}-12-06`, saleDate: `${y}-12-30`, picks, forced, proceedsKrw: picks.reduce((n, p) => n + Number(p.candidate.proceedsKrw), 0),
-  taxKrw: 10, netGainKrw: 0, netGainUsd: 0, costsKrw: 0, costsTaxEffectKrw: 0, carry: { shortUsd: 0, longUsd: 0 },
+  taxKrw: 10, netGainKrw: 0, netGainUsd: 0, costsKrw: 0, costsTaxEffectKrw: 0, carry: { shortUsd: 0, longUsd: 0 }, breakdown: { without: NO_TAX, with: NO_TAX },
 })
 const plan = (years: YearPlan[], blocked: CashRaisePlan['blocked'] = []): CashRaisePlan => ({
   kind: 'split', years, taxKrw: 0, netGainKrw: 0, lossCarried: { shortUsd: 0, longUsd: 0 }, lossCarriedInto: 2028, deductionSavingKrw: 0, costsKrw: 0, costsTaxEffectKrw: 0, unmetKrw: 0, incomplete: false, blocked, moves: [],
@@ -328,7 +328,7 @@ test('a plan’s tax with the loss deduction takes the saving off, and moves are
     ...plan([year(2026, [pick('A', 1, 1, 1000, 10)])]),
     taxKrw: 1_000,
     deductionSavingKrw: 1_500,
-    moves: [{ positionId: 'A', fromYear: 2026, toYear: 2027, blocked: null, taxKrw: -200, deductionSavingKrw: -900 }],
+    moves: [{ positionId: 'A', fromYear: 2026, toYear: 2027, blocked: null, taxKrw: -200, deductionSavingKrw: -900, parts: { ...NO_TAX, totalKrw: -200 } }],
   }
   assert.equal(taxAfterDeductionKrw(shown), -500)
   assert.equal(moveFor(shown, 'A', 2026)?.toYear, 2027)
