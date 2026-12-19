@@ -1,0 +1,33 @@
+# Affordable rent, aligned with Cash Flow
+
+Short design for a change to the Affordable rent tab (`/housing`) added in #613.
+
+## Why
+
+The tab's lead figure was a share of income (25% by default), a convention rather than an answer to the question the page exists for: how much monthly rent the cash coming in can cover. Its only spending reference was the spending ledger without housing, which counts far less than Cash Flow's expenses (Cash Flow also counts bank-paid living costs, taxes paid, insurance, loan repayments and money sent to family), so the two pages gave different answers about the same household. And it averaged income over the year, while a household whose pay arrives in a few large bonuses can afford a rent on average that its ordinary months do not cover.
+
+## Goals
+
+- The lead figure is the rent the cash flow can cover: monthly income less monthly expenses without rent. It is Cash Flow's "left over" before rent. No savings goal is taken off.
+- Income and expenses use Cash Flow's definitions, names and figures, so a reader can find the same numbers on `/cash-flow`.
+- A second figure says what ordinary months cover: the median salary-only month, plus financial income, less expenses. The difference is the part of the lead figure that depends on bonuses.
+- The share-of-income ceiling stays, as a reference line.
+
+## Non-goals
+
+- No savings goal, maintenance fee, rent increase over the contract, or deposit and rent combinations (later work).
+- The Jeonse vs monthly rent tab keeps its calculation; only the rent figure it quotes from this tab changes.
+
+## Decisions
+
+- **Income** is Cash Flow's earned income (salary, bonus and expense payouts) plus financial income (interest and dividends). Other income is left out of capacity, because it is irregular, and is shown as its own line.
+- **Recent basis**: Cash Flow's last 12 months, averaged over the months Cash Flow marks complete. Each month's expenses are Cash Flow's expenses less rent.
+- **2023 basis**: earned income by attribution year, month by month. A matching year-end incentive paid in the rule's month of 2023 is left out of that month, and the one paid in the rule's month of 2024 is put into that month of 2023, so the year keeps its real timing. Financial income and expenses are the recent basis averages, constant across the months, because 2023 has no Korea spending record that Cash Flow publishes.
+- **Expenses**: an expected monthly spending entered on the form or in settings replaces the Cash Flow figure for every month. Without one, the Cash Flow figure is used and labelled as mostly spent overseas. When Cash Flow has no spending snapshot and nothing is entered, the rent figure is not computed and the page says why.
+- **Ordinary months**: the median of the counted months' salary, over months with a salary deposit.
+- **Layout** follows `/cash-flow`: a lead card with three figures (income, expenses without rent, rent the cash flow covers), a bar chart of income against expenses by month, a by-month table, and income and expense parts cards. The both-bases table stays.
+- **Jeonse vs monthly rent** quotes "rent the cash flow covers" on the 2023 basis in place of the share-of-income ceiling.
+
+## Left to the builder
+
+Component structure, copy wording within these definitions, and test fixtures (invented values only; the repository is public).
