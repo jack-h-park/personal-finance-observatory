@@ -19,13 +19,13 @@ import {
   type ThemeVars,
 } from '@/lib/contrast'
 import { CASH_INFLOW_CATEGORY_COLOR, CASH_INFLOW_SPLIT_COLOR, SPENDING_SHARE_COLORS } from '@/lib/palette'
+import { stylesheetOrder } from './helpers/stylesheets'
 
-// The token files, in the order app/layout.tsx imports them, read from its
-// import lines so the order cannot drift from what the browser loads.
+// The token files, in the order styles/app.css imports them, read from its
+// @import lines so the order cannot drift from what the browser loads.
 const ROOT = path.resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8')
-const layoutSource = read('app/layout.tsx')
-const cssFiles = [...layoutSource.matchAll(/^import '@\/(styles\/[\w.-]+\.css)'/gm)].map((m) => m[1])
+const cssFiles = stylesheetOrder()
 const themes = themeVariables(cssFiles.map((file) => read(file)))
 const map = tailwindColorVars(read('tailwind.config.ts'))
 
@@ -125,7 +125,7 @@ const PAIRS: Pair[] = [
   { id: 'V7-edge-danger', spec: 'danger outline button edge', fg: 'border-line-control', bg: [], on: '--bg-card', min: NON_TEXT },
   // Sidebar.tsx below lg: the drawer (bg-raised) against the page dimmed by the bg-scrim overlay
   { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
-  // PageSkeleton.tsx:10,16 bg-hover on the body
+  // A bg-hover skeleton block on the body (the route skeleton is the kit's since S5; kept as the floor for one)
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
   // app/cash-flow/spending/loading.tsx:12 bg-hover in a card
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
@@ -141,7 +141,7 @@ const PAIRS: Pair[] = [
   // DataTable.tsx:164 and table.tsx:76 hover:bg-row-hover; DataTable.tsx:164,186 bg-sunken/60
   { id: 'D3-row-hover', spec: 'hovered table row', fg: 'bg-row-hover', bg: [], on: '--bg-card', min: STEP },
   { id: 'D3-row-open', spec: 'open table row', fg: 'bg-sunken/60', bg: [], on: '--bg-card', min: STEP },
-  // Sidebar.tsx:62,86, SidebarNav.tsx:77 hover:bg-hover
+  // SidebarNav.tsx hover:bg-hover; the drawer's kit ghost buttons hover to --bg-hover too
   { id: 'D3-sidebar-hover', spec: 'hovered sidebar item', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
   // card.tsx Panel, metric.tsx bottom band, controls.tsx wells and neutral badge: bg-sunken
   { id: 'D4-inset-panel', spec: 'inset panel in a card', fg: 'bg-sunken', bg: [], on: '--bg-card', min: STEP },
@@ -219,8 +219,8 @@ const results = PAIRS.flatMap((pair) =>
 
 const fmt = (ratio: number) => ratio.toFixed(2)
 
-test('the layout imports five stylesheets, the kit theme and globals.css among them', () => {
-  assert.equal(cssFiles.length, 5, `expected five stylesheet imports in app/layout.tsx, found ${cssFiles.join(', ')}`)
+test('the app entry imports six stylesheets, the kit theme and globals.css among them', () => {
+  assert.equal(cssFiles.length, 6, `expected six @imports in styles/app.css, found ${cssFiles.join(', ')}`)
   assert.ok(cssFiles.includes('styles/jhp-app-theme.css'))
   assert.ok(cssFiles.includes('styles/globals.css'))
 })

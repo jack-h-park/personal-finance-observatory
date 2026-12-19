@@ -131,3 +131,13 @@ test('the sidebar leaves identity and language to the app bar and puts the switc
   }
   assert.ok(source.indexOf('{copy.readOnly}') > source.indexOf('<AssetViewSwitcher'))
 })
+
+// The drawer's open and close buttons are the kit's icon button through the
+// app wrapper (S5): named by the existing copy, the open one tied to the drawer.
+test('the sidebar drawer buttons are IconButtons named by the menu copy', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../components/Sidebar.tsx'), 'utf8')
+  assert.doesNotMatch(source, /<button\b/)
+  assert.match(source, /<IconButton label=\{copy\.openMenu\}[^>]*aria-expanded=\{open\}[^>]*aria-controls="app-sidebar"/)
+  assert.match(source, /<IconButton label=\{copy\.closeMenu\}/)
+  assert.match(source, /<aside\s+id="app-sidebar"/)
+})

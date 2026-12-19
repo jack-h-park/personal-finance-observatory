@@ -114,7 +114,8 @@ a leading substring instead.
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
 | a broker and account in a table cell | `<AccountCell>` (`components/PositionCell.tsx`) — broker over `maskAccountLabel(account)`, each line truncated |
 | a help note beside a label or figure | `<HelpPopover>`; `<Stat info>` renders one for you (`Stat renders an info popover when given info`) |
-| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>` |
+| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>`, the kit's `Skeleton` |
+| an icon-only button | `<IconButton label>` — the kit's, 44px; `variant` ghost (default) or default; `className` is placement only |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
 | a section that opens on demand | `<Disclosure>` — `variant` plain / boxed / link / card / row, `size`, `tone`, `text`, `spacing`, `defaultOpen`, `id`; owns the 24px summary, and `row`'s full-width 44px one |
@@ -132,7 +133,7 @@ re-exports four modules: `components/card.tsx` (`Card`, `MetricHeroCard`,
 `components/metric.tsx` (`MetricField`, `Signed`, `Label`, `LabeledValue`,
 `MetaRow`, `MetaItem`, `Note`, `SectionHeading`), `components/table.tsx` (`Table`,
 `Thead`, `Th`, `Tbody`, `Tr`, `Td`, `EmptyCell`) and `components/controls.tsx`
-(`Button`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
+(`Button`, `IconButton`, `SegmentedControl`, `TextLink`, `Badge`), plus `Disclosure`
 (`components/Disclosure.tsx`) and `Swatch` and `LegendItem`
 (`components/Swatch.tsx`). `components/spacing.ts` (`BLOCK_SPACING`) is
 internal to `Card` and `CardRow`; pages pass `spacing`, never its classes. The rest
@@ -147,7 +148,8 @@ file allowed to write `grid-cols-*`), `components/bars.tsx`,
 
 Guidelines D22 asks React apps to take these primitives from the kit's
 `react/ui.tsx`; reconciling this app's primitives with it is decided in phase S5
-of the third refactor. Until then the rule above stands.
+of the third refactor. Until then the rule above stands. S5 is moving the
+primitives to the kit; IconButton, SegmentedControl and Skeleton are the kit's.
 
 ### Phone width
 
@@ -172,11 +174,11 @@ links…`, `AssetCoverageNote summaries and links…`).
 
 ### Loading
 
-`app/loading.tsx` renders `PageSkeleton`: a `role="status" aria-busy="true"`
-region whose only text is `common.loading` in `sr-only`, with the blocks
-`aria-hidden`. It pulses with `motion-safe:animate-pulse` and not otherwise. `PageSkeleton
-announces loading without motion by default` in `tests/ui-primitives.test.ts`
-pins it.
+`app/loading.tsx` renders `PageSkeleton`, which is the kit's `Skeleton`: one
+`role="status"` region named by `common.loading` (its `aria-label`), holding
+four shimmer lines, each `aria-hidden`, the last one shorter. The theme's
+reduced-motion rule stops the shimmer. `PageSkeleton is one kit skeleton` in
+`tests/ui-primitives.test.ts` pins it.
 
 ### Tables
 
@@ -493,6 +495,11 @@ is accepted. The app's colour tokens, the chart series (`--series-1` to
 `--series-8`) and chart shades (`--chart-*`) included, live there and nowhere
 else; `tests/chart-colors.test.ts` fails on a hex value in any other app
 stylesheet.
+All stylesheets load through one entry, `styles/app.css`, which `@import`s them in
+cascade order (kit theme, Tailwind preflight, kit primitives, app tokens, Tailwind
+components and utilities, nav kit); add a stylesheet there, never as another import
+in `app/layout.tsx`, because Next.js orders separate global CSS chunks by its own
+rules. `tests/css-order.test.ts` pins this.
 `tailwind.config.ts` binds the names through `themeColor()`, which uses
 `color-mix`, so an opacity modifier such as `/10` works on a `var()` colour.
 
@@ -672,6 +679,7 @@ request, so it records how many each file has and stops the count from growing.
 | G27 `hand-built-box` | a `<div>`, `<section>` or `<aside>` that is rounded, bordered and padded by hand: use `Card`, `Panel` or `Callout`; **0, pinned**: allow on the line with a reason |
 | G28 `inline-swatch` | a round `<span>` with an inline `background` style as a colour dot: use `Swatch`; **0, pinned**: allow on the line with a reason |
 | G29 `card-margin` | a `<Card>` spaced with a bare `mb-5` or `mt-5`: use `Card spacing`, or let the container own the gap; **0, pinned**: allow on the line with a reason |
+| G30 `kit-bypass` | an import from `components/studio-ui/ui`, or a string or template literal holding a kit primitive class (`jhp-btn`, `jhp-badge`, `jhp-segmented`, `jhp-skeleton`, `jhp-status`, `jhp-field`, `jhp-input`, `jhp-check`, `jhp-disclosure`, `jhp-confirm`, `jhp-dialog`), anywhere in `app`, `components` or `lib` outside the wrappers: use the app wrapper (`Button`, `IconButton`, `SegmentedControl`, `PageSkeleton`); the console and navigation kit classes (`jhp-nav`, `jhp-app`, `jhp-page-header`, `jhp-empty`, `jhp-filter`) are not counted; **0, pinned**: allow on the line with a reason |
 
 Each of these mistakes passes everything else: types, lint and build.
 
@@ -686,8 +694,18 @@ the owning component's own file is excluded: `components/controls.tsx`,
 and `app/layout.tsx` for G25; `components/metric.tsx`, `components/card.tsx` and
 `components/PageHeader.tsx` for G26; `components/card.tsx` and
 `components/LinkChips.tsx` for G27; `components/Swatch.tsx` for G28. G22, G23,
-G24 and G29 have no file exclusion. `components/studio-ui/` holds the Studio kit copies, maintained
-upstream, and is never scanned by G17 to G29.
+G24 and G29 have no file exclusion. `components/studio-ui/` and `lib/studio-ui/`
+hold the Studio kit copies, maintained upstream, and are never scanned by G17 to
+G30.
+
+G30 is the other way round: it keeps the kit's primitives behind the app's
+wrappers, so when the kit moves only the wrapper changes (S5 ruling R3). It
+excludes the wrapper files, listed as `KIT_WRAPPERS` in
+`scripts/ui-guardrails.mjs` (`components/controls.tsx` and
+`components/PageSkeleton.tsx`), and grows that list as S5 moves more
+primitives. The kit copies themselves are pinned by hash in
+`tests/kit-copies.test.ts`; the pins change only in a commit that copies
+released kit files unchanged from governance `origin/main`.
 
 The counts live in `scripts/ui-guardrails.baseline.json`, as check id → file →
 count. A run fails when any file has more hits than its recorded count, and a
@@ -711,7 +729,7 @@ the line above, and G4 skips it. Say why in the same comment.
 What qualifies is a row template aligning the cells of one list's repeated rows
 (the comment names what it aligns); an equal-column grid is `<Columns>` instead.
 
-G11 and G17 to G29 take a per-line marker for a hit that has a reason to stay:
+G11 and G17 to G30 take a per-line marker for a hit that has a reason to stay:
 `{/* guardrail:allow raw-details: a list row with its own chevron */}` (or a
 `//` comment in code) on the hit's line or the line above drops that one hit
 from the count. The marker names the check by its id, not its code, and must
@@ -726,17 +744,16 @@ every `guardrail:allow` marker in `app` and `components` names a check that
 takes one and gives a reason.
 
 After the third refactor's S3 the baseline holds nothing for G11 and G17 to
-G29: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
+G30: `scripts/ui-guardrails.baseline.json` is `{}`, and a test (`the S0 bypass
 checks carry no baseline`) keeps those check ids out of it. A new hit is fixed,
-or allowed on its own line with a reason; it is never re-baselined. Six hits
-are allowed, each waiting on a later phase or a missing component variant:
+or allowed on its own line with a reason; it is never re-baselined. Four hits
+are allowed, each waiting on a later phase or kept as a domain control:
 
 - G11, 1: the sidebar footer container (switchers and two status lines) is not
   a footnote; S4 restructures the sidebar.
-- G17, 4: the sidebar drawer's icon-only open and close buttons (S5 moves them
-  to the kit `IconButton`); the auto-refresh toggle drawn as status text, which
-  no `Button` variant draws (S5 decides with the kit); a tax-plan timeline month
-  column, a chart bar tile with `aria-pressed`, not a button look.
+- G17, 2: the auto-refresh toggle, a status readout that toggles; and a
+  tax-plan timeline month column, a chart bar tile with `aria-pressed`. Both
+  are domain controls, not kit buttons, and stay raw buttons (S5 ruling R19).
 - G25, 1: the spending rankings' full-row list link with a 44px target, a row
   control as `DataTable`'s sort header is.
 

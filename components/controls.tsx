@@ -1,6 +1,8 @@
 import { clsx } from 'clsx'
 import Link from 'next/link'
+import { useId } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+import { IconButton as KitIconButton, SegmentedControl as KitSegmentedControl } from '@/components/studio-ui/ui'
 import type { Tone } from '@/lib/tone'
 
 const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
@@ -199,11 +201,38 @@ const BTN_OUTLINE_TONE: Record<Tone, string> = {
 }
 
 /**
- * A row of mutually exclusive options, one of them current.
+ * An icon-only button: the kit's IconButton (44px square). `label` is its
+ * accessible name; the icon is decoration. `className` is placement only: the
+ * kit class draws the size, ink, edge and hover.
+ */
+export function IconButton({
+  label,
+  children,
+  variant = 'ghost',
+  className,
+  ...rest
+}: {
+  label: string
+  children: ReactNode
+  /** `ghost` (default) has no edge until hover; `default` is the kit's bordered button. */
+  variant?: 'default' | 'ghost'
+  className?: string
+} & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label' | 'children' | 'className'>) {
+  return (
+    <KitIconButton label={label} className={clsx(variant === 'ghost' && 'jhp-btn--ghost', className) || undefined} {...rest}>
+      {children}
+    </KitIconButton>
+  )
+}
+
+/**
+ * A row of mutually exclusive options, one of them current: the kit's
+ * SegmentedControl, native radios in a labelled radio group sharing one name,
+ * so the browser supplies arrow-key movement.
  *
- * LanguageSwitcher built this inline twice — once for language, once for
- * currency — with the recipe kept in two module-level string constants because
- * even it could tell it was repeating itself.
+ * LanguageSwitcher once built this inline twice, for language and currency,
+ * and the app's own version collected those copies; the control is now the
+ * kit's, and this wrapper keeps the app's props.
  *
  * The table filter chips are a different shape: they are links, because a
  * filter is a URL, and there can be more of them than fit a segmented row. They
@@ -217,40 +246,13 @@ export function SegmentedControl<T extends string>({
   className,
 }: {
   value: T
-  options: { value: T; label: ReactNode }[]
+  options: { value: T; label: string }[]
   onChange: (value: T) => void
   label: string
   className?: string
 }) {
-  return (
-    <div
-      role="group"
-      aria-label={label}
-      className={clsx(
-        'grid gap-0.5 rounded-md border border-line-control bg-sunken p-0.5',
-        className
-      )}
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      {options.map((option) => {
-        const active = option.value === value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => onChange(option.value)}
-            aria-pressed={active}
-            className={clsx(
-              'min-h-8 rounded-[4px] border px-2 text-center text-caption font-medium leading-none transition-colors',
-              active ? 'border-line-selected bg-selected text-ink' : 'border-transparent text-ink-2 hover:bg-hover hover:text-ink'
-            )}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
-  )
+  const name = useId()
+  return <KitSegmentedControl label={label} name={name} options={options} value={value} onChange={onChange} className={className} />
 }
 
 export function Button({

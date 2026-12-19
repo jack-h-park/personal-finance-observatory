@@ -139,7 +139,7 @@ export function AutoRefresh({ seconds = 30 }: { seconds?: number }) {
         what lets the screenshot net prove the twenty pages around it did not
         move. What marks it as pressable is the pointer and the hover rule.
       */}
-      {/* guardrail:allow raw-button: a toggle drawn as status text in the old label's box; no Button variant draws status text, S5 decides with the kit */}
+      {/* guardrail:allow raw-button: a status readout that toggles auto-refresh in the old label's box; a domain control, not a kit button */}
       <button
         type="button"
         onClick={togglePaused}
