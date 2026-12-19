@@ -1,5 +1,5 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
-import type { GiftEntry, PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
+import type { GiftEntry, OpenStockLot, PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
 import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
@@ -5940,6 +5940,17 @@ function lotValueKrw(lot: TaxPlanningLot): number | null {
   const basisRate = lot.currency === 'USD' && lot.native_cost_basis > 0 ? lot.cost_basis_krw / lot.native_cost_basis : 0
   const rate = lot.currency === 'KRW' ? 1 : Number(lot.fx_rate_to_base ?? 0) || basisRate
   return rate ? Number(lot.native_market_value) * rate : null
+}
+
+/**
+ * The owner's open stock lots (KR and US, taxable and ISA; no crypto, pension or gold) at
+ * today's price, in won. A dollar lot's cost and value use one rate, so the difference is the
+ * gain the holdings pages show, without the exchange-rate move on cost.
+ */
+export function getOpenStockLots(): OpenStockLot[] {
+  return getTaxPlanningLots(-1, undefined, { allWrappers: true, selfOnly: true })
+    .filter((lot) => lot.market !== 'CRYPTO' && ['taxable', 'isa'].includes(lot.account_wrapper ?? 'taxable'))
+    .map((lot) => ({ acquired: String(lot.acquired_date).slice(0, 10), costKrw: Number(lot.cost_basis_krw ?? 0), valueKrw: lotValueKrw(lot) }))
 }
 
 /**

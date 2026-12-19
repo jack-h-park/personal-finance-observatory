@@ -23,7 +23,7 @@ import {
   type BridgePeriod,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
-import { fmtDate, fmtMonth, fmtPct } from '@/lib/format'
+import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { ASSET_SOURCE_COLOR } from '@/lib/palette'
@@ -193,6 +193,39 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
         ) : null}
         {!anyReceived ? <Note relaxed spacing="above-2">{copy.originNoneYet}</Note> : null}
       </Card>
+
+      {read.saleFunding.map((sale) => {
+        const [low, high] = [sale.cashUnspent, sale.allInvested].sort((a, b) => a.gainKrw - b.gainKrw)
+        const range = (a: string, b: string) => (a === b ? a : `${a} – ${b}`)
+        const share =
+          low.ofTotal == null || high.ofTotal == null ? copy.none
+          : fmtPct(low.ofTotal * 100, { digits: 0 }) === fmtPct(high.ofTotal * 100, { digits: 0 }) ? fmtPct(high.ofTotal * 100, { digits: 0 })
+          : fmtPctRange(low.ofTotal * 100, high.ofTotal * 100, 0)
+        return (
+          <Card key={sale.id} spacing="below" title={copy.fundingTitle}>
+            <Note relaxed spacing="below-3">{copy.fundingNote(sale.label)}</Note>
+            {sale.costKrw > 0 ? (
+              <div className="space-y-4">
+                <MetricField
+                  size="metric"
+                  label={copy.fundingShare}
+                  value={share}
+                  hint={copy.fundingShareHint(range(fmtSigned(low.gainKrw, krw), fmtSigned(high.gainKrw, krw)), fmtSigned(sale.totalGainKrw, krw))}
+                />
+                <Columns columns="1-sm-3" gap={4}>
+                  <MetricField label={copy.fundingProceeds} value={krw(sale.proceedsKrw)} hint={copy.fundingSince(fmtDate(sale.from, language))} />
+                  <MetricField label={copy.fundingCost} value={krw(sale.costKrw)} hint={copy.fundingCostHint} />
+                  <MetricField label={copy.fundingGain} value={<Signed value={sale.gainKrw} format={krw} />} hint={copy.fundingGainHint} />
+                </Columns>
+                <Note relaxed>{copy.fundingMethod}</Note>
+                {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
+              </div>
+            ) : (
+              <EmptyState>{copy.fundingEmpty}</EmptyState>
+            )}
+          </Card>
+        )
+      })}
 
       <Card spacing="below" title={copy.yearsTitle}>
         <Note relaxed spacing="below-3">{copy.yearsNote}</Note>

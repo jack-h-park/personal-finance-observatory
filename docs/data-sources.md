@@ -421,6 +421,16 @@ than 1M KRW or 1%, whichever is larger, given as a share), and
 `property_proceeds_filed` (bank inflows from a matched `counterparty:<name>` group,
 within its dates, that are not `asset_sale`).
 
+For each sold property with matched inflows, the view also estimates how much of
+today's unrealized stock gain the sale money accounts for (`saleFunding` in
+`lib/domain/asset-sources.ts`). It is a convention, not a measurement, because the
+money was pooled. The lots counted are open KR and US lots in `taxable` and `isa`
+accounts acquired on or after the first arrival. The proceeds are spread over them in
+proportion to cost, capped at their whole cost. The estimate is a range: one end takes
+all the proceeds as invested, the other takes all cash held now as proceeds not
+invested yet. Lots without a price are left out and counted. Two sales are each
+measured on their own, so their parts can overlap.
+
 #### The gift ledger
 
 The asset sources view (`/net-worth/sources`) separates money the owner earned from

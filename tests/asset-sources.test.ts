@@ -6,6 +6,7 @@ import {
   periodMonths,
   propertyMonths,
   receivedMonths,
+  saleFunding,
   sourceShares,
   summarizeBridge,
   yearlyBridges,
@@ -240,4 +241,56 @@ test('money received counts as its own source, from the bank and from ledger ent
   assert.equal(feb.sources.received, 110 * M)
   assert.equal(feb.notExplained, 0)
   assertBalances(feb)
+})
+
+const FUNDED_SALE: PropertyEntry = {
+  id: 'flat-f', label: 'Flat F', acquired: '2018-04-01', acquisitionCostKrw: 300 * M, improvementsKrw: 0, loanAtPurchaseKrw: 0,
+  sold: '2025-06-30', proceedsKrw: 500 * M, saleCostsKrw: 0, taxPaidKrw: 0, taxPaidFromProceeds: false, loanRepaidAtSaleKrw: 0,
+}
+const FUNDED_ARRIVALS = [
+  { propertyId: 'flat-f', date: '2025-06-30', amountKrw: 450 * M },
+  { propertyId: 'flat-f', date: '2025-05-10', amountKrw: 50 * M },
+  { propertyId: 'someone-else', date: '2025-01-01', amountKrw: 900 * M },
+]
+const fund = (lots: Parameters<typeof saleFunding>[0]['lots'], cashKrw = 0, startDate = '2025-01-31') =>
+  saleFunding({ entries: [FUNDED_SALE], arrivals: FUNDED_ARRIVALS, lots, cashKrw, startDate })
+
+test('sale money is spread by cost over the stock lots bought since its first arrival', () => {
+  const [sale] = fund(
+    [
+      { acquired: '2025-05-09', costKrw: 100 * M, valueKrw: 140 * M },
+      { acquired: '2025-05-10', costKrw: 600 * M, valueKrw: 700 * M },
+      { acquired: '2026-01-05', costKrw: 400 * M, valueKrw: 460 * M },
+      { acquired: '2026-01-05', costKrw: 70 * M, valueKrw: null },
+    ],
+    100 * M
+  )
+  assert.equal(sale.from, '2025-05-10')
+  assert.equal(sale.proceedsKrw, 500 * M)
+  assert.equal(sale.costKrw, 1_000 * M)
+  assert.equal(sale.gainKrw, 160 * M)
+  assert.equal(sale.totalGainKrw, 200 * M)
+  assert.equal(sale.unpriced, 1)
+  assert.deepEqual(sale.allInvested, { ofCost: 0.5, gainKrw: 80 * M, ofTotal: 0.4 })
+  assert.deepEqual(sale.cashUnspent, { ofCost: 0.4, gainKrw: 64 * M, ofTotal: 0.32 })
+})
+
+test('the sale part never passes the cost bought since, nor falls below zero when cash exceeds the proceeds', () => {
+  const [sale] = fund([{ acquired: '2025-07-01', costKrw: 200 * M, valueKrw: 250 * M }], 600 * M)
+  assert.equal(sale.allInvested.ofCost, 1)
+  assert.equal(sale.allInvested.gainKrw, 50 * M)
+  assert.equal(sale.cashUnspent.gainKrw, 0)
+})
+
+test('a share of the total is null when the stocks held now are not at a gain, and zero cost divides nothing', () => {
+  const [loss] = fund([{ acquired: '2025-07-01', costKrw: 200 * M, valueKrw: 150 * M }])
+  assert.equal(loss.allInvested.ofTotal, null)
+  assert.equal(loss.allInvested.gainKrw, -50 * M)
+  const [none] = fund([])
+  assert.deepEqual(none.allInvested, { ofCost: 0, gainKrw: 0, ofTotal: null })
+})
+
+test('a sale on or before the start, or with no arrival on file, has no funding row', () => {
+  assert.deepEqual(fund([], 0, '2025-06-30'), [])
+  assert.deepEqual(saleFunding({ entries: [FUNDED_SALE], arrivals: [], lots: [], cashKrw: 0, startDate: '2025-01-31' }), [])
 })
