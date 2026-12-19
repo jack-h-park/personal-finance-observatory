@@ -162,11 +162,11 @@ Pensions panel
 2. **Real estate.** The `asset_sale` bank inflow category with its effect on `/cash-inflow` and `/cash-flow`, the property ledger with its example file, validation, the two checks and docs; the real estate bars.
 3. **Earned-income-first reading.** The toggle and its caption.
 
-## Open questions for the owner
+## Decisions (by the owner)
 
-- Is "since the start" the right default period, or should the default be the last few years, where every input is denser?
-- Should the yearly bars appear in phase 1, or wait until the bridge has been checked against a few known years?
-- Does the property ledger need one more case: a property bought and sold entirely before the start date whose proceeds are already inside "assets at start"? (Designer's answer: no entry is needed; it is outside the period.)
+- **Default period: since the start.** The question is about everything accumulated, so the longest period answers it and keeps "assets at start" smallest. Shorter periods stay available in the period selector.
+- **Yearly bars ship in phase 1.** They are the same monthly bridge summed per year, so they cost little, and they are how the bridge gets checked: a year whose "not explained" bar is large can be compared with what the owner knows happened that year.
+- **No ledger entry for a property bought and sold before the start date.** Its proceeds are already inside "assets at start" and outside the period, so an entry could only count the same money twice or unbalance the bars. The property ledger validation rejects an entry whose sale date is before the start date, with a message that says why.
 
 ## Left to the builder
 
