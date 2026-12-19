@@ -1,5 +1,5 @@
 import { clsx } from 'clsx'
-import { Children, Fragment, createElement, isValidElement, type ComponentProps, type ReactNode } from 'react'
+import { Children, Fragment, createElement, isValidElement, type ComponentProps, type MouseEventHandler, type ReactNode } from 'react'
 import { HelpPopover } from '@/components/HelpPopover'
 import { IssueCountLabel } from '@/components/LanguageProvider'
 import { severityTone, type IssueSeverity } from '@/lib/tone'
@@ -152,6 +152,8 @@ export function Panel({
   id,
   label,
   live,
+  onClick,
+  current,
 }: {
   pad?: keyof typeof PANEL_PAD
   text?: keyof typeof PANEL_TEXT
@@ -168,6 +170,10 @@ export function Panel({
   action?: ComponentProps<'form'>['action']
   role?: string
   id?: string
+  /** For a link tile a client component handles in place, such as a choice that needs no new page. */
+  onClick?: MouseEventHandler<HTMLElement>
+  /** The chosen tile in a set of link tiles: `aria-current` and an info border. */
+  current?: boolean
 } & (
   | { as?: 'div' | 'p' | 'form' | 'a' | 'li'; label?: never; live?: never }
   /** `label` is the section's accessible name; `live` announces its changes. */
@@ -181,9 +187,14 @@ export function Panel({
     PANEL_PAD[pad],
     PANEL_TEXT[text],
     layout && PANEL_LAYOUT[layout],
-    as === 'a' && 'hover:border-info'
+    as === 'a' && 'hover:border-info',
+    current && 'border-info ring-1 ring-info'
   )
-  return createElement(as, { className, href, target, rel, action, role, id, 'aria-label': label, 'aria-live': live }, children)
+  return createElement(
+    as,
+    { className, href, target, rel, action, role, id, onClick, 'aria-current': current ? 'true' : undefined, 'aria-label': label, 'aria-live': live },
+    children
+  )
 }
 
 const CALLOUT_SOFT = {
