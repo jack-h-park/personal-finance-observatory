@@ -1,0 +1,6 @@
+{
+  "gifts": [
+    { "id": "wedding-2012", "label": "Wedding funds from family", "date": "2012-05-01", "amountKrw": 50000000, "kind": "gift" },
+    { "id": "gift-2016", "label": "Cash gift", "date": "2016-11-15", "amountKrw": 20000000, "kind": "gift" }
+  ]
+}

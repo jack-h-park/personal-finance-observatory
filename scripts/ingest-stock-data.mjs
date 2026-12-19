@@ -24,6 +24,7 @@ import { matchGoldLots } from './gold-lots.mjs'
 import { buildPathFor, publishBuiltDb, removeAbandonedBuilds, removeDbFiles } from './db-swap.mjs'
 import { BANK_INFLOW_CATEGORIES, BANK_OUTFLOW_CATEGORIES } from './bank-inflow-rules.mjs'
 import { matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from './property-ledger.mjs'
+import { giftDuplicates, validGiftEntries } from './gift-ledger.mjs'
 import { bankRuleMatches, matchesHousehold, validBankRules } from './bank-rules.mjs'
 import { loadConnectorShadow, compareConnectorPositions } from './connector-import.mjs'
 
@@ -279,6 +280,16 @@ for (const label of assetEventLabels) {
 }
 // Properties bought and sold, entered by hand. Gitignored: entries carry real prices. A missing file
 // is an empty ledger; an unreadable one is reported by the property_ledger_valid check.
+// Gifts and inheritances no bank statement shows, entered by hand. Gitignored for the same reason.
+const giftLedgerPath = financeFile('STOCK_GIFT_LEDGER_PATH')
+const giftLedger = (() => {
+  if (!fs.existsSync(giftLedgerPath)) return { entries: [], problems: [], present: false }
+  try {
+    return { ...validGiftEntries(JSON.parse(fs.readFileSync(giftLedgerPath, 'utf8'))), present: true }
+  } catch {
+    return { entries: [], problems: ['the file is not valid JSON'], present: true }
+  }
+})()
 const propertyLedgerPath = financeFile('STOCK_PROPERTY_LEDGER_PATH')
 const propertyLedger = (() => {
   if (!fs.existsSync(propertyLedgerPath)) return { entries: [], problems: [], present: false }
@@ -1226,6 +1237,15 @@ create table property_ledger (
 );
 
 -- The external inflows that carried each sold property's proceeds, dated at their first arrival.
+-- The gift ledger (scripts/gift-ledger.mjs): gifts and inheritances received that no bank statement shows.
+create table gift_ledger (
+  id text primary key,
+  label text not null,
+  date text not null,
+  amount_krw real not null,
+  kind text not null
+);
+
 create table property_arrivals (
   property_id text not null,
   date text not null,
@@ -5631,6 +5651,12 @@ insertMany(
 const propertyMatch = matchPropertyArrivals(propertyLedger.entries, bankBalances.externalInflows)
 insertMany(
   db,
+  'gift_ledger',
+  giftLedger.entries.map((e) => ({ id: e.id, label: e.label, date: e.date, amount_krw: e.amountKrw, kind: e.kind })),
+  ['id', 'label', 'date', 'amount_krw', 'kind']
+)
+insertMany(
+  db,
   'property_ledger',
   propertyLedger.entries.map((e) => ({
     id: e.id,
@@ -6813,7 +6839,31 @@ check(
   'warning',
   'supplementary'
 )
-// The details name entries by id and never carry an amount: the ledger holds real prices.
+// The details name entries by id and never carry an amount: the ledgers hold real figures.
+check(
+  'gift_ledger_valid',
+  giftLedger.problems.length === 0,
+  giftLedger.problems.length
+    ? `${giftLedger.problems.length} gift ledger entr(ies) skipped: ${giftLedger.problems.slice(0, 3).join('; ')}`
+    : giftLedger.present ? `${giftLedger.entries.length} gift ledger entr(ies) read` : 'no gift ledger file',
+  'warning',
+  'supplementary'
+)
+{
+  const bankGifts = bankInflowRows
+    .filter((row) => row.category === 'gift')
+    .map((row) => ({ date: row.date, amountKrw: row.currency === 'KRW' ? row.amount : row.amount * (row.usd_krw_rate ?? 0) }))
+  const twice = giftDuplicates(giftLedger.entries, bankGifts)
+  check(
+    'gift_ledger_not_in_bank',
+    twice.length === 0,
+    twice.length
+      ? `${twice.map((e) => e.id).slice(0, 3).join(', ')}: a bank inflow filed as gift has nearly the same date and amount, so it would count twice`
+      : 'no gift ledger entry repeats a bank inflow filed as gift',
+    'warning',
+    'supplementary'
+  )
+}
 check(
   'property_ledger_valid',
   propertyLedger.problems.length === 0,

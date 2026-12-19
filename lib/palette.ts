@@ -130,7 +130,7 @@ export const OTHER_SERIES_COLOR = 'var(--text-tertiary)'
 
 /** /net-worth/sources: one colour per source; expenses take the cash flow's expense colour, the remainders stay neutral. */
 export const ASSET_SOURCE_COLOR: Record<
-  'earned' | 'financial' | 'investment' | 'fx' | 'realEstate' | 'other' | 'propertyPrincipal' | 'propertyPurchase' | 'expenses' | 'notExplained' | 'combined',
+  'earned' | 'financial' | 'investment' | 'fx' | 'realEstate' | 'received' | 'other' | 'propertyPrincipal' | 'propertyPurchase' | 'expenses' | 'notExplained' | 'combined',
   string
 > = {
   earned: 'var(--brand-blue)',
@@ -138,6 +138,7 @@ export const ASSET_SOURCE_COLOR: Record<
   investment: 'var(--brand-purple)',
   fx: 'var(--chart-purple-3)',
   realEstate: 'var(--series-4)',
+  received: 'var(--series-5)',
   propertyPrincipal: 'var(--series-3)',
   propertyPurchase: 'var(--series-3)',
   other: 'var(--chart-cyan-3)',
