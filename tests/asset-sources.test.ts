@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   bridgeStartIndex,
+  earnedFirst,
+  resolveReading,
   monthlyBridge,
   periodMonths,
   propertyMonths,
@@ -143,6 +145,30 @@ test('a summary adds the months up and keeps the combined months apart', () => {
   const total = [...Object.values(summary.sources), ...Object.values(summary.moves)].reduce((a, b) => a + b, 0) - summary.expenses + summary.notExplained + summary.combined
   assert.equal(total, summary.end - summary.start)
   assert.equal(summarizeBridge([]), null)
+})
+
+test('the earned-income-first reading takes expenses out of earned income of the months that have them', () => {
+  const months = [monthEnd('2026-01', 1_000 * M), monthEnd('2026-02', 1_010 * M), monthEnd('2026-03', 1_016 * M), monthEnd('2026-04', 1_020 * M)]
+  const bridge = monthlyBridge({
+    months,
+    investment: flat(months),
+    // February has no spending data; March and April do, and April spent more than it earned.
+    flows: new Map([['2026-02', flows(8 * M, 0, 0, 1 * M, false)], ['2026-03', flows(8 * M, 1 * M, 0, 2 * M)], ['2026-04', flows(3 * M, 0, 0, 5 * M)]]),
+    usd: [],
+  })
+  const summary = summarizeBridge(bridge)!
+  const split = earnedFirst(summary)
+  assert.equal(split.earnedMeasured, 11 * M)
+  assert.equal(split.kept, 4 * M)
+  assert.equal(split.earnedUnmatched, 8 * M)
+  // The reading replaces earned income and expenses, so the bridge still balances.
+  const others = Object.entries(summary.sources).filter(([key]) => key !== 'earned').reduce((sum, [, value]) => sum + value, 0)
+  assert.equal(split.kept + split.earnedUnmatched + others + summary.notExplained + summary.combined, summary.end - summary.start)
+  // A month that spent more than it earned keeps a negative amount.
+  assert.equal(earnedFirst(summarizeBridge(bridge.slice(2))!).kept, -2 * M)
+  assert.equal(resolveReading('earnedFirst'), 'earnedFirst')
+  assert.equal(resolveReading('nonsense'), 'bridge')
+  assert.equal(resolveReading(undefined), 'bridge')
 })
 
 test('periods pick calendar months, and years split the bridge', () => {

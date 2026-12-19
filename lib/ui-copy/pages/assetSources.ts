@@ -8,10 +8,18 @@ export const assetSources = defineCopy({
     periodLabel: 'Period',
     periods: { all: 'Since the start', thisYear: 'This year', lastYear: 'Last year', '3y': 'Last 3 years' },
     window: (from: string, to: string) => `${from} to ${to}`,
+    readingLabel: 'Spending',
+    readings: { bridge: 'Not allocated', earnedFirst: 'Earned income first' },
+    readingNote:
+      'A reading, not a measurement: expenses are taken out of earned income first, to show whether pay alone covered spending. Money is pooled, so no source really paid for anything; the other figures are unchanged.',
+    keptCovered: (earned: string, expenses: string, kept: string) => `Earned income ${earned} less expenses ${expenses} leaves ${kept}.`,
+    keptShort: (earned: string, expenses: string, short: string) => `Expenses ${expenses} were more than earned income ${earned} by ${short}; the other sources covered the rest.`,
     bridgeTitle: 'From the assets then to the assets now',
     bridgeNote:
       'Money is pooled once it lands in an account, so no balance can be split by where it came from. This shows what each source added over the period instead. Pensions are left out and shown below.',
     steps: {
+      earnedKept: 'Earned income kept',
+      earnedUnmatched: 'Earned income, months without spending data',
       earned: 'Earned income',
       financial: 'Financial income',
       investment: 'Investment gains',
@@ -65,6 +73,8 @@ export const assetSources = defineCopy({
     tableTitle: 'How each figure is measured',
     columns: { figure: 'Figure', amount: 'Amount', measured: 'How it is measured', leaves: 'What it leaves out' },
     measured: {
+      earnedKept: 'Earned income less expenses, over the months that have spending data. Negative when spending was more.',
+      earnedUnmatched: 'Earned income of the months the spending data does not cover. Their expenses are inside “Expenses and not explained”.',
       earned: 'Take-home pay as deposited: salary, bonus and employer expense payouts.',
       financial: 'Dividends net of withholding, and interest as deposited.',
       investment: 'Change in unrealized gain of stocks and crypto, plus gains realized from sales.',
@@ -79,6 +89,8 @@ export const assetSources = defineCopy({
       combined: 'Months the spending data does not cover: the change in assets less the sources, so expenses are inside it.',
     },
     leaves: {
+      earnedKept: 'Which source really paid for what: money is pooled, so this is a reading.',
+      earnedUnmatched: 'The expenses of those months.',
       earned: 'Tax and pension contributions withheld from pay.',
       financial: 'Withholding tax.',
       investment: 'Gold, member capital, and the exchange-rate move on cost.',
@@ -92,7 +104,7 @@ export const assetSources = defineCopy({
       notExplained: 'It holds what the data does not see: missing accounts, cash spent, unclassified bank rows, gold and member capital.',
       combined: 'Its split between expenses and gaps.',
     },
-    links: { earned: '/cash-flow/inflow', financial: '/cash-flow/dividends-interest', investment: '/realized', fx: '/fx', realEstate: '/health', received: '/cash-flow/inflow', other: '/cash-flow/inflow', propertyPrincipal: '/health', propertyPurchase: '/health', expenses: '/cash-flow', notExplained: '/net-worth', combined: '/cash-flow' },
+    links: { earnedKept: '/cash-flow', earnedUnmatched: '/cash-flow/inflow', earned: '/cash-flow/inflow', financial: '/cash-flow/dividends-interest', investment: '/realized', fx: '/fx', realEstate: '/health', received: '/cash-flow/inflow', other: '/cash-flow/inflow', propertyPrincipal: '/health', propertyPurchase: '/health', expenses: '/cash-flow', notExplained: '/net-worth', combined: '/cash-flow' },
     open: 'Open',
     missing: (months: string) => `Unavailable in ${months}; counted as zero there, so that money is in not explained.`,
     combinedMonths: (count: number, range: string) => `${count} month(s) without spending data (${range}): their expenses are inside “Expenses and not explained”.`,
@@ -116,10 +128,18 @@ export const assetSources = defineCopy({
     periodLabel: '기간',
     periods: { all: '처음부터', thisYear: '올해', lastYear: '작년', '3y': '최근 3년' },
     window: (from: string, to: string) => `${from} ~ ${to}`,
+    readingLabel: '지출 보기',
+    readings: { bridge: '나누지 않음', earnedFirst: '근로소득에서 먼저' },
+    readingNote:
+      '잰 값이 아니라 정해 둔 읽는 방식입니다. 지출을 근로소득에서 먼저 빼서 근로소득만으로 지출을 감당했는지 봅니다. 돈은 계좌에서 섞이므로 실제로 어느 출처가 무엇을 냈는지는 알 수 없고, 다른 항목은 그대로입니다.',
+    keptCovered: (earned: string, expenses: string, kept: string) => `근로소득 ${earned}에서 지출 ${expenses}을 빼면 ${kept}이 남습니다.`,
+    keptShort: (earned: string, expenses: string, short: string) => `지출 ${expenses}이 근로소득 ${earned}보다 ${short} 많았습니다. 나머지는 다른 출처가 채웠습니다.`,
     bridgeTitle: '그때의 자산에서 지금의 자산까지',
     bridgeNote:
       '돈은 계좌에 들어오면 섞이기 때문에 잔고를 출처별로 나눌 수 없습니다. 대신 기간 동안 각 출처가 더한 금액을 보여줍니다. 연금은 빼고 아래에 따로 보여줍니다.',
     steps: {
+      earnedKept: '근로소득 중 남은 돈',
+      earnedUnmatched: '근로소득 (지출 데이터 없는 달)',
       earned: '근로소득',
       financial: '금융소득',
       investment: '투자 손익',
@@ -173,6 +193,8 @@ export const assetSources = defineCopy({
     tableTitle: '각 항목을 재는 방법',
     columns: { figure: '항목', amount: '금액', measured: '재는 방법', leaves: '빠지는 것' },
     measured: {
+      earnedKept: '지출 데이터가 있는 달의 근로소득에서 지출을 뺀 금액입니다. 지출이 더 많으면 음수입니다.',
+      earnedUnmatched: '지출 데이터가 없는 달의 근로소득입니다. 그 달의 지출은 \'지출과 설명 안 된 금액\'에 들어 있습니다.',
       earned: '입금된 실수령액입니다. 급여, 상여, 회사 경비 지급이 들어갑니다.',
       financial: '원천징수 후 배당과 입금된 이자입니다.',
       investment: '주식과 코인의 미실현 손익 변화와 매도로 실현한 손익입니다.',
@@ -187,6 +209,8 @@ export const assetSources = defineCopy({
       combined: '지출 데이터가 없는 달입니다. 자산 변화에서 출처만 뺐으므로 지출이 이 안에 들어 있습니다.',
     },
     leaves: {
+      earnedKept: '실제로 어느 출처가 무엇을 냈는지. 돈이 섞이므로 읽는 방식일 뿐입니다.',
+      earnedUnmatched: '그 달의 지출.',
       earned: '급여에서 원천징수된 세금과 연금 납입액.',
       financial: '원천징수세.',
       investment: '금, 출자금, 원금에 대한 환율 변동.',
@@ -200,7 +224,7 @@ export const assetSources = defineCopy({
       notExplained: '데이터가 보지 못하는 것이 여기 들어갑니다. 빠진 계좌, 현금 사용, 분류 안 된 은행 거래, 금과 출자금입니다.',
       combined: '지출과 빈 곳이 각각 얼마인지.',
     },
-    links: { earned: '/cash-flow/inflow', financial: '/cash-flow/dividends-interest', investment: '/realized', fx: '/fx', realEstate: '/health', received: '/cash-flow/inflow', other: '/cash-flow/inflow', propertyPrincipal: '/health', propertyPurchase: '/health', expenses: '/cash-flow', notExplained: '/net-worth', combined: '/cash-flow' },
+    links: { earnedKept: '/cash-flow', earnedUnmatched: '/cash-flow/inflow', earned: '/cash-flow/inflow', financial: '/cash-flow/dividends-interest', investment: '/realized', fx: '/fx', realEstate: '/health', received: '/cash-flow/inflow', other: '/cash-flow/inflow', propertyPrincipal: '/health', propertyPurchase: '/health', expenses: '/cash-flow', notExplained: '/net-worth', combined: '/cash-flow' },
     open: '열기',
     missing: (months: string) => `${months}에는 데이터가 없어 0으로 셌고, 그 금액은 설명 안 된 금액에 들어 있습니다.`,
     combinedMonths: (count: number, range: string) => `지출 데이터가 없는 ${count}개월(${range})은 지출이 '지출과 설명 안 된 금액'에 들어 있습니다.`,

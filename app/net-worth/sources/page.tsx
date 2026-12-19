@@ -12,15 +12,19 @@ import { convertMoney, createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import {
   BRIDGE_PERIODS,
+  BRIDGE_READINGS,
   EARNED_KEYS,
+  earnedFirst,
   MOVE_KEYS,
   periodMonths,
   resolveBridgePeriod,
+  resolveReading,
   SOURCE_KEYS,
   sourceShares,
   summarizeBridge,
   yearlyBridges,
   type BridgePeriod,
+  type BridgeReading,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
 import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
@@ -33,12 +37,20 @@ export const dynamic = 'force-dynamic'
 export const generateMetadata = routeMetadata('/net-worth/sources')
 
 const BASE = '/net-worth/sources'
-const periodHref = (period: BridgePeriod) => (period === 'all' ? BASE : `${BASE}?period=${period}`)
-type Figure = (typeof SOURCE_KEYS)[number] | (typeof MOVE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined'
+const pageHref = (period: BridgePeriod, reading: BridgeReading) => {
+  const query = new URLSearchParams()
+  if (period !== 'all') query.set('period', period)
+  if (reading !== 'bridge') query.set('reading', reading)
+  const text = query.toString()
+  return text ? `${BASE}?${text}` : BASE
+}
+type Figure = (typeof SOURCE_KEYS)[number] | (typeof MOVE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined' | 'earnedKept' | 'earnedUnmatched'
+const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
 
 export default async function AssetSourcesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams
-  const period = resolveBridgePeriod(Array.isArray(params.period) ? params.period[0] : params.period)
+  const period = resolveBridgePeriod(first(params.period))
+  const reading = resolveReading(first(params.reading))
   const language = await getLanguage()
   const copy = getPageCopy('assetSources', language)
   const netWorthCopy = getPageCopy('netWorth', language)
@@ -69,9 +81,14 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   const months = periodMonths(read.months, period, portfolioToday())
   const summary = summarizeBridge(months)
   const chips = (
-    <ChipGroup label={copy.periodLabel}>
-      <LinkChips variant="ink" current={period} items={BRIDGE_PERIODS.map((key) => ({ key, href: periodHref(key), label: copy.periods[key] }))} />
-    </ChipGroup>
+    <div className="flex flex-wrap gap-x-6 gap-y-3">
+      <ChipGroup label={copy.periodLabel}>
+        <LinkChips variant="ink" current={period} items={BRIDGE_PERIODS.map((key) => ({ key, href: pageHref(key, reading), label: copy.periods[key] }))} />
+      </ChipGroup>
+      <ChipGroup label={copy.readingLabel}>
+        <LinkChips variant="ink" current={reading} items={BRIDGE_READINGS.map((key) => ({ key, href: pageHref(period, key), label: copy.readings[key] }))} />
+      </ChipGroup>
+    </div>
   )
   if (!summary)
     return (
@@ -89,6 +106,8 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
     figure === 'expenses' ? -summary.expenses
     : figure === 'notExplained' ? summary.notExplained
     : figure === 'combined' ? summary.combined
+    : figure === 'earnedKept' ? earnedFirst(summary).kept
+    : figure === 'earnedUnmatched' ? earnedFirst(summary).earnedUnmatched
     : figure === 'propertyPrincipal' || figure === 'propertyPurchase' ? summary.moves[figure]
     : summary.sources[figure]
   // Expenses and the plain remainder exist only for months with spending data; the combined figure only for months without.
@@ -98,12 +117,22 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   // Money received shows once anything was received, by the bank or in the gift ledger.
   const beforeStart = read.receivedBeforeStart
   const anyReceived = read.months.some((m) => m.sources.received !== 0) || (beforeStart?.entries ?? 0) > 0
-  const figures: Figure[] = [
+  const bridgeFigures: Figure[] = [
     ...SOURCE_KEYS.filter((key) => (key !== 'realEstate' || ledgerEntries > 0) && (key !== 'received' || anyReceived)),
     ...MOVE_KEYS.filter((key) => summary.moves[key] !== 0),
     ...(measuredMonths ? (['expenses', 'notExplained'] as const) : []),
     ...(summary.combinedMonths.length ? (['combined'] as const) : []),
   ]
+  // Earned income first: earned income and expenses become what was kept of earned income, plus the
+  // earned income of months without spending data, which has nothing to net against.
+  const figures: Figure[] =
+    reading === 'bridge' ? bridgeFigures
+    : bridgeFigures.flatMap((key): Figure[] =>
+        key === 'earned' ? [...(measuredMonths ? (['earnedKept'] as const) : []), ...(summary.combinedMonths.length ? (['earnedUnmatched'] as const) : [])]
+        : key === 'expenses' ? []
+        : [key]
+      )
+  const split = earnedFirst(summary)
   const steps: WaterfallStep[] = figures.map((key) => ({ key, value: amountOf(summary, key), color: ASSET_SOURCE_COLOR[key] }))
   const shares = sourceShares(summary.sources)
   const missingText = (key: Figure) => {
@@ -128,6 +157,16 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
         <div className="space-y-4">
           {chips}
           <Note relaxed>{copy.bridgeNote}</Note>
+          {reading === 'earnedFirst' ? (
+            <Callout tone="info" emphasis="soft" size="label">
+              {copy.readingNote}{' '}
+              {measuredMonths
+                ? split.kept >= 0
+                  ? copy.keptCovered(krw(split.earnedMeasured), krw(summary.expenses), krw(split.kept))
+                  : copy.keptShort(krw(split.earnedMeasured), krw(summary.expenses), krw(-split.kept))
+                : null}
+            </Callout>
+          ) : null}
           <Note relaxed>{`${copy.window(monthLabel(summary.from), monthLabel(summary.to))}${read.partialMonth === summary.to ? ` ${copy.partial}` : ''}`}</Note>
           <ChangeWaterfall
             start={summary.start}
