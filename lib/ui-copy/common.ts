@@ -15,6 +15,7 @@ export const UI_COPY_BY_LANG = {
   en: {
     common: {
       all: 'All',
+      period: 'Period',
       breadcrumb: 'Breadcrumb',
       search: 'Search',
       sort: 'Sort',
@@ -173,6 +174,7 @@ export const UI_COPY_BY_LANG = {
   ko: {
     common: {
       all: '전체',
+      period: '기간',
       breadcrumb: '현재 위치',
       search: '검색',
       sort: '정렬',

@@ -81,7 +81,7 @@ test('inside a ChipGroup the segmented control names no group of its own, and it
 
 test('TrendRangeLinks renders one segmented track', () => {
   const selected = TREND_RANGES[2]
-  const html = renderToStaticMarkup(h(TrendRangeLinks, { selected, hrefFor: (key: string) => `/?trend=${key}` }))
+  const html = renderToStaticMarkup(h(TrendRangeLinks, { selected, label: 'Period', hrefFor: (key: string) => `/?trend=${key}` }))
   assert.equal(html.match(/class="jhp-segmented jhp-segmented--sm max-w-full"/g)?.length, 1)
   const links = html.match(/<a [^>]*>/g) ?? []
   assert.equal(links.length, 9)
@@ -89,7 +89,8 @@ test('TrendRangeLinks renders one segmented track', () => {
   assert.equal(current.length, 1)
   assert.ok(current[0].includes(`href="/?trend=${selected.key}"`), current[0])
   for (const link of links) assert.match(link, /class="jhp-segmented__link"/)
-  // No group label of its own: today's chips form no group either.
-  assert.doesNotMatch(html, /role="group"/)
+  // It stands alone in a card header, so the track itself is the named group.
+  assert.equal(html.match(/role="group"/g)?.length, 1)
+  assert.match(html, /<div role="group" aria-label="Period" class="jhp-segmented /)
   assert.doesNotMatch(html, /rounded-sm border px-2 py-1/)
 })

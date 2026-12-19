@@ -22,7 +22,7 @@ import {
 import { SNAPSHOT_TREND_ID, type SnapshotTrendSelection } from '@/lib/snapshot-trend-navigation'
 import { resolveTrendRange, trendRangeDays } from '@/lib/trend-ranges'
 import { signClass } from '@/lib/tone'
-import { getPageCopy } from '@/lib/ui-copy'
+import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 
 export function SnapshotTrendCard({
   language,
@@ -112,7 +112,7 @@ export function SnapshotTrendCard({
       spacing="below"
       action={
         <div className="flex flex-wrap items-center justify-end gap-1">
-          <TrendRangeLinks selected={selectedRange} hrefFor={(key) => hrefFor('trend', key)} />
+          <TrendRangeLinks label={getUiCopy(language).common.period} selected={selectedRange} hrefFor={(key) => hrefFor('trend', key)} />
         </div>
       }
     >

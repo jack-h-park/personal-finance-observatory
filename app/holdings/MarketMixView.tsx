@@ -13,7 +13,7 @@ import { convertMoney } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import { fmtPct } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
-import { getPageCopy } from '@/lib/ui-copy'
+import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { withParam } from '@/lib/table-filter'
 
 const BASE = '/holdings'
@@ -58,7 +58,7 @@ export async function MarketMixView({ params, rows, language }: { params: Record
       <Card
         title={mixCopy.title}
         info={mixCopy.info}
-        action={<TrendRangeLinks selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
+        action={<TrendRangeLinks label={getUiCopy(language).common.period} selected={mixRange} hrefFor={(key) => withParam(BASE, params, 'trend', key === DEFAULT_TREND_RANGE.key ? null : key)} />}
       >
         <div className="space-y-3">
           <ChipGroup label={mixCopy.viewFilter}>
