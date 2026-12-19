@@ -12,6 +12,7 @@ import { convertMoney, createMoneyFormatter } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
 import {
   BRIDGE_PERIODS,
+  EARNED_KEYS,
   MOVE_KEYS,
   periodMonths,
   resolveBridgePeriod,
@@ -94,8 +95,11 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   const measuredMonths = months.length - summary.combinedMonths.length
   // Real estate shows once the ledger has an entry; a principal or purchase figure only when the period has one.
   const ledgerEntries = read.propertyLedger?.entries ?? 0
+  // Money received shows once anything was received, by the bank or in the gift ledger.
+  const beforeStart = read.receivedBeforeStart
+  const anyReceived = read.months.some((m) => m.sources.received !== 0) || (beforeStart?.entries ?? 0) > 0
   const figures: Figure[] = [
-    ...SOURCE_KEYS.filter((key) => key !== 'realEstate' || ledgerEntries > 0),
+    ...SOURCE_KEYS.filter((key) => (key !== 'realEstate' || ledgerEntries > 0) && (key !== 'received' || anyReceived)),
     ...MOVE_KEYS.filter((key) => summary.moves[key] !== 0),
     ...(measuredMonths ? (['expenses', 'notExplained'] as const) : []),
     ...(summary.combinedMonths.length ? (['combined'] as const) : []),
@@ -169,6 +173,25 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
         {shares.negative.length ? (
           <Note relaxed spacing="above-2">{copy.sharesNegative(shares.negative.map((item) => `${copy.steps[item.key]} ${krw(item.value)}`).join(', '))}</Note>
         ) : null}
+      </Card>
+
+      <Card spacing="below" title={copy.originTitle}>
+        <Note relaxed spacing="below-3">{copy.originNote}</Note>
+        <Columns columns="1-sm-3" gap={4}>
+          <MetricField
+            label={copy.originEarned}
+            hint={copy.originEarnedHint}
+            value={<Signed value={EARNED_KEYS.reduce((sum, key) => sum + summary.sources[key], 0)} format={krw} />}
+          />
+          <MetricField label={copy.originReceived} hint={copy.originReceivedHint} value={<Signed value={summary.sources.received} format={krw} />} />
+          <MetricField label={copy.originOther} hint={copy.originOtherHint} value={<Signed value={summary.sources.other} format={krw} />} />
+        </Columns>
+        {period === 'all' && beforeStart && beforeStart.entries > 0 ? (
+          <Note relaxed spacing="above-2">
+            {copy.originBeforeStart(krw(summary.start), krw(beforeStart.amount), krw(beforeStart.amount + summary.sources.received))}
+          </Note>
+        ) : null}
+        {!anyReceived ? <Note relaxed spacing="above-2">{copy.originNoneYet}</Note> : null}
       </Card>
 
       <Card spacing="below" title={copy.yearsTitle}>

@@ -13,8 +13,13 @@ import { investmentResultBetween, type InvestmentPoint } from '@/lib/total-asset
  * per month, and the dollar exposure; this combines them. Amounts are won.
  */
 
-/** What added money (or took it away, when negative). `realEstate` is the gain on properties sold. */
-export const SOURCE_KEYS = ['earned', 'financial', 'investment', 'fx', 'realEstate', 'other'] as const
+/**
+ * What added money (or took it away, when negative). `realEstate` is the gain on properties sold;
+ * `received` is money given or left to the owner (gifts and inheritances), the one source not earned.
+ */
+export const SOURCE_KEYS = ['earned', 'financial', 'investment', 'fx', 'realEstate', 'received', 'other'] as const
+/** The sources the owner earned: everything but money received and the unsorted remainder. */
+export const EARNED_KEYS = ['earned', 'financial', 'investment', 'fx', 'realEstate'] as const
 export type SourceKey = (typeof SOURCE_KEYS)[number]
 export type Sources = Record<SourceKey, number>
 
@@ -46,6 +51,29 @@ export type PropertyEntry = {
   loanRepaidAtSaleKrw: number | null
 }
 export type PropertyArrival = { propertyId: string; date: string; amountKrw: number }
+
+/** A gift ledger entry, as the ingest stores it. */
+export type GiftEntry = { id: string; label: string; date: string; amountKrw: number; kind: 'gift' | 'inheritance' }
+
+/**
+ * Money received, by month, for a bridge whose base month end is `startDate`: the bank inflows filed
+ * as gifts, plus the gift ledger's entries dated after the start. Entries on or before the start are
+ * already inside the assets at the start; they are returned apart, so the view can say how much of the
+ * start was received.
+ */
+export function receivedMonths(
+  bankByMonth: ReadonlyMap<string, number>,
+  ledger: readonly GiftEntry[],
+  startDate: string
+): { byMonth: Map<string, number>; beforeStart: GiftEntry[] } {
+  const byMonth = new Map(bankByMonth)
+  const beforeStart: GiftEntry[] = []
+  for (const entry of ledger) {
+    if (entry.date <= startDate) beforeStart.push(entry)
+    else byMonth.set(entry.date.slice(0, 7), (byMonth.get(entry.date.slice(0, 7)) ?? 0) + entry.amountKrw)
+  }
+  return { byMonth, beforeStart }
+}
 
 /**
  * The ledger as real estate figures per month, for a bridge whose base month end is `startDate`.
@@ -116,7 +144,7 @@ export type BridgeMonth = {
   pensions: { start: number | null; end: number | null }
 }
 
-const zeroSources = (): Sources => ({ earned: 0, financial: 0, investment: 0, fx: 0, realEstate: 0, other: 0 })
+const zeroSources = (): Sources => ({ earned: 0, financial: 0, investment: 0, fx: 0, realEstate: 0, received: 0, other: 0 })
 const zeroMoves = (): Moves => ({ propertyPrincipal: 0, propertyPurchase: 0 })
 const withoutPensions = (m: MonthEnd) => m.total - (m.pensions ?? 0)
 
@@ -162,8 +190,9 @@ export function monthlyBridge(input: {
   flows: ReadonlyMap<string, MonthFlows>
   usd: readonly UsdExposure[]
   property?: ReadonlyMap<string, PropertyMonth>
+  received?: ReadonlyMap<string, number>
 }): BridgeMonth[] {
-  const { months, investment, flows, usd, property = new Map() } = input
+  const { months, investment, flows, usd, property = new Map(), received = new Map() } = input
   return months.slice(1).map((current, offset) => {
     const previous = months[offset]
     const startTotal = withoutPensions(previous)
@@ -182,9 +211,11 @@ export function monthlyBridge(input: {
     }
     if (spanned.some((flow) => !flow)) missing.push('earned', 'financial', 'other')
 
-    // The property ledger has no gaps: a month without an entry had no real estate money.
+    // The property ledger has no gaps: a month without an entry had no real estate money. Nor has
+    // money received: a month without a gift had none.
     const moves = zeroMoves()
     for (const month of monthsAfter(previous.month, current.month)) {
+      sources.received += received.get(month) ?? 0
       const figures = property.get(month)
       if (!figures) continue
       sources.realEstate += figures.gain

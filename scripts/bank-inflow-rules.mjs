@@ -2,9 +2,11 @@
 // validates rules against these lists, and the cash inflow page's suggested rule
 // is tested against them, so the two cannot drift apart.
 
-// asset_sale is the proceeds of selling an asset the property ledger tracks: not income, so the cash
-// inflow and cash flow pages leave it out of their totals as they do transfer and household.
-export const BANK_INFLOW_CATEGORIES = ['salary', 'bonus', 'expense', 'dividend', 'interest', 'other', 'transfer', 'reimbursement', 'household', 'asset_sale']
+// asset_sale is the proceeds of selling an asset the property ledger tracks, and gift is money given
+// or left to the owner (a gift or an inheritance). Neither is income, so the cash inflow and cash flow
+// pages leave both out of their totals as they do transfer and household; the asset sources view
+// counts gift as money received.
+export const BANK_INFLOW_CATEGORIES = ['salary', 'bonus', 'expense', 'dividend', 'interest', 'other', 'transfer', 'reimbursement', 'household', 'asset_sale', 'gift']
 // Text keys; a rule needs at least one with a non-blank value.
 export const BANK_INFLOW_MATCH_KEYS = ['institution', 'accountIncludes', 'descriptionIncludes', 'counterpartyIncludes', 'currency']
 // Bounds narrow a rule to a period or an amount range; they never stand alone.

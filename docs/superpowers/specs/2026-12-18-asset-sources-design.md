@@ -141,14 +141,14 @@ Pensions panel
 - Liabilities or net worth.
 - Splitting pension growth into contributions and returns where the records do not.
 - Tax-basis figures: gross pay, withheld tax.
-- Reconstructing history before the start date.
+- Reconstructing history before the start date. The gift ledger only says how much of the start was received; it does not rebuild the years before it.
 
 ## Anti-goals
 
 - **A remainder hidden inside a source.** "Not explained" and "assets at start" are always their own bars.
 - **Counting the same money twice**: a dividend in both financial income and investment gains, sale proceeds in both real estate and other income, a jeonse deposit as both outflow and inflow.
 - **A convention presented as a measurement.** The earned-income-first reading is labelled as a reading; the default does not allocate.
-- **Real figures, addresses or counterparties in the repository.** The property ledger and the labels file are gitignored; fixtures and examples are invented. The repository is public.
+- **Real figures, addresses or counterparties in the repository.** The property ledger, the gift ledger and the labels file are gitignored; fixtures and examples are invented. The repository is public.
 
 ## Constraints
 
@@ -160,7 +160,8 @@ Pensions panel
 
 1. **Bridge without real estate.** A pure domain function in `lib/domain/asset-sources.ts` that takes month-end assets, income parts, expenses with completeness, the investment points, gold points, dollar exposure and rates, and returns per-month bars that balance. `/net-worth/sources` with the waterfall, the share panel, yearly bars, the table and the pensions panel. Real estate money stays inside "other money from outside" and "not explained", and the view says real estate is not yet separated.
 2. **Real estate.** The `asset_sale` bank inflow category with its effect on `/cash-inflow` and `/cash-flow`, the property ledger with its example file, validation, the two checks and docs; the real estate bars.
-3. **Earned-income-first reading.** The toggle and its caption.
+3. **Earned and received.** Added after phase 2 at the owner's request: the owner wants what they earned told apart from what was given or left to them. A `gift` bank inflow category (a gift or an inheritance; not income, so out of `/cash-flow/inflow` and `/cash-flow` totals) and a gitignored gift ledger for gifts no statement shows, most of them older than the statements. Money received in the bridge is its own source, "gifts and inheritances", counted in the shares. Ledger entries on or before the start are inside "assets at start" and are not a bar: the view says how much of the start was received. An "earned and received" panel sums the earned sources (earned income, financial income, investment gains, exchange rate, real estate gains) apart from money received and the unsorted "other money in". What received money later earned counts as earned, since money mixes in the accounts; the panel says so.
+4. **Earned-income-first reading.** The toggle and its caption.
 
 ## Decisions (by the owner)
 

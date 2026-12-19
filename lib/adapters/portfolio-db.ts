@@ -1,5 +1,5 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
-import type { PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
+import type { GiftEntry, PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
 import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
@@ -1787,6 +1787,31 @@ export function getUsdExposureSeries(dates: string[]): { date: string; usd: numb
       const cashUsd = accounts.reduce((sum, list) => sum + (list.filter((row) => row.date <= date).at(-1)?.balance ?? 0), 0)
       return { date, usd: snapshot ? Number(snapshot.usd ?? 0) + cashUsd : null, rate: rateAt(date) }
     })
+  } finally {
+    conn.close()
+  }
+}
+
+/**
+ * Money received as gifts or inheritances, in won by month: the bank inflows filed as `gift`, and the
+ * gift ledger's entries (scripts/gift-ledger.mjs), which bank statements do not show. Null for the
+ * ledger when the database predates its table.
+ */
+export function getReceivedMoney(): { bankByMonth: Map<string, number>; ledger: GiftEntry[] | null } {
+  const conn = db()
+  try {
+    const has = (name: string) => Boolean(conn.prepare("select 1 from sqlite_master where type = 'table' and name = ?").get(name))
+    const bankByMonth = new Map<string, number>()
+    if (has('bank_inflows')) {
+      const rows = conn
+        .prepare(`select substr(date, 1, 7) as month, sum(${datedAmountSql('KRW', 'amount')}) as krw from bank_inflows where category = 'gift' group by month`)
+        .all() as { month: string; krw: number }[]
+      for (const row of rows) bankByMonth.set(row.month, row.krw)
+    }
+    const ledger = has('gift_ledger')
+      ? (conn.prepare('select id, label, date, amount_krw as amountKrw, kind from gift_ledger order by date, id').all() as GiftEntry[])
+      : null
+    return { bankByMonth, ledger }
   } finally {
     conn.close()
   }
@@ -3707,7 +3732,7 @@ function cashInflowUnion(conn: Database.Database, display: DisplayCurrency) {
          ${datedAmountSql(display, 'amount')} as amount, usd_krw_rate_dated as dated, ${reason} as reason,
          case when rule is not null then 'rule' when category in ('dividend', 'interest') then 'default' else 'none' end as reason_kind,
          null as ticker, null as gross, null as withheld, ${bankCountrySql()} as country
-       from bank_inflows where category not in ('transfer', 'household', 'asset_sale')`
+       from bank_inflows where category not in ('transfer', 'household', 'asset_sale', 'gift')`
     : `select null as date, null as source, null as category, null as label, null as account, null as currency, 0 as native, 0 as amount, 1 as dated,
          null as reason, null as reason_kind, null as ticker, null as gross, null as withheld, null as country where 0`
   // A dividend row's market is the side its record came from; a crypto row's is `CRYPTO`, so its venue

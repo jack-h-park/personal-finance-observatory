@@ -51,7 +51,8 @@
 # counterparties, so it is gitignored too, and edited here.
 # property-ledger.local.json is the property ledger (prices, loans and the inflow
 # groups that carried each sale's proceeds); gitignored and edited here for the
-# same reason.
+# same reason. gift-ledger.local.json is the gift ledger (gifts and inheritances
+# no statement shows), gitignored and edited here too.
 #
 # Copying the generated database back over the one being served would replace
 # live data with whatever this machine last happened to build. So the directory
@@ -139,6 +140,7 @@ CONFIG=(
   accounts.local.json
   asset-event-labels.local.json
   property-ledger.local.json
+  gift-ledger.local.json
 )
 
 [ -d "$LOCAL_DIR" ] || { echo "ERROR: no data directory at $LOCAL_DIR" >&2; exit 1; }

@@ -5,12 +5,14 @@ import {
   monthlyBridge,
   periodMonths,
   propertyMonths,
+  receivedMonths,
   sourceShares,
   summarizeBridge,
   yearlyBridges,
   type BridgeMonth,
   type MonthEnd,
   type MonthFlows,
+  type GiftEntry,
   type PropertyEntry,
 } from '../lib/domain/asset-sources'
 
@@ -37,7 +39,7 @@ test('a month is the change in assets less pensions, split into sources, expense
   assert.equal(feb.month, '2026-02')
   assert.equal(feb.startTotal, 950 * M)
   assert.equal(feb.endTotal, 959 * M)
-  assert.deepEqual(feb.sources, { earned: 8 * M, financial: 1 * M, investment: 5 * M, fx: 0, realEstate: 0, other: 0 })
+  assert.deepEqual(feb.sources, { earned: 8 * M, financial: 1 * M, investment: 5 * M, fx: 0, realEstate: 0, received: 0, other: 0 })
   assert.equal(feb.expenses, 5 * M)
   // 9M change, 14M of sources, 5M spent: nothing left over.
   assert.equal(feb.notExplained, 0)
@@ -156,14 +158,14 @@ test('periods pick calendar months, and years split the bridge', () => {
 })
 
 test('shares are of the positive sources only; a negative source is listed apart', () => {
-  const shares = sourceShares({ earned: 60, financial: 10, investment: -30, fx: 0, realEstate: 0, other: 30 })
+  const shares = sourceShares({ earned: 60, financial: 10, investment: -30, fx: 0, realEstate: 0, received: 0, other: 30 })
   assert.deepEqual(shares.positive, [
     { key: 'earned', value: 60, share: 0.6 },
     { key: 'other', value: 30, share: 0.3 },
     { key: 'financial', value: 10, share: 0.1 },
   ])
   assert.deepEqual(shares.negative, [{ key: 'investment', value: -30 }])
-  assert.deepEqual(sourceShares({ earned: 0, financial: 0, investment: -5, fx: 0, realEstate: 0, other: 0 }).positive, [])
+  assert.deepEqual(sourceShares({ earned: 0, financial: 0, investment: -5, fx: 0, realEstate: 0, received: 0, other: 0 }).positive, [])
 })
 
 const entry = (over: Partial<PropertyEntry>): PropertyEntry => ({
@@ -222,4 +224,20 @@ test('real estate enters the bridge as a source and two moves, and the month sti
   assert.equal(summary.moves.propertyPrincipal, 370 * M)
   // The principal is old money: it is not a share of what was added.
   assert.deepEqual(sourceShares(summary.sources).positive.map((s) => s.key), ['realEstate', 'earned'])
+})
+
+test('money received counts as its own source, from the bank and from ledger entries after the start', () => {
+  const ledger: GiftEntry[] = [
+    { id: 'wedding', label: 'Wedding gift', date: '2015-05-01', amountKrw: 50 * M, kind: 'gift' },
+    { id: 'cash', label: 'Cash gift', date: '2026-02-10', amountKrw: 10 * M, kind: 'gift' },
+  ]
+  const { byMonth, beforeStart } = receivedMonths(new Map([['2026-02', 100 * M]]), ledger, '2025-12-31')
+  assert.equal(byMonth.get('2026-02'), 110 * M)
+  assert.deepEqual(beforeStart.map((e) => e.id), ['wedding'])
+
+  const months = [monthEnd('2026-01', 1_000 * M), monthEnd('2026-02', 1_118 * M)]
+  const [feb] = monthlyBridge({ months, investment: flat(months), flows: new Map([['2026-02', flows(8 * M)]]), usd: [], received: byMonth })
+  assert.equal(feb.sources.received, 110 * M)
+  assert.equal(feb.notExplained, 0)
+  assertBalances(feb)
 })
