@@ -64,7 +64,7 @@ function fixture(t, { held = false } = {}) {
         exit 0 ;;
     esac
     serving=$(cat "$FIXTURE/serving")
-    if [[ "$url" = https://stock.jackpark.me/* && "$serving" = new-build && "\${FAIL_HTTPS:-0}" = 1 ]]; then exit 22; fi
+    if [[ "$url" = https://finance.jackpark.me/* && "$serving" = new-build && "\${FAIL_HTTPS:-0}" = 1 ]]; then exit 22; fi
     case "$url" in
       */_buildManifest.js) [[ "$url" = *"/$serving/_buildManifest.js" ]]; cat "$APP/.next/static/$serving/_buildManifest.js" > "$output" ;;
       */health|*/holdings|*/cash-flow|*/data-ops|*/taxes|*/tax-planning/annual) echo ok > "$output" ;;

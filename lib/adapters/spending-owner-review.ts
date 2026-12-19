@@ -10,8 +10,12 @@ export function ownerReviewKey(hold: SpendingHold) {
   ])).digest('hex')
 }
 
+// The gateway serves this app under both names. stock is the legacy one: its page
+// loads redirect to finance, but a tab opened before that still posts from it.
+const OWNER_ORIGINS = ['https://finance.jackpark.me', 'https://stock.jackpark.me']
+
 export function ownerReviewOrigin(origin: string | null, fetchSite: string | null) {
-  return origin === 'https://stock.jackpark.me' && fetchSite === 'same-origin'
+  return origin !== null && OWNER_ORIGINS.includes(origin) && fetchSite === 'same-origin'
 }
 
 export function ownerReviewDirectory() {
