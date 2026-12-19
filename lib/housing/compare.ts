@@ -107,7 +107,8 @@ export const GLANCE_DEPOSITS_KRW = [300_000_000, 500_000_000, 700_000_000, 1_000
 export const GLANCE_RETURNS_PCT = [3, 5, 7] as const
 
 export type GlanceCell = { returnPct: number; monthlyKrw: number; partial: boolean; aboveCeiling: boolean }
-export type GlanceRow = { depositKrw: number; cells: GlanceCell[] }
+/** `unfundedKrw` is what cash and sales cannot raise; above 0 the cells leave that money out, so a page shows no figure. */
+export type GlanceRow = { depositKrw: number; unfundedKrw: number; cells: GlanceCell[] }
 
 /** The saved loan for a deposit of the table: never more than the deposit itself. */
 export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
@@ -130,6 +131,7 @@ export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, F
     const at: CompareParams = { ...p, depositKrw, loanKrw, wolseDepositKrw: 0, rentKrw: 0 }
     return {
       depositKrw,
+      unfundedKrw: jeonse.unfundedKrw,
       cells: GLANCE_RETURNS_PCT.map((returnPct) => {
         const cost = costs(at, jeonse, none, returnPct).jeonse
         return { returnPct, monthlyKrw: cost.monthlyKrw, partial: cost.partial, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }

@@ -163,10 +163,18 @@ test('the saved loan is capped at the deposit, and a deposit within it is loan c
   assert.equal(row.cells[0].partial, false)
 })
 
-test('a deposit with no funding read, or short funding, is partial', () => {
+test('a deposit that cannot be fully raised says how much is short, and one with no funding read is short of all of it', () => {
   const rows = jeonseAtAGlance(G, new Map([[300_000_000, { ...funded(300_000_000), unfundedKrw: 50_000_000 }]]), null)
+  assert.equal(rows[0].unfundedKrw, 50_000_000)
+  assert.equal(rows[1].unfundedKrw, 500_000_000) // 500M: no funding in the map
   assert.ok(rows[0].cells.every((c) => c.partial))
-  assert.ok(rows[1].cells.every((c) => c.partial)) // 500M: no funding in the map
+  assert.equal(jeonseAtAGlance(G, FUNDING, null)[0].unfundedKrw, 0)
+})
+
+test('an uncomputed sale tax marks the cells partial without a shortfall', () => {
+  const [row] = jeonseAtAGlance(G, new Map([[300_000_000, { ...funded(300_000_000), saleTaxKrw: null, incomplete: true }]]), null)
+  assert.equal(row.unfundedKrw, 0)
+  assert.ok(row.cells.every((c) => c.partial))
 })
 
 test('cells above the rent the cash flow covers are marked, and none without it', () => {

@@ -119,3 +119,17 @@ test('the 2023 expense notes say the expenses are 2023’s own', () => {
     assert.match(a.parts.yearOnly, /2023/)
   }
 })
+
+test('the glance copy exists in both languages', () => {
+  for (const language of ['en', 'ko'] as const) {
+    const c = getPageCopy('housing', language).compare
+    for (const text of [c.glance.title, c.glance.intro, c.glance.deposit, c.glance.ceilingNone, c.glance.above, c.glance.partial, c.form.listing, c.form.details]) {
+      assert.ok(typeof text === 'string' && text.length > 0)
+    }
+    assert.match(c.glance.at('5.0'), /5\.0/)
+    assert.match(c.glance.ceiling('₩1'), /₩1/)
+    assert.match(c.glance.assumptions(2), /2/)
+    assert.match(c.glance.short('₩3'), /₩3/)
+    assert.ok(c.glance.shortNote.length > 0)
+  }
+})
