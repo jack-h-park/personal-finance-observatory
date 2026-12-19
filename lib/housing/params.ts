@@ -8,6 +8,8 @@ export const HOUSING_SETTINGS_PATH = '/housing/settings'
 /** With no move-in date, the comparison assumes this many months from today, as the cash-raise planner does. */
 const DEFAULT_MONTHS_AHEAD = 6
 const DEFAULT_YEARS = 2
+/** The expected return after tax when none is entered: the middle of the table at a glance. */
+export const DEFAULT_RETURN_PCT = 5
 const MAX_YEARS = 10
 
 export type IncomeBasis = 'recent' | '2023'
@@ -101,7 +103,7 @@ export function parseCompareParams(raw: Raw, settings: HousingSettings, today: s
   const officialRatePct = read('off', parsePercent, settings.officialRatePct)
   const base = read('B', parseWonAmount, settings.taxableBaseKrw)
   const years = read('T', (t) => (/^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= MAX_YEARS ? Number(t) : null), DEFAULT_YEARS)
-  const returnPct = read('e', parsePercent, 0)
+  const returnPct = read('e', parsePercent, DEFAULT_RETURN_PCT)
   const cashRatePct = read('c', parsePercent, settings.cashRatePct)
   const insuranceRatePct = read('ins', parsePercent, settings.insuranceRatePct)
   const lossAllowancePct = read('loss', parsePercent, 0)
@@ -136,6 +138,28 @@ export function parseCompareParams(raw: Raw, settings: HousingSettings, today: s
     error,
     unreadable,
   }
+}
+
+/**
+ * Whether any detailed condition (everything but the listing's deposits, rent and return) differs
+ * from what the tab uses with nothing entered, so the form can open them. A submitted form sends every
+ * field, so a key being present is not a change; the loan is compared after its cap at the deposit.
+ */
+export function detailsChanged(params: CompareParams, settings: HousingSettings, today: string): boolean {
+  const d = parseCompareParams({}, settings, today)
+  const loan = params.depositKrw > 0 ? Math.min(d.loanKrw, params.depositKrw) : d.loanKrw
+  return params.loanKrw !== loan
+    || params.loanRatePct !== d.loanRatePct
+    || params.officialRatePct !== d.officialRatePct
+    || params.taxableBaseKrw !== d.taxableBaseKrw
+    || params.loanTax !== d.loanTax
+    || params.conversionRatePct !== d.conversionRatePct
+    || params.cashRatePct !== d.cashRatePct
+    || params.years !== d.years
+    || params.insuranceRatePct !== d.insuranceRatePct
+    || params.lossAllowancePct !== d.lossAllowancePct
+    || params.keepBackKrw !== d.keepBackKrw
+    || params.neededBy !== d.neededBy
 }
 
 /** A link to the compare tab with `patch` applied; every field is written, so the link does not depend on settings. */
