@@ -125,8 +125,8 @@ test('Total Assets has one tab and no tab row without supplementary data', () =>
     const sections = getPageCopy('sidebar', language).sections
     const tabs = navTabs(sections, '/net-worth')?.tabs ?? []
     assert.deepEqual(visibleTabs(tabs, { supplementary: false }).map((tab) => tab.href), ['/net-worth'], language)
-    assert.deepEqual(visibleTabs(tabs, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/net-worth/pension'], language)
-    for (const current of ['/net-worth', '/net-worth/pension'] as const) {
+    assert.deepEqual(visibleTabs(tabs, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/net-worth/pension', '/net-worth/sources'], language)
+    for (const current of ['/net-worth', '/net-worth/pension', '/net-worth/sources'] as const) {
       const html = renderToStaticMarkup(
         React.createElement(PageTabs, { page: '/net-worth', current, language, sections, options: { supplementary: false } })
       )

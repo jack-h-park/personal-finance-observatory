@@ -1759,6 +1759,38 @@ export function getDepositsSeries(dates: string[]): ReturnType<typeof depositsSe
   }
 }
 
+/**
+ * Dollars held on each of the given dates, and the USD/KRW rate that day: the
+ * native cost of USD-currency holdings on the latest snapshot on or before the
+ * date (`usd_cost`), plus every dollar cash balance the total-assets cash class
+ * counts (statements, estimates, brokerage cash and the Hana pass-through), each
+ * account at its latest balance on or before the date. The asset sources bridge
+ * multiplies it by the month's rate move: the revaluation of principal that the
+ * investment result, valued at one rate, leaves out. `usd` is null when no
+ * snapshot is that old.
+ */
+export function getUsdExposureSeries(dates: string[]): { date: string; usd: number | null; rate: number | null }[] {
+  const conn = db()
+  try {
+    const rateAt = usdKrwRateAt(conn)
+    const hasSnapshots = conn.prepare("select 1 from sqlite_master where type = 'table' and name = 'portfolio_snapshots'").get()
+    const snapshots = hasSnapshots
+      ? (conn.prepare('select snapshot_date as date, usd_cost as usd from portfolio_snapshots order by snapshot_date').all() as { date: string; usd: number | null }[])
+      : []
+    const cash = [...cashBalanceRows(conn), ...cashEstimateRows(conn), ...brokerageCashRows(conn), ...hanaUsdRows(conn)].filter((row) => row.currency === 'USD')
+    const byAccount = new Map<string, CashBalanceRow[]>()
+    for (const row of cash) byAccount.set(`${row.institution}|${row.account}`, [...(byAccount.get(`${row.institution}|${row.account}`) ?? []), row])
+    const accounts = [...byAccount.values()].map((list) => [...list].sort((a, b) => a.date.localeCompare(b.date)))
+    return dates.map((date) => {
+      const snapshot = snapshots.filter((row) => row.date <= date).at(-1)
+      const cashUsd = accounts.reduce((sum, list) => sum + (list.filter((row) => row.date <= date).at(-1)?.balance ?? 0), 0)
+      return { date, usd: snapshot ? Number(snapshot.usd ?? 0) + cashUsd : null, rate: rateAt(date) }
+    })
+  } finally {
+    conn.close()
+  }
+}
+
 /** Today in the ingest's time zone, the same calendar the snapshot dates use (scripts/portfolio-snapshot.mjs). */
 export function portfolioToday(at: Date = new Date()) {
   return new Intl.DateTimeFormat('en-CA', {

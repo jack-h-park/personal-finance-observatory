@@ -30,6 +30,7 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/': 'overview',
   '/net-worth': 'netWorth',
   '/net-worth/pension': 'netWorth',
+  '/net-worth/sources': 'netWorth',
   '/net-worth/settings': 'settings',
   '/daily-briefing': 'dailyBriefing',
   '/holdings': 'holdings',

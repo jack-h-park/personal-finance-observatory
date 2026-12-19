@@ -25,6 +25,7 @@ export const ROUTE_HREFS = [
   '/',
   '/net-worth',
   '/net-worth/pension',
+  '/net-worth/sources',
   '/net-worth/settings',
   '/daily-briefing',
   '/holdings',
