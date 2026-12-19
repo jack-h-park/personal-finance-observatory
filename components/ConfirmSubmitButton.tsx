@@ -80,7 +80,11 @@ export function ConfirmSubmitButton({
   /** Overrides the shared "Saving…" wording where a form does something else. */
   pendingLabel?: string
   variant?: 'solid' | 'outline' | 'ghost'
-  size?: 'sm' | 'md'
+  /**
+   * sm only: an md Button is the kit's, which takes no ref, and the form guard
+   * below needs the ref to find the form. md comes with the kit's ConfirmButton.
+   */
+  size?: 'sm'
 }) {
   const { pending } = useFormStatus()
   const [state, setState] = useState<ConfirmState>('idle')
@@ -164,7 +168,11 @@ export function ConfirmSubmitButtonView({
   confirmLabel?: ReactNode
   pendingLabel?: string
   variant?: 'solid' | 'outline' | 'ghost'
-  size?: 'sm' | 'md'
+  /**
+   * sm only: an md Button is the kit's, which takes no ref, and the form guard
+   * below needs the ref to find the form. md comes with the kit's ConfirmButton.
+   */
+  size?: 'sm'
   buttonRef?: Ref<HTMLButtonElement>
   onClick?: (event: MouseEvent<HTMLButtonElement>) => void
   onBlur?: () => void

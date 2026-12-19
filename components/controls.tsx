@@ -2,7 +2,12 @@ import { clsx } from 'clsx'
 import Link from 'next/link'
 import { useId } from 'react'
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
-import { Badge as KitBadge, IconButton as KitIconButton, SegmentedControl as KitSegmentedControl } from '@/components/studio-ui/ui'
+import {
+  Badge as KitBadge,
+  Button as KitButton,
+  IconButton as KitIconButton,
+  SegmentedControl as KitSegmentedControl,
+} from '@/components/studio-ui/ui'
 import type { Tone } from '@/lib/tone'
 
 const TEXT_LINK_SIZE = { caption: 'text-caption', label: 'text-label', body: 'text-body', inherit: '' } as const
@@ -153,30 +158,36 @@ export function Badge({ children, tone = 'neutral' }: { children: ReactNode; ton
 // The single button primitive. Before this, every action/control component
 // hand-rolled its own <button> className (divergent radius, padding, tone,
 // disabled, focus). Variants:
-//   solid   — filled ink, for the primary commit in a surface (e.g. Save)
-//   outline — bordered; tone colors the border/text (gate decisions, triggers)
+//   solid   — the primary commit in a surface (e.g. Save)
+//   outline — bordered; tone="danger" makes it a destructive one
 //   ghost   — chromeless, for icon/secondary controls
 //   link    — TextLink's action look (24px row, medium info text, underline on
 //             hover) on a <button>, for an action that is not a navigation;
 //             `linkSize` sets the text size and tone="danger" a destructive one
+//
+// Size "md" (without href) is the kit's Button, 44px tall: solid is the kit's
+// primary (brand blue), outline its default, outline tone="danger" its danger,
+// ghost its ghost. Size "sm" (the default), `href` and `link` stay on the local
+// markup below until the kit has a compact size and link-shaped buttons; `link`
+// stays local after that too, as TextLink's twin.
 type ButtonVariant = 'solid' | 'outline' | 'ghost' | 'link'
+
+/** The tones a Button takes: the kit button has a neutral and a danger form, nothing else. */
+type ButtonTone = 'neutral' | 'danger'
+
+const KIT_VARIANT = { solid: 'primary', outline: undefined, ghost: 'ghost' } as const
 
 const BTN_SIZE: Record<'sm' | 'md', string> = {
   sm: 'px-2.5 py-1 text-label',
   md: 'px-4 py-2 text-body',
 }
 
-// The Button link variant's ink per tone: danger is the danger ink, every
-// other tone keeps the info blue.
-const BUTTON_LINK_INK: Partial<Record<Tone, keyof typeof LINK_INK>> = { danger: 'danger' }
+// The Button link variant's ink per tone: danger is the danger ink, neutral
+// keeps the info blue.
+const BUTTON_LINK_INK: Partial<Record<ButtonTone, keyof typeof LINK_INK>> = { danger: 'danger' }
 
-const BTN_OUTLINE_TONE: Record<Tone, string> = {
+const BTN_OUTLINE_TONE: Record<ButtonTone, string> = {
   neutral: 'border-line-control bg-card text-ink hover:border-line-strong hover:bg-hover',
-  info: 'border-line-control bg-info/10 text-info-text hover:border-info',
-  success:
-    'border-line-control bg-success/10 text-success hover:border-success',
-  warning:
-    'border-line-control bg-warning/10 text-warning hover:border-warning',
   danger:
     'border-line-control bg-danger/10 text-danger hover:border-danger',
 }
@@ -247,11 +258,12 @@ export function Button({
   className,
   disabled,
   type = 'button',
+  ref,
   ...rest
 }: {
   children: ReactNode
   variant?: ButtonVariant
-  tone?: Tone
+  tone?: ButtonTone
   size?: 'sm' | 'md'
   /** `link` only: the text size (default caption, as TextLink's action link). */
   linkSize?: 'caption' | 'label' | 'body'
@@ -259,10 +271,29 @@ export function Button({
   loading?: boolean
   /** Render as a Next.js <Link> instead of a <button>. */
   href?: string
-  /** Reaches the <button> (React 19 passes it through with the rest of the props). */
+  /**
+   * Reaches the local <button> only (sm, href, link). The kit Button's props
+   * have no `ref` until the kit's compact size lands, so an md button drops it;
+   * no md call site passes one (ConfirmSubmitButton, the one ref user, is sm).
+   */
   ref?: Ref<HTMLButtonElement>
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   const isDisabled = disabled || loading
+  if (variant !== 'link' && size === 'md' && !href) {
+    const kitVariant = variant === 'outline' ? (tone === 'danger' ? 'danger' : 'default') : KIT_VARIANT[variant]
+    return (
+      <KitButton
+        {...rest}
+        type={type}
+        variant={kitVariant}
+        disabled={isDisabled}
+        aria-busy={loading || undefined}
+        className={className}
+      >
+        {children}
+      </KitButton>
+    )
+  }
   const cls = clsx(
     // Disabled is the kit's .jhp-btn:disabled recipe (tertiary text, card fill, default edge), never an opacity
     // fade. Tailwind emits disabled: after hover:, so a hovered disabled button keeps this look. Ghost and link
@@ -272,7 +303,7 @@ export function Button({
     'disabled:cursor-not-allowed disabled:text-ink-3 disabled:no-underline',
     // The link variant is TextLink's action link, so a link-looking button and a
     // link agree. tone="danger" swaps the info blue for the danger ink (one
-    // colour class, never two); every other tone keeps the info blue.
+    // colour class, never two); neutral keeps the info blue.
     variant === 'link'
       ? clsx(TEXT_LINK_LAYOUT, linkText(BUTTON_LINK_INK[tone] ?? 'info'), TEXT_LINK_SIZE[linkSize])
       : clsx('rounded-sm border', BTN_SIZE[size]),
@@ -291,7 +322,7 @@ export function Button({
     )
   }
   return (
-    <button type={type} disabled={isDisabled} aria-busy={loading || undefined} className={cls} {...rest}>
+    <button ref={ref} type={type} disabled={isDisabled} aria-busy={loading || undefined} className={cls} {...rest}>
       {children}
     </button>
   )
