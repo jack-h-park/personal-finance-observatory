@@ -110,3 +110,12 @@ test('the incentive note names the rule’s month', () => {
 test('the compare tab says why it has no rent figure', () => {
   for (const language of LANGUAGES) assert.ok(getPageCopy('housing', language).compare.breakEven.ceilingNone.trim())
 })
+
+test('the 2023 expense notes say the expenses are 2023’s own', () => {
+  for (const language of ['en', 'ko'] as const) {
+    const a = getPageCopy('housing', language).affordable
+    assert.match(a.lead.expensesYear, /2023/)
+    assert.match(a.months.koreaNoteYear, /2023/)
+    assert.match(a.parts.yearOnly, /2023/)
+  }
+})
