@@ -237,7 +237,7 @@ ingest loads them into
 6. Otherwise `unclassified`.
 
 A `bankInflowRules` entry is `{ "id", "match", "category", "note" }`. `category`
-is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement`, `transfer` or `household` (set by the account map's household names). `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
+is `salary`, `bonus`, `expense`, `dividend`, `interest`, `other`, `reimbursement`, `transfer`, `household` (set by the account map's household names) or `asset_sale`. `asset_sale` is the proceeds of selling a property the property ledger tracks (see [The property ledger](#the-property-ledger)); like `transfer` and `household` it is never income, so `/cash-flow/inflow` and `/cash-flow` leave it out. `bonus` is pay beyond the regular salary (performance pay, incentives, holiday and leave pay, stock compensation). `expense` is an employer's payment into the account it pays expenses to; with salary and bonus it makes up earned income, and it counts in the totals. `reimbursement` records repayment of purchases made for others and is shown separately from transfers and excluded from income totals. `match` may combine
 `institution`, `accountIncludes`, `descriptionIncludes`, `counterpartyIncludes`
 and `currency`; every key given must hit, and at least one must have a non-empty
 value after trimming (an empty or blank needle matches everything, so a rule with
@@ -314,6 +314,7 @@ them into `bank_outflows` (same columns as `bank_inflows`) and gives each one a
 | `purchase` | no | A purchase the spending ledger already holds |
 | `transfer` | no | A move between the owner's own accounts |
 | `household` | by the household pool | Money sent to the spouse's account |
+| `asset_purchase` | no | Money paid for a property the property ledger tracks (a deposit, the balance at closing) |
 | `unclassified` | no, shown as a gap | No rule matched |
 
 A `bankOutflowRules` entry has the shape of a `bankInflowRules` entry (`id`,
@@ -379,6 +380,46 @@ Each label matches an inflow's `group` exactly, optionally bounded by
 `inheritance`, `insurance`, `income` or `other`) and, for regular income such as
 salary or a bonus, `hidden: true`. `push-sources.sh` carries the file to the refresh
 host.
+
+#### The property ledger
+
+Real estate is not an asset class: while a property is held it is outside total
+assets, buying one shows as money leaving the accounts and selling one as money
+arriving. The asset sources view (`/net-worth/sources`) splits a sale's arrival into
+the gain and the principal returned, from a gitignored ledger the owner edits:
+`STOCK_PROPERTY_LEDGER_PATH`, default `<state>/property-ledger.local.json`.
+`data/property-ledger.example.json` shows its shape. `push-sources.sh` carries it to
+the refresh host, and it is durable state: include it in the finance-state backup.
+
+Each entry of `properties` has `id`, `label` (never an address), `acquired`
+(`YYYY-MM-DD`), `acquisitionCostKrw` (price plus acquisition tax, brokerage and
+registration), and optionally `improvementsKrw` and `loanAtPurchaseKrw`. A sold
+property adds `sold`, `proceedsKrw`, and optionally `saleCostsKrw`, `taxPaidKrw`,
+`taxPaidFromProceeds` (true when the tax was taken out of the proceeds before they
+reached an account) and `loanRepaidAtSaleKrw`, plus `inflowGroups`: the
+`external_inflows` groups that carried the proceeds, each `{ "group", "from", "to" }`
+matched like an asset event label. `scripts/property-ledger.mjs` validates the file;
+the ingest stores it in `property_ledger` and each matched inflow in
+`property_arrivals`.
+
+- **Gain** = proceeds − sale costs − acquisition cost − improvements − the tax when
+  `taxPaidFromProceeds` is set. **Principal returned** = acquisition cost +
+  improvements − `loanRepaidAtSaleKrw`. The two add up to what should have arrived,
+  and the bridge spreads both over the months the matched inflows arrived.
+- A property bought after the bridge's start puts in acquisition cost +
+  improvements − `loanAtPurchaseKrw`, in its purchase month. File the payments for
+  it as `asset_purchase` so they are not expenses.
+- A property sold on or before the bridge's start is ignored, and the view names it:
+  its proceeds are already in the assets at the start.
+- File the proceeds' bank inflows as `asset_sale` with a `bankInflowRules` entry, or
+  they count as other income as well as under real estate.
+
+Three checks report on it, naming entries by id and never an amount:
+`property_ledger_valid` (entries skipped and why), `property_ledger_matches_inflows`
+(a sold property whose matched inflows differ from what the ledger implies by more
+than 1M KRW or 1%, whichever is larger, given as a share), and
+`property_proceeds_filed` (bank inflows from a matched `counterparty:<name>` group,
+within its dates, that are not `asset_sale`).
 
 The asset events list under the total-assets trend (Overview in the all-assets
 view, and `/net-worth`) merges two kinds of event:

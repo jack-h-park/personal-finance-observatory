@@ -23,6 +23,7 @@ import { pensionProductId } from './pension-ids.mjs'
 import { matchGoldLots } from './gold-lots.mjs'
 import { buildPathFor, publishBuiltDb, removeAbandonedBuilds, removeDbFiles } from './db-swap.mjs'
 import { BANK_INFLOW_CATEGORIES, BANK_OUTFLOW_CATEGORIES } from './bank-inflow-rules.mjs'
+import { matchPropertyArrivals, unfiledProceeds, validPropertyEntries } from './property-ledger.mjs'
 import { bankRuleMatches, matchesHousehold, validBankRules } from './bank-rules.mjs'
 import { loadConnectorShadow, compareConnectorPositions } from './connector-import.mjs'
 
@@ -276,6 +277,17 @@ for (const label of assetEventLabels) {
     bankBalances.notes.push(`asset event label "${label.group}" matches no inflow`)
   }
 }
+// Properties bought and sold, entered by hand. Gitignored: entries carry real prices. A missing file
+// is an empty ledger; an unreadable one is reported by the property_ledger_valid check.
+const propertyLedgerPath = financeFile('STOCK_PROPERTY_LEDGER_PATH')
+const propertyLedger = (() => {
+  if (!fs.existsSync(propertyLedgerPath)) return { entries: [], problems: [], present: false }
+  try {
+    return { ...validPropertyEntries(JSON.parse(fs.readFileSync(propertyLedgerPath, 'utf8'))), present: true }
+  } catch {
+    return { entries: [], problems: ['the file is not valid JSON'], present: true }
+  }
+})()
 const fxLedgerPath =
   financeFile('STOCK_FX_LEDGER_PATH')
 
@@ -1194,6 +1206,30 @@ create table external_inflows (
   label text,
   category text,
   hidden integer not null default 0
+);
+
+-- The property ledger (scripts/property-ledger.mjs): properties bought and sold, entered by hand in a
+-- gitignored file. Amounts are won. A property not sold has null sale fields.
+create table property_ledger (
+  id text primary key,
+  label text not null,
+  acquired text not null,
+  acquisition_cost_krw real not null,
+  improvements_krw real not null,
+  loan_at_purchase_krw real not null,
+  sold text,
+  proceeds_krw real,
+  sale_costs_krw real,
+  tax_paid_krw real,
+  tax_paid_from_proceeds integer not null default 0,
+  loan_repaid_at_sale_krw real
+);
+
+-- The external inflows that carried each sold property's proceeds, dated at their first arrival.
+create table property_arrivals (
+  property_id text not null,
+  date text not null,
+  amount_krw real not null
 );
 
 -- Uninvested cash in the Korean brokerage accounts, as the statements print it
@@ -5592,6 +5628,32 @@ insertMany(
   }),
   ['grp', 'first_date', 'last_date', 'amount_krw', 'arrivals', 'label', 'category', 'hidden']
 )
+const propertyMatch = matchPropertyArrivals(propertyLedger.entries, bankBalances.externalInflows)
+insertMany(
+  db,
+  'property_ledger',
+  propertyLedger.entries.map((e) => ({
+    id: e.id,
+    label: e.label,
+    acquired: e.acquired,
+    acquisition_cost_krw: e.acquisitionCostKrw,
+    improvements_krw: e.improvementsKrw,
+    loan_at_purchase_krw: e.loanAtPurchaseKrw,
+    sold: e.sold,
+    proceeds_krw: e.proceedsKrw,
+    sale_costs_krw: e.saleCostsKrw,
+    tax_paid_krw: e.taxPaidKrw,
+    tax_paid_from_proceeds: e.taxPaidFromProceeds ? 1 : 0,
+    loan_repaid_at_sale_krw: e.loanRepaidAtSaleKrw,
+  })),
+  ['id', 'label', 'acquired', 'acquisition_cost_krw', 'improvements_krw', 'loan_at_purchase_krw', 'sold', 'proceeds_krw', 'sale_costs_krw', 'tax_paid_krw', 'tax_paid_from_proceeds', 'loan_repaid_at_sale_krw']
+)
+insertMany(
+  db,
+  'property_arrivals',
+  propertyMatch.arrivals.map((a) => ({ property_id: a.propertyId, date: a.date, amount_krw: a.amountKrw })),
+  ['property_id', 'date', 'amount_krw']
+)
 // The wrapper and asset class are the account's, by the same rules as its
 // securities rows, so the reader can keep a pension's or the gold account's cash
 // out of a brokerage figure.
@@ -6751,6 +6813,37 @@ check(
   'warning',
   'supplementary'
 )
+// The details name entries by id and never carry an amount: the ledger holds real prices.
+check(
+  'property_ledger_valid',
+  propertyLedger.problems.length === 0,
+  propertyLedger.problems.length
+    ? `${propertyLedger.problems.length} property ledger entr(ies) skipped: ${propertyLedger.problems.slice(0, 3).join('; ')}`
+    : propertyLedger.present ? `${propertyLedger.entries.length} property ledger entr(ies) read` : 'no property ledger file',
+  'warning',
+  'supplementary'
+)
+check(
+  'property_ledger_matches_inflows',
+  propertyMatch.mismatches.length === 0,
+  propertyMatch.mismatches.length
+    ? propertyMatch.mismatches.slice(0, 3).join('; ')
+    : 'every sold property matches the inflows it names',
+  'warning',
+  'supplementary'
+)
+{
+  const unfiled = unfiledProceeds(propertyMatch.arrivals, bankInflowRows)
+  check(
+    'property_proceeds_filed',
+    unfiled.length === 0,
+    unfiled.length
+      ? `${unfiled.length} bank inflow(s) from a property sale's counterparty are not filed as asset_sale, so they count as income too`
+      : 'no property sale proceeds are counted as income',
+    'warning',
+    'supplementary'
+  )
+}
 check(
   'bank_inflow_rules_valid',
   bankInflowRuleProblems.length === 0,

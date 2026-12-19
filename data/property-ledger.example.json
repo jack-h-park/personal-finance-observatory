@@ -1,0 +1,26 @@
+{
+  "properties": [
+    {
+      "id": "flat-a",
+      "label": "Example flat",
+      "acquired": "2018-04-01",
+      "acquisitionCostKrw": 500000000,
+      "improvementsKrw": 20000000,
+      "loanAtPurchaseKrw": 200000000,
+      "sold": "2024-06-30",
+      "proceedsKrw": 800000000,
+      "saleCostsKrw": 8000000,
+      "taxPaidKrw": 30000000,
+      "taxPaidFromProceeds": false,
+      "loanRepaidAtSaleKrw": 150000000,
+      "inflowGroups": [{ "group": "counterparty:Example Buyer", "from": "2024-06-01", "to": "2024-09-30" }]
+    },
+    {
+      "id": "flat-b",
+      "label": "Example flat bought later",
+      "acquired": "2025-03-15",
+      "acquisitionCostKrw": 300000000,
+      "loanAtPurchaseKrw": 120000000
+    }
+  ]
+}
