@@ -2,12 +2,12 @@ import type { ReactNode } from 'react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FormError } from '@/components/FormNotice'
 import { Checkbox, Input, LabeledControl } from '@/components/form'
-import { CardRow, KpiBand } from '@/components/layout'
+import { KpiBand } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { AccountCell, PositionCell } from '@/components/PositionCell'
-import { Badge, Button, Callout, Card, Disclosure, EmptyState, Label, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
+import { Badge, Button, Callout, Card, Disclosure, EmptyState, MetricField, MetricHeroCard, Note, Panel, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashAccount, type CashRaiseInput, type CashRaisePosition, type HeldBack } from '@/lib/adapters/cash-raise-input'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
@@ -40,6 +40,7 @@ import { routeMetadata } from '@/lib/page-names'
 import { getAllocationPolicy } from '@/lib/rebalance/allocation-policy'
 import { getTaxPolicyState, type TaxPolicyState } from '@/lib/tax-policy'
 import { getPageCopy } from '@/lib/ui-copy'
+import { PlanSwitch } from './PlanSwitch'
 
 export const dynamic = 'force-dynamic'
 
@@ -250,25 +251,49 @@ function Plans({ copy, language, params, input, result }: {
 }) {
   const hasRate = input.usdKrwRate > 0
   const selected = result.plans.find((plan) => plan.kind === params.plan) ?? result.plans.find((plan) => plan.kind === result.best)!
-  const href = (patch: Partial<CashRaiseParams>) => cashRaiseHref(params, patch)
   const positions = new Map<string, CashRaisePosition>([...input.positions, ...input.heldBack].map((p) => [p.id, p]))
-  // Nothing to sell means nothing to compare: no plan cards and no sales.
+  // Nothing to sell means nothing to compare: no plan cards and no sales. Covered depends on the need
+  // alone, so it is the same for every plan.
   const selling = salesState(selected, result.needKrw) !== 'covered'
 
+  // Each plan's sections link with that plan kept. With none asked for, the best plan's links ask for
+  // none either, so a change made from them is planned again from the best plan.
+  const sections = (plan: CashRaisePlan) => {
+    const planParams: CashRaiseParams = params.plan == null && plan.kind === result.best ? params : { ...params, plan: plan.kind }
+    const href = (patch: Partial<CashRaiseParams>) => cashRaiseHref(planParams, patch)
+    return {
+      lead: <Verdict copy={copy} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} selling={selling} />,
+      detail: (
+        <>
+          {selling && <Sales copy={copy} language={language} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} href={href} />}
+          <CashSection copy={copy} language={language} params={planParams} cash={input.cash} counted={result.countedCashKrw} href={href} />
+          <UnsoldSection copy={copy} language={language} params={planParams} input={input} plan={plan} positions={positions} href={href} />
+        </>
+      ),
+    }
+  }
+
+  if (selling && result.plans.length > 1) {
+    const cards = planCards(copy, result, hasRate)
+    return (
+      <PlanSwitch
+        initial={selected.kind}
+        selectedLabel={copy.comparison.selected}
+        between={<PlanComparison copy={copy} result={result} hasRate={hasRate} />}
+        plans={result.plans.map((plan) => ({ kind: plan.kind, href: cashRaiseHref(params, { plan: plan.kind }), ...cards(plan), ...sections(plan) }))}
+      />
+    )
+  }
+  const only = sections(selected)
   return (
     <>
-      <Verdict copy={copy} params={params} input={input} result={result} plan={selected} hasRate={hasRate} selling={selling} />
-
+      <div id="cash-raise-lead">{only.lead}</div>
       {selling && (
-        <>
-          <PlanChoice copy={copy} params={params} result={result} selected={selected} hasRate={hasRate} />
-          <Sales copy={copy} language={language} params={params} input={input} result={result} plan={selected} hasRate={hasRate} href={href} />
-        </>
+        <div className="mb-5">
+          <PlanComparison copy={copy} result={result} hasRate={hasRate} />
+        </div>
       )}
-
-      <CashSection copy={copy} language={language} params={params} cash={input.cash} counted={result.countedCashKrw} href={href} />
-
-      <UnsoldSection copy={copy} language={language} params={params} input={input} plan={selected} positions={positions} href={href} />
+      {only.detail}
     </>
   )
 }
@@ -297,7 +322,6 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
   return (
     <div className="mb-5">
       <MetricHeroCard
-        id="cash-raise-lead"
         title={v.title}
         eyebrow={selling ? (lowest ? v.best[whyBest(result.plans, result.best)](name) : v.shown(name)) : v.noSale}
         value={selling ? <TaxFigure copy={copy} plan={plan} hasRate={hasRate} /> : v.covered}
@@ -323,11 +347,36 @@ function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
   )
 }
 
-function PlanChoice({ copy, params, result, selected, hasRate }: {
+/** A plan card's name line and figures. Which card is chosen is the switch's to show. */
+function planCards(copy: Copy, result: CashRaiseResult, hasRate: boolean) {
+  const c = copy.comparison
+  const best = bestMark(result.plans, hasRate)
+  return (plan: CashRaisePlan) => ({
+    heading: (
+      <>
+        <span className="mr-1 text-body font-medium text-ink">{c.plans[plan.kind]}</span>
+        {best.mark && plan.kind === result.best && <Badge tone="success">{c.best[whyBest(result.plans, result.best)]}</Badge>}
+        {plan.incomplete && <Badge tone="warning">{c.incomplete}</Badge>}
+      </>
+    ),
+    figures: (
+      <>
+        <span className="mt-1 block text-body-lg tabular-nums text-ink">
+          <TaxFigure copy={copy} plan={plan} hasRate={hasRate} />
+        </span>
+        {deductionMatters(result.plans, hasRate) && hasPicks(plan) && (
+          <span className="block text-caption text-ink-2">{c.afterDeduction(taxWords(copy, taxAfterDeductionKrw(plan)))}</span>
+        )}
+        {plan.unmetKrw > 0 && <span className="block text-caption text-warning">{c.short(fmtKrw(plan.unmetKrw))}</span>}
+      </>
+    ),
+  })
+}
+
+/** The notes on the plans and the folded comparison table: the same whichever plan is shown. */
+function PlanComparison({ copy, result, hasRate }: {
   copy: Copy
-  params: CashRaiseParams
   result: CashRaiseResult
-  selected: CashRaisePlan
   hasRate: boolean
 }) {
   const c = copy.comparison
@@ -403,28 +452,7 @@ function PlanChoice({ copy, params, result, selected, hasRate }: {
     })),
   ]
   return (
-    <div className="mb-5">
-      {result.plans.length > 1 && (
-        <CardRow columns={result.plans.length === 4 ? 2 : 3} spacing="none" className="mb-3">
-          {result.plans.map((plan) => (
-            <Panel key={plan.kind} as="a" pad="sm" href={cashRaiseHref(params, { plan: plan.kind })}>
-              <span className="flex flex-wrap items-center gap-1">
-                <span className="mr-1 text-body font-medium text-ink">{c.plans[plan.kind]}</span>
-                {best.mark && plan.kind === result.best && <Badge tone="success">{c.best[whyBest(result.plans, result.best)]}</Badge>}
-                {plan.incomplete && <Badge tone="warning">{c.incomplete}</Badge>}
-                {plan.kind === selected.kind && <Badge tone="info">{c.selected}</Badge>}
-              </span>
-              <span className="mt-1 block text-body-lg tabular-nums text-ink">
-                <TaxFigure copy={copy} plan={plan} hasRate={hasRate} />
-              </span>
-              {deductionMatters(result.plans, hasRate) && hasPicks(plan) && (
-                <span className="block text-caption text-ink-2">{c.afterDeduction(taxWords(copy, taxAfterDeductionKrw(plan)))}</span>
-              )}
-              {plan.unmetKrw > 0 && <span className="block text-caption text-warning">{c.short(fmtKrw(plan.unmetKrw))}</span>}
-            </Panel>
-          ))}
-        </CardRow>
-      )}
+    <>
       {result.plans.length === 1 && <Note spacing="below-3">{c.onlyThisYear}</Note>}
       {result.plans.some((plan) => plan.incomplete) && <Note spacing="below-3">{c.incompleteNote}</Note>}
       {best.reason && <Note spacing="below-3">{c.noBest[best.reason]}</Note>}
@@ -437,7 +465,7 @@ function PlanChoice({ copy, params, result, selected, hasRate }: {
           {copy.sales.method.items.map((item) => <li key={item}>{item}</li>)}
         </ul>
       </Fold>
-    </div>
+    </>
   )
 }
 
@@ -846,7 +874,7 @@ function UnsoldSection({ copy, language, params, input, plan, positions, href }:
     { key: 'actions', label: l.columns.actions, render: (row) => row.action ?? EMPTY_VALUE },
   ]
   return (
-    <Fold id="cash-raise-left-out" title={l.title} count={l.count(count, issues)} open={open}>
+    <Fold title={l.title} count={l.count(count, issues)} open={open}>
       {count === 0 && notes.length === 0 && <EmptyState ok>{l.empty}</EmptyState>}
       {rows.length > 0 && <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} caption={l.title} size="caption" />}
       {blocked.length > 0 && <Note spacing="above-2">{l.heldQuantityInfo}</Note>}

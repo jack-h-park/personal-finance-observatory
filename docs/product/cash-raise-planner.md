@@ -34,7 +34,11 @@ form offers **Clear these choices**.
    this year (as far as the need goes), and the rest next year, so this year
    realizes no gain. A card shows the plan's tax, the tax with the loss deduction
    when any plan's sales change it, and any amount short, and choosing it shows
-   its sales. The best
+   its verdict and sales. Every plan is computed and rendered in the one page
+   load, so choosing a card switches in place: no new request, the scroll
+   position stays, and the address bar (`plan=`) follows so a reload, a shared
+   link or Back lands on the same plan. Without JavaScript the card is a plain
+   link to that address. The best
    plan is the one that leaves the least unraised and then costs the least tax;
    it is marked **Lowest tax** when no plan has less tax and **Raises the most**
    otherwise. The split counts as better only when it raises more or costs less
