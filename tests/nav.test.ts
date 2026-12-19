@@ -146,11 +146,11 @@ test('the former Detailed Records routes are plain items of Cash Flow', () => {
   assert.equal(routeSection('/rebalance/settings', 'en'), 'Settings')
 })
 
-test('the sidebar holds 18 links with every gate on, and 17 without supplementary data', () => {
+test('the sidebar holds 19 links with every gate on, and 18 without supplementary data', () => {
   for (const language of LANGUAGES) {
     const sections = getPageCopy('sidebar', language).sections
-    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 18, language)
-    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 17, language)
+    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 19, language)
+    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 18, language)
   }
 })
 
@@ -161,7 +161,7 @@ test('Settings is one pinned item, the last section', () => {
     assert.equal(pinned.length, 1, language)
     assert.equal(sections[sections.length - 1], pinned[0], language)
     assert.deepEqual(pinned[0].items.map((item) => item.href), ['/tax-settings'], language)
-    assert.deepEqual(pinned[0].items[0].tabs?.map((tab) => tab.href), ['/tax-settings', '/rebalance/settings', '/net-worth/settings'], language)
+    assert.deepEqual(pinned[0].items[0].tabs?.map((tab) => tab.href), ['/tax-settings', '/rebalance/settings', '/net-worth/settings', '/housing/settings'], language)
   }
   assert.equal(routeSection('/net-worth/settings', 'en'), 'Settings')
   assert.equal(routeSection('/tax-settings', 'ko'), '설정')

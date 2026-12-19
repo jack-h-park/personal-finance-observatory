@@ -58,6 +58,10 @@ export const UI_ROUTES = [
   '/tax-planning/reserve/cross-border',
   '/net-worth/settings',
   '/accounts/connections',
+  // Housing: rent ceiling and jeonse vs monthly rent.
+  '/housing',
+  '/housing/compare',
+  '/housing/settings',
 ]
 
 /** Route patterns, as written in the app/ folder tree, that no check visits, and why. */

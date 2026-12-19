@@ -33,7 +33,7 @@ const all = (value: string | string[] | undefined) =>
  * sign; `null` for anything else ("1.5e6", "5만", "-5"), which the page reports instead of guessing.
  * An empty entry is 0.
  */
-function amount(value: string | undefined): number | null {
+export function parseWonAmount(value: string | undefined): number | null {
   const text = value?.trim().replace(/^₩\s*/, '') ?? ''
   if (!text) return 0
   if (!/^(\d{1,3}([, ]\d{3})+|\d+)(\.\d+)?$/.test(text)) return null
@@ -42,14 +42,14 @@ function amount(value: string | undefined): number | null {
 }
 
 /** A real calendar date in YYYY-MM-DD, read in UTC so it never moves by a day. */
-function isDate(value: string) {
+export function isDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
   const date = new Date(`${value}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
 }
 
 /** The same day `months` later, or the last day of that month when it is shorter. */
-function addMonths(day: string, months: number) {
+export function addMonths(day: string, months: number) {
   const [y, m, d] = day.split('-').map(Number)
   const target = new Date(Date.UTC(y, m - 1 + months, 1))
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate()
@@ -73,7 +73,7 @@ export function parseCashRaiseParams(raw: Raw, today: string): CashRaiseParams {
   const unreadable: CashRaiseParams['unreadable'] = []
   const read = (name: 'target' | 'keep') => {
     const text = first(raw[name])
-    const value = amount(text)
+    const value = parseWonAmount(text)
     if (value == null) unreadable.push([name, text!.trim()])
     return value ?? 0
   }

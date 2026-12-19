@@ -40,6 +40,8 @@ import { assetEvents } from '@/lib/ui-copy/pages/assetEvents'
 import { fbar } from '@/lib/ui-copy/pages/fbar'
 import { washSale } from '@/lib/ui-copy/pages/washSale'
 import { cashRaise } from '@/lib/ui-copy/pages/cashRaise'
+import { housing } from '@/lib/ui-copy/pages/housing'
+import { housingSettings } from '@/lib/ui-copy/pages/housingSettings'
 import { settings } from '@/lib/ui-copy/pages/settings'
 
 export const PAGE_COPY = {
@@ -86,4 +88,6 @@ export const PAGE_COPY = {
   washSale,
   fbar,
   cashRaise,
+  housing,
+  housingSettings,
 }

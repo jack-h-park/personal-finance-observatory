@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { getPageCopy } from '../lib/ui-copy'
+
+const LANGUAGES = ['en', 'ko'] as const
+
+/** Every key path, with functions marked, so the two languages can be compared as shapes. */
+function shape(value: unknown, prefix = ''): string[] {
+  if (typeof value === 'function') return [`${prefix}()`]
+  if (value && typeof value === 'object') return Object.entries(value).flatMap(([key, inner]) => shape(inner, prefix ? `${prefix}.${key}` : key))
+  return [prefix]
+}
+
+test('the housing copy has the same keys in both languages, none empty', () => {
+  const [en, ko] = LANGUAGES.map((language) => getPageCopy('housing', language))
+  assert.deepEqual(shape(ko), shape(en))
+  for (const copy of [en, ko]) {
+    for (const path of shape(copy).filter((p) => !p.endsWith('()'))) {
+      const text = path.split('.').reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], copy)
+      assert.ok(typeof text === 'string' && text.trim() !== '', `${path} is empty`)
+    }
+  }
+})
+
+test('the heading matches the menu item', () => {
+  assert.equal(getPageCopy('housing', 'en').page.title, 'Housing')
+  assert.equal(getPageCopy('housing', 'ko').page.title, '주거')
+})
+
+test('the partial 2023 notice names how many months have salary', () => {
+  for (const language of LANGUAGES) {
+    const text = getPageCopy('housing', language).affordable.income.partial(9)
+    assert.match(text, /9/)
+    assert.match(text, /12/)
+  }
+})
+
+test('the take-home note says rent rules are quoted against gross pay', () => {
+  assert.match(getPageCopy('housing', 'en').affordable.takeHomeNote, /take-home/)
+  assert.match(getPageCopy('housing', 'en').affordable.takeHomeNote, /gross/)
+  assert.match(getPageCopy('housing', 'ko').affordable.takeHomeNote, /세전/)
+})
+
+test('the no-rule notice points at Settings › Housing', () => {
+  assert.match(getPageCopy('housing', 'en').affordable.income.noRule, /Settings › Housing/)
+  assert.match(getPageCopy('housing', 'ko').affordable.income.noRule, /설정 › 주거/)
+})
+
+test('every compare cost line has a name in both languages', () => {
+  const keys = ['loanInterest', 'loanTax', 'cashForgone', 'soldForgone', 'saleTax', 'insurance', 'lossAllowance', 'rent']
+  for (const language of LANGUAGES) assert.deepEqual(Object.keys(getPageCopy('housing', language).compare.lines).sort(), [...keys].sort())
+})
+
+test('the break-even sentence follows the direction', () => {
+  const en = getPageCopy('housing', 'en').compare.breakEven
+  assert.equal(en.rent_cheaper_above('5.2'), 'Above 5.2% after tax, monthly rent costs less.')
+  assert.equal(en.rent_cheaper_below('5.2'), 'Below 5.2% after tax, monthly rent costs less.')
+  assert.equal(en.no_flip, 'The answer does not depend on the return: both options sell the same amount.')
+  for (const text of [getPageCopy('housing', 'ko').compare.breakEven.rent_cheaper_above('5.2')]) assert.match(text, /5\.2%/)
+})
+
+test('the partial notices name what is missing', () => {
+  for (const language of LANGUAGES) {
+    const partial = getPageCopy('housing', language).compare.partial
+    assert.match(partial.unfunded('₩30,000,000'), /₩30,000,000/)
+    assert.ok(partial.taxNotComputed && partial.baseMissing)
+  }
+})
+
+test('the break-even card can say its figures are partial, and the ceiling names a partial 2023', () => {
+  for (const language of LANGUAGES) {
+    const b = getPageCopy('housing', language).compare.breakEven
+    assert.ok(b.partial.trim())
+    assert.match(b.ceilingPartial(8), /8/)
+  }
+})
