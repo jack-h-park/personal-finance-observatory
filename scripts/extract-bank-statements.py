@@ -1205,12 +1205,28 @@ FAMILY_GLOBS = {
     "tossbank-fx-": "tossbank-fx-*.pdf",
 }
 
+# The families read from a CSV export take `*.csv` only. A bank's monthly statement
+# PDF filed under the same prefix (`chase-checking-<last4>-statement-…pdf`) holds the
+# rows the export already has; read as CSV text it failed to decode. It is listed in a
+# note instead (unread_family_files), so a file on disk is never dropped unseen.
+CSV_FAMILIES = ("amex-savings-", "chase-checking-", "boa-checking-", "robinhood-bank-checking-",
+                "robinhood-bank-savings-", "fidelity-cma-")
+FAMILY_GLOBS.update({prefix: f"{prefix}*.csv" for prefix in CSV_FAMILIES})
+
 
 def family_files(directory, prefix):
     """The files in `directory` that belong to the family with this prefix, sorted."""
     if not directory.exists():
         return []
     return sorted(directory.glob(FAMILY_GLOBS.get(prefix, f"{prefix}*")))
+
+
+def unread_family_files(directory, prefix):
+    """Files named with a CSV family's prefix that its glob leaves out (a statement PDF)."""
+    if prefix not in CSV_FAMILIES or not directory.exists():
+        return []
+    read = set(family_files(directory, prefix))
+    return sorted(path for path in directory.glob(f"{prefix}*") if path not in read and path.is_file())
 
 
 # The alias an account gets when the map has no entry for it, where
@@ -1775,6 +1791,10 @@ def main():
     mg_salary = []  # every 새마을금고 거래내역조회 row, for the term deposits' principal
     for prefix, institution, kind, currency, parse, key_pattern in FAMILIES:
         files = family_files(SOURCE_DIR, prefix) if parse else []  # no parser: tossbank_pdf_accounts reads them
+        unread = unread_family_files(SOURCE_DIR, prefix)
+        if unread:
+            notes.append(f"{len(unread)} file(s) under {prefix} not read: the {institution} {kind} rows come from its "
+                         f"CSV export ({FAMILY_GLOBS[prefix]}): {', '.join(path.name for path in unread)}")
         if not files:
             continue
         by_account, labels = {}, {}
