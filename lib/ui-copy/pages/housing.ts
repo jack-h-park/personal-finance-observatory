@@ -125,6 +125,8 @@ export const housing = defineCopy({
       },
       glance: {
         title: 'A jeonse as monthly rent',
+        how: 'How this is worked out',
+        rounded: 'Amounts are rounded for a rough sense; Compare a listing shows them to the won.',
         intro: 'What a jeonse costs a month, by deposit and expected return after tax. A monthly rent with no deposit that is below a cell costs less than that jeonse.',
         deposit: 'Jeonse deposit',
         at: (pct: string) => `At ${pct}%`,
@@ -324,6 +326,8 @@ export const housing = defineCopy({
       },
       glance: {
         title: '전세를 월세로 환산하면',
+        how: '계산 방법과 가정',
+        rounded: '감을 잡기 위해 금액을 반올림했습니다. 매물 비교하기에서는 원 단위까지 보여 줍니다.',
         intro: '보증금과 세후 기대 수익률에 따라 전세가 한 달에 드는 비용입니다. 보증금 없는 월세가 이 금액보다 싸면 그 전세보다 유리합니다.',
         deposit: '전세 보증금',
         at: (pct: string) => `${pct}%일 때`,

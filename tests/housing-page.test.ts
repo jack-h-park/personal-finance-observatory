@@ -130,7 +130,7 @@ test('the glance copy exists in both languages', () => {
     assert.match(c.glance.ceiling('₩1'), /₩1/)
     assert.match(c.glance.assumptions(2), /2/)
     assert.match(c.glance.short('₩3'), /₩3/)
-    assert.ok(c.glance.shortNote.length > 0 && c.glance.baseMissing.length > 0)
+    assert.ok(c.glance.shortNote.length > 0 && c.glance.baseMissing.length > 0 && c.glance.how.length > 0 && c.glance.rounded.length > 0)
     assert.match(c.glance.ceilingPartial(7), /7/)
   }
 })

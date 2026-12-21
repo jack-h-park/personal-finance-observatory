@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaisePlan, CashRaiseResult } from '../lib/cash-raise/plan'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glancePartial, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glanceKrw, glancePartial, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
 import { parseCompareParams, type CompareParams } from '../lib/housing/params'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
 
@@ -198,4 +198,13 @@ test('the table tells why it is partial: an uncomputed sale tax, or the loan tax
   const loaned = { ...G, loanKrw: 100_000_000, loanRatePct: 2, loanTax: true, officialRatePct: 4.6, taxableBaseKrw: null }
   assert.deepEqual(glancePartial(loaned, FUNDING), { saleTax: false, baseMissing: true })
   assert.equal(glancePartial({ ...loaned, loanRatePct: 5 }, FUNDING).baseMissing, false) // at or above the official rate there is no benefit
+})
+
+test('the table reads deposits in 억 and costs in whole 만, in Korean', () => {
+  assert.equal(glanceKrw(300_000_000, 'ko'), '3억')
+  assert.equal(glanceKrw(1_000_000_000, 'ko'), '10억')
+  assert.equal(glanceKrw(230_427, 'ko'), '23만')
+  assert.equal(glanceKrw(3_315_057, 'ko'), '332만')
+  assert.equal(glanceKrw(26_948_524, 'ko'), '2,695만')
+  assert.equal(glanceKrw(300_000_000, 'en'), '₩300M')
 })

@@ -1,6 +1,8 @@
 import type { CashRaiseResult } from '@/lib/cash-raise/plan'
 import type { CompareParams } from '@/lib/housing/params'
+import { compactAmount } from '@/lib/chart-format'
 import { loanBenefitTax } from '@/lib/housing/tax'
+import type { Language } from '@/lib/i18n'
 
 /** Tax on deposit interest (national 14% plus local 1.4%). */
 export const DEPOSIT_INTEREST_TAX = 0.154
@@ -151,4 +153,12 @@ export function glancePartial(p: CompareParams, funding: ReadonlyMap<number, Fun
     saleTax: [...funding.values()].some((f) => f.incomplete || (f.soldKrw > 0 && f.saleTaxKrw == null)),
     baseMissing: p.loanTax && p.loanKrw > 0 && p.loanRatePct < p.officialRatePct && p.taxableBaseKrw == null,
   }
+}
+
+/**
+ * An amount on the table at a glance, short because the table is for a rough sense: deposits read
+ * in 억 and costs in whole 만 in Korean, ₩300M and ₩230K otherwise. The listing keeps whole won.
+ */
+export function glanceKrw(value: number, language: Language): string {
+  return compactAmount(value, { kind: 'money', currency: 'KRW' }, language)
 }
