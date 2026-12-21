@@ -483,6 +483,73 @@ else:
             self.assertEqual(daily.tick(self.root, self.config)['status'], 'already_published')
             self.assertEqual(self.remote.read_bytes(), after)
 
+    def test_web_batch_approval_is_bound_to_the_preview(self):
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}}
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
+            initial = daily.tick(self.root, config)['sources']['checking']
+            self.assertEqual(initial['status'], 'awaiting_review')
+            self.assertEqual(self.remote.read_bytes(), self.original)
+            stale = folder / ('batch-' + daily.batch_review_key('checking', 'day-one', 'b' * 64) + '.json')
+            stale.write_bytes(daily.encode(dict(key=stale.stem[6:], choices={})))
+            self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'awaiting_review')
+            queue = daily.read(folder / 'batch-queue.json')
+            key = queue['batches'][0]['key']
+            run = self.root / 'runs/day-one'
+            prior = daily.encode(dict(reviewToken='b' * 64))
+            (run / 'approval.json').write_bytes(prior)
+            (folder / ('batch-' + key + '.json')).write_bytes(daily.encode(dict(key=key, choices={})))
+            self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'published')
+            self.assertEqual((run / ('previous-approval-' + daily.digest(prior) + '.json')).read_bytes(), prior)
+            self.assertEqual(daily.read(folder / 'batch-queue.json')['batches'], [])
+            after = self.remote.read_bytes()
+            self.assertEqual(daily.tick(self.root, config)['sources']['checking']['status'], 'already_published')
+            self.assertEqual(self.remote.read_bytes(), after)
+
+    def test_an_unreadable_review_queue_source_never_stops_the_tick(self):
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}}
+        def unreadable(*_):
+            raise ValueError('provider_description_changed')
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish), \
+                patch.object(daily, 'batch_review_rows', unreadable):
+            report = daily.tick(self.root, config)
+        self.assertEqual(report['sources']['checking']['status'], 'awaiting_review')
+        self.assertEqual(report['status'], 'attention_required')
+        self.assertEqual(report['reviewQueue'], dict(batches=0, unreadable=1))
+        queue = daily.read(folder / 'batch-queue.json')
+        self.assertEqual(queue['batches'], [])
+        self.assertEqual(queue['unreadable'], [dict(source='checking', reason='provider_description_changed')])
+        self.assertEqual(self.remote.read_bytes(), self.original)
+
+    def test_a_refused_batch_choice_leaves_the_earlier_approval_in_place(self):
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}}
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
+            daily.tick(self.root, config)
+            key = daily.read(folder / 'batch-queue.json')['batches'][0]['key']
+            run = self.root / 'runs/day-one'
+            prior = daily.encode(dict(reviewToken='b' * 64))
+            (run / 'approval.json').write_bytes(prior)
+            (folder / ('batch-' + key + '.json')).write_bytes(daily.encode(dict(key=key, choices={'999': 'purchase'})))
+            report = daily.tick(self.root, config)
+        self.assertEqual(report['sources']['checking'], dict(status='failed', reason='invalid_batch_approval'))
+        self.assertEqual((run / 'approval.json').read_bytes(), prior)
+        self.assertEqual(list(run.glob('previous-approval-*.json')), [])
+        self.assertEqual(self.remote.read_bytes(), self.original)
+
     def test_review_gate_then_exact_replay(self):
         with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
             self.assertEqual(daily.tick(self.root, self.config)['status'], 'awaiting_review')

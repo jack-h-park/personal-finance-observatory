@@ -1,3 +1,4 @@
+import { saveBatchApproval } from '@/lib/adapters/spending-batch-review'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { ownerReviewDirectory, ownerReviewKey, ownerReviewOrigin, reviewOutcomes, saveReviewNote } from '@/lib/adapters/spending-owner-review'
 
@@ -28,6 +29,11 @@ export async function POST(request: Request) {
     return new Response(null, { status: 400 })
   }
   const form = new URLSearchParams(raw)
+  if (form.get('action') === 'batch') {
+    form.delete('action')
+    if (!saveBatchApproval(directory, form)) return new Response(null, { status: 409 })
+    return new Response(null, { status: 303, headers: { Location: '/data-ops#spending-batches' } })
+  }
   const key = form.get('key')
   const note = form.get('note')?.trim()
   const outcome = reviewOutcomes.find(value => value === form.get('outcome'))

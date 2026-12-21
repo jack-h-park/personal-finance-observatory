@@ -1,3 +1,4 @@
+import { SpendingBatchReview } from '@/components/SpendingBatchReview'
 import { summarizeSupplementaryFreshness } from '@/lib/application/coverage-freshness-summary'
 import { AccountCoverageSummary } from '@/components/AccountCoverageSummary'
 import { summarizeAccountCoverage } from '@/lib/application/account-coverage-summary'
@@ -98,6 +99,7 @@ export default async function DataOpsPage({ searchParams }: { searchParams: Prom
       </Card>
 
       <SpendingAccountPanel mode="review" language={language} />
+      <SpendingBatchReview language={language} />
       <SpendingOwnerReview language={language} />
 
       <Card title={coverageCopy.title} info={coverageCopy.info} issues={{ count: coverage.actionNeeded, severity: 'problem' }} spacing="below" action={<TextLink href="#account-coverage">{coverageCopy.viewAll}</TextLink>}>
