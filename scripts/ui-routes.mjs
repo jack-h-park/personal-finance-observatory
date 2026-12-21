@@ -45,7 +45,9 @@ export const UI_ROUTES = [
   // The surfaces R2's primitives touch that the net never checked.
   '/cash-flow/inflow',
   // A 404 where no spending ledger or snapshot is configured; captured as that page then.
-  '/cash-flow/spending',
+  '/spending',
+  '/spending/transactions',
+  '/spending/review',
   '/rebalance/settings',
   '/taxes',
   '/taxes/history',
@@ -71,7 +73,7 @@ export const NOT_VISITED = {
   '/positions/[market]': 'redirects to /holdings with the market filter',
   '/dividends': 'redirects to /cash-flow/dividends-interest',
   '/cash-inflow': 'redirects to /cash-flow/inflow',
-  '/spending': 'redirects to /cash-flow/spending',
+  '/cash-flow/spending': 'redirects to /spending and its tabs',
   '/income': 'redirects to /cash-flow/dividends-interest',
   '/pension': 'redirects to /net-worth/pension',
   '/reconciliation': 'redirects to /data-ops/reconciliation',

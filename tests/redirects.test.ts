@@ -9,7 +9,7 @@ import DividendsPage from '@/app/dividends/page'
 import IncomePage from '@/app/income/page'
 import PensionPage from '@/app/pension/page'
 import ReconciliationPage from '@/app/reconciliation/page'
-import SpendingPage from '@/app/spending/page'
+import LegacySpendingTab from '@/app/cash-flow/spending/page'
 import { redirectWithQuery } from '@/lib/table-filter'
 
 /** Runs a page and returns the digest of the redirect it throws. */
@@ -56,12 +56,12 @@ test('/cash-inflow redirects to /cash-flow/inflow with its query intact', async 
   assert.match(digest, /year=2026/)
 })
 
-test('/spending redirects to /cash-flow/spending with its query intact', async () => {
-  const digest = await redirectDigest(() => SpendingPage({ searchParams: Promise.resolve({ view: 'transactions', month: '2026-01', account: 'x' }) }))
-  assert.match(digest, /\/cash-flow\/spending\?/)
-  assert.match(digest, /view=transactions/)
+test('/cash-flow/spending redirects to its tab under /spending with its query intact', async () => {
+  const digest = await redirectDigest(() => LegacySpendingTab({ searchParams: Promise.resolve({ view: 'transactions', month: '2026-01', account: 'x' }) }))
+  assert.match(digest, /;\/spending\/transactions\?/)
   assert.match(digest, /month=2026-01/)
   assert.match(digest, /account=x/)
+  assert.doesNotMatch(digest, /view=/)
 })
 
 test('/income redirects to /cash-flow/dividends-interest', async () => {

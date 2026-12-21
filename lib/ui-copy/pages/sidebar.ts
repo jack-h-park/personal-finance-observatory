@@ -1,6 +1,6 @@
 import { navSections } from '@/lib/nav'
 import { defineCopy } from '@/lib/ui-copy/define'
-import { spendingTitles } from '@/lib/ui-copy/pages/spending'
+import { spending, spendingTitles } from '@/lib/ui-copy/pages/spending'
 import { taxHistory } from '@/lib/ui-copy/pages/taxHistory'
 
 export const sidebar = defineCopy({
@@ -52,8 +52,17 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/cash-flow', label: 'Summary' },
               { href: '/cash-flow/inflow', label: 'Inflow' },
-              { href: '/cash-flow/spending', label: spendingTitles.en, localPilot: true },
               { href: '/cash-flow/dividends-interest', label: 'Dividends & Interest' },
+            ],
+          },
+          {
+            href: '/spending',
+            label: spendingTitles.en,
+            localPilot: true,
+            tabs: [
+              { href: '/spending', label: spending.en.views.summary },
+              { href: '/spending/transactions', label: spending.en.views.transactions },
+              { href: '/spending/review', label: spending.en.views.review },
             ],
           },
           {
@@ -64,7 +73,7 @@ export const sidebar = defineCopy({
               { href: '/housing/compare', label: 'Jeonse vs monthly rent' },
             ],
           },
-          { href: '/transactions', label: 'Transactions' },
+          { href: '/transactions', label: 'Investment Transactions' },
           { href: '/fx', label: 'FX Exchange & Gain' },
           { href: '/crypto-premium', label: 'Korea Premium' },
         ],
@@ -187,8 +196,17 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/cash-flow', label: '요약' },
               { href: '/cash-flow/inflow', label: '유입' },
-              { href: '/cash-flow/spending', label: spendingTitles.ko, localPilot: true },
               { href: '/cash-flow/dividends-interest', label: '배당·이자' },
+            ],
+          },
+          {
+            href: '/spending',
+            label: spendingTitles.ko,
+            localPilot: true,
+            tabs: [
+              { href: '/spending', label: spending.ko.views.summary },
+              { href: '/spending/transactions', label: spending.ko.views.transactions },
+              { href: '/spending/review', label: spending.ko.views.review },
             ],
           },
           {
@@ -199,7 +217,7 @@ export const sidebar = defineCopy({
               { href: '/housing/compare', label: '전세·월세 비교' },
             ],
           },
-          { href: '/transactions', label: '거래 내역' },
+          { href: '/transactions', label: '투자 거래 내역' },
           { href: '/fx', label: '환전 · 환차익' },
           { href: '/crypto-premium', label: '코리아 프리미엄' },
         ],

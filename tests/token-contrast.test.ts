@@ -137,7 +137,7 @@ const PAIRS: Pair[] = [
   { id: 'D8-drawer-scrim', spec: 'mobile drawer against the scrimmed page', fg: 'bg-raised', bg: ['bg-scrim'], on: '--bg-surface', min: STEP },
   // A bg-hover skeleton block on the body (the route skeleton is the kit's; kept as the floor for one)
   { id: 'V8-skeleton', spec: 'skeleton block on the page', fg: 'bg-hover', bg: [], on: '--bg-surface', min: STEP },
-  // app/cash-flow/spending/loading.tsx:12 bg-hover in a card
+  // app/spending/loading.tsx:12 bg-hover in a card
   { id: 'S1-skeleton-card', spec: 'skeleton block in a card', fg: 'bg-hover', bg: [], on: '--bg-card', min: STEP },
 
   // card.tsx CALLOUT_STRONG.info (a strong info Callout; badges are the kit's)

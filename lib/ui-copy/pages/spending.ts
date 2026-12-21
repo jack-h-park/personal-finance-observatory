@@ -1,11 +1,12 @@
 import { defineCopy } from '@/lib/ui-copy/define'
 
-export const spendingTitles = { en: 'Spending', ko: '지출' } as const
+export const spendingTitles = { en: 'Spending', ko: '가계부' } as const
 const notionName = 'Notion'
 
 export const spending = defineCopy({
   en: {
     title: spendingTitles.en,
+    emphasis: spendingTitles.en,
     statusHolds: (count: string) => `${count} held for review`,
     statusHoldsAndMissingFx: (holds: string, missing: string) => `${holds} held for review · ${missing} without a rate`,
     statusIncomplete: 'Review evidence incomplete',
@@ -138,6 +139,7 @@ export const spending = defineCopy({
   },
   ko: {
     title: spendingTitles.ko,
+    emphasis: spendingTitles.ko,
     statusHolds: (count: string) => `보류 ${count}건 확인 필요`,
     statusHoldsAndMissingFx: (holds: string, missing: string) => `보류 ${holds}건 · 환율 없음 ${missing}건`,
     statusIncomplete: '검토 근거 일부 확인 불가',

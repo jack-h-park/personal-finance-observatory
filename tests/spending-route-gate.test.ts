@@ -3,7 +3,7 @@ import test from 'node:test'
 import { NextRequest } from 'next/server'
 import { config, middleware, SPENDING_DISABLED_PATH } from '../middleware'
 
-const request = () => new NextRequest('http://127.0.0.1:3143/cash-flow/spending?view=review')
+const request = (path: string) => new NextRequest(`http://127.0.0.1:3143${path}`)
 
 function withEnv<T>(env: Record<string, string | undefined>, run: () => T): T {
   const saved = { ...process.env }
@@ -19,20 +19,41 @@ function withEnv<T>(env: Record<string, string | undefined>, run: () => T): T {
   }
 }
 
-test('the middleware runs only on the spending tab, in the node runtime', () => {
-  assert.deepEqual(config.matcher, ['/cash-flow/spending'])
+const disabled = { NODE_ENV: 'development', SPENDING_PILOT_DB: undefined }
+const enabled = { NODE_ENV: 'development', SPENDING_PILOT_DB: '/tmp/spending.sqlite' }
+
+test('the middleware runs only on the spending routes and the old tab, in the node runtime', () => {
+  assert.deepEqual(config.matcher, ['/spending', '/spending/:path*', '/cash-flow/spending'])
   assert.equal(config.runtime, 'nodejs')
 })
 
-test('a disabled spending pilot is rewritten to an unmatched path, which Next answers with 404', () => {
-  const response = withEnv({ NODE_ENV: 'development', SPENDING_PILOT_DB: undefined }, () => middleware(request()))
-  const rewrite = response.headers.get('x-middleware-rewrite')
-  assert.ok(rewrite, 'expected a rewrite')
-  assert.equal(new URL(rewrite).pathname, SPENDING_DISABLED_PATH)
+test('a disabled spending pilot rewrites every spending route, old ones included, to an unmatched path', () => {
+  for (const path of ['/spending', '/spending/transactions?month=2026-03', '/spending/review', '/cash-flow/spending?view=review']) {
+    const response = withEnv(disabled, () => middleware(request(path)))
+    const rewrite = response.headers.get('x-middleware-rewrite')
+    assert.ok(rewrite, `expected a rewrite for ${path}`)
+    assert.equal(new URL(rewrite).pathname, SPENDING_DISABLED_PATH, path)
+  }
 })
 
-test('an enabled spending pilot passes through to the page unchanged', () => {
-  const response = withEnv({ NODE_ENV: 'development', SPENDING_PILOT_DB: '/tmp/spending.sqlite' }, () => middleware(request()))
-  assert.equal(response.headers.get('x-middleware-rewrite'), null)
-  assert.equal(response.headers.get('x-middleware-next'), '1')
+test('an enabled spending pilot passes the current routes through unchanged', () => {
+  for (const path of ['/spending?period=24', '/spending/transactions?month=2026-03', '/spending/review']) {
+    const response = withEnv(enabled, () => middleware(request(path)))
+    assert.equal(response.headers.get('x-middleware-rewrite'), null, path)
+    assert.equal(response.headers.get('x-middleware-next'), '1', path)
+  }
+})
+
+test('an enabled spending pilot answers an old link with a 307 to its new route', () => {
+  const location = (path: string, host = '127.0.0.1:3143') => {
+    const response = withEnv(enabled, () => middleware(new NextRequest(`https://${host}${path}`, { headers: { host } })))
+    assert.equal(response.status, 307, path)
+    return new URL(response.headers.get('location')!)
+  }
+  const moved = location('/cash-flow/spending?view=review&period=12')
+  assert.equal(moved.pathname + moved.search, '/spending/review?period=12')
+  const old = location('/spending?view=transactions&month=2026-03')
+  assert.equal(old.pathname + old.search, '/spending/transactions?month=2026-03')
+  // The browser's host, not the loopback listener's.
+  assert.equal(location('/cash-flow/spending', 'finance.jackpark.me').origin, 'https://finance.jackpark.me')
 })

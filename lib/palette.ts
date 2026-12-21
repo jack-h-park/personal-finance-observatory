@@ -70,7 +70,7 @@ export const CHILDREN_COLOR = 'var(--chart-cyan)'
  * counts what waits on a decision; red is for faults).
  */
 /**
- * /cash-flow/spending category shares, by rank rather than by category, since the
+ * /spending category shares, by rank rather than by category, since the
  * leading categories differ from period to period. The rest of the
  * categories are grey and uncategorized purchases are amber: a to-do.
  */

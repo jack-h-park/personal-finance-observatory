@@ -136,9 +136,9 @@ multi-user editing, and a native app. The pages stay usable on a phone.
 
 ## Owner decisions
 
-| # | Question | Recommendation |
-| --- | --- | --- |
-| 1 | Give spending its own sidebar item again? | Yes, named "Spending" / "가계부" |
-| 2 | Budget currency | KRW, with USD converted at the posting-date rate as today |
-| 3 | Do rent and other fixed costs count in the budget? | Yes in the total, shown apart from variable spending |
-| 4 | Automatic approval of US card rows | Yes for purchases from merchants already approved; refunds, transfers and new merchants still wait |
+| # | Question | Recommendation | Decided |
+| --- | --- | --- | --- |
+| 1 | Give spending its own sidebar item again? | Yes, named "Spending" / "가계부" | Yes, 2026-12-20. Phase 0 built on it. |
+| 2 | Budget currency | KRW, with USD converted at the posting-date rate as today | Open |
+| 3 | Do rent and other fixed costs count in the budget? | Yes in the total, shown apart from variable spending | Open |
+| 4 | Automatic approval of US card rows | Yes for purchases from merchants already approved; refunds, transfers and new merchants still wait | Open |

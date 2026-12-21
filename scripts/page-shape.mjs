@@ -29,7 +29,7 @@ export const SHAPE_ROUTES = [
   // The trend card leads; the coverage panel that used to sit above it is on /health now.
   { path: '/net-worth', lead: '#net-worth-trend' },
   // Served only where a spending ledger or snapshot is configured; a 404 is skipped, not failed.
-  { path: '/cash-flow/spending', lead: '#spending-lead', optional: true },
+  { path: '/spending', lead: '#spending-lead', optional: true },
 ]
 
 const DEFAULT_LIMITS = { maxCards: 10, maxLeadTop: 840 }

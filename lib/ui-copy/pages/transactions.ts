@@ -2,7 +2,7 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 export const transactions = defineCopy({
   en: {
-    title: 'Transactions',
+    title: 'Investment Transactions',
     emphasis: 'Transactions',
     subtitle: 'Most recent ledger rows from the normalized transaction TSV.',
     card: 'Recent transactions',
@@ -25,7 +25,7 @@ export const transactions = defineCopy({
     },
   },
   ko: {
-    title: '거래 내역',
+    title: '투자 거래 내역',
     emphasis: '내역',
     subtitle: '정규화된 거래 TSV에서 읽은 최근 원장 행입니다.',
     card: '최근 거래',

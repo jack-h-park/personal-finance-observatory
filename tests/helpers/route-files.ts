@@ -18,8 +18,10 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/rebalance/settings': 'app/rebalance/settings/page.tsx',
   '/cash-flow': 'app/cash-flow/page.tsx',
   '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
-  '/cash-flow/spending': 'app/cash-flow/spending/page.tsx',
   '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
+  '/spending': 'app/spending/page.tsx',
+  '/spending/transactions': 'app/spending/transactions/page.tsx',
+  '/spending/review': 'app/spending/review/page.tsx',
   '/housing': 'app/housing/page.tsx',
   '/housing/compare': 'app/housing/compare/page.tsx',
   '/housing/settings': 'app/housing/settings/page.tsx',
@@ -48,6 +50,9 @@ export const PAGE_FILE: Record<RouteHref, string> = {
 const SHARED_SCREEN: Partial<Record<RouteHref, string>> = {
   '/taxes': 'app/taxes/view.tsx',
   '/taxes/history': 'app/taxes/view.tsx',
+  '/spending': 'app/spending/view.tsx',
+  '/spending/transactions': 'app/spending/view.tsx',
+  '/spending/review': 'app/spending/view.tsx',
 }
 
 /** The file that renders a route's `PageHeader` and `PageTabs`. */

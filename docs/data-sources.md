@@ -352,7 +352,7 @@ received from the spouse, from three sources:
 first (FIFO). A send not paid back within 60 days is an expense in the month it
 was sent; a younger one is shown as money that may still come back and is not
 counted; money received beyond what the pool holds counts as income on
-`/cash-flow` only. `/cash-flow/inflow` and `/cash-flow/spending` do not read the pool.
+`/cash-flow` only. `/cash-flow/inflow` and `/spending` do not read the pool.
 
 #### Money that arrived from outside, and the asset events list
 
