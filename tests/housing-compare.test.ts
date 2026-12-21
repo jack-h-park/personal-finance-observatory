@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { CashRaisePlan, CashRaiseResult } from '../lib/cash-raise/plan'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glanceKrw, glancePartial, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glanceKrw, glancePartial, glanceVerdict, jeonseAtAGlance, type Funding } from '../lib/housing/compare'
 import { parseCompareParams, type CompareParams } from '../lib/housing/params'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
 
@@ -207,4 +207,46 @@ test('the table reads deposits in 억 and costs in whole 만, in Korean', () => 
   assert.equal(glanceKrw(3_315_057, 'ko'), '332만')
   assert.equal(glanceKrw(26_948_524, 'ko'), '2,695만')
   assert.equal(glanceKrw(300_000_000, 'en'), '₩300M')
+})
+
+test('an amount under 10,000 won keeps its unit, so it never reads as a bare number', () => {
+  assert.equal(glanceKrw(158, 'ko'), '₩158')
+  assert.equal(glanceKrw(9_999, 'ko'), '₩9,999')
+  assert.equal(glanceKrw(10_000, 'ko'), '1만')
+})
+
+test('a row says how its deposit is raised: loan, cash, sales and what they cannot raise', () => {
+  const loaned = { ...G, loanKrw: 100_000_000, loanRatePct: 2 }
+  const short: Funding = { targetKrw: 200_000_000, cashKrw: 50_000_000, soldKrw: 120_000_000, saleTaxKrw: 1_200_000, unfundedKrw: 30_000_000, incomplete: false }
+  const [row] = jeonseAtAGlance(loaned, new Map([[300_000_000, short]]), null)
+  assert.deepEqual({ loan: row.loanKrw, cash: row.cashKrw, sold: row.soldKrw, unfunded: row.unfundedKrw }, { loan: 100_000_000, cash: 50_000_000, sold: 120_000_000, unfunded: 30_000_000 })
+  assert.equal(row.loanKrw + row.cashKrw + row.soldKrw + row.unfundedKrw, row.depositKrw)
+})
+
+test('a cell carries the cost lines it is the sum of', () => {
+  const [row] = jeonseAtAGlance(G, FUNDING, null)
+  for (const cell of row.cells) {
+    near(cell.lines.reduce((sum, l) => sum + (l.monthlyKrw ?? 0), 0), cell.monthlyKrw)
+    assert.ok(cell.lines.some((l) => l.key === 'soldForgone'))
+  }
+})
+
+test('the verdict says up to which deposit the cash flow covers, at the chosen return', () => {
+  const rows = jeonseAtAGlance(G, FUNDING, null)
+  const at5 = rows.map((r) => r.cells[1].monthlyKrw)
+  // A ceiling between the second and third deposits.
+  const mid = (at5[1] + at5[2]) / 2
+  assert.deepEqual(glanceVerdict(rows, 5, mid), { kind: 'upTo', coveredKrw: 500_000_000, aboveKrw: 700_000_000 })
+  assert.deepEqual(glanceVerdict(rows, 5, at5[3] + 1), { kind: 'all' })
+  assert.deepEqual(glanceVerdict(rows, 5, at5[0] - 1), { kind: 'none', aboveKrw: 300_000_000 })
+  assert.equal(glanceVerdict(rows, 5, null), null)
+  // The same ceiling reads differently at another return.
+  assert.notDeepEqual(glanceVerdict(rows, 7, mid), glanceVerdict(rows, 3, mid))
+})
+
+test('a deposit above the ceiling ends the covered run even if a larger one costs less', () => {
+  const rows = jeonseAtAGlance(G, FUNDING, null)
+  const cost = (i: number) => rows[i].cells[1].monthlyKrw
+  const odd = rows.map((r, i) => (i === 3 ? { ...r, cells: r.cells.map((c) => ({ ...c, monthlyKrw: 1 })) } : r))
+  assert.deepEqual(glanceVerdict(odd, 5, (cost(0) + cost(1)) / 2), { kind: 'upTo', coveredKrw: 300_000_000, aboveKrw: 500_000_000 })
 })

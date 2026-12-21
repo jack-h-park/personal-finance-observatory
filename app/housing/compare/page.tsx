@@ -3,9 +3,11 @@ import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FormError } from '@/components/FormNotice'
 import { Checkbox, Input, LabeledControl } from '@/components/form'
 import { CardRow, KpiBand } from '@/components/layout'
+import { LinkSegmentedControl } from '@/components/LinkChips'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
+import { PartLine } from '@/app/housing/part-line'
 import { Badge, Button, Callout, Card, Disclosure, EmptyState, MetricField, Note, SectionHeading, TextLink } from '@/components/ui'
 import { getCashRaiseInput, type CashRaiseInput } from '@/lib/adapters/cash-raise-input'
 import { getHousingBases } from '@/lib/adapters/housing-income'
@@ -15,10 +17,10 @@ import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { cashRaiseHref, parseCashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
-import { rentCapacity } from '@/lib/housing/affordable'
+import { rentCapacity, wonOrEmpty, type Capacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceKrw, glanceLoanKrw, glancePartial, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
-import { detailsChanged, glanceParams, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceKrw, glanceLoanKrw, glancePartial, glanceVerdict, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
+import { detailsChanged, glanceParams, glanceReturnHref, HOUSING_COMPARE_PATH, HOUSING_PATH, parseCompareParams, parseGlanceReturn, type CompareParams } from '@/lib/housing/params'
 import { getHousingSettingsState } from '@/lib/housing/settings'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
@@ -47,14 +49,18 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   const copy = housing.compare
   const today = portfolioToday()
   const settings = getHousingSettingsState().settings
-  const params = parseCompareParams(await searchParams, settings, today)
+  const raw = await searchParams
+  const params = parseCompareParams(raw, settings, today)
   const messages = params.unreadable.map(([key, text]) => copy.unreadable(LABEL_FOR[key] ? copy.form[LABEL_FOR[key]] : key, text))
 
   // The rent the cash flow covers, on the Affordable rent tab's default basis and saved spending.
   const bases = getHousingBases(new Date(), settings)
+  const capacity = rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null })
   const ceiling: Ceiling = {
-    krw: rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null }).availableKrw,
+    krw: capacity.availableKrw,
     partialMonths: bases.koreaInfo.partial ? bases.koreaInfo.salaryMonths : null,
+    capacity,
+    expensesFromYear: bases.koreaInfo.expensesFrom === 'year',
   }
 
   // One planner input for the table and the listing; an unreadable exclusions list stops both.
@@ -82,7 +88,20 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   if (exclusionsError == null) {
     const g = glanceParams(settings, today)
     const funding = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d as number, fundWith(g, d - glanceLoanKrw(g, d))]))
-    glance = <Glance copy={copy} rows={jeonseAtAGlance(g, funding, ceiling.krw)} partial={glancePartial(g, funding)} ceiling={ceiling} years={g.years} language={language} />
+    const returnPct = parseGlanceReturn(raw)
+    glance = (
+      <Glance
+        copy={copy}
+        affordable={housing.affordable}
+        rows={jeonseAtAGlance(g, funding, ceiling.krw)}
+        returnPct={returnPct}
+        returnHref={(pct) => glanceReturnHref(raw, pct)}
+        partial={glancePartial(g, funding)}
+        ceiling={ceiling}
+        years={g.years}
+        language={language}
+      />
+    )
   }
 
   let body: ReactNode
@@ -193,78 +212,133 @@ function CompareForm({ copy, params, detailsOpen }: { copy: Copy; params: Compar
   )
 }
 
-type Ceiling = { krw: number | null; partialMonths: number | null }
+type Ceiling = { krw: number | null; partialMonths: number | null; capacity: Capacity; expensesFromYear: boolean }
 
-type GlanceTableRow = GlanceRow & { label: string }
+type AffordableCopy = ReturnType<typeof getPageCopy<'housing'>>['affordable']
 
-/** The table at a glance: what each jeonse costs a month, so a monthly rent below it costs less. */
-function Glance({ copy, rows, partial: why, ceiling, years, language }: {
+/**
+ * Each jeonse deposit priced as monthly rent at one return: a verdict against the rent the cash flow
+ * covers, where that rent comes from, and a card per deposit saying how it is raised and what it costs.
+ */
+function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, ceiling, years, language }: {
   copy: Copy
+  affordable: AffordableCopy
   language: Language
   rows: GlanceRow[]
+  returnPct: number
+  returnHref: (pct: number) => string
   partial: { saleTax: boolean; baseMissing: boolean }
   ceiling: Ceiling
   years: number
 }) {
   const g = copy.glance
-  // Each reason a cell is partial gets its own note: money priced at the return, a sale tax, the loan tax.
-  const short = rows.some((r) => r.unfundedKrw > 0)
-  const partial = rows.some((r) => r.cells.some((c) => c.partial))
   const short$ = (krw: number) => glanceKrw(krw, language)
-  const columns: DataTableColumn<GlanceTableRow>[] = [
-    {
-      key: 'deposit',
-      label: g.deposit,
-      nowrap: true,
-      render: (r) => (
-        <>
-          {r.label}
-          {r.unfundedKrw > 0 && <span className="block text-caption text-ink-3">{g.short(short$(r.unfundedKrw))}</span>}
-        </>
-      ),
-    },
-    ...GLANCE_RETURNS_PCT.map((returnPct, i): DataTableColumn<GlanceTableRow> => ({
-      key: `at-${returnPct}`,
-      label: g.at(pct(returnPct)),
-      align: 'right',
-      render: (r) => {
-        const cell = r.cells[i]
-        return (
-          <>
-            <span className="tabular-nums">{short$(cell.monthlyKrw)}</span>
-            {cell.aboveCeiling && <span className="block text-caption text-ink-3">{g.above}</span>}
-          </>
-        )
-      },
-    })),
-  ]
+  const short = rows.some((r) => r.unfundedKrw > 0)
+  const cellOf = (r: GlanceRow) => r.cells.find((c) => c.returnPct === returnPct) ?? r.cells[0]
+  const partial = rows.some((r) => cellOf(r).partial)
+  const verdict = glanceVerdict(rows, returnPct, ceiling.krw)
+  const ceiling$ = ceiling.krw == null ? '' : short$(ceiling.krw)
+  const verdictText = verdict == null ? g.ceilingNone
+    : verdict.kind === 'all' ? g.verdictAll(ceiling$)
+    : verdict.kind === 'none' ? g.verdictNone(short$(verdict.aboveKrw), ceiling$)
+    : g.verdictUpTo(short$(verdict.coveredKrw), short$(verdict.aboveKrw), ceiling$)
   return (
-    <Card accent spacing="below" title={g.title} action={partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
-      <Note spacing="below-3">{g.intro}</Note>
-      <DataTable
-        caption={g.title}
-        columns={columns}
-        rows={rows.map((r) => ({ ...r, label: short$(r.depositKrw) }))}
-        getRowKey={(r) => String(r.depositKrw)}
-        minWidth="28rem"
-        pinFirstColumn
-      />
-      <div className="mt-3 flex flex-col gap-1">
-        <Note size="caption">
-          {ceiling.krw == null ? g.ceilingNone : g.ceiling(short$(ceiling.krw))}
-          {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
-        </Note>
-        <Disclosure variant="link" size="caption" summary={g.how}>
-          <div className="mt-2 flex flex-col gap-1">
-            {short && <Note size="caption">{g.shortNote}</Note>}
-            {why.saleTax && <Note size="caption">{g.partial}</Note>}
-            {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
-            <Note size="caption">{g.assumptions(years)}</Note>
-            <Note size="caption">{g.rounded}</Note>
+    <>
+      <Card accent spacing="below" title={g.title} action={partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
+        <div className="flex flex-col gap-3">
+          <Note>{g.intro}</Note>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-label text-ink-2">{g.returnLabel}</span>
+            <LinkSegmentedControl
+              label={g.returnLabel}
+              current={String(returnPct)}
+              items={GLANCE_RETURNS_PCT.map((r) => ({ key: String(r), label: `${r}%`, href: returnHref(r) }))}
+            />
           </div>
-        </Disclosure>
+          <Note size="caption">{g.returnHint}</Note>
+          <p className="text-body font-medium text-ink">
+            {verdictText}
+            {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
+          </p>
+          {ceiling.krw != null && <CeilingBasis copy={copy} affordable={affordable} ceiling={ceiling} amount={ceiling$} />}
+          <Disclosure variant="link" size="caption" summary={g.how}>
+            <div className="mt-2 flex flex-col gap-1">
+              {short && <Note size="caption">{g.shortNote}</Note>}
+              {why.saleTax && <Note size="caption">{g.partial}</Note>}
+              {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
+              <Note size="caption">{g.assumptions(years)}</Note>
+              <Note size="caption">{g.rounded}</Note>
+            </div>
+          </Disclosure>
+        </div>
+      </Card>
+      <CardRow columns={2}>
+        {rows.map((r) => <DepositCard key={r.depositKrw} copy={copy} row={r} cell={cellOf(r)} short$={short$} />)}
+      </CardRow>
+    </>
+  )
+}
+
+/** One deposit: its monthly cost as rent, how it is raised, what each part costs, and how to read it. */
+function DepositCard({ copy, row, cell, short$ }: { copy: Copy; row: GlanceRow; cell: GlanceRow['cells'][number]; short$: (krw: number) => string }) {
+  const g = copy.glance
+  const raised = [
+    { key: 'loan', label: g.loan, krw: row.loanKrw },
+    { key: 'cash', label: g.cash, krw: row.cashKrw },
+    { key: 'sold', label: g.sold, krw: row.soldKrw },
+    { key: 'unfunded', label: g.unfunded, krw: row.unfundedKrw },
+  ].filter((part) => part.krw > 0)
+  const lines = cell.lines.filter((line) => line.monthlyKrw !== 0)
+  // Above the ceiling says more than partial, so it wins the one badge a card has.
+  const badgeText = cell.aboveCeiling ? g.above : cell.partial ? copy.options.partial : null
+  const badge = badgeText == null ? undefined : <Badge tone="warning">{badgeText}</Badge>
+  return (
+    <Card title={g.cardTitle(short$(row.depositKrw))} action={badge}>
+      <MetricField size="metric" label={g.asRent} value={short$(cell.monthlyKrw)} />
+      <Note size="caption" spacing="above-2">{g.reading(short$(cell.monthlyKrw))}</Note>
+      <div className="mt-4 flex flex-col gap-3">
+        <div>
+          <Note weight="medium" size="caption">{g.raised}</Note>
+          <dl className="text-caption">
+            {raised.map((part) => <PartLine key={part.key} label={part.label} value={short$(part.krw)} />)}
+          </dl>
+        </div>
+        <div>
+          <Note weight="medium" size="caption">{g.costTitle}</Note>
+          <dl className="text-caption">
+            {lines.map((line) => (
+              <PartLine key={line.key} label={copy.lines[line.key]} value={line.monthlyKrw == null ? copy.options.notComputed : short$(line.monthlyKrw)} />
+            ))}
+          </dl>
+        </div>
       </div>
     </Card>
+  )
+}
+
+/** Where the rent the cash flow covers comes from, to the won: the Affordable rent tab's 2023 basis. */
+function CeilingBasis({ copy, affordable, ceiling, amount }: { copy: Copy; affordable: AffordableCopy; ceiling: Ceiling; amount: string }) {
+  const g = copy.glance
+  const c = ceiling.capacity
+  const a = affordable
+  const expensesNote = c.expensesSource === 'entered' ? g.basisSpendSaved : ceiling.expensesFromYear ? a.lead.expensesYear : null
+  const showOrdinary = c.availableKrw != null && c.availableKrw > 0 && c.ordinaryKrw != null && c.bonusShareKrw != null
+  return (
+    <Disclosure variant="link" size="caption" summary={g.basisSummary(amount)}>
+      <div className="mt-2 max-w-xl">
+        <Note size="caption" spacing="below-2">{g.basisIntro(c.countedMonths)}</Note>
+        <dl className="text-caption">
+          <PartLine label={a.parts.earned} value={wonOrEmpty(c.earnedKrw)} />
+          <PartLine label={a.parts.financial} value={wonOrEmpty(c.financialKrw)} />
+          <PartLine label={a.lead.income} value={wonOrEmpty(c.incomeKrw)} strong />
+          <PartLine label={`− ${a.lead.expenses}`} value={wonOrEmpty(c.expensesKrw)} hint={expensesNote ?? undefined} />
+          <PartLine label={a.lead.available} value={c.availableKrw == null ? EMPTY_VALUE : fmtSigned(c.availableKrw, fmtKrw)} strong />
+          {showOrdinary && <PartLine label={a.lead.ordinary} value={fmtSigned(c.ordinaryKrw!, fmtKrw)} hint={a.lead.ordinaryHint} />}
+          {showOrdinary && <PartLine label={a.lead.bonusShare} value={fmtKrw(c.bonusShareKrw!)} hint={a.lead.bonusShareHint} />}
+        </dl>
+        <TextLink href={HOUSING_PATH}>{g.basisLink}</TextLink>
+      </div>
+    </Disclosure>
   )
 }
 

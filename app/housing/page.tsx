@@ -6,6 +6,7 @@ import { CardRow, KpiBand } from '@/components/layout'
 import { ChipGroup, LinkSegmentedControl } from '@/components/LinkChips'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
+import { PartLine } from '@/app/housing/part-line'
 import { StackedBarChart } from '@/components/charts'
 import { Button, Callout, Card, EmptyState, MetricField, Note, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getHousingBases, type HousingBases } from '@/lib/adapters/housing-income'
@@ -206,19 +207,6 @@ function Months({ copy, params, bases, capacity, language }: { copy: Copy; param
         <DataTable caption={copy.months.title} rows={[...capacity.months].reverse()} columns={columns} getRowKey={(m) => m.month} minWidth="28rem" pinFirstColumn />
       </Card>
     </CardRow>
-  )
-}
-
-/** One labelled amount in a parts card, as Cash Flow's parts cards show it. */
-function PartLine({ label, value, hint, strong = false }: { label: ReactNode; value: ReactNode; hint?: ReactNode; strong?: boolean }) {
-  return (
-    <div className={`flex items-baseline justify-between gap-3 py-2${strong ? ' border-t border-line-subtle' : ''}`}>
-      <dt className="min-w-0">
-        <span className={strong ? 'font-medium text-ink' : 'text-ink-2'}>{label}</span>
-        {hint ? <span className="mt-0.5 block text-caption text-ink-3">{hint}</span> : null}
-      </dt>
-      <dd className={`shrink-0 tabular-nums ${strong ? 'font-medium text-ink' : 'text-ink'}`}>{value}</dd>
-    </div>
   )
 }
 

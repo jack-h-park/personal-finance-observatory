@@ -1,6 +1,7 @@
 import type { CashRaiseResult } from '@/lib/cash-raise/plan'
 import type { CompareParams } from '@/lib/housing/params'
 import { compactAmount } from '@/lib/chart-format'
+import { fmtKrw } from '@/lib/format'
 import { loanBenefitTax } from '@/lib/housing/tax'
 import type { Language } from '@/lib/i18n'
 
@@ -108,9 +109,12 @@ export function compareHousing(p: CompareParams, jeonse: Funding, wolse: Funding
 export const GLANCE_DEPOSITS_KRW = [300_000_000, 500_000_000, 700_000_000, 1_000_000_000] as const
 export const GLANCE_RETURNS_PCT = [3, 5, 7] as const
 
-export type GlanceCell = { returnPct: number; monthlyKrw: number; partial: boolean; aboveCeiling: boolean }
-/** `unfundedKrw` is what cash and sales cannot raise; the cells price it at the return, without a sale tax, and are partial. */
-export type GlanceRow = { depositKrw: number; unfundedKrw: number; cells: GlanceCell[] }
+export type GlanceCell = { returnPct: number; monthlyKrw: number; lines: CostLine[]; partial: boolean; aboveCeiling: boolean }
+/**
+ * How a deposit is raised (the loan, cash, sales) and what it costs at each return. `unfundedKrw` is what
+ * cash and sales cannot raise; the cells price it at the return, without a sale tax, and are partial.
+ */
+export type GlanceRow = { depositKrw: number; loanKrw: number; cashKrw: number; soldKrw: number; unfundedKrw: number; cells: GlanceCell[] }
 
 /** The saved loan for a deposit of the table: never more than the deposit itself. */
 export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
@@ -135,13 +139,31 @@ export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, F
     const priced: Funding = { ...jeonse, soldKrw: jeonse.soldKrw + jeonse.unfundedKrw, unfundedKrw: 0 }
     return {
       depositKrw,
+      loanKrw,
+      cashKrw: jeonse.cashKrw,
+      soldKrw: jeonse.soldKrw,
       unfundedKrw: jeonse.unfundedKrw,
       cells: GLANCE_RETURNS_PCT.map((returnPct) => {
         const cost = costs(at, priced, none, returnPct).jeonse
-        return { returnPct, monthlyKrw: cost.monthlyKrw, partial: cost.partial || jeonse.unfundedKrw > 0, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
+        return { returnPct, monthlyKrw: cost.monthlyKrw, lines: cost.lines, partial: cost.partial || jeonse.unfundedKrw > 0, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
       }),
     }
   })
+}
+
+export type GlanceVerdict = { kind: 'all' } | { kind: 'none'; aboveKrw: number } | { kind: 'upTo'; coveredKrw: number; aboveKrw: number }
+
+/**
+ * What the deposits say at one return, against the rent the cash flow covers: every one is within it,
+ * none is, or the deposits up to one are and the next is not. The run of covered deposits ends at the
+ * first above the ceiling, so a larger, cheaper deposit never reads as covered past it. Null without a ceiling.
+ */
+export function glanceVerdict(rows: GlanceRow[], returnPct: number, ceilingKrw: number | null): GlanceVerdict | null {
+  if (ceilingKrw == null) return null
+  const above = rows.findIndex((r) => (r.cells.find((c) => c.returnPct === returnPct)?.monthlyKrw ?? 0) > ceilingKrw)
+  if (above < 0) return { kind: 'all' }
+  if (above === 0) return { kind: 'none', aboveKrw: rows[0].depositKrw }
+  return { kind: 'upTo', coveredKrw: rows[above - 1].depositKrw, aboveKrw: rows[above].depositKrw }
 }
 
 /**
@@ -157,8 +179,11 @@ export function glancePartial(p: CompareParams, funding: ReadonlyMap<number, Fun
 
 /**
  * An amount on the table at a glance, short because the table is for a rough sense: deposits read
- * in 억 and costs in whole 만 in Korean, ₩300M and ₩230K otherwise. The listing keeps whole won.
+ * in 억 and costs in whole 만 in Korean, ₩300M and ₩230K otherwise; under 10,000 won, the whole won.
+ * The listing keeps whole won.
  */
 export function glanceKrw(value: number, language: Language): string {
+  // Below 1만 the short form is a bare number, so a small line keeps its won.
+  if (Math.abs(value) < 10_000) return fmtKrw(value)
   return compactAmount(value, { kind: 'money', currency: 'KRW' }, language)
 }
