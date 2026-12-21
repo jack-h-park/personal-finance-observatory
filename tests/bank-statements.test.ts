@@ -121,6 +121,22 @@ test('a malformed file becomes a finding and the other accounts are still writte
   assert.match(doc.findings[0], /boa-checking-a-b\.csv: could not be parsed \(StopIteration/)
 })
 
+test('a statement PDF filed beside the CSV exports is not read as CSV, and a note names it', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bank-pdf-'))
+  mkdirSync(path.join(dir, 'bank-statements'))
+  writeFileSync(path.join(dir, 'bank-statements', 'chase-checking-20260901-20261001.csv'),
+    'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\nDEBIT,10/01/2026,"L",-5.00,ACH,945.00,,\n')
+  // A PDF's header line is followed by a comment of high bytes, which is not UTF-8.
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n%'), Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]), Buffer.from('\n%%EOF\n')])
+  writeFileSync(path.join(dir, 'bank-statements', 'chase-checking-0001-statement-20260901-20261001.pdf'), pdf)
+  const doc = extract(dir)
+  assert.deepEqual(doc.findings, [])
+  assert.equal(doc.accounts.length, 1)
+  assert.deepEqual(doc.accounts[0].sources, ['chase-checking-20260901-20261001.csv'])
+  assert.ok(doc.notes.some((n: string) => /chase-checking-0001-statement-20260901-20261001\.pdf/.test(n) && /not read/.test(n)),
+    JSON.stringify(doc.notes))
+})
+
 test('a bad anchor is a finding and the account gets no derived balances', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'bank-anchor-'))
   mkdirSync(path.join(dir, 'bank-statements'))

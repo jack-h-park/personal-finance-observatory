@@ -48,6 +48,12 @@ the same naming grammar as the other source files:
 | Fidelity cash management account (CMA) | `fidelity-cma-<from>-<to>.csv`, filed only when the export is named `History_for_Account_<ID>[-<N>].csv` and `<ID>` is a CMA in the account map; any other Fidelity history stays a brokerage file |
 | 미래에셋 CMA (발행어음형) | `mirae-cma-<from>-<to>.pdf`: a 미래에셋 거래내역증명서 whose full 계좌번호 is a `{ "institution": "mirae", "kind": "cma" }` entry in the account map (page 2 prints 계좌유형 `종합_CMA`, which is checked against it; see [미래에셋 account identity](#미래에셋-account-identity)). The balance is 예수금잔액 plus the 발행어음 principal held, and needs a certificate whose page 2 prints `거래구분 전체` (or that carries 발행어음 rows); one issued with `거래구분 CMA자동매매 제외`, or showing neither, writes no balances and is reported under `cash_statements_parsed`. Named by that entry's `label` or `alias`; a certificate whose number the map lacks is skipped with a finding. With no map at all, every CMA certificate is `미래에셋 CMA`, and a note says so |
 
+The Chase, Bank of America, American Express savings, Robinhood bank and Fidelity CMA
+families are read from their CSV exports, so each takes only `<prefix>*.csv`. Any other
+file filed under the same prefix, such as a bank's monthly statement PDF
+(`chase-checking-<last4>-statement-<from>-<to>.pdf`), is not read: a note under
+`cash_statements_parsed` lists it, and the check does not fail on it.
+
 Three environment variables point at private, gitignored files and secrets.
 None of their contents belong in the repo:
 
