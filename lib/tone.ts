@@ -11,6 +11,7 @@
  * maps. They are collected here so a status can only mean one colour.
  */
 import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
+import type { SpendingCoverageStatus } from '@/lib/domain/spending-coverage'
 import type { ProposalStatus } from '@/lib/rebalance/proposal-store'
 import type { SavedInstructionStatus } from '@/lib/tax-plan-store'
 
@@ -233,6 +234,17 @@ export const COVERAGE_CALENDAR_TONE: Record<CoverageMonthStatus, Tone> = {
   conflicting: 'danger',
   outside: 'neutral',
   unavailable: 'neutral',
+}
+
+/**
+ * A spending account's coverage. Behind is stale data, so warning (never danger); unknown and
+ * dormant are muted, never success: nothing says they are current.
+ */
+export const SPENDING_COVERAGE_TONE: Record<SpendingCoverageStatus, Tone> = {
+  behind: 'warning',
+  current: 'success',
+  unknown: 'neutral',
+  dormant: 'neutral',
 }
 
 /**

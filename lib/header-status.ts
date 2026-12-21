@@ -254,9 +254,9 @@ function issueStatus(
  */
 export function spendingLinkedIssues(
   copy: ReturnType<typeof getPageCopy<'spending'>>,
-  input: { holds: number; reviewIncomplete: boolean; missingFx: number; reviewHref: string },
+  input: { holds: number; reviewIncomplete: boolean; missingFx: number; reviewHref: string; behind?: number; coverageHref?: string },
 ): LinkedIssues {
-  const { holds, reviewIncomplete, missingFx, reviewHref } = input
+  const { holds, reviewIncomplete, missingFx, reviewHref, behind = 0, coverageHref } = input
   const status: HeaderStatus =
     holds > 0
       ? { severity: TO_REVIEW, label: missingFx > 0 ? copy.statusHoldsAndMissingFx(fmtNumber(holds), fmtNumber(missingFx)) : copy.statusHolds(fmtNumber(holds)), href: reviewHref }
@@ -264,7 +264,10 @@ export function spendingLinkedIssues(
         ? { severity: TO_REVIEW, label: copy.statusIncomplete, href: reviewHref }
         : missingFx > 0
           ? { severity: TO_REVIEW, label: copy.statusMissingFx(fmtNumber(missingFx)), href: undefined }
-          : { severity: 'ok', label: copy.statusClear, href: undefined }
+          // Stale data is the last thing named, and never reads as clear.
+          : behind > 0
+            ? { severity: TO_REVIEW, label: copy.statusBehind(behind, fmtNumber(behind)), href: coverageHref }
+            : { severity: 'ok', label: copy.statusClear, href: undefined }
   return { status, issues: { count: holds, severity: TO_REVIEW } }
 }
 
