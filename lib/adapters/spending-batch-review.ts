@@ -27,16 +27,22 @@ type ReviewBatch = {
   issueCount: number
   conflict: boolean
   rows: BatchRow[]
-  ready: { date: string; amount: number; description: string; kind: BatchKind }[]
+  ready: { date: string; amount: number; description: string; kind: string }[]
   canApprove: boolean
 }
 
 export function readBatchQueue(directory: string) {
   try {
-    const { checkedAt, batches } = JSON.parse(fs.readFileSync(path.join(directory, 'batch-queue.json'), 'utf8'))
+    const { checkedAt, batches, unreadable } = JSON.parse(fs.readFileSync(path.join(directory, 'batch-queue.json'), 'utf8'))
     const age = Date.now() - Date.parse(checkedAt)
     if (!Array.isArray(batches) || !Number.isFinite(age)) return
-    return { batches: batches as ReviewBatch[], checkedAt: checkedAt as string, fresh: age >= -300_000 && age <= 5_400_000 }
+    return {
+      batches: batches as ReviewBatch[],
+      // Sources the runner could not turn into a batch; older runners did not write the list.
+      unreadable: (Array.isArray(unreadable) ? unreadable : []) as { source: string; reason: string }[],
+      checkedAt: checkedAt as string,
+      fresh: age >= -300_000 && age <= 5_400_000,
+    }
   } catch {
     return
   }

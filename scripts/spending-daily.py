@@ -580,9 +580,14 @@ def tick(root, config):
     for key, result in results.items():
         if result['status'] == 'awaiting_review':
             result['awaitingSince'] = previous.get(key, {}).get('awaitingSince', checked_at)
-    publish_review_queue(root, config, results)
+    try:
+        queue = publish_review_queue(root, config, results)
+    except Exception as error:
+        queue = dict(status='failed', reason=safe_reason(error))
     report = dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
-                  else 'checked', sources=results)
+                  or (queue or {}).get('status') == 'failed' or (queue or {}).get('unreadable') else 'checked', sources=results)
+    if queue is not None:
+        report['reviewQueue'] = queue
     if owner_result is not None:
         report['ownerReview'] = owner_result
     if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
@@ -824,6 +829,10 @@ def apply_batch_review(root, config, active, directory, result):
     require(request_data['key'] == key and isinstance(picked, dict), 'invalid_batch_approval')
     if not picked and not (result['inserted'] or result['matched'] or result.get('evidenceLinked')):
         return result
+    # Validate the choices before anything is moved, so a refused request leaves the run as it was.
+    rows = {str(row['row']): row for row in batch_review_rows(config, directory, result)} if picked else {}
+    require(all(number in rows and kind in rows[number]['kinds'] for number, kind in picked.items()),
+            'invalid_batch_approval')
     approval = directory / 'approval.json'
     if approval.is_file():
         previous = approval.read_bytes()
@@ -834,9 +843,6 @@ def apply_batch_review(root, config, active, directory, result):
         atomic(directory / 'preview.json', encode(result))
         approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
         return result
-    rows = {str(row['row']): row for row in batch_review_rows(config, directory, result)}
-    require(all(number in rows and kind in rows[number]['kinds'] for number, kind in picked.items()),
-            'invalid_batch_approval')
     selected = {rows[number]['sourceId']: kind for number, kind in picked.items()}
     basis = 'Owner classified the exact transaction from the batch review screen.'
     if config.get('kind') == 'snaptrade-fallback':
@@ -884,28 +890,40 @@ def apply_batch_review(root, config, active, directory, result):
 def publish_review_queue(root, config, results):
     folder = batch_review_folder(config)
     if folder is None:
-        return
+        return None
     batches = []
+    unreadable = []
     for source, status in results.items():
         if status['status'] != 'awaiting_review':
             continue
         scoped = {**config, **config['sources'][source], 'sourceKey': source}
         if scoped.get('kind') not in (None, 'snaptrade-fallback'):
             continue
-        directory = root / 'runs' / status['run']
-        result = read(directory / 'preview.json')
-        key = batch_review_key(source, directory.name, result['reviewToken'])
-        rows = batch_review_rows(scoped, directory, result)
-        batches.append(dict(key=key, source=source, account=read(Path(scoped['binding']))['accountId'],
-                            awaitingSince=status['awaitingSince'], inserted=result['inserted'],
-                            matched=result['matched'], held=len(result['held']), issueCount=len(result['issues']),
-                            ready=result.get('reviewRows', []),
-                            conflict=status.get('batchReviewConflict', False), rows=[
-                                {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
-                            canApprove=scoped.get('kind') in (None, 'snaptrade-fallback') and not result['issues'] and bool(
-                                result['inserted'] or result['matched'] or result.get('evidenceLinked'))))
-    atomic(folder / 'batch-queue.json', encode(dict(batches=batches,
+        # The queue is a view of the runs. A source it cannot read is listed by
+        # name and reason; it never stops the tick or hides the other batches.
+        try:
+            batches.append(review_queue_batch(root, scoped, source, status))
+        except Exception as error:
+            unreadable.append(dict(source=source, reason=safe_reason(error)))
+    atomic(folder / 'batch-queue.json', encode(dict(batches=batches, unreadable=unreadable,
         checkedAt=datetime.now(ZoneInfo('UTC')).isoformat())))
+    return dict(batches=len(batches), unreadable=len(unreadable))
+
+
+def review_queue_batch(root, scoped, source, status):
+    directory = root / 'runs' / status['run']
+    result = read(directory / 'preview.json')
+    key = batch_review_key(source, directory.name, result['reviewToken'])
+    rows = batch_review_rows(scoped, directory, result)
+    return dict(key=key, source=source, account=read(Path(scoped['binding']))['accountId'],
+                awaitingSince=status['awaitingSince'], inserted=result['inserted'],
+                matched=result['matched'], held=len(result['held']), issueCount=len(result['issues']),
+                ready=result.get('reviewRows', []),
+                conflict=status.get('batchReviewConflict', False), rows=[
+                    {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
+                canApprove=scoped.get('kind') in (None, 'snaptrade-fallback') and not result['issues'] and bool(
+                    result['inserted'] or result['matched'] or result.get('evidenceLinked')))
+
 
 def tick_source(root, config, runs, active, key=None):
     file = Path(config['pointer'])

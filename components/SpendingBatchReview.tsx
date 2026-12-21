@@ -1,4 +1,4 @@
-import { Button, Card, Disclosure, Label, Note } from '@/components/ui'
+import { Button, Callout, Card, Disclosure, Label, Note } from '@/components/ui'
 import { Select } from '@/components/form'
 import { batchApprovalExists, readBatchQueue } from '@/lib/adapters/spending-batch-review'
 import { ownerReviewDirectory } from '@/lib/adapters/spending-owner-review'
@@ -17,7 +17,10 @@ export function SpendingBatchReview({ language }: { language: Language }) {
     <Card id="spending-batches" title={copy.title} spacing="below">
       {!queue ? <Note size="caption">{copy.unavailable}</Note> : <>
         <Note size="caption" spacing="below-3">{queue.fresh ? copy.intro : copy.stale}</Note>
-        {queue.fresh && queue.batches.length === 0 ? <p>{copy.clear}</p> : null}
+        {queue.fresh && queue.batches.length === 0 && queue.unreadable.length === 0 ? <p>{copy.clear}</p> : null}
+        {queue.unreadable.length > 0 ? <Callout tone="warning" role="status" spacing="mb-3">
+          {copy.unreadable(queue.unreadable.map(item => item.source).join(', '))}
+        </Callout> : null}
         {queue.batches.map(batch => {
           const account = spending.status === 'available' ? spending.accounts[language].get(batch.account)?.label : undefined
           const submitted = batchApprovalExists(directory, batch.key) && !batch.conflict
@@ -34,7 +37,7 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                 {batch.issueCount > 0 ? <p>{copy.blocked}</p> : null}
                 {batch.ready.length > 0 ? <ul>
                   {batch.ready.map((row, index) => (
-                    <li key={index}>{row.date} · {formatMoneyIn(row.amount / 100, 'USD')} · {row.description} · {copy.kinds[row.kind]}</li>
+                    <li key={index}>{row.date} · {formatMoneyIn(row.amount / 100, 'USD')} · {row.description} · {copy.kinds[row.kind as keyof typeof copy.kinds] ?? row.kind}</li>
                   ))}
                 </ul> : null}
                 {batch.rows.map(row => {
