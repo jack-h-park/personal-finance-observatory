@@ -17,9 +17,10 @@ import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
 import { rentCapacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
-import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceLoanKrw, glancePartial, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
+import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceKrw, glanceLoanKrw, glancePartial, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
 import { detailsChanged, glanceParams, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
 import { getHousingSettingsState } from '@/lib/housing/settings'
+import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { getTaxPolicyState } from '@/lib/tax-policy'
@@ -81,7 +82,7 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   if (exclusionsError == null) {
     const g = glanceParams(settings, today)
     const funding = new Map(GLANCE_DEPOSITS_KRW.map((d) => [d as number, fundWith(g, d - glanceLoanKrw(g, d))]))
-    glance = <Glance copy={copy} rows={jeonseAtAGlance(g, funding, ceiling.krw)} partial={glancePartial(g, funding)} ceiling={ceiling} years={g.years} />
+    glance = <Glance copy={copy} rows={jeonseAtAGlance(g, funding, ceiling.krw)} partial={glancePartial(g, funding)} ceiling={ceiling} years={g.years} language={language} />
   }
 
   let body: ReactNode
@@ -197,8 +198,9 @@ type Ceiling = { krw: number | null; partialMonths: number | null }
 type GlanceTableRow = GlanceRow & { label: string }
 
 /** The table at a glance: what each jeonse costs a month, so a monthly rent below it costs less. */
-function Glance({ copy, rows, partial: why, ceiling, years }: {
+function Glance({ copy, rows, partial: why, ceiling, years, language }: {
   copy: Copy
+  language: Language
   rows: GlanceRow[]
   partial: { saleTax: boolean; baseMissing: boolean }
   ceiling: Ceiling
@@ -208,6 +210,7 @@ function Glance({ copy, rows, partial: why, ceiling, years }: {
   // Each reason a cell is partial gets its own note: money priced at the return, a sale tax, the loan tax.
   const short = rows.some((r) => r.unfundedKrw > 0)
   const partial = rows.some((r) => r.cells.some((c) => c.partial))
+  const short$ = (krw: number) => glanceKrw(krw, language)
   const columns: DataTableColumn<GlanceTableRow>[] = [
     {
       key: 'deposit',
@@ -216,7 +219,7 @@ function Glance({ copy, rows, partial: why, ceiling, years }: {
       render: (r) => (
         <>
           {r.label}
-          {r.unfundedKrw > 0 && <span className="block text-caption text-ink-3">{g.short(fmtKrw(r.unfundedKrw))}</span>}
+          {r.unfundedKrw > 0 && <span className="block text-caption text-ink-3">{g.short(short$(r.unfundedKrw))}</span>}
         </>
       ),
     },
@@ -228,7 +231,7 @@ function Glance({ copy, rows, partial: why, ceiling, years }: {
         const cell = r.cells[i]
         return (
           <>
-            <span className="tabular-nums">{fmtKrw(cell.monthlyKrw)}</span>
+            <span className="tabular-nums">{short$(cell.monthlyKrw)}</span>
             {cell.aboveCeiling && <span className="block text-caption text-ink-3">{g.above}</span>}
           </>
         )
@@ -241,20 +244,25 @@ function Glance({ copy, rows, partial: why, ceiling, years }: {
       <DataTable
         caption={g.title}
         columns={columns}
-        rows={rows.map((r) => ({ ...r, label: fmtKrw(r.depositKrw) }))}
+        rows={rows.map((r) => ({ ...r, label: short$(r.depositKrw) }))}
         getRowKey={(r) => String(r.depositKrw)}
         minWidth="28rem"
         pinFirstColumn
       />
       <div className="mt-3 flex flex-col gap-1">
         <Note size="caption">
-          {ceiling.krw == null ? g.ceilingNone : g.ceiling(fmtKrw(ceiling.krw))}
+          {ceiling.krw == null ? g.ceilingNone : g.ceiling(short$(ceiling.krw))}
           {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
         </Note>
-        {short && <Note size="caption">{g.shortNote}</Note>}
-        {why.saleTax && <Note size="caption">{g.partial}</Note>}
-        {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
-        <Note size="caption">{g.assumptions(years)}</Note>
+        <Disclosure variant="link" size="caption" summary={g.how}>
+          <div className="mt-2 flex flex-col gap-1">
+            {short && <Note size="caption">{g.shortNote}</Note>}
+            {why.saleTax && <Note size="caption">{g.partial}</Note>}
+            {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
+            <Note size="caption">{g.assumptions(years)}</Note>
+            <Note size="caption">{g.rounded}</Note>
+          </div>
+        </Disclosure>
       </div>
     </Card>
   )
@@ -342,7 +350,7 @@ function OptionCard({ copy, title, cost, funding, baseMissing }: { copy: Copy; t
     <Card title={title} action={cost.partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
       <MetricField size="metric" label={copy.options.perMonth} value={fmtKrw(cost.monthlyKrw)} />
       <div className="mt-3">
-        <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} size="caption" caption={title} />
+        <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} size="caption" caption={title} minWidth="16rem" />
       </div>
       {notices.length > 0 && (
         <div className="mt-3 space-y-2">
