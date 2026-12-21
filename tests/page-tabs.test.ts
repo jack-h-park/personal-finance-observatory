@@ -93,7 +93,7 @@ const GATED = navSections([
         label: 'Flow',
         tabs: [
           { href: '/cash-flow', label: 'Summary' },
-          { href: '/cash-flow/spending', label: 'Spending', localPilot: true },
+          { href: '/cash-flow/inflow', label: 'Spending', localPilot: true },
           { href: '/cash-flow/dividends-interest', label: 'Income' },
         ],
       },
@@ -107,7 +107,7 @@ test('visibleTabs gates tabs like sidebar links', () => {
   assert.deepEqual(visibleTabs(assets, { supplementary: true }).map((tab) => tab.href), ['/net-worth', '/net-worth/pension'])
   assert.deepEqual(visibleTabs(flow, { supplementary: true }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
   assert.deepEqual(visibleTabs(flow, { supplementary: true, localPilot: false }).map((tab) => tab.href), ['/cash-flow', '/cash-flow/dividends-interest'])
-  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/cash-flow/spending', '/cash-flow/dividends-interest'])
+  assert.deepEqual(visibleTabs(flow, ALL).map((tab) => tab.href), ['/cash-flow', '/cash-flow/inflow', '/cash-flow/dividends-interest'])
 })
 
 test('PageTabs renders nothing when fewer than two tabs are visible', () => {

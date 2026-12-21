@@ -42,7 +42,9 @@ FINANCE_MODE=sample SPENDING_PILOT_DB="$pilot_ledger" \
   pnpm exec next dev --hostname 127.0.0.1 --port 3391
 ```
 
-Open `http://127.0.0.1:3391/cash-flow/spending`, or use the Spending tab of Cash Flow.
+Open `http://127.0.0.1:3391/spending`, or use the Spending item of the sidebar.
+Its tabs are `/spending/transactions` and `/spending/review`; old
+`/cash-flow/spending` links answer with a 307 to the matching tab.
 For the accompanying `/accounts` and `/data-ops` views, seed the sample
 portfolio database in the same checkout with `pnpm seed:sample` if needed.
 The spending coverage and review panels link to the selected account.

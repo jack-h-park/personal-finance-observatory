@@ -39,7 +39,9 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/rebalance/settings': 'settings',
   '/cash-flow': 'cashFlow',
   '/cash-flow/inflow': 'cashFlow',
-  '/cash-flow/spending': 'cashFlow',
+  '/spending': 'spending',
+  '/spending/transactions': 'spending',
+  '/spending/review': 'spending',
   '/cash-flow/dividends-interest': 'cashFlow',
   '/housing': 'housing',
   '/housing/compare': 'housing',
@@ -280,6 +282,12 @@ test('every sidebar route header names its own route', () => {
       // Both Tax Records tabs share one screen, which picks its route from a prop.
       assert.ok(source.includes('route={href}'), file)
       assert.ok(source.includes("const href: RouteHref = cash ? '/taxes/history' : '/taxes'"), file)
+      continue
+    }
+    if (file === 'app/spending/view.tsx') {
+      // The three Spending tabs share one screen, which picks its route from the view it is given.
+      assert.ok(source.includes('route={href}'), file)
+      assert.ok(source.includes("const href: RouteHref = view === 'review' ? '/spending/review' : view === 'transactions' ? '/spending/transactions' : '/spending'"), file)
       continue
     }
     assert.ok(source.includes(`route="${href}"`), `${file} does not pass route="${href}"`)

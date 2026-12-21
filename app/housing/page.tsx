@@ -15,7 +15,7 @@ import { affordableHref, HOUSING_PATH, HOUSING_SETTINGS_PATH, parseAffordablePar
 import { getHousingSettingsState } from '@/lib/housing/settings'
 import { getLanguage } from '@/lib/i18n-server'
 import type { Language } from '@/lib/i18n'
-import { routeLabel, routeMetadata } from '@/lib/page-names'
+import { routeLabel, routeMetadata, routeName } from '@/lib/page-names'
 import { CASH_FLOW_COLOR } from '@/lib/palette'
 import { signTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
@@ -240,7 +240,7 @@ function Parts({ copy, params, bases, capacity, recentCounted, language }: { cop
           <PartLine label={copy.parts.other} value={fmtKrw(p.other)} hint={copy.parts.otherHint} />
         </dl>
       </Card>
-      <Card title={copy.parts.expenseTitle} action={<TextLink href="/cash-flow/spending">{routeLabel('/cash-flow/spending', language)}</TextLink>}>
+      <Card title={copy.parts.expenseTitle} action={<TextLink href="/spending">{routeName('/spending', language)}</TextLink>}>
         <Note spacing="below-2">{capacity.expensesSource === 'entered' ? copy.parts.entered : ownYear ? copy.parts.yearOnly : copy.parts.recentOnly(recentCounted)}</Note>
         <dl className="text-body">
           <PartLine label={copy.parts.tax} value={wonOrEmpty(p.tax)} />

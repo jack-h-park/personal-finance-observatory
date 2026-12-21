@@ -1,11 +1,7 @@
-import { redirect } from 'next/navigation'
-import { redirectWithQuery } from '@/lib/table-filter'
-
-/** Spending is the Spending tab of Cash Flow now; the query is kept. */
-export default async function SpendingRedirect({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}): Promise<never> {
-  redirect(redirectWithQuery('/cash-flow/spending', await searchParams))
+import { SpendingScreen, type SpendingSearch } from './view'
+import { routeMetadata } from '@/lib/page-names'
+export const dynamic = 'force-dynamic'
+export const generateMetadata = routeMetadata('/spending')
+export default function SpendingPage(props: { searchParams: Promise<SpendingSearch> }) {
+  return <SpendingScreen {...props} view="summary" />
 }

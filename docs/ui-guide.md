@@ -433,7 +433,7 @@ so its title and figure are on the first screen.
 are `SHAPE_ROUTES` in `scripts/page-shape.mjs`: `/tax-planning`
 (`#tax-plan-overview`), `/rebalance` (`#rebalance-lead`), `/positions/KR/005930`
 (`#position-lead`), `/cash-flow/inflow` (`#cash-inflow-lead`), `/review`
-(`#review-summary`), `/net-worth` (`#net-worth-trend`) and `/cash-flow/spending` (`#spending-lead`; skipped where no
+(`#review-summary`), `/net-worth` (`#net-worth-trend`) and `/spending` (`#spending-lead`; skipped where no
 spending ledger or snapshot is configured, since the route is a 404 there).
 A new page joins the budget by adding a row there.
 
@@ -465,7 +465,7 @@ path (`/realized/cross-border` lights Tax Lots). A non-default tab is named
 |---|---|
 | Overview | `/` and `/daily-briefing`: the summary a reader opens first; its own blocks, plus control-less summaries that link to the page owning them |
 | Assets | `/holdings`, `/net-worth` (Total Assets; tabs Trend, `/net-worth/pension` Pension), `/review`, `/rebalance`. Total Assets and its Pension tab are hidden when the database has no supplementary data |
-| Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/spending` Spending, `/cash-flow/dividends-interest` Dividends & Interest), `/transactions`, `/fx`, `/crypto-premium`. The Spending tab shows only where the local spending pilot is on |
+| Cash Flow | `/cash-flow` (Cash Flow; tabs Summary, `/cash-flow/inflow` Inflow, `/cash-flow/dividends-interest` Dividends & Interest), `/spending` (Spending; tabs Summary, `/spending/transactions` Transactions, `/spending/review` Data review), `/housing`, `/transactions` (Investment Transactions), `/fx`, `/crypto-premium`. Spending shows only where the local spending pilot is on |
 | Taxes | `/taxes` (Tax Records; tabs By tax year, `/taxes/history` By payment date), `/tax-planning` (tabs Sell plan, `/tax-planning/cash-raise`, `/tax-planning/reserve` with its Korea and Korea–US segments, `/tax-planning/annual`), `/lots` (Tax Lots; tabs Holding, `/realized` Realized), `/fbar` |
 | Data | `/data-ops` (Action Center; tabs To do, `/data-ops/reconciliation` Reconciliation), `/accounts` (Accounts & Sources; tabs Accounts & Coverage, `/accounts/connections` Connections, `/accounts/sources` Source & Retention), `/health` |
 | Settings | one item, Settings at `/tax-settings` (tabs Tax, `/rebalance/settings` Rebalancing, `/net-worth/settings` Total Assets), pinned to the bottom of the nav under a divider and drawn without its section label; its pages still show "Settings" as their eyebrow |

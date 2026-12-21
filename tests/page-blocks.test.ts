@@ -106,9 +106,9 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
     present: ['id="cash-inflow-lead"', '<PageTabs page="/cash-flow"'],
   },
   {
-    path: 'app/cash-flow/spending/page.tsx',
-    absent: ['<Tabs '],
-    present: ['id="spending-lead"', '<LinkSegmentedControl'],
+    path: 'app/spending/view.tsx',
+    absent: ['<LinkSegmentedControl'],
+    present: ['id="spending-lead"', '<PageTabs page="/spending"'],
   },
   {
     path: 'app/cash-flow/dividends-interest/page.tsx',
@@ -397,7 +397,7 @@ test('kit disclosures carry no second padding or rule from their call sites', ()
   assert.match(group, /variant="boxed"/)
   assert.doesNotMatch(group, /<Panel|variant="row"/)
   // The held rows on the spending review tab: the kit rule is the one line between rows.
-  const spending = source('app/cash-flow/spending/page.tsx')
+  const spending = source('app/spending/view.tsx')
   const held = spending.indexOf('defaultOpen={items.length <= 5}')
   const list = spending.lastIndexOf('[...byAccount].map(', held)
   const listWrapper = spending.lastIndexOf('<div', list)

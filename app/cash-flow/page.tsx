@@ -237,7 +237,7 @@ export default async function CashFlowPage({
         </Card>
         <Card
           title={copy.expenseTitle}
-          action={data.spendingState === 'notPublished' ? undefined : <TextLink href="/cash-flow/spending">{routeLabel('/cash-flow/spending', language)}</TextLink>}
+          action={data.spendingState === 'notPublished' ? undefined : <TextLink href="/spending">{routeName('/spending', language)}</TextLink>}
         >
           <dl className="text-body">
             <PartLine label={copy.expenseParts.tax} value={money(totals.expenseParts.tax ?? 0)} />

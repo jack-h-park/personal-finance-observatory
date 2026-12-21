@@ -24,9 +24,8 @@ export function SpendingAccountPanel({ language, mode }: { language: Language; m
   const rows = reviewMode ? coverage.filter(row => row.heldCount > 0) : coverage
   const count = new Intl.NumberFormat(localeFor(language)).format
   const viewAccount = (accountId: string, anchor: string) =>
-    '/cash-flow/spending?' + new URLSearchParams({
-      account: accountId, view: anchor === 'spending-holds' ? 'review' : 'transactions',
-    }).toString() + '#' + anchor
+    (anchor === 'spending-holds' ? '/spending/review?' : '/spending/transactions?') +
+    new URLSearchParams({ account: accountId }).toString() + '#' + anchor
   return (
     <Card title={title} id={id} spacing="below" action={
       <TextLink href={reviewMode ? '/accounts#spending-coverage' : '/data-ops#spending-review'}>

@@ -1,7 +1,7 @@
 import type { SpendingRank, SpendingViewRow } from '@/lib/domain/spending-view'
 
 /**
- * One category list for /cash-flow/spending. USD purchases carry issuer or reference
+ * One category list for /spending. USD purchases carry issuer or reference
  * labels in English and KRW purchases carry BankSalad labels in Korean, so the
  * same kind of spending arrived under two names and was ranked twice. Each
  * source label below maps to one key; the names a reader sees live in

@@ -247,7 +247,7 @@ function issueStatus(
 }
 
 /**
- * /cash-flow/spending: holds lead the pill and link to the holds card, whose badge shows
+ * /spending: holds lead the pill and link to the holds card, whose badge shows
  * the same count. An incomplete review links there too; transactions without
  * an exchange rate join the holds or stand alone without a link, since no
  * card lists them.

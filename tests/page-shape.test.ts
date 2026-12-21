@@ -34,7 +34,7 @@ test('both failures are reported separately', () => {
 test('the checked routes are the five R5 pages, /net-worth and the Spending tab', () => {
   assert.deepEqual(
     SHAPE_ROUTES.map((r: { path: string }) => r.path),
-    ['/tax-planning', '/rebalance', '/positions/KR/005930', '/cash-flow/inflow', '/review', '/net-worth', '/cash-flow/spending']
+    ['/tax-planning', '/rebalance', '/positions/KR/005930', '/cash-flow/inflow', '/review', '/net-worth', '/spending']
   )
 })
 

@@ -3,7 +3,7 @@ import { spendingInKrw, spendingRateOn, type SpendingFxRate, type SpendingViewRo
 
 /**
  * Net spending (purchases minus refunds) inside a month window, by the rules
- * /cash-flow/spending uses, so the two agree to the won. `native` matches
+ * /spending uses, so the two agree to the won. `native` matches
  * `analyzeSpending(...).totals`; in a KRW view `converted` and `missingFx`
  * match `analyzeSpending(...).combined` (`spendingInKrw`: the posting-date
  * USD/KRW rate, or the latest within seven days; a row with none is left out

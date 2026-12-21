@@ -59,7 +59,8 @@ const ACTIVE_ITEM: [string, string | null][] = [
   ['/rebalance', '/rebalance'],
   ['/cash-flow', '/cash-flow'],
   ['/cash-flow/inflow', '/cash-flow'],
-  ['/cash-flow/spending', '/cash-flow'],
+  ['/spending', '/spending'],
+  ['/spending/review', '/spending'],
   ['/cash-flow/dividends-interest', '/cash-flow'],
   ['/fx', '/fx'],
   ['/transactions', '/transactions'],
@@ -137,7 +138,8 @@ test('no section is empty, with or without supplementary data', () => {
 test('the former Detailed Records routes are plain items of Cash Flow', () => {
   assert.equal(routeSection('/fx', 'en'), 'Cash Flow')
   assert.equal(routeSection('/fx', 'ko'), '현금 흐름')
-  assert.equal(routeSection('/cash-flow/spending', 'en'), 'Cash Flow')
+  assert.equal(routeSection('/spending', 'en'), 'Cash Flow')
+  assert.equal(routeSection('/spending/review', 'ko'), '현금 흐름')
   assert.equal(routeSection('/holdings', 'en'), 'Assets')
   assert.equal(routeSection('/review', 'en'), 'Assets')
   assert.equal(routeSection('/rebalance', 'ko'), '자산')
@@ -146,11 +148,12 @@ test('the former Detailed Records routes are plain items of Cash Flow', () => {
   assert.equal(routeSection('/rebalance/settings', 'en'), 'Settings')
 })
 
-test('the sidebar holds 19 links with every gate on, and 18 without supplementary data', () => {
+test('the sidebar holds 20 links with every gate on, 19 without supplementary data, and 19 without the spending pilot', () => {
   for (const language of LANGUAGES) {
     const sections = getPageCopy('sidebar', language).sections
-    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 19, language)
-    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 18, language)
+    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 20, language)
+    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 19, language)
+    assert.equal(navItems(sections, { supplementary: true, localPilot: false }).length, 19, language)
   }
 })
 
