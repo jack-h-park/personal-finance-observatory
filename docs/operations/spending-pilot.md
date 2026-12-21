@@ -63,6 +63,18 @@ spending. Account coverage shows the first and last available posted dates
 without assuming continuity. A held observation may be a source row pending
 an issuer match, so it does not increase ledger spending.
 
+Each account also gets a coverage status, computed from the published ledger
+alone (`lib/domain/spending-coverage.ts`). The expected gap is the 90th
+percentile of the gaps between the account's posting days in the year before
+its last posting, and at least seven days. The account is behind when more
+days than that gap plus three have passed since its last posting. It is
+unknown with fewer than six gaps, and dormant after 180 idle days. The ledger
+does not record which months a source covered, so a rarely used card can show
+as behind while its source is current. The status line shows the gap and the
+idle days so the reader can tell. The accounts page draws twelve month
+squares per account. The spending summary lists the behind accounts with
+their last posting, and the header names them when nothing else needs review.
+
 Choose 12 or 24 calendar months, including the current partial month. The
 summary leads with the combined KRW equivalent and shows USD and KRW native
 totals as a breakdown. A single signed monthly trend and the category, merchant
