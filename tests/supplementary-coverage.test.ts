@@ -70,7 +70,7 @@ writeFileSync(
     pensionAccounts: [
       { token: 'irp', account: 'Sample(IRP)', wrapper: 'irp', institution: 'Sample' },
       // Listed in the map, nothing filed yet.
-      { token: 'pension-savings', account: 'Other(연금저축)', wrapper: 'pension_savings', institution: 'Other' },
+      { token: 'pension-savings', account: 'Other(연금저축)', wrapper: 'pension_savings', institution: 'Other', bankSaladCash: '연금저축' },
     ],
   })
 )
@@ -108,7 +108,8 @@ test('one row per cash account, pension token, gold account and the gold price, 
   })
   assert.equal(byLabel['Other(연금저축)'].status, 'missing')
   assert.equal(byLabel['Other(연금저축)'].latestDate, null)
-  assert.match(byLabel['Other(연금저축)'].action, /pension\/pension-savings-holdings-YYYYMMDD\.csv/)
+  // Its balance comes out of the monthly workbook, so the reminder asks for that instead of a capture.
+  assert.equal(byLabel['Other(연금저축)'].action, 'Other(연금저축) 잔고가 들어 있는 뱅크샐러드 엑셀을 내보내 inbox에 넣으세요')
 
   const gold = rows.find((row) => row.kind === 'gold')!
   assert.equal(gold.label, 'Sample(금현물)')

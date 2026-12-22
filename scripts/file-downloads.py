@@ -69,6 +69,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import mirae_accounts  # noqa: E402  (beside this file, so the path goes first)
+import banksalad_pension  # noqa: E402
 
 
 def load_local_env():
@@ -2697,6 +2698,16 @@ def main(argv):
             conflicts.append((path, shown, plan, "a different file is already filed under that name"))
             continue
         filed.append((path, destination, shown, plan))
+
+    # A 뱅크샐러드 workbook is not filed, but it carries a pension balance no broker
+    # exports. See scripts/banksalad_pension.py.
+    pension_entries, _problem = account_map_list("pensionAccounts")
+    derived = [line for path in files
+               for line in banksalad_pension.write_snapshots(path, pension_entries, DATA_DIR / DIR_PENSION, dry_run)]
+    if derived:
+        print("\npension snapshot from 뱅크샐러드")
+        for line in derived:
+            print(f"  {line}")
 
     failed = []
     if filed:

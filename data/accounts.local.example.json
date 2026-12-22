@@ -31,6 +31,6 @@
   ],
   "pensionAccounts": [
     { "token": "irp", "accountNumber": "000-000000006", "account": "미래에셋증권(IRP)", "wrapper": "irp", "institution": "미래에셋증권" },
-    { "token": "pension-savings", "account": "삼성증권(연금저축)", "wrapper": "pension_savings", "institution": "삼성증권", "accountNumber": "00000000-15" }
+    { "token": "pension-savings", "account": "삼성증권(연금저축)", "wrapper": "pension_savings", "institution": "삼성증권", "accountNumber": "00000000-15", "bankSaladCash": "연금저축" }
   ]
 }

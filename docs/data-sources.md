@@ -660,7 +660,7 @@ no account at all, so their names carry a `token` from the account map.
 | 미래에셋 IRP 거래내역증명서 (계좌번호 = the IRP entry's `accountNumber`; page 2 `계좌유형 퇴직연금_개인IRP`) | `kr-statements/mirae-irp-transactions-<from>-<to>.pdf` |
 | 미래에셋 금현물 거래내역증명서 (계좌번호 = a `kind: "gold"` entry; page 2 `계좌유형 금현물`) | `kr-statements/mirae-gold-transactions-<from>-<to>.pdf` |
 | 삼성증권 연금저축 ledger (`LEDGER A/C TRANSACTIONS DETAIL` with `Account No.` naming 연금저축, or the Korean download `계좌거래내역` with `계좌번호` naming 연금저축; period from `Date` or `조회일자`) | `kr-statements/samsung-pension-transactions-<from>-<to>.pdf` |
-| Pension holdings snapshot, made by hand | `pension/<token>-holdings-<YYYYMMDD>.csv` |
+| Pension holdings snapshot, made by hand or [from the 뱅크샐러드 workbook](#pension-balance-from-뱅크샐러드) | `pension/<token>-holdings-<YYYYMMDD>.csv` |
 | 미래에셋 퇴직연금 잔고현황 (year-end; prints no 계좌번호, see [the exception](#미래에셋-account-identity)) | `pension/evidence/<token>-balance-status-<YYYYMMDD>.pdf` |
 | 미래에셋 IRP 잔고증명서, either title (year-end; 계좌번호 = the IRP entry's `accountNumber`) | `pension/evidence/<token>-balance-certificate-<YYYYMMDD>.pdf` |
 | 삼성증권 연금저축 잔고증명서 (year-end) | `pension/evidence/<token>-balance-certificate-<YYYYMMDD>.pdf` |
@@ -704,6 +704,28 @@ A snapshot with any other name, or an unknown token, is refused with the name to
 - The 삼성 잔고증명서 prints no account type. Set `accountNumber` on the 삼성 entry; this is recommended. With it, a certificate whose page 2 does not show that 계좌번호 is refused. Without it, any 삼성 잔고증명서 holding 수익증권 matches, and the filer still files it but prints a note saying it matched on issuer, title and 수익증권 only.
 - The example map, `data/accounts.local.example.json`, pins `accountNumber` for this reason.
 - Evidence or a snapshot with no matching entry is refused, never filed under a guess.
+
+<a id="pension-balance-from-뱅크샐러드"></a>
+
+**Pension balance from 뱅크샐러드.** An entry with `"bankSaladCash": "<상품명>"`
+gets its snapshot from the monthly 뱅크샐러드 workbook, so its balance needs no
+capture (`scripts/banksalad_pension.py`). When the inbox run sees the workbook it
+writes `pension/<token>-holdings-<export day>.csv` and leaves the workbook where
+it is, because that file belongs to the spending review.
+
+- Funds are the `5.투자현황` rows whose 금융사 is the entry's `institution`: 투자원금
+  becomes `cost_krw` and 평가금액 becomes `value_krw`. Cash is the single
+  `3.재무현황` row whose 상품명 is `bankSaladCash`.
+- The workbook prints no account number, so only a marked entry is ever read. Mark
+  an entry only when every 펀드 the workbook lists under that institution is in
+  that account.
+- Nothing is written, and the run says why, when there is no fund row, not exactly
+  one cash row, an unusable amount, or a row at that institution that is not a 펀드.
+- The date is the local day the workbook was exported, from its own properties. It
+  prints no valuation date. Figures equal to the newest earlier snapshot are not
+  written again, because that is what an account 뱅크샐러드 stopped refreshing
+  looks like.
+- A snapshot already on disk for that day is never replaced.
 
 **A child's account.** An entry may name an `owner` other than the maintainer and
 a display `ownerLabel`, for example `"owner": "child:a", "ownerLabel": "자녀(…)"`
