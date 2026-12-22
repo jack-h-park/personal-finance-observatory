@@ -661,6 +661,16 @@ with no same-amount ledger observation on the card within three days.
 Existing exact approvals may carry forward. Unapproved merchants, repeated
 postings, credits, and bank transfers continue through manual review.
 
+`{"from": DATE, "allDebits": true}` replaces the merchant list: every unique
+posted USD debit from `from` on is a purchase unless its description reads as
+an issuer charge or cash (interest, fees, finance charge, cash advance,
+balance transfer, adjustment, payment). Merchant descriptions vary between
+postings (processor prefixes, store numbers), so an exact list kept missing
+repeat purchases. The same-amount rule still holds back possible duplicates.
+Credits, issuer charges and repeated postings stay held and out of spending,
+and the purchases are approved without them, as the batch review's approval of
+confirmed rows does. A policy names one mode, never both.
+
 Chase documents can be enabled with the inbox's `chaseDocuments` map from
 issuer card suffix to canonical ledger account. The supported CSV names are
 the original Chase activity export name and the documented archive name.
