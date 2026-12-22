@@ -6025,16 +6025,18 @@ export function getSaleTraceSource(): SaleTraceSource {
           conn
             .prepare(
               `select market, substr(sold_date, 1, 10) as date, substr(acquired_date, 1, 10) as acquired, brokerage, account, ticker, quantity_sold as quantity,
-                 native_cost_basis as cost, coalesce(proceeds_krw, cost_basis_krw + realized_gl_krw, 0) as proceedsKrw, coalesce(realized_gl_krw, 0) as gainKrw
+                 native_cost_basis as cost, coalesce(proceeds_krw, cost_basis_krw + realized_gl_krw, 0) as proceedsKrw, coalesce(realized_gl_krw, 0) as gainKrw,
+                 coalesce(cost_basis_krw, 0) as costKrw
                from realized_lots_all r where basis = 'replay' and sold_date is not null and ${ownedStock('r')} order by sold_date, id`
             )
             .all() as {
             market: string; date: string; acquired: string | null; brokerage: string | null; account: string; ticker: string
-            quantity: number | null; cost: number | null; proceedsKrw: number; gainKrw: number
+            quantity: number | null; cost: number | null; proceedsKrw: number; gainKrw: number; costKrw: number
           }[]
         ).map((row) => ({
           market: row.market,
           gainKrw: row.gainKrw,
+          costKrw: row.costKrw,
           sale: {
             region: brokerRegion(row.brokerage, row.account),
             date: row.date,
@@ -6047,7 +6049,7 @@ export function getSaleTraceSource(): SaleTraceSource {
     // A dollar lot's realized_gl_krw is its dollar gain at the sale-date rate: like the open lots, no exchange-rate move on cost.
     const realized: TraceRealized[] = sold
       .filter((row) => row.market !== 'CRYPTO')
-      .map((row) => ({ region: row.sale.region, purchased: row.sale.purchased, gainKrw: row.gainKrw }))
+      .map((row) => ({ region: row.sale.region, purchased: row.sale.purchased, sold: row.sale.date, costKrw: row.costKrw, proceedsKrw: row.sale.proceedsKrw, gainKrw: row.gainKrw }))
 
     const wires = hasTable('fx_events')
       ? (conn

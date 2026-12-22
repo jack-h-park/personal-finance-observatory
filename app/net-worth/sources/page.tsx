@@ -27,7 +27,7 @@ import {
   type BridgeReading,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
-import { returnOn, type TracedGroup } from '@/lib/domain/sale-trace'
+import { FUNDING_READINGS, resolveFundingReading, returnOn, type FundingReading, type TracedGroup } from '@/lib/domain/sale-trace'
 import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -40,12 +40,15 @@ export const generateMetadata = routeMetadata('/net-worth/sources')
 const BASE = '/net-worth/sources'
 /** Stocks listed under the sale money, the most of it first. */
 const FUNDING_STOCK_LIMIT = 10
-const pageHref = (period: BridgePeriod, reading: BridgeReading) => {
+/** The sale money panel, where its reading links land. */
+const FUNDING_ANCHOR = 'sale-money'
+const pageHref = (period: BridgePeriod, reading: BridgeReading, funding: FundingReading, anchor?: string) => {
   const query = new URLSearchParams()
   if (period !== 'all') query.set('period', period)
   if (reading !== 'bridge') query.set('reading', reading)
+  if (funding !== 'pooled') query.set('funding', funding)
   const text = query.toString()
-  return text ? `${BASE}?${text}` : BASE
+  return `${text ? `${BASE}?${text}` : BASE}${anchor ? `#${anchor}` : ''}`
 }
 type Figure = (typeof SOURCE_KEYS)[number] | (typeof MOVE_KEYS)[number] | 'expenses' | 'notExplained' | 'combined' | 'earnedKept' | 'earnedUnmatched'
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value)
@@ -54,6 +57,7 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   const params = await searchParams
   const period = resolveBridgePeriod(first(params.period))
   const reading = resolveReading(first(params.reading))
+  const fundingReading = resolveFundingReading(first(params.funding))
   const language = await getLanguage()
   const copy = getPageCopy('assetSources', language)
   const netWorthCopy = getPageCopy('netWorth', language)
@@ -86,10 +90,10 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   const chips = (
     <div className="flex flex-wrap gap-x-6 gap-y-3">
       <ChipGroup label={copy.periodLabel}>
-        <LinkChips variant="ink" current={period} items={BRIDGE_PERIODS.map((key) => ({ key, href: pageHref(key, reading), label: copy.periods[key] }))} />
+        <LinkChips variant="ink" current={period} items={BRIDGE_PERIODS.map((key) => ({ key, href: pageHref(key, reading, fundingReading), label: copy.periods[key] }))} />
       </ChipGroup>
       <ChipGroup label={copy.readingLabel}>
-        <LinkChips variant="ink" current={reading} items={BRIDGE_READINGS.map((key) => ({ key, href: pageHref(period, key), label: copy.readings[key] }))} />
+        <LinkChips variant="ink" current={reading} items={BRIDGE_READINGS.map((key) => ({ key, href: pageHref(period, key, fundingReading), label: copy.readings[key] }))} />
       </ChipGroup>
     </div>
   )
@@ -237,7 +241,8 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
       </Card>
 
       {read.saleFunding.map((sale) => {
-        const traced = sale.traced
+        const investFirst = fundingReading === 'investFirst'
+        const traced = investFirst ? sale.investFirst : sale.traced
         const pct = (fraction: number) => fmtPct(fraction * 100, { digits: 0 })
         const rate = (fraction: number | null) => (fraction == null ? copy.none : fmtPct(fraction * 100, { digits: 1, signed: true }))
         const [low, high] = [sale.cashUnspent.ofTotal, sale.allInvested.ofTotal].sort((a, b) => (a ?? 0) - (b ?? 0))
@@ -253,9 +258,17 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
         const stocks = traced.stocks.slice(0, FUNDING_STOCK_LIMIT)
         const more = traced.stocks.length - stocks.length
         return (
-          <Card key={sale.id} spacing="below" title={copy.fundingTitle}>
+          <Card key={sale.id} id={FUNDING_ANCHOR} spacing="below" title={copy.fundingTitle}>
             <Note relaxed spacing="below-3">{copy.fundingNote(sale.label)}</Note>
             <div className="space-y-4">
+              <ChipGroup label={copy.fundingReadingLabel}>
+                <LinkChips
+                  variant="ink"
+                  current={fundingReading}
+                  items={FUNDING_READINGS.map((key) => ({ key, href: pageHref(period, reading, key, FUNDING_ANCHOR), label: copy.fundingReadings[key] }))}
+                />
+              </ChipGroup>
+              <Note relaxed>{investFirst ? copy.fundingInvestFirstNote : copy.fundingPooledNote}</Note>
               {traced.accounts.length ? (
                 <MetricField
                   size="metric"
@@ -272,12 +285,19 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
                   <MetricField label={copy.fundingReturn} value={rate(returnOn(traced.gainKrw, traced.pricedStockKrw))} hint={copy.fundingReturnHint} />
                 </Columns>
               ) : null}
+              {traced.ofTotal != null && traced.ofTotal > 1 ? <Note relaxed>{copy.fundingOverWhole(fmtSigned(sale.totalGainKrw - traced.gainKrw, krw))}</Note> : null}
               <Note relaxed>{copy.fundingProceeds(krw(sale.proceedsKrw), fmtDate(sale.from, language))}</Note>
               <Columns columns="2-md-4" gap={4}>
                 <MetricField label={copy.fundingStocks} value={krw(traced.stockKrw)} hint={copy.fundingStocksHint} />
-                <MetricField label={copy.fundingCash} value={krw(traced.cashKrw)} hint={copy.fundingCashHint} />
-                <MetricField label={copy.fundingCrypto} value={krw(traced.cryptoKrw)} hint={copy.fundingCryptoHint} />
-                <MetricField label={copy.fundingRest} value={krw(traced.restKrw)} hint={copy.fundingRestHint} />
+                {investFirst ? (
+                  <MetricField label={copy.fundingWaiting} value={krw(traced.cashKrw)} hint={copy.fundingWaitingHint} />
+                ) : (
+                  <>
+                    <MetricField label={copy.fundingCash} value={krw(traced.cashKrw)} hint={copy.fundingCashHint} />
+                    <MetricField label={copy.fundingCrypto} value={krw(traced.cryptoKrw)} hint={copy.fundingCryptoHint} />
+                    <MetricField label={copy.fundingRest} value={krw(traced.restKrw)} hint={copy.fundingRestHint} />
+                  </>
+                )}
               </Columns>
               {traced.accounts.length ? (
                 <>
@@ -294,7 +314,11 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
               ) : (
                 <EmptyState>{copy.fundingEmpty}</EmptyState>
               )}
-              <Note relaxed>{simple ? `${copy.fundingMethod} ${copy.fundingCheck(simple)}` : copy.fundingMethod}</Note>
+              {investFirst ? (
+                <Note relaxed>{copy.fundingInvestFirstMethod(fmtSigned(traced.realizedKrw, krw))}</Note>
+              ) : (
+                <Note relaxed>{simple ? `${copy.fundingMethod} ${copy.fundingCheck(simple)}` : copy.fundingMethod}</Note>
+              )}
               {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
             </div>
           </Card>

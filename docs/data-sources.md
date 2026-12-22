@@ -466,7 +466,19 @@ stock, cash or crypto is shown as elsewhere.
   pool but add no realized gain.
 - **Return** is the sale money's unrealized gain over the sale money in the cost of
   the lots that have a price; a lot with no price adds neither gain nor cost. Each
-  account and stock row has its own, measured the same way. As a cross-check the view also gives the
+  account and stock row has its own, measured the same way.
+
+The panel offers a second reading, **stocks first** (`investFirstFunding`), the
+opposite convention: the sale money pays for stocks before any other money, and
+spending is paid from other money. Unspent sale money waits in the pool it arrived
+in; each stock lot, in date order, takes as much of its cost as the waiting money
+covers; a remittance to the US accounts carries waiting Korean money first; and a
+sold lot's proceeds wait again in the part the sale money paid for. The stocks held
+and the money still waiting therefore add up to the proceeds plus the gain realized
+on the way. Crypto takes none. Neither reading is a measurement; the page says so and
+lets the owner choose (`?funding=investFirst`). When the sale money's part of the
+unrealized gain is more than the whole, because the other stocks are at a loss
+together, the panel says so. As a cross-check the view also gives the
 range from ignoring dates (`saleFunding` in `lib/domain/asset-sources.ts`): the
 proceeds spread by cost over every lot bought since the first arrival, with all of them
 invested at one end and all cash held now still uninvested at the other. Two sales are

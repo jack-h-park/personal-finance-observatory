@@ -439,5 +439,5 @@ test('the sale trace reads estimates as cash, keeps own transfers out of the inf
     { region: 'KR', date: '2025-05-02', purchased: '2025-04-02', proceedsKrw: 1000 },
   ])
   // Crypto proceeds go back to the pool, but only a stock's realized gain is counted.
-  assert.deepEqual(source.realized, [{ region: 'KR', purchased: '2024-02-01', gainKrw: 600 }])
+  assert.deepEqual(source.realized, [{ region: 'KR', purchased: '2024-02-01', sold: '2025-05-01', costKrw: 0, proceedsKrw: 2600, gainKrw: 600 }])
 })
