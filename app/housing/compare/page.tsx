@@ -17,7 +17,7 @@ import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { cashRaiseHref, parseCashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans } from '@/lib/cash-raise/plan'
 import { EMPTY_VALUE, fmtKrw, fmtNumber, fmtSigned } from '@/lib/format'
-import { rentCapacity, wonOrEmpty, type Capacity } from '@/lib/housing/affordable'
+import { bonusReliance, rentCapacity, wonOrEmpty, type Capacity } from '@/lib/housing/affordable'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
 import { compareHousing, fundingFrom, GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceKrw, glanceLoanKrw, glancePartial, glanceVerdict, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow, type OptionCost } from '@/lib/housing/compare'
 import { detailsChanged, glanceParams, glanceReturnHref, HOUSING_COMPARE_PATH, HOUSING_PATH, parseCompareParams, parseGlanceReturn, type CompareParams } from '@/lib/housing/params'
@@ -242,6 +242,8 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
     : verdict.kind === 'all' ? g.verdictAll(ceiling$)
     : verdict.kind === 'none' ? g.verdictNone(short$(verdict.aboveKrw), ceiling$)
     : g.verdictUpTo(short$(verdict.coveredKrw), short$(verdict.aboveKrw), ceiling$)
+  const reliance = bonusReliance(ceiling.capacity)
+  const bonusText = reliance === 'all' ? g.bonusAll : reliance === 'part' ? g.bonusPart(short$(ceiling.capacity.bonusShareKrw!)) : null
   return (
     <>
       <Card accent spacing="below" title={g.title} action={partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
@@ -259,6 +261,7 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
           <p className="text-body font-medium text-ink">
             {verdictText}
             {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
+            {bonusText != null ? ` ${bonusText}` : null}
           </p>
           {ceiling.krw != null && <CeilingBasis copy={copy} affordable={affordable} ceiling={ceiling} amount={ceiling$} />}
           <Disclosure variant="link" size="caption" summary={g.how}>
@@ -278,6 +281,9 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
     </>
   )
 }
+
+/** Sales that realize losses can lower the year's tax, so the sale tax can be below zero. */
+const lowersTax = (line: CostLine) => line.key === 'saleTax' && line.monthlyKrw != null && line.monthlyKrw < 0
 
 /** One deposit: its monthly cost as rent, how it is raised, what each part costs, and how to read it. */
 function DepositCard({ copy, row, cell, short$ }: { copy: Copy; row: GlanceRow; cell: GlanceRow['cells'][number]; short$: (krw: number) => string }) {
@@ -307,7 +313,12 @@ function DepositCard({ copy, row, cell, short$ }: { copy: Copy; row: GlanceRow; 
           <Note weight="medium" size="caption">{g.costTitle}</Note>
           <dl className="text-caption">
             {lines.map((line) => (
-              <PartLine key={line.key} label={copy.lines[line.key]} value={line.monthlyKrw == null ? copy.options.notComputed : short$(line.monthlyKrw)} />
+              <PartLine
+                key={line.key}
+                label={copy.lines[line.key]}
+                value={line.monthlyKrw == null ? copy.options.notComputed : short$(line.monthlyKrw)}
+                hint={lowersTax(line) ? copy.saleTaxLowers : undefined}
+              />
             ))}
           </dl>
         </div>
@@ -426,6 +437,7 @@ function OptionCard({ copy, title, cost, funding, baseMissing }: { copy: Copy; t
       <div className="mt-3">
         <DataTable columns={columns} rows={rows} getRowKey={(row) => row.key} size="caption" caption={title} minWidth="16rem" />
       </div>
+      {cost.lines.some(lowersTax) && <Note size="caption" spacing="above-2">{copy.saleTaxLowers}</Note>}
       {notices.length > 0 && (
         <div className="mt-3 space-y-2">
           {notices.map((text) => <Callout key={text} tone="warning" emphasis="soft" size="label">{text}</Callout>)}

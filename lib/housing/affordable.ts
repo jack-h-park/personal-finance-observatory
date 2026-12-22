@@ -79,6 +79,13 @@ export function rentCapacity(input: CapacityMonth[], opts: { ratioPct: number; e
   }
 }
 
+/** Whether bonuses pay all, part or none of the rent covered; null when there is none, or no ordinary month to tell by. */
+export function bonusReliance(c: Pick<Capacity, 'availableKrw' | 'bonusShareKrw'>): 'all' | 'part' | 'none' | null {
+  if (c.availableKrw == null || c.availableKrw <= 0 || c.bonusShareKrw == null) return null
+  if (c.bonusShareKrw <= 0) return 'none'
+  return c.bonusShareKrw >= c.availableKrw ? 'all' : 'part'
+}
+
 /** A won amount for the housing tabs: a missing one reads as empty, so it is never mistaken for ₩0. */
 export function wonOrEmpty(value: number | null): string {
   return value == null ? EMPTY_VALUE : fmtKrw(value)
