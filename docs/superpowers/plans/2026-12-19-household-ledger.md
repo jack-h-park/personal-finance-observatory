@@ -116,6 +116,10 @@ Each phase is usable alone and ships as one or a few PRs.
 | **5. Fixed costs** | Detection of repeating charges, confirm or dismiss, upcoming list, alert for a missed or changed charge, fixed against variable split. | Confirmed items predict next month's fixed total. Detection is checked against history before it is shown. |
 | **6. Depth** | Splits, tags, cash entry, full-text search, CSV export, Korean installments once a real sample exists. | Decide the order by what is missed after a month of use. |
 
+Progress on 2026-12-22: phase 0 shipped (#627, #628). In phase 1, browser approval
+(#630, replacing #591), coverage by account (#631) and automatic approval (#639, #645) shipped.
+The monthly BankSalad reminder waits for a separate personal-finance agent.
+
 Phase 1 comes before budgets on purpose: budgets on incomplete months teach the reader to
 ignore them. Phases 0 and 1 are independent and can run in parallel. Phase 2 blocks 3 to 6.
 
@@ -141,4 +145,4 @@ multi-user editing, and a native app. The pages stay usable on a phone.
 | 1 | Give spending its own sidebar item again? | Yes, named "Spending" / "가계부" | Yes, 2026-12-20. Phase 0 built on it. |
 | 2 | Budget currency | KRW, with USD converted at the posting-date rate as today | Open |
 | 3 | Do rent and other fixed costs count in the budget? | Yes in the total, shown apart from variable spending | Open |
-| 4 | Automatic approval of US card rows | Yes for purchases from merchants already approved; refunds, transfers and new merchants still wait | Open |
+| 4 | Automatic approval of US card rows | Yes for purchases from merchants already approved; refunds, transfers and new merchants still wait | Yes, wider than recommended, 2026-12-22: every unique posted card debit except issuer charges and cash (#639). Bank money-in, listed own transfers and SnapTrade rows SimpleFIN already holds followed (#645). |
