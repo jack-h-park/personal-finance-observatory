@@ -172,6 +172,7 @@ const SETTINGS_FORM_NAMES: Record<string, string[]> = {
     '"krYtdRealizedTaxableGainKrw"', '"krForeignStockFlatRatePct"', '"krSecuritiesTransactionTaxPct"',
     '"krBrokerCommissionPct"', '"krForeignStockTaxableResidenceYearsThreshold"', '"krResidentThroughYear"',
     '"krForeignTaxCreditMode"', '"krDomesticMajorShareholder"', '"krDomesticListedOffMarketSale"',
+    '{`usWrapperTreatment_${wrapper}`}',
   ],
   'app/rebalance/settings/page.tsx': [
     '{`min_${r.sleeve}`}', '{`max_${r.sleeve}`}', '{`target_${r.sleeve}`}', '{`band_${r.sleeve}`}', '{name}',

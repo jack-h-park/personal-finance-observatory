@@ -4,13 +4,15 @@
 //
 //   taxable              treated like any other brokerage account
 //   undecided            kept out of the estimate until a preparer settles it
+//   separately_reported  excluded: already taxed on the return another way (a PFIC
+//                        on Form 8621), which this app does not compute
 //   deferred             excluded: the tax falls due on withdrawal
 //   exempt_within_limit  excluded: exempt up to the wrapper's limit
 
-/** @typedef {'taxable' | 'undecided' | 'deferred' | 'exempt_within_limit'} WrapperTreatment */
+/** @typedef {'taxable' | 'undecided' | 'separately_reported' | 'deferred' | 'exempt_within_limit'} WrapperTreatment */
 
 /** @type {readonly WrapperTreatment[]} */
-export const WRAPPER_TREATMENTS = Object.freeze(['taxable', 'undecided', 'deferred', 'exempt_within_limit'])
+export const WRAPPER_TREATMENTS = Object.freeze(['taxable', 'undecided', 'separately_reported', 'deferred', 'exempt_within_limit'])
 
 /** The wrappers a policy can decide. The plain brokerage wrapper, `taxable`, is not one of them. */
 export const DECIDABLE_WRAPPERS = Object.freeze(['isa', 'irp', 'pension_savings'])

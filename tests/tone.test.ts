@@ -160,6 +160,7 @@ test('TRADE_SIDE_TONE matches the replaced TRADE_TONE', () => {
 test('WRAPPER_TREATMENT_TONE matches the replaced TREATMENT_TONE', () => {
   assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'taxable'), 'info')
   assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'undecided'), 'warning')
+  assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'separately_reported'), 'neutral')
   assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'deferred'), 'neutral')
   assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'exempt_within_limit'), 'neutral')
   assert.equal(categoryTone(WRAPPER_TREATMENT_TONE, 'other'), 'neutral')

@@ -6,7 +6,7 @@ import { dbAvailable, getMeta, getWrapperReview } from '@/lib/adapters/portfolio
 import { WrapperEstimateNote } from '@/components/WrapperReviewCard'
 import { getGlossary } from '@/lib/glossary'
 import { getLanguage } from '@/lib/i18n-server'
-import { annualProfiles, assumptionBool, assumptionNumber, assumptionString, getTaxPolicyState, type TaxYearProfile } from '@/lib/tax-policy'
+import { annualProfiles, assumptionBool, assumptionNumber, assumptionString, getTaxPolicyState, SETTABLE_US_WRAPPERS, wrapperTreatment, type TaxYearProfile } from '@/lib/tax-policy'
 import { saveTaxSettings } from './actions'
 import { scenarioLabel } from './copy'
 import { CheckField, CompactCheck, Field, LabeledControl, Select } from '@/components/form'
@@ -16,6 +16,7 @@ import { getPageCopy } from '@/lib/ui-copy'
 import { routeMetadata } from '@/lib/page-names'
 import { CardRow, Columns, KpiBand } from '@/components/layout'
 import { SubmitButton } from '@/components/SubmitButton'
+import { WRAPPER_TREATMENTS } from '@/scripts/wrapper-treatment.mjs'
 
 export const dynamic = 'force-dynamic'
 export const generateMetadata = routeMetadata('/tax-settings')
@@ -328,6 +329,23 @@ export default async function TaxSettingsPage({ searchParams }: { searchParams: 
             </Columns>
           </Card>
         </CardRow>
+
+        <Card title={copy.pensionTreatment.title}>
+          <Columns columns="sm-2" gap={4}>
+            {SETTABLE_US_WRAPPERS.map((wrapper) => (
+              <LabeledControl key={wrapper} label={wrapperReviewCopy.wrappers[wrapper]}>
+                <Select name={`usWrapperTreatment_${wrapper}`} defaultValue={wrapperTreatment(policy, 'US', wrapper)} className="w-full">
+                  {WRAPPER_TREATMENTS.map((treatment) => (
+                    <option key={treatment} value={treatment}>{wrapperReviewCopy.treatments[treatment]}</option>
+                  ))}
+                </Select>
+              </LabeledControl>
+            ))}
+            <Panel text="label-note" layout="span-2">
+              {copy.pensionTreatment.note}
+            </Panel>
+          </Columns>
+        </Card>
 
         <Card title={copy.localPolicy.title}>
           <div className="space-y-3 text-caption text-ink-2">
