@@ -671,6 +671,24 @@ Credits, issuer charges and repeated postings stay held and out of spending,
 and the purchases are approved without them, as the batch review's approval of
 confirmed rows does. A policy names one mode, never both.
 
+US bank sources can opt in to `autoBankPolicy`:
+`{"from": DATE, "moneyIn": true, "descriptions": {EXACT: KIND}}`. From `from`
+on, money into the account is recorded as `other`, outside spending, and each
+exact description in `descriptions` gets its kind (`card_payment`,
+`own_transfer` and so on; a kind that does not fit the row's direction is
+ignored). Bank transfer descriptions repeat exactly, unlike card merchants,
+so a list is safe here. The runner approves the batch only when the policy
+resolves every held row. Otherwise the batch stays in the review queue with
+only the rows the policy did not know, so an unlisted debit is never dropped
+silently.
+
+A SnapTrade fallback source can name its SimpleFIN source with
+`autoFallbackPolicy: {"primary": KEY}`; both must bind the same account. When
+every fallback row has its own posted row in the primary's latest capture
+(same amount, within three days, one to one), the fallback batch would only
+add duplicates. The runner marks it `covered_by_primary` and leaves it out of
+the queue. A row the primary lacks keeps the whole batch in review.
+
 Chase documents can be enabled with the inbox's `chaseDocuments` map from
 issuer card suffix to canonical ledger account. The supported CSV names are
 the original Chase activity export name and the documented archive name.

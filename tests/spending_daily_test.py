@@ -220,6 +220,11 @@ class DailySpendingTest(unittest.TestCase):
         # The merchant list is ignored in this mode, and the duplicate rule still applies.
         self.assertEqual([r['sourceId'] for r in daily.auto_card_choices(
             rows, holds, [], {('2026-12-19', -650)}, date(2026, 12, 15), all_debits=True)], ['grocer'])
+        # A late-evening posting whose UTC timestamp falls on the next day still qualifies.
+        rows[0]['postedAt'] = '2026-12-22T04:30:00Z'
+        self.assertIn('shop', [r['sourceId'] for r in daily.auto_card_choices(
+            rows, holds, [], set(), date(2026, 12, 15), all_debits=True)])
+        rows[0]['postedAt'] = '2026-12-21T12:00:00Z'
         # Without the mode, an unlisted merchant still waits.
         self.assertEqual(daily.auto_card_choices(rows, holds, [], set(), date(2026, 12, 15)), [])
 
@@ -265,6 +270,95 @@ class DailySpendingTest(unittest.TestCase):
             with self.assertRaises(Exception) as caught:
                 daily.apply_auto_card_policy(root, config, 'active', root / 'runs' / 'run-1', result)
             self.assertIn('invalid_auto_card_policy', str(caught.exception))
+
+    def test_bank_policy_moves_money_in_out_of_spending_and_names_listed_transfers(self):
+        rows = [
+            dict(providerTransactionId=key, description=text, state='posted', currency='USD',
+                 amount=amount, postedAt=day + 'T12:00:00Z')
+            for key, text, amount, day in [
+                ('interest', 'Interest Payment', '65.68', '2026-12-05'),
+                ('card', 'To EXAMPLE CARD EPAYMENT', '-969.42', '2026-12-09'),
+                ('broker', 'To Brokerage', '-3000.00', '2026-12-18'),
+                ('p2p', 'Venmo', '-110.00', '2026-12-11'),
+                ('early', 'Interest Payment', '1.00', '2026-11-05')]
+        ]
+        def fingerprint(row):
+            return dict(sourceId=row['providerTransactionId'], postedDate=row['postedAt'][:10],
+                        amountMinor=int(round(float(row['amount']) * 100)),
+                        descriptionSha256=daily.digest(row['description'].encode()))
+        holds = [dict(reason='unreviewed_transaction', fingerprint=fingerprint(row)) for row in rows]
+        policy = {'from': '2026-12-01', 'moneyIn': True,
+                  'descriptions': {'To EXAMPLE CARD EPAYMENT': 'card_payment', 'To Brokerage': 'own_transfer',
+                                   'Interest Payment': 'purchase'}}
+        chosen = {r['sourceId']: r['kind'] for r in daily.auto_bank_choices(rows, holds, policy)}
+        # A listed kind that does not fit the direction leaves the row for review, as do the unknown debit and the early row.
+        self.assertEqual(chosen, {'card': 'card_payment', 'broker': 'own_transfer'})
+        del policy['descriptions']['Interest Payment']
+        self.assertEqual(daily.auto_bank_choices(rows, holds, policy)[0]['kind'], 'other')
+        self.assertEqual(daily.auto_bank_choices(rows, holds, {'from': '2026-12-01'}), [])
+
+    def test_bank_policy_approves_only_a_fully_resolved_batch(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / 'runs' / 'run-1'
+            directory.mkdir(parents=True)
+            binding = root / 'binding.json'
+            binding.write_text(json.dumps(dict(accountKind='checking', accountId='bank')))
+            source = root / 'simplefin.json'
+            source.write_text(json.dumps(dict(recordsDir=str(root / 'records'))))
+            capture = root / 'records/simplefin/live/runs/run-1/normalized'
+            capture.mkdir(parents=True)
+            (capture / 'transactions.json').write_text('[]')
+            config = dict(binding=str(binding), simplefinConfig=str(source),
+                          autoBankPolicy={'from': '2026-12-01', 'moneyIn': True})
+            first = dict(status='preview', issues=[], held=[dict(row=1, reason='unreviewed_transaction')],
+                         inserted=0, matched=3, reviewToken='a' * 64)
+            choice = [dict(sourceId='in', kind='other', basis='x')]
+            for left, approved in (([], True), ([dict(row=2, reason='unreviewed_transaction')], False)):
+                (directory / 'decisions.json').unlink(missing_ok=True)
+                reviewed = dict(first, held=left, reviewToken='b' * 64)
+                with mock.patch.object(daily, 'auto_bank_choices', return_value=choice), \
+                        mock.patch.object(daily, 'preview', return_value=reviewed), \
+                        mock.patch.object(daily, 'approve') as approve:
+                    self.assertEqual(daily.apply_auto_bank_policy(root, config, 'active', directory, first), reviewed)
+                self.assertEqual(approve.called, approved)
+                if approved:
+                    approve.assert_called_once_with(root, 'run-1', 'b' * 64)
+
+    def test_fallback_is_covered_only_when_every_row_is_in_the_primary_capture(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            for name in ('primary', 'fallback'):
+                (root / (name + '.json')).write_text(json.dumps(dict(accountId='card')))
+            records = root / 'records'
+            capture = records / 'simplefin/live/runs/sf-1/normalized'
+            capture.mkdir(parents=True)
+            (capture / 'transactions.json').write_text(json.dumps([
+                dict(providerTransactionId='a', state='posted', currency='USD', amount='-32.92', postedAt='2026-12-05T00:00:00Z'),
+                dict(providerTransactionId='b', state='posted', currency='USD', amount='79.64', postedAt='2026-12-08T00:00:00Z'),
+            ]))
+            (root / 'simplefin.json').write_text(json.dumps(dict(recordsDir=str(records))))
+            (root / 'primary-pointer.json').write_text(json.dumps(dict(runId='sf-1')))
+            config = dict(binding=str(root / 'fallback.json'), autoFallbackPolicy={'primary': 'card-primary'},
+                          sources={'card-primary': dict(binding=str(root / 'primary.json'), pointer=str(root / 'primary-pointer.json'),
+                                                        simplefinConfig=str(root / 'simplefin.json'))})
+            directory = root / 'runs' / 'fb-1'
+            directory.mkdir(parents=True)
+            def capture_rows(rows):
+                body = json.dumps(dict(data=rows)).encode()
+                (directory / 'provider.json').write_bytes(body)
+                (directory / 'pointer.json').write_text(json.dumps(dict(providerSha256=daily.digest(body))))
+            capture_rows([dict(settlement_date='2026-12-04', amount=-32.92), dict(settlement_date='2026-12-08', amount=79.64)])
+            self.assertTrue(daily.fallback_covered(root, config, directory))
+            # Two equal rows cannot both lean on one primary row, and a row outside three days is not covered.
+            capture_rows([dict(settlement_date='2026-12-04', amount=-32.92), dict(settlement_date='2026-12-05', amount=-32.92)])
+            self.assertFalse(daily.fallback_covered(root, config, directory))
+            capture_rows([dict(settlement_date='2026-11-30', amount=-32.92)])
+            self.assertFalse(daily.fallback_covered(root, config, directory))
+            other = dict(config, autoFallbackPolicy={'primary': 'missing'})
+            with self.assertRaises(Exception):
+                daily.fallback_covered(root, other, directory)
 
     def test_owner_exclusion_is_published_and_replays_without_spending(self):
         from contextlib import closing

@@ -571,7 +571,8 @@ def tick(root, config):
     results = {}
     for key, source in sources.items():
         require(RUN_ID.fullmatch(key) and isinstance(source, dict) and
-                source.keys() <= {'pointer', 'binding', 'simplefinConfig', 'accountLabels', 'carryDecisions', 'kind', 'keepHeld', 'fallbackCapture', 'autoCardPolicy'},
+                source.keys() <= {'pointer', 'binding', 'simplefinConfig', 'accountLabels', 'carryDecisions', 'kind', 'keepHeld', 'fallbackCapture', 'autoCardPolicy',
+                                 'autoBankPolicy', 'autoFallbackPolicy'},
                 'invalid_review_source')
         try:
             scoped = {**config, **source, 'sourceKey': key}
@@ -729,7 +730,9 @@ def auto_card_choices(rows, held, merchants, existing, earliest, all_debits=Fals
     With `all_debits` every such debit qualifies unless its description reads as an issuer charge or cash
     (`NOT_A_PURCHASE`); otherwise only exact descriptions in `merchants` do. Credits never qualify.
     """
-    postings = Counter((row['postedAt'][:10], int(Decimal(row['amount']) * 100))
+    # Held fingerprints carry the account's local posting day, which can differ from the UTC timestamp.
+    local = {item['fingerprint']['sourceId']: item['fingerprint']['postedDate'] for item in held if item.get('fingerprint')}
+    postings = Counter((local.get(row['providerTransactionId'], row['postedAt'][:10]), int(Decimal(row['amount']) * 100))
                        for row in rows if row['state'] == 'posted')
     indexed = {row['providerTransactionId']: row for row in rows}
     basis = ('Posted card debit approved as a purchase by the account-specific all-debits policy.' if all_debits
@@ -745,7 +748,7 @@ def auto_card_choices(rows, held, merchants, existing, earliest, all_debits=Fals
             continue
         if (NOT_A_PURCHASE.search(row['description']) if all_debits else row['description'] not in merchants):
             continue
-        if (row['state'] != 'posted' or row['currency'] != 'USD' or row['postedAt'][:10] != day or
+        if (row['state'] != 'posted' or row['currency'] != 'USD' or
                 Decimal(row['amount']) * 100 != amount or digest(row['description'].encode()) != fp['descriptionSha256'] or
                 postings[day, amount] != 1):
             continue
@@ -809,6 +812,100 @@ def apply_auto_card_policy(root, config, active, directory, result):
         approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
     return result
 
+
+
+OUTFLOW_KINDS = ('purchase', 'fee', 'card_payment', 'own_transfer', 'other')
+INFLOW_KINDS = ('refund', 'card_payment', 'own_transfer', 'other')
+
+
+def auto_bank_choices(rows, held, policy):
+    """Decisions the bank policy makes: money in is outside spending, and listed exact descriptions get their kind.
+
+    Nothing else is decided, so a row the policy does not know stays in the review queue.
+    """
+    indexed = {row['providerTransactionId']: row for row in rows}
+    named = policy.get('descriptions', {})
+    choices = []
+    for item in held:
+        fp = item.get('fingerprint')
+        if item['reason'] != 'unreviewed_transaction' or not fp or fp['postedDate'] < policy['from']:
+            continue
+        row = indexed.get(fp['sourceId'])
+        # The fingerprint's date is the account's local posting day, which can differ from the UTC timestamp.
+        if (not row or row['state'] != 'posted' or row['currency'] != 'USD' or
+                Decimal(row['amount']) * 100 != fp['amountMinor'] or digest(row['description'].encode()) != fp['descriptionSha256']):
+            continue
+        amount = fp['amountMinor']
+        kind = named.get(row['description'])
+        if kind is not None:
+            if kind not in (OUTFLOW_KINDS if amount < 0 else INFLOW_KINDS):
+                continue
+            basis = 'Exact description listed in the account-specific bank auto-review policy.'
+        elif amount > 0 and policy.get('moneyIn') is True:
+            kind, basis = 'other', 'Money into a bank account is outside spending under the bank auto-review policy.'
+        else:
+            continue
+        choices.append({**fp, 'kind': kind, 'basis': basis})
+    return choices
+
+
+def apply_auto_bank_policy(root, config, active, directory, result):
+    policy = config['autoBankPolicy']
+    require(isinstance(policy, dict) and policy.keys() <= {'from', 'moneyIn', 'descriptions'} and
+            isinstance(policy.get('from'), str) and date.fromisoformat(policy['from']).isoformat() == policy['from'] and
+            policy.get('moneyIn', True) in (True, False) and isinstance(policy.get('descriptions', {}), dict) and
+            all(isinstance(k, str) and k and v in OUTFLOW_KINDS + INFLOW_KINDS
+                for k, v in policy.get('descriptions', {}).items()), 'invalid_auto_bank_policy')
+    binding = read(Path(config['binding']))
+    if binding.get('accountKind') == 'credit_card' or (directory / 'decisions.json').is_file() or result['issues']:
+        return result
+    source = read(Path(config['simplefinConfig']))
+    normalized = Path(source['recordsDir']) / 'simplefin/live/runs' / directory.name / 'normalized/transactions.json'
+    decisions = auto_bank_choices(read(normalized), result['held'], policy)
+    if not decisions:
+        return result
+    carried = directory / 'carried-decisions.json'
+    prior = read(carried)['decisions'] if carried.is_file() else []
+    merged = {x['sourceId']: x for x in (*prior, *decisions)}
+    atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=list(merged.values()))))
+    result = preview(root, config, active, directory)
+    # Only a batch the policy fully resolves is approved. Anything left stays in the queue, alone.
+    if not result['issues'] and not result['held'] and (result['inserted'] or result['matched']):
+        approve(root, directory.name, result['reviewToken'])
+    return result
+
+
+def fallback_covered(root, config, directory):
+    """True when every row of a SnapTrade fallback capture is already in the primary SimpleFIN capture."""
+    policy = config['autoFallbackPolicy']
+    sources = config['sources']
+    require(isinstance(policy, dict) and policy.keys() == {'primary'} and policy['primary'] in sources and
+            'simplefinConfig' in sources[policy['primary']], 'invalid_auto_fallback_policy')
+    primary = sources[policy['primary']]
+    require(read(Path(primary['binding']))['accountId'] == read(Path(config['binding']))['accountId'],
+            'invalid_auto_fallback_policy')
+    pointer = Path(primary['pointer'])
+    if not pointer.is_file():
+        return False
+    run = read(pointer)['runId']
+    require(RUN_ID.fullmatch(run), 'invalid_run_id')
+    capture = Path(read(Path(primary['simplefinConfig']))['recordsDir']) / 'simplefin/live/runs' / run / 'normalized/transactions.json'
+    if not capture.is_file():
+        return False
+    provider = (directory / 'provider.json').read_bytes()
+    require(digest(provider) == read(directory / 'pointer.json')['providerSha256'], 'us_evidence_input_changed')
+    rows = json.loads(provider)['data']
+    seen = [(date.fromisoformat(row['postedAt'][:10]), int(Decimal(row['amount']) * 100), row['providerTransactionId'])
+            for row in read(capture) if row['state'] == 'posted' and row['currency'] == 'USD']
+    used = set()
+    for row in rows:
+        day, amount = date.fromisoformat(row['settlement_date'][:10]), int(Decimal(str(row['amount'])) * 100)
+        match = next((key for posted, value, key in sorted(seen, key=lambda x: abs((x[0] - day).days))
+                      if key not in used and value == amount and abs((posted - day).days) <= 3), None)
+        if match is None:
+            return False
+        used.add(match)
+    return bool(rows)
 
 
 def batch_review_rows(config, directory, result):
@@ -986,6 +1083,8 @@ def tick_source(root, config, runs, active, key=None):
     require(RUN_ID.fullmatch(run), 'invalid_run_id')
     directory = runs / run
     if (directory / 'rejected.json').is_file():
+        if read(directory / 'rejected.json').get('reason') == 'covered_by_primary':
+            return dict(status='covered_by_primary', run=run)
         return dict(status='awaiting_source')
     published = directory == runs / active or (directory / 'published.json').is_file()
     if not published:
@@ -1019,6 +1118,13 @@ def tick_source(root, config, runs, active, key=None):
             approve(root, run, result['reviewToken'])
         elif 'autoCardPolicy' in config:
             result = apply_auto_card_policy(root, config, active, directory, result)
+        elif 'autoBankPolicy' in config:
+            result = apply_auto_bank_policy(root, config, active, directory, result)
+        elif ('autoFallbackPolicy' in config and not (directory / 'snaptrade-decisions.json').is_file()
+              and fallback_covered(root, config, directory)):
+            # The primary capture already holds every row: importing this one would only add duplicates.
+            atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='covered_by_primary')))
+            return dict(status='covered_by_primary', run=run)
     if key is not None and not accepted(directory, result):
         result = apply_batch_review(root, config, active, directory, result)
     if accepted(directory, result):
