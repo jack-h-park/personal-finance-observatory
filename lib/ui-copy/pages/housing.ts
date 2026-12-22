@@ -99,6 +99,7 @@ export const housing = defineCopy({
     },
     compare: {
       title: 'Jeonse vs monthly rent',
+      calculating: 'Comparing the listing…',
       form: {
         jeonse: 'Jeonse',
         wolse: 'Monthly rent',
@@ -124,6 +125,7 @@ export const housing = defineCopy({
         details: 'Detailed conditions',
       },
       glance: {
+        calculating: 'Working out what each deposit costs…',
         title: 'A jeonse as monthly rent',
         how: 'How this is worked out',
         rounded: 'Amounts are rounded for a rough sense; Compare a listing shows them to the won.',
@@ -318,6 +320,7 @@ export const housing = defineCopy({
     },
     compare: {
       title: '전세·월세 비교',
+      calculating: '매물을 비교하는 중…',
       form: {
         jeonse: '전세',
         wolse: '월세',
@@ -343,6 +346,7 @@ export const housing = defineCopy({
         details: '세부 조건',
       },
       glance: {
+        calculating: '보증금별 비용을 계산하는 중…',
         title: '전세를 월세로 환산하면',
         how: '계산 방법과 가정',
         rounded: '감을 잡기 위해 금액을 반올림했습니다. 매물 비교하기에서는 원 단위까지 보여 줍니다.',

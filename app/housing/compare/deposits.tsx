@@ -1,0 +1,220 @@
+import { SectionSkeleton } from '@/components/PageSkeleton'
+import { CardRow } from '@/components/layout'
+import { LinkSegmentedControl } from '@/components/LinkChips'
+import { PartLine } from '@/app/housing/part-line'
+import type { PlanInput } from '@/app/housing/compare/plan-input'
+import { Badge, Card, Disclosure, MetricField, Note, TextLink } from '@/components/ui'
+import { EMPTY_VALUE, fmtKrw, fmtSigned } from '@/lib/format'
+import { bonusReliance, wonOrEmpty, type Capacity } from '@/lib/housing/affordable'
+import { GLANCE_DEPOSITS_KRW, GLANCE_RETURNS_PCT, glanceKrw, glanceLoanKrw, glancePartial, glanceVerdict, jeonseAtAGlance, type CostLine, type Funding, type GlanceRow } from '@/lib/housing/compare'
+import { housingFunding, type FundingSource } from '@/lib/housing/funding'
+import { glanceParams, glanceReturnHref, HOUSING_PATH, parseGlanceReturn } from '@/lib/housing/params'
+import type { HousingSettings } from '@/lib/housing/settings'
+import type { Language } from '@/lib/i18n'
+import type { TaxPolicy } from '@/lib/tax-policy'
+import type { getPageCopy } from '@/lib/ui-copy'
+
+export type Copy = ReturnType<typeof getPageCopy<'housing'>>['compare']
+
+/**
+ * The deposits at a glance, once their funding is known. It reads settings and defaults only, so
+ * nothing typed into the listing form moves it. Nothing shows when the exclusions list cannot be
+ * read: the listing section says why.
+ */
+export async function DepositSection({ copy, affordable, plan, policy, settings, today, raw, ceiling, language, fund = housingFunding }: {
+  copy: Copy
+  affordable: AffordableCopy
+  plan: Promise<PlanInput>
+  policy: TaxPolicy
+  settings: HousingSettings
+  today: string
+  raw: Record<string, string | string[] | undefined>
+  ceiling: Ceiling
+  language: Language
+  fund?: FundingSource
+}) {
+  const read = await plan
+  if (read.input == null) return null
+  const g = glanceParams(settings, today)
+  const funding = new Map<number, Funding>()
+  // One after another: each long calculation lets other requests in before it starts.
+  for (const d of GLANCE_DEPOSITS_KRW) {
+    funding.set(d, await fund({ input: read.input, policy, targetKrw: d - glanceLoanKrw(g, d), keepBackKrw: g.keepBackKrw, neededBy: g.neededBy }))
+  }
+  return (
+    <Glance
+      copy={copy}
+      affordable={affordable}
+      rows={jeonseAtAGlance(g, funding, ceiling.krw)}
+      returnPct={parseGlanceReturn(raw)}
+      returnHref={(pct) => glanceReturnHref(raw, pct)}
+      partial={glancePartial(g, funding)}
+      ceiling={ceiling}
+      years={g.years}
+      language={language}
+    />
+  )
+}
+
+/** The section's shape while its figures are worked out: one status says so, the cards only hold the place. */
+export function DepositFallback({ copy }: { copy: Copy }) {
+  const g = copy.glance
+  return (
+    <>
+      <Card accent spacing="below" title={g.title}>
+        <div className="flex flex-col gap-3">
+          <Note>{g.intro}</Note>
+          <SectionSkeleton label={g.calculating} lines={4} showLabel />
+        </div>
+      </Card>
+      <div aria-hidden="true">
+        <CardRow columns={2}>
+          {GLANCE_DEPOSITS_KRW.map((d) => <Card key={d}><SectionSkeleton lines={8} /></Card>)}
+        </CardRow>
+      </div>
+    </>
+  )
+}
+
+export type Ceiling = { krw: number | null; partialMonths: number | null; capacity: Capacity; expensesFromYear: boolean }
+
+type AffordableCopy = ReturnType<typeof getPageCopy<'housing'>>['affordable']
+
+/**
+ * Each jeonse deposit priced as monthly rent at one return: a verdict against the rent the cash flow
+ * covers, where that rent comes from, and a card per deposit saying how it is raised and what it costs.
+ */
+function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, ceiling, years, language }: {
+  copy: Copy
+  affordable: AffordableCopy
+  language: Language
+  rows: GlanceRow[]
+  returnPct: number
+  returnHref: (pct: number) => string
+  partial: { saleTax: boolean; baseMissing: boolean }
+  ceiling: Ceiling
+  years: number
+}) {
+  const g = copy.glance
+  const short$ = (krw: number) => glanceKrw(krw, language)
+  const short = rows.some((r) => r.unfundedKrw > 0)
+  const cellOf = (r: GlanceRow) => r.cells.find((c) => c.returnPct === returnPct) ?? r.cells[0]
+  const partial = rows.some((r) => cellOf(r).partial)
+  const verdict = glanceVerdict(rows, returnPct, ceiling.krw)
+  const ceiling$ = ceiling.krw == null ? '' : short$(ceiling.krw)
+  const verdictText = ceiling.krw == null ? g.ceilingNone
+    : verdict == null ? affordable.lead.none
+    : verdict.kind === 'all' ? g.verdictAll(ceiling$)
+    : verdict.kind === 'none' ? g.verdictNone(short$(verdict.aboveKrw), ceiling$)
+    : g.verdictUpTo(short$(verdict.coveredKrw), short$(verdict.aboveKrw), ceiling$)
+  const reliance = bonusReliance(ceiling.capacity)
+  const bonusText = reliance === 'all' ? g.bonusAll : reliance === 'part' ? g.bonusPart(short$(ceiling.capacity.bonusShareKrw!)) : null
+  return (
+    <>
+      <Card accent spacing="below" title={g.title} action={partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
+        <div className="flex flex-col gap-3">
+          <Note>{g.intro}</Note>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-label text-ink-2">{g.returnLabel}</span>
+            <LinkSegmentedControl
+              label={g.returnLabel}
+              current={String(returnPct)}
+              items={GLANCE_RETURNS_PCT.map((r) => ({ key: String(r), label: `${r}%`, href: returnHref(r) }))}
+            />
+          </div>
+          <Note size="caption">{g.returnHint}</Note>
+          <p className="text-body font-medium text-ink">
+            {verdictText}
+            {ceiling.krw != null && ceiling.partialMonths != null ? ` ${g.ceilingPartial(ceiling.partialMonths)}` : null}
+            {bonusText != null ? ` ${bonusText}` : null}
+          </p>
+          {ceiling.krw != null && <CeilingBasis copy={copy} affordable={affordable} ceiling={ceiling} amount={ceiling$} />}
+          <Disclosure variant="link" size="caption" summary={g.how}>
+            <div className="mt-2 flex flex-col gap-1">
+              {short && <Note size="caption">{g.shortNote}</Note>}
+              {why.saleTax && <Note size="caption">{g.partial}</Note>}
+              {why.baseMissing && <Note size="caption">{g.baseMissing}</Note>}
+              <Note size="caption">{g.assumptions(years)}</Note>
+              <Note size="caption">{g.rounded}</Note>
+            </div>
+          </Disclosure>
+        </div>
+      </Card>
+      <CardRow columns={2}>
+        {rows.map((r) => <DepositCard key={r.depositKrw} copy={copy} row={r} cell={cellOf(r)} ceiling$={ceiling$} short$={short$} />)}
+      </CardRow>
+    </>
+  )
+}
+
+/** Sales that realize losses can lower the year's tax, so the sale tax can be below zero. */
+export const lowersTax = (line: CostLine) => line.key === 'saleTax' && line.monthlyKrw != null && line.monthlyKrw < 0
+
+/** One deposit: its monthly cost as rent, how far that is from the rent covered, how it is raised, what each part costs, and how to read it. */
+function DepositCard({ copy, row, cell, ceiling$, short$ }: { copy: Copy; row: GlanceRow; cell: GlanceRow['cells'][number]; ceiling$: string; short$: (krw: number) => string }) {
+  const g = copy.glance
+  const raised = [
+    { key: 'loan', label: g.loan, krw: row.loanKrw },
+    { key: 'cash', label: g.cash, krw: row.cashKrw },
+    { key: 'sold', label: g.sold, krw: row.soldKrw },
+    { key: 'unfunded', label: g.unfunded, krw: row.unfundedKrw },
+  ].filter((part) => part.krw > 0)
+  const lines = cell.lines.filter((line) => line.monthlyKrw !== 0)
+  const over = cell.overCeilingKrw
+  return (
+    <Card title={g.cardTitle(short$(row.depositKrw))} action={cell.partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
+      <MetricField size="metric" label={g.asRent} value={short$(cell.monthlyKrw)} />
+      <Note size="caption" spacing="above-2">{g.reading(short$(cell.monthlyKrw))}</Note>
+      {over != null && (
+        <Note size="caption" spacing="above-2">{over > 0 ? g.overCeiling(ceiling$, short$(over)) : g.underCeiling(ceiling$, short$(-over))}</Note>
+      )}
+      <div className="mt-4 flex flex-col gap-3">
+        <div>
+          <Note weight="medium" size="caption">{g.raised}</Note>
+          <dl className="text-caption">
+            {raised.map((part) => <PartLine key={part.key} label={part.label} value={short$(part.krw)} />)}
+          </dl>
+        </div>
+        <div>
+          <Note weight="medium" size="caption">{g.costTitle}</Note>
+          <dl className="text-caption">
+            {lines.map((line) => (
+              <PartLine
+                key={line.key}
+                label={copy.lines[line.key]}
+                value={line.monthlyKrw == null ? copy.options.notComputed : short$(line.monthlyKrw)}
+                hint={lowersTax(line) ? copy.saleTaxLowers : undefined}
+              />
+            ))}
+          </dl>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+/** Where the rent the cash flow covers comes from, to the won: the Affordable rent tab's 2023 basis. */
+function CeilingBasis({ copy, affordable, ceiling, amount }: { copy: Copy; affordable: AffordableCopy; ceiling: Ceiling; amount: string }) {
+  const g = copy.glance
+  const c = ceiling.capacity
+  const a = affordable
+  const expensesNote = c.expensesSource === 'entered' ? g.basisSpendSaved : ceiling.expensesFromYear ? a.lead.expensesYear : null
+  const showOrdinary = c.availableKrw != null && c.availableKrw > 0 && c.ordinaryKrw != null && c.bonusShareKrw != null
+  return (
+    <Disclosure variant="link" size="caption" summary={g.basisSummary(amount)}>
+      <div className="mt-2 max-w-xl">
+        <Note size="caption" spacing="below-2">{g.basisIntro(c.countedMonths)}</Note>
+        <dl className="text-caption">
+          <PartLine label={a.parts.earned} value={wonOrEmpty(c.earnedKrw)} />
+          <PartLine label={a.parts.financial} value={wonOrEmpty(c.financialKrw)} />
+          <PartLine label={a.lead.income} value={wonOrEmpty(c.incomeKrw)} strong />
+          <PartLine label={`− ${a.lead.expenses}`} value={wonOrEmpty(c.expensesKrw)} hint={expensesNote ?? undefined} />
+          <PartLine label={a.lead.available} value={c.availableKrw == null ? EMPTY_VALUE : fmtSigned(c.availableKrw, fmtKrw)} strong />
+          {showOrdinary && <PartLine label={a.lead.ordinary} value={fmtSigned(c.ordinaryKrw!, fmtKrw)} hint={a.lead.ordinaryHint} />}
+          {showOrdinary && <PartLine label={a.lead.bonusShare} value={fmtKrw(c.bonusShareKrw!)} hint={a.lead.bonusShareHint} />}
+        </dl>
+        <TextLink href={HOUSING_PATH}>{g.basisLink}</TextLink>
+      </div>
+    </Disclosure>
+  )
+}
