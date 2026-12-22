@@ -7,6 +7,7 @@ import { allAssetsTable, POSITION_QUANTITY_TOLERANCE, selfOnlyAnd } from '@/lib/
 import { getRebalanceInput, readRealizedLots } from '@/lib/adapters/rebalance-input'
 import { getFinanceOverview } from '@/lib/application/finance-overview'
 import { classifyInstrument, readKrInstrumentTypes, readListedFundTickers, type NotComputedReason } from '@/lib/cash-raise/classify'
+import { pricePeak, yearBefore, type Close, type PricePeak } from '@/lib/cash-raise/price-peak'
 import { isUsBrokerage, isUsCashInstitution } from '@/lib/fbar'
 import type { RebalancePosition } from '@/lib/rebalance/allocation'
 import { accountKey, defaultAccountRule, getAllocationPolicy, type AccountRule } from '@/lib/rebalance/allocation-policy'
@@ -30,6 +31,8 @@ export type CashRaisePosition = {
   rule: AccountRule
   /** The account's wrapper (`taxable` or `isa`); absent on a row read before wrappers existed: taxable. */
   wrapper?: string
+  /** Its price against the highest close of the past year; null when the stored closes cannot say. */
+  peak?: PricePeak | null
 }
 /**
  * Holdings of the maintainer's own accounts that the plan never reads, by why: an ISA left out (by
@@ -116,6 +119,29 @@ function readUnitPrices(conn: Database.Database): Map<string, number> {
     )
     .all() as { brokerage: string | null; account: string; ticker: string; currency: string; price: number | null }[]
   return new Map(rows.flatMap((row) => (row.price == null ? [] : [[`${positionKey(row)}|${row.currency}`, row.price]])))
+}
+
+/**
+ * Reads a ticker's stored daily closes since `from`, in one currency: under its own market, or else
+ * under any market, because a US stock held at a Korean broker can have its closes stored under KR.
+ * The sample database has no currency column and gets its own market only.
+ */
+function closesReader(conn: Database.Database, from: string): (market: string, ticker: string, currency: string) => Close[] {
+  const columns = new Set((conn.prepare('pragma table_info(historical_prices)').all() as { name: string }[]).map((c) => c.name))
+  if (!columns.size) return () => []
+  const select = 'select price_date as date, close from historical_prices where'
+  if (!columns.has('currency')) {
+    const own = conn.prepare(`${select} market = ? and ticker = ? and price_date >= ?`)
+    return (market, ticker) => own.all(market, ticker, from) as Close[]
+  }
+  const own = conn.prepare(`${select} market = ? and ticker = ? and price_date >= ? and currency = ?`)
+  return (market, ticker, currency) => {
+    for (const m of [market, ...['KR', 'US', 'CRYPTO'].filter((other) => other !== market)]) {
+      const rows = own.all(m, ticker, from, currency) as Close[]
+      if (rows.length) return rows
+    }
+    return []
+  }
 }
 
 /**
@@ -287,12 +313,20 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
   let realized: RealizedLotRow[]
   let pools: ReturnType<typeof readPools>
   let scope: ReturnType<typeof readScope>
+  const peaks = new Map<string, PricePeak | null>()
   const conn = new Database(dbPath, { readonly: true, fileMustExist: true })
   try {
     prices = readUnitPrices(conn)
     realized = readRealizedLots(conn)
     pools = readPools(conn)
     scope = readScope(conn, wrappers)
+    const closes = closesReader(conn, yearBefore(opts.today))
+    for (const row of mergeByTicker(rebalance.positions)) {
+      if (isUsBrokerage(row.brokerage, row.account)) continue
+      const key = positionKey(row)
+      const price = prices.get(`${key}|${row.currency}`) ?? null
+      peaks.set(key, pricePeak({ price, priceDate: row.dataAsOf, currency: row.currency, closes: closes(row.market, row.ticker, row.currency), asOf: opts.today }))
+    }
   } finally {
     conn.close()
   }
@@ -344,6 +378,7 @@ export function getCashRaiseInput(opts: { today: string; includeIsa: boolean; db
       valueKrw: row.valueKrw,
       rule,
       wrapper: scope.wrapperOf.get(account) ?? 'taxable',
+      peak: peaks.get(key) ?? null,
     }
     if (staleAccount(staleCtx, account)) stale.add(accountLabel)
 

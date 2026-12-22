@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FormError } from '@/components/FormNotice'
 import { Checkbox, Input, LabeledControl } from '@/components/form'
-import { KpiBand } from '@/components/layout'
+import { KpiBand, Stat, StatStrip } from '@/components/layout'
 import { OperatorDetails } from '@/components/OperatorDetails'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
@@ -13,32 +13,37 @@ import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { CASH_RAISE_PATH, cashRaiseHref, parseCashRaiseParams, toggles, type CashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult, type TaxParts } from '@/lib/cash-raise/plan'
+import type { PricePeak } from '@/lib/cash-raise/price-peak'
 import {
+  accountName,
   bestMark,
   blockedToShow,
   byAccount,
   choicesToUndo,
   forcedOvershootKrw,
+  gainPct,
+  gainTotals,
   lotsHref,
   missingWonCost,
   NOT_COMPUTED,
+  orderConditions,
   orderGroups,
   raiseParts,
-  rowReason,
+  reasonGroups,
   saleYears,
   salesState,
   shortfallSources,
   taxAfterDeductionKrw,
   taxEffect,
   whyBest,
-  yearTax,
   type LotLine,
+  type OrderGroup,
   type RowReason,
   type SaleRow,
   type SaleYear,
   type ShortfallSource,
 } from '@/lib/cash-raise/view'
-import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
+import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -204,7 +209,7 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
       />
       <PageTabs page="/tax-planning" current="/tax-planning/cash-raise" language={language} />
       <SectionHeading spacing="mb-2">{copy.title}</SectionHeading>
-      <PlanForm copy={copy} params={params} />
+      <PlanForm copy={copy} language={language} params={params} folded={input != null && amountErrors.length === 0} />
       {amountErrors.length > 0 && <FormError messages={amountErrors} />}
       {body}
       <Notes copy={copy} language={language} params={params} input={input} taxPolicy={taxPolicy} />
@@ -212,7 +217,8 @@ export default async function CashRaisePage({ searchParams }: { searchParams: Pr
   )
 }
 
-function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
+/** The amount and date. With a plan on the page it folds to one line, so the order sheet comes first. */
+function PlanForm({ copy, language, params, folded }: { copy: Copy; language: Language; params: CashRaiseParams; folded: boolean }) {
   const hidden = [
     ...[...params.excluded].map((id) => ['x', id]),
     ...[...params.sellFirst].map((id) => ['first', id]),
@@ -221,8 +227,8 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
   ]
   // What was typed and not understood stays in the box beside the message.
   const typed = new Map(params.unreadable)
-  return (
-    <form method="get" action={CASH_RAISE_PATH} className="mb-5">
+  const form = (
+    <form method="get" action={CASH_RAISE_PATH} className={folded ? 'border-t border-line-subtle px-1 pt-3' : 'mb-5'}>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <LabeledControl label={copy.form.target}>
           <Input id="cash-raise-target" name="target" inputMode="numeric" autoComplete="off" defaultValue={typed.get('target') ?? (params.targetKrw > 0 ? fmtNumber(params.targetKrw) : '')} className="w-44" />
@@ -239,12 +245,30 @@ function PlanForm({ copy, params }: { copy: Copy; params: CashRaiseParams }) {
         {hidden.map(([name, value]) => <input key={`${name}:${value}`} type="hidden" name={name} value={value} />)}
         <Button type="submit" variant="solid" size="md">{copy.form.submit}</Button>
       </div>
-      {hidden.length > 0 && (
-        <Note spacing="above-2">
-          {copy.form.hiddenChoices(hidden.length)} <TextLink href={cashRaiseHref(params, toggles.clear())}>{copy.form.clearChoices}</TextLink>
-        </Note>
-      )}
     </form>
+  )
+  const choices = hidden.length > 0 && (
+    <Note spacing="below-3">
+      {copy.form.hiddenChoices(hidden.length)} <TextLink href={cashRaiseHref(params, toggles.clear())}>{copy.form.clearChoices}</TextLink>
+    </Note>
+  )
+  if (!folded) return <>{form}{choices}</>
+  return (
+    <>
+      <Disclosure
+        variant="card"
+        spacing="mb-3"
+        size="body"
+        tone="ink"
+        summary={<>
+          {copy.details.figures}
+          <span className="ml-2 text-caption font-normal text-ink-3">{copy.details.figuresNow(fmtKrw(params.targetKrw), fmtDateShort(params.neededBy, language))}</span>
+        </>}
+      >
+        {form}
+      </Disclosure>
+      {choices}
+    </>
   )
 }
 
@@ -271,13 +295,17 @@ function Plans({ copy, language, params, input, result }: {
       lead: (
         <>
           {selling && plan.unmetKrw > 0 && <Shortfall copy={copy} params={planParams} input={input} result={result} plan={plan} href={href} />}
-          {selling && <Decision copy={copy} language={language} input={input} plan={plan} hasRate={hasRate} />}
-          <Verdict copy={copy} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} selling={selling} />
+          {selling ? (
+            <OrderSheet copy={copy} language={language} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} />
+          ) : (
+            <Covered copy={copy} params={planParams} result={result} />
+          )}
         </>
       ),
       detail: (
         <>
-          {selling && <Sales copy={copy} language={language} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} href={href} />}
+          {selling && <SaleReasons copy={copy} language={language} params={planParams} input={input} result={result} plan={plan} hasRate={hasRate} href={href} />}
+          {selling && <LotsSold copy={copy} language={language} input={input} plan={plan} />}
           {selling && <TaxBreakdown copy={copy} plan={plan} hasRate={hasRate} />}
           <CashSection copy={copy} language={language} params={planParams} cash={input.cash} counted={result.countedCashKrw} href={href} />
           <UnsoldSection copy={copy} language={language} params={planParams} input={input} plan={plan} positions={positions} href={href} />
@@ -312,49 +340,18 @@ function Plans({ copy, language, params, input, result }: {
   )
 }
 
-function Verdict({ copy, params, input, result, plan, hasRate, selling }: {
-  copy: Copy
-  params: CashRaiseParams
-  input: CashRaiseInput
-  result: CashRaiseResult
-  plan: CashRaisePlan
-  hasRate: boolean
-  selling: boolean
-}) {
+/** The cash counted covers the amount: nothing to sell, so no order sheet. */
+function Covered({ copy, params, result }: { copy: Copy; params: CashRaiseParams; result: CashRaiseResult }) {
   const v = copy.verdict
-  const parts = raiseParts(plan, input, { targetKrw: params.targetKrw, needKrw: result.needKrw })
-  const name = copy.comparison.plans[plan.kind]
-  // A plan that sells nothing is not called the best way to do anything.
-  const lowest = result.plans.length > 1 && (hasPicks(plan) || hasForced(plan)) && bestMark(result.plans, hasRate).mark && plan.kind === result.best
-  const effect = taxEffect(plan.taxKrw)
-  // A saving lowers tax, so it reads as 'less'.
-  const deduction = taxEffect(-plan.deductionSavingKrw)
-  const total = parts.cashKrw + parts.years.reduce((n, year) => n + year.krw, 0)
   const keptBack = Math.min(params.keepBackKrw, result.countedCashKrw)
-  // Needed and cash, then one per year sold, what is short and what is kept: the band is as wide as they are.
-  const fields = 2 + parts.years.length + (parts.unmetKrw > 0 ? 1 : 0) + (!selling && keptBack > 0 ? 1 : 0)
   return (
     <div className="mb-5">
-      <MetricHeroCard
-        title={v.title}
-        eyebrow={selling ? (lowest ? v.best[whyBest(result.plans, result.best)](name) : v.shown(name)) : v.noSale}
-        value={selling ? <TaxFigure copy={copy} plan={plan} hasRate={hasRate} /> : v.covered}
-        hint={!selling ? v.coveredHint : effect.kind === 'less' && hasRate ? v.lessHint : v.moreHint}
-      >
-        <KpiBand columns={fields >= 5 ? 5 : fields === 4 ? 4 : 3}>
+      <MetricHeroCard title={v.title} eyebrow={v.noSale} value={v.covered} hint={v.coveredHint}>
+        <KpiBand columns={3}>
           <MetricField label={v.target} value={fmtKrw(params.targetKrw)} />
-          <MetricField label={v.cash} value={fmtKrw(parts.cashKrw)} />
-          {parts.years.map((year) => <MetricField key={year.year} label={v.sold(year.year)} value={fmtKrw(year.krw)} />)}
-          {parts.unmetKrw > 0 && <MetricField label={v.unmet} value={<span className="text-warning">{fmtKrw(parts.unmetKrw)}</span>} />}
-          {!selling && keptBack > 0 && <MetricField label={v.keepBack} value={fmtKrw(keptBack)} />}
+          <MetricField label={v.cash} value={fmtKrw(params.targetKrw - result.needKrw)} />
+          {keptBack > 0 && <MetricField label={v.keepBack} value={fmtKrw(keptBack)} />}
         </KpiBand>
-        {selling && hasRate && deduction.kind !== 'none' && (
-          <Note spacing="above-2">{v[deduction.kind === 'less' ? 'deductionSaves' : 'deductionGivesUp'](fmtKrw(deduction.krw), plan.lossCarriedInto - 1)}</Note>
-        )}
-        {selling && hasPicks(plan) && plan.costsKrw >= 1 && (
-          <Note spacing="above-2">{v.costs(fmtKrw(plan.costsKrw), hasRate && plan.costsTaxEffectKrw >= 1 ? fmtKrw(plan.costsTaxEffectKrw) : null)}</Note>
-        )}
-        {selling && total > params.targetKrw + 1 && <Note spacing="above-2">{v.wholeShares(fmtKrw(total - params.targetKrw))}</Note>}
       </MetricHeroCard>
       <Note spacing="above-2">{copy.notes.notAdvice}</Note>
     </div>
@@ -577,17 +574,6 @@ function PlanComparison({ copy, result, hasRate }: {
   )
 }
 
-function SaleWhen({ copy, language, row }: { copy: Copy['sales']; language: Language; row: SaleRow }) {
-  return (
-    <>
-      <span className="block">
-        {!row.waits ? copy.anyDay : row.waitsFor ? copy.waitsFor[row.waitsFor](fmtDateShort(row.earliest, language)) : copy.onOrAfter(fmtDateShort(row.earliest, language))}
-      </span>
-      {row.longTermOn && <span className="block text-warning">{copy.shortTerm(fmtDateShort(row.longTermOn, language))}</span>}
-    </>
-  )
-}
-
 const wrapperName = (s: Copy['sales'], wrapper: string) => s.wrappers[wrapper] ?? s.otherWrapper(wrapper)
 
 /** Which accounts the plan sells from, and what it leaves out, with the ISA switch. */
@@ -652,80 +638,217 @@ function LotDetail({ copy, language, row }: { copy: Copy['sales']; language: Lan
     <Disclosure variant="boxed" spacing="mt-2" size="caption" tone="ink-2" summary={l.summary(row.position.name, row.lots.length)}>
       <div className="mt-2 space-y-2">
         <Note>{l.reach[row.reach]}</Note>
-        <DataTable columns={columns} rows={row.lots} getRowKey={(lot) => `${lot.lotId}:${lot.quantity}`} caption={l.summary(row.position.name, row.lots.length)} size="caption" minWidth="20rem" />
+        <DataTable columns={columns} rows={row.lots} getRowKey={(lot) => lot.lotId} caption={l.summary(row.position.name, row.lots.length)} size="caption" minWidth="20rem" />
         <TextLink href={lotsHref(row.position)}>{l.open}</TextLink>
       </div>
     </Disclosure>
   )
 }
 
-/** Why a row is sold in its year, as one plain sentence, with the deduction-inclusive figure where it differs. */
-function ReasonText({ copy, reason, showDeduction }: { copy: Copy; reason: RowReason; showDeduction: boolean }) {
-  const r = copy.sales.reasons
-  switch (reason.kind) {
-    case 'put_first':
-    case 'loss':
-    case 'least_tax':
-      return r[reason.kind]
-    case 'other_year_washed':
-    case 'same_either_year':
-      return r[reason.kind](reason.year)
-    default: {
-      const differs = showDeduction && Math.abs(reason.afterDeductionKrw - (reason.kind === 'cheaper_other' ? -reason.krw : reason.krw)) >= 1
-      return (
-        <>
-          <span className="block">{r[reason.kind](reason.year, fmtKrw(reason.krw))}</span>
-          {differs && <span className="block text-ink-3">{r.afterDeduction(taxWords(copy, reason.afterDeductionKrw))}</span>}
-        </>
-      )
-    }
+/** A percentage with its sign, to one digit. */
+const percent = (n: number) => fmtPct(n, { digits: 1, signed: true })
+
+const shares = (n: number) => fmtNumber(n, QUANTITY_DIGITS, 0)
+
+/**
+ * What the plan's sales come to, once: the cash, the tax change, the loss deduction and the two taxes
+ * together, so nothing on the page has to be added up by the reader.
+ */
+function OrderSummary({ copy, params, input, result, plan, hasRate }: {
+  copy: Copy
+  params: CashRaiseParams
+  input: CashRaiseInput
+  result: CashRaiseResult
+  plan: CashRaisePlan
+  hasRate: boolean
+}) {
+  const s = copy.decision.summary
+  const parts = raiseParts(plan, input, { targetKrw: params.targetKrw, needKrw: result.needKrw })
+  const totals = gainTotals(saleYears(plan, input))
+  const change = (krw: number) => {
+    if (!hasRate && hasPicks(plan)) return <span className="text-ink-3">{copy.comparison.notComputed}</span>
+    const effect = taxEffect(krw)
+    return (
+      <Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}>
+        {effect.kind === 'none' ? s.none : s[effect.kind](fmtKrw(effect.krw))}
+      </Measured>
+    )
   }
+  return (
+    <div className="mb-4">
+      <StatStrip columns="sm-3">
+        <Stat size="body-lg" label={s.raised} value={fmtKrw(parts.years.reduce((n, year) => n + year.krw, 0))} sub={s.need(fmtKrw(params.targetKrw), fmtKrw(parts.cashKrw))} />
+        <Stat
+          size="body-lg"
+          label={s.loss}
+          value={<Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}><Signed value={totals.lossKrw} format={fmtKrw} /></Measured>}
+          sub={<>
+            {totals.lossPct != null ? s.lossHint(percent(totals.lossPct)) : hasPicks(plan) ? s.noLoss : null}
+            {totals.gainKrw > 0 && <span className="block">{s.gains(fmtSigned(totals.gainKrw, fmtKrw))}</span>}
+          </>}
+        />
+        <Stat size="body-lg" label={s.costs} value={<Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}>{fmtKrw(plan.costsKrw)}</Measured>} sub={s.costsHint} />
+        <Stat size="body-lg" label={s.total} value={change(taxAfterDeductionKrw(plan))} sub={s.totalHint} />
+        <Stat size="body-lg" label={s.tax} value={change(plan.taxKrw)} sub={s.taxHint} />
+        <Stat size="body-lg" label={s.deduction} value={change(-plan.deductionSavingKrw)} sub={s.deductionHint(plan.lossCarriedInto - 1)} />
+      </StatStrip>
+    </div>
+  )
 }
 
-/** One year's orders: by account, then by the first day they can be placed, with quantity and proceeds. */
-function YearOrders({ copy, language, year, first, hasRate }: { copy: Copy; language: Language; year: SaleYear; first: boolean; hasRate: boolean }) {
+/** What the year's orders depend on: the last trade day, and no buying around a loss sale. */
+function Conditions({ copy, language, year }: { copy: Copy; language: Language; year: SaleYear }) {
+  const c = copy.decision.conditions
+  const { lastDay, yearEnd, overseas, lossCount, noBuyUntil } = orderConditions(year)
+  const day = fmtDateShort(lastDay, language)
+  return (
+    <Callout tone="warning" emphasis="soft" size="body" role="note">
+      <p className="font-medium text-ink">{c.title}</p>
+      <ul className="mt-1 list-disc space-y-1 pl-5">
+        <li>{yearEnd ? c.yearEnd(day, year.year) : c.settles(day)}</li>
+        {yearEnd && overseas && <li>{c.overseas}</li>}
+        {noBuyUntil && <li>{c.noBuy(lossCount, fmtDateShort(noBuyUntil, language))}</li>}
+      </ul>
+    </Callout>
+  )
+}
+
+/**
+ * The orders for one account and one span of days, one row each. On a phone the held and left counts
+ * move under the quantity and the gain under the amount, and below a wide screen the 52-week high moves
+ * under the name, so the row fits without scrolling sideways.
+ */
+function OrderTable({ copy, language, group }: { copy: Copy; language: Language; group: OrderGroup }) {
   const d = copy.decision
   const s = copy.sales
-  const count = new Set(year.rows.map((row) => row.positionId)).size
-  const to = fmtDateShort(year.saleDate, language)
-  const heading = first ? d.byYearEnd(to, count) : d.heading(fmtDateShort(year.windowStart, language), to, count)
-  const tax = yearTax(year.taxKrw, year.rows, hasRate)
+  const gain = (row: SaleRow) => {
+    if (row.gainKrw == null) return <span className="text-ink-3">{s.notComputed}</span>
+    const pct = gainPct(row.proceedsKrw, row.gainKrw)
+    return (
+      <>
+        <span className="block"><Signed value={row.gainKrw} format={fmtKrw} /></span>
+        {pct != null && <span className="block text-ink-2">{percent(pct)}</span>}
+      </>
+    )
+  }
+  // In words and in no gain or loss colour: it compares prices, and must not read as the loss beside it.
+  const below = (peak: PricePeak) => (peak.belowPct >= 0.05 ? d.peak.below(fmtPct(peak.belowPct, { digits: 1 })) : d.peak.at)
+  const high = (peak: PricePeak) => (
+    <span className="block text-label text-ink-3">
+      <span className="whitespace-nowrap">{fmtMoney(peak.high, peak.currency)} ·</span> <span className="whitespace-nowrap">{fmtDateShort(peak.date, language)}</span>
+      {peak.since && <span className="block">{d.peak.since(fmtDateShort(peak.since, language))}</span>}
+    </span>
+  )
+  const peakCell = ({ position: { peak } }: SaleRow) =>
+    peak ? <><span className="block text-ink-2">{below(peak)}</span>{high(peak)}</> : <span className="text-ink-3">{d.peak.none}</span>
+  // A loss on the US return the won figure does not show still falls under the no-buying rule above.
+  const hiddenLoss = (row: SaleRow) => row.usLoss === true && (row.gainKrw ?? 0) >= 0 && <span className="block text-label text-ink-3">{d.includesLoss}</span>
+  // One width per column in every group, so the figures line up down the whole sheet.
+  const wide = (text: string, width: string) => <span className={`inline-block ${width}`}>{text}</span>
+  const columns: DataTableColumn<SaleRow>[] = [
+    {
+      key: 'holding',
+      label: wide(d.columns.holding, 'md:w-36 xl:w-44'),
+      render: (row) => (
+        <>
+          <span className="block break-words text-body font-medium text-ink">{row.position.name}</span>
+          <PositionCell market={row.position.market} ticker={row.position.ticker} layout="ticker" />
+          {row.washClear && <span className="mt-1 block break-keep text-label text-warning">{d.notBefore(fmtDateShort(row.washClear, language))}</span>}
+          <span className="mt-1 block break-keep text-label text-ink-3 xl:hidden">
+            <span className="whitespace-nowrap">{d.peak.short}</span>{' '}
+            <span className="whitespace-nowrap text-ink-2">{row.position.peak ? below(row.position.peak) : d.peak.none}</span>
+            {row.position.peak && high(row.position.peak)}
+          </span>
+        </>
+      ),
+    },
+    {
+      key: 'sell',
+      label: wide(d.columns.sell, 'md:w-16'),
+      align: 'right',
+      nowrap: true,
+      render: (row) => (
+        <>
+          <span className="block text-title font-medium leading-tight text-ink">{shares(row.quantity)}</span>
+          <span className="block text-label text-ink-3 md:hidden">
+            {row.left > 0 ? (
+              <>
+                <span className="block">{d.heldShort(shares(row.held))}</span>
+                <span className="block">{d.leftShort(shares(row.left))}</span>
+              </>
+            ) : (
+              <Badge tone="neutral">{d.sellAll}</Badge>
+            )}
+          </span>
+        </>
+      ),
+    },
+    { key: 'held', label: wide(d.columns.held, 'md:w-12'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => shares(row.held) },
+    { key: 'left', label: wide(d.columns.left, 'md:w-12'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => (row.left === 0 ? <Badge tone="neutral">{d.sellAll}</Badge> : shares(row.left)) },
+    {
+      key: 'proceeds',
+      label: wide(d.columns.proceeds, 'md:w-24'),
+      align: 'right',
+      nowrap: true,
+      render: (row) => (
+        <>
+          <span className="block text-ink">{row.proceedsKrw == null ? <span className="text-ink-3">{s.valueUnknown}</span> : fmtKrw(row.proceedsKrw)}</span>
+          <span className="block md:hidden">{gain(row)}{hiddenLoss(row)}</span>
+        </>
+      ),
+    },
+    { key: 'gain', label: wide(d.columns.gain, 'md:w-28'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => <>{gain(row)}{hiddenLoss(row)}</> },
+    { key: 'peak', label: wide(d.columns.peak, 'w-40'), align: 'right', nowrap: true, priority: 'tertiary', render: peakCell },
+  ]
+  const dates = d.dates(fmtDateShort(group.from, language), fmtDateShort(group.to, language))
+  const account = `${group.account} · ${wrapperName(s, group.wrapper)}`
   return (
-    <section className="mt-3 first:mt-0">
-      <SectionHeading level={3} size="sub">{heading}</SectionHeading>
-      {orderGroups(year).map((group) => (
-        <div key={group.key} className="mt-2">
-          <p className="text-caption font-medium text-ink-2">{`${group.name} · ${wrapperName(s, group.wrapper)}`}</p>
-          {group.dates.map((date) => (
-            <div key={date.from ?? 'any'} className="mt-1">
-              <Note>{date.from ? d.from(fmtDateShort(date.from, language)) : d.anyDay}</Note>
-              <ul className="list-disc space-y-0.5 pl-5 text-caption text-ink">
-                {date.rows.map((row) => (
-                  <li key={row.positionId}>
-                    <span className="font-medium">{row.position.name}</span>
-                    <span className="text-ink-2">{` (${row.position.ticker}) · ${row.forced ? d.wholeHolding : d.quantity(fmtNumber(row.quantity, QUANTITY_DIGITS, 0))}${row.proceedsKrw == null ? '' : ` · ${d.proceeds(fmtKrw(row.proceedsKrw))}`}`}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-      ))}
-      <p className="mt-1 text-caption text-ink-2">
-        {d.yearTotal(fmtKrw(year.proceedsKrw), !tax ? s.taxNotComputed : tax.effect.kind === 'none' ? copy.tax.none : copy.tax[tax.effect.kind](fmtKrw(tax.effect.krw)))}
-      </p>
+    <section>
+      <SectionHeading level={3} subtitle={`${account} · ${d.group(group.rows.length, fmtKrw(group.proceedsKrw))}`}>{dates}</SectionHeading>
+      {group.waitsFor.map((reason) => <Note key={reason} size="caption" tone={reason === 'wash_sale' ? 'warning' : 'muted'} spacing="above-1">{d.waitsFor[reason]}</Note>)}
+      <div className="mt-2">
+        <DataTable columns={columns} rows={group.rows} getRowKey={(row) => row.positionId} caption={`${dates} · ${account}`} size="caption" minWidth="0" />
+      </div>
     </section>
   )
 }
 
-/** The answer first: what to sell, by when, in which account. */
-function Decision({ copy, language, input, plan, hasRate }: { copy: Copy; language: Language; input: CashRaiseInput; plan: CashRaisePlan; hasRate: boolean }) {
+/** The answer first: the orders to place, by the days they can be placed on and the account. */
+function OrderSheet({ copy, language, params, input, result, plan, hasRate }: {
+  copy: Copy
+  language: Language
+  params: CashRaiseParams
+  input: CashRaiseInput
+  result: CashRaiseResult
+  plan: CashRaisePlan
+  hasRate: boolean
+}) {
+  const d = copy.decision
   const years = saleYears(plan, input)
-  if (!years.length) return null
+  const name = copy.comparison.plans[plan.kind]
+  const best = result.plans.length > 1 && bestMark(result.plans, hasRate).mark && plan.kind === result.best
+  const overshoot = forcedOvershootKrw(plan, result.needKrw)
+  if (!years.length) {
+    // The shortfall banner above says how much is missing; no all-clear here.
+    return <Card title={d.title} spacing="below"><EmptyState>{copy.sales.noneSellable}</EmptyState></Card>
+  }
   return (
-    <Card title={copy.decision.title} spacing="below">
-      <Note spacing="below-3">{copy.decision.plan(copy.comparison.plans[plan.kind])}</Note>
-      {years.map((year, i) => <YearOrders key={year.year} copy={copy} language={language} year={year} first={i === 0 && year.year === Number(input.asOf.slice(0, 4))} hasRate={hasRate} />)}
+    <Card title={d.title} spacing="below">
+      <Note size="caption" spacing="below-3">{best ? d.best[whyBest(result.plans, result.best)](name) : d.plan(name)}</Note>
+      <OrderSummary copy={copy} params={params} input={input} result={result} plan={plan} hasRate={hasRate} />
+      {overshoot > 0 && <Callout tone="info" spacing="mb-3">{copy.sales.forcedOvershoot(fmtKrw(overshoot))}</Callout>}
+      {years.some((year) => year.forcedValueUnknown) && <Callout tone="warning" spacing="mb-3">{copy.sales.forcedUnknown}</Callout>}
+      <div className="space-y-8">
+        {years.map((year) => (
+          <section key={year.year} className="space-y-5">
+            {years.length > 1 && <SectionHeading level={3} subtitle={d.yearNote(year.rows.length, fmtKrw(year.proceedsKrw))}>{d.year(year.year)}</SectionHeading>}
+            <Conditions copy={copy} language={language} year={year} />
+            {orderGroups(year).map((group) => <OrderTable key={group.key} copy={copy} language={language} group={group} />)}
+          </section>
+        ))}
+      </div>
+      <Note spacing="above-3">{d.peak.note}</Note>
+      <Note spacing="above-2">{copy.notes.notAdvice}</Note>
     </Card>
   )
 }
@@ -749,7 +872,7 @@ function TaxBreakdown({ copy, plan, hasRate }: { copy: Copy; plan: CashRaisePlan
   ]
   const creditFalls = years.some((year) => year.breakdown.with.krCreditForUsTaxKrw < year.breakdown.without.krCreditForUsTaxKrw - 1)
   return (
-    <Card title={b.title} spacing="below">
+    <Fold title={b.title}>
       <Note spacing="below-3">{b.info}</Note>
       <div className="space-y-4">
         {years.map((year) => {
@@ -769,11 +892,18 @@ function TaxBreakdown({ copy, plan, hasRate }: { copy: Copy; plan: CashRaisePlan
       </div>
       {creditFalls && <Note spacing="above-2">{b.creditFalls}</Note>}
       {hasForced(plan) && <Note spacing="above-2">{b.notComputed}</Note>}
-    </Card>
+    </Fold>
   )
 }
 
-function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
+/** A reason whose sentence every row of its group shares, with only the amount differing by row. */
+const withAmount = (reason: RowReason) => ('krw' in reason ? reason : null)
+
+/**
+ * Why each holding is sold in its year, with the links that change the choice. Rows sold for one reason
+ * sit under it, so the sentence is said once.
+ */
+function SaleReasons({ copy, language, params, input, result, plan, hasRate, href }: {
   copy: Copy
   language: Language
   params: CashRaiseParams
@@ -785,115 +915,127 @@ function Sales({ copy, language, params, input, result, plan, hasRate, href }: {
 }) {
   const s = copy.sales
   const years = saleYears(plan, input)
-  const state = salesState(plan, result.needKrw)
-  const overshoot = forcedOvershootKrw(plan, result.needKrw)
-  const columns: DataTableColumn<SaleRow>[] = [
-    {
-      key: 'holding',
-      label: s.columns.holding,
-      render: (row) => (
-        <span className="flex flex-wrap items-center gap-x-2">
-          <PositionCell market={row.position.market} ticker={row.position.ticker} layout="ticker" />
-          <span className="text-ink">{row.position.name}</span>
-        </span>
-      ),
-    },
-    { key: 'quantity', label: s.columns.quantity, align: 'right', nowrap: true, render: (row) => fmtNumber(row.quantity, QUANTITY_DIGITS, 0) },
-    {
-      key: 'when',
-      label: s.columns.when,
-      render: (row) => <SaleWhen copy={s} language={language} row={row} />,
-    },
-    {
-      key: 'proceeds',
-      label: s.columns.proceeds,
-      align: 'right',
-      nowrap: true,
-      render: (row) => (row.proceedsKrw == null ? <span className="text-ink-3">{s.valueUnknown}</span> : fmtKrw(row.proceedsKrw)),
-    },
-    {
-      key: 'gain',
-      priority: 'secondary',
-      label: s.columns.gain,
-      align: 'right',
-      nowrap: true,
-      render: (row) => (row.gainKrw == null ? <span className="text-ink-3">{s.notComputed}</span> : <Signed value={row.gainKrw} format={fmtKrw} />),
-    },
-    {
-      key: 'actions',
-      label: s.columns.actions,
-      render: (row) => (
-        <span className="flex flex-wrap items-center gap-x-3">
-          {params.sellFirst.has(row.positionId) ? (
-            <>
-              <Badge tone="info">{s.putFirst}</Badge>
-              <TextLink className="whitespace-nowrap" href={href(toggles.notFirst(params, row.positionId))}>{s.notFirst}</TextLink>
-            </>
-          ) : (
-            <TextLink className="whitespace-nowrap" href={href(toggles.sellFirst(params, row.positionId))}>{s.sellFirst}</TextLink>
-          )}
-          <TextLink className="whitespace-nowrap" href={href(toggles.exclude(params, row.positionId))}>{s.exclude}</TextLink>
-        </span>
-      ),
-    },
-  ]
   const showDeduction = deductionMatters(result.plans, hasRate)
-  const reasonColumn = (year: number): DataTableColumn<SaleRow> => ({
-    key: 'reason',
-    label: s.reasons.column,
-    render: (row) => <ReasonText copy={copy} reason={rowReason(plan, row, year, params.sellFirst)} showDeduction={showDeduction} />,
-  })
-  // The reason sits before the actions; the gain column, secondary, already hides on a phone.
-  const columnsFor = (year: number) => [...columns.slice(0, -1), reasonColumn(year), columns[columns.length - 1]]
-  const yearTaxWords = (taxKrw: number, rows: SaleRow[]) => {
-    const tax = yearTax(taxKrw, rows, hasRate)
-    if (!tax) return s.taxNotComputed
-    const words = tax.effect.kind === 'none' ? copy.tax.none : copy.tax[tax.effect.kind](fmtKrw(tax.effect.krw))
-    return tax.partial ? copy.comparison.withNotComputed(words) : words
+  type Row = { row: SaleRow; reason: RowReason }
+  const sentence = (reason: RowReason) => {
+    switch (reason.kind) {
+      case 'put_first':
+      case 'loss':
+      case 'least_tax':
+        return s.reasons[reason.kind]
+      case 'other_year_washed':
+      case 'same_either_year':
+        return s.reasons[reason.kind](reason.year)
+      default:
+        return s.reasons.shared[reason.kind]
+    }
   }
-
+  const holding: DataTableColumn<Row> = {
+    key: 'holding',
+    label: s.columns.holding,
+    render: ({ row }) => (
+      <>
+        <span className="block text-ink">{row.position.name}</span>
+        <span className="block text-label text-ink-3">{accountName(row.position.brokerage, row.position.account)}</span>
+        {row.longTermOn && <span className="block text-label text-warning">{s.shortTerm(fmtDateShort(row.longTermOn, language))}</span>}
+      </>
+    ),
+  }
+  const moved = (year: number): DataTableColumn<Row> => ({
+    key: 'moved',
+    label: s.reasons.moved(year),
+    align: 'right',
+    render: ({ reason }) => {
+      const amount = withAmount(reason)
+      if (!amount) return null
+      const krw = amount.kind === 'cheaper_other' ? -amount.krw : amount.krw
+      return (
+        <>
+          <span className="block">{taxWords(copy, krw)}</span>
+          {showDeduction && Math.abs(amount.afterDeductionKrw - krw) >= 1 && (
+            <span className="block text-label text-ink-3">{s.reasons.afterDeduction(taxWords(copy, amount.afterDeductionKrw))}</span>
+          )}
+        </>
+      )
+    },
+  })
+  const actions: DataTableColumn<Row> = {
+    key: 'actions',
+    label: s.columns.actions,
+    render: ({ row }) => (
+      <span className="flex flex-wrap items-center gap-x-3">
+        {params.sellFirst.has(row.positionId) ? (
+          <>
+            <Badge tone="info">{s.putFirst}</Badge>
+            <TextLink className="whitespace-nowrap" href={href(toggles.notFirst(params, row.positionId))}>{s.notFirst}</TextLink>
+          </>
+        ) : (
+          <TextLink className="whitespace-nowrap" href={href(toggles.sellFirst(params, row.positionId))}>{s.sellFirst}</TextLink>
+        )}
+        <TextLink className="whitespace-nowrap" href={href(toggles.exclude(params, row.positionId))}>{s.exclude}</TextLink>
+      </span>
+    ),
+  }
+  const count = years.reduce((n, year) => n + year.rows.length, 0)
+  // A choice made from a row here keeps the section open, so its undo stays in view.
+  const open = years.some((year) => year.rows.some((row) => params.sellFirst.has(row.positionId)))
   return (
-    <Card title={s.title} spacing="below">
-      <Note spacing="below-3">{s.subtitle(copy.comparison.plans[plan.kind])}</Note>
+    <Fold title={copy.details.title} count={copy.details.count(count)} open={open}>
       <Scope copy={copy} params={params} input={input} href={href} />
-      {overshoot > 0 && <Callout tone="info" spacing="mb-3">{s.forcedOvershoot(fmtKrw(overshoot))}</Callout>}
-      {years.some((year) => year.forcedValueUnknown) && <Callout tone="warning" spacing="mb-3">{s.forcedUnknown}</Callout>}
-      {state === 'covered' ? (
-        <EmptyState ok>{s.empty}</EmptyState>
-      ) : state === 'none_sellable' ? (
-        // The shortfall banner at the top says how much is missing; no all-clear here.
-        <EmptyState>{s.noneSellable}</EmptyState>
-      ) : (
-        <div className="space-y-5">
-          {years.map((year) => (
-            <section key={year.year}>
-              <SectionHeading
-                level={3}
-                size="sub"
-                subtitle={s.yearNote(
-                  fmtDateShort(year.windowStart, language),
-                  fmtDateShort(year.saleDate, language),
-                  fmtKrw(year.proceedsKrw),
-                  yearTaxWords(year.taxKrw, year.rows)
-                )}
-              >
-                {s.yearHeading(year.year)}
-              </SectionHeading>
-              {byAccount(year.rows).map((group) => (
-                <div key={group.key} className="mt-3">
-                  <p className="mb-1 text-caption font-medium text-ink-2">{s.account(group.name, wrapperName(s, group.wrapper), fmtKrw(group.proceedsKrw))}</p>
-                  <DataTable columns={columnsFor(year.year)} rows={group.rows} getRowKey={(row) => row.positionId} caption={`${s.yearHeading(year.year)} · ${group.name}`} size="caption" minWidth="20rem" />
-                  {group.rows.filter((row) => row.lots.length > 0).map((row) => (
-                    <LotDetail key={row.positionId} copy={s} language={language} row={row} />
-                  ))}
+      <div className="space-y-5">
+        {years.map((year) => (
+          <section key={year.year} className="space-y-4">
+            {years.length > 1 && <SectionHeading level={3} size="sub">{s.yearHeading(year.year)}</SectionHeading>}
+            {reasonGroups(plan, year, params.sellFirst).map((group) => {
+              const amount = withAmount(group.reason)
+              const text = sentence(group.reason)
+              return (
+                <div key={group.kind}>
+                  <p className="text-caption text-ink-2">
+                    <span className="font-medium text-ink">{copy.details.count(group.rows.length)}</span> · {text}
+                  </p>
+                  <div className="mt-1">
+                    <DataTable
+                      columns={amount ? [holding, moved(amount.year), actions] : [holding, actions]}
+                      rows={group.rows}
+                      getRowKey={({ row }) => row.positionId}
+                      caption={text}
+                      size="caption"
+                      minWidth="0"
+                    />
+                  </div>
                 </div>
-              ))}
-            </section>
-          ))}
-          {plan.moves.length > 0 && <Note>{s.reasons.info}</Note>}
-        </div>
-      )}
-    </Card>
+              )
+            })}
+          </section>
+        ))}
+        {plan.moves.length > 0 && <Note>{s.reasons.info}</Note>}
+      </div>
+    </Fold>
+  )
+}
+
+/** The lots behind each order, one closed disclosure per holding. */
+function LotsSold({ copy, language, input, plan }: { copy: Copy; language: Language; input: CashRaiseInput; plan: CashRaisePlan }) {
+  const s = copy.sales
+  const years = saleYears(plan, input).filter((year) => year.rows.some((row) => row.lots.length > 0))
+  if (!years.length) return null
+  return (
+    <Fold title={copy.details.lots} count={copy.details.count(years.reduce((n, year) => n + year.rows.filter((row) => row.lots.length > 0).length, 0))}>
+      <div className="space-y-4">
+        {years.map((year) => (
+          <section key={year.year}>
+            {years.length > 1 && <SectionHeading level={3} size="sub">{s.yearHeading(year.year)}</SectionHeading>}
+            {byAccount(year.rows.filter((row) => row.lots.length > 0)).map((group) => (
+              <div key={group.key} className="mt-2">
+                <p className="text-caption font-medium text-ink-2">{s.account(group.name, wrapperName(s, group.wrapper), fmtKrw(group.proceedsKrw))}</p>
+                {group.rows.map((row) => <LotDetail key={row.positionId} copy={s} language={language} row={row} />)}
+              </div>
+            ))}
+          </section>
+        ))}
+      </div>
+    </Fold>
   )
 }
 

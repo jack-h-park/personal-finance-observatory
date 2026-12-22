@@ -33,22 +33,47 @@ link that counts what the page may count) and the cash you chose not to use
 (with a link that uses it). A source of unknown value says so and sorts last. It
 lists what exists, not what could be sold: a pension account is there so the gap
 is explained, not because it is sold here. With no source it says the amount or
-the date has to change. The amount short is said here once; the sales card no
-longer repeats it.
+the date has to change. The amount short is said here once.
 
-1. **The decision.** For the plan shown, the sales as an order list: one block per
-   year with sales ("By Dec 30, sell these N holdings", then the same for next
-   year by the needed-by date), grouped by account (named with its wrapper) and,
-   inside an account, by the first day a sale may be placed: any day, or on or
-   after a date (a holding that waits for US long-term status, or for a wash-sale
-   window to close). Each line names the holding, the quantity (or all of it) and
-   the estimated proceeds, and each year ends with its total. It is the first
-   thing on the page; everything below explains it.
-2. **The verdict.** The plan shown, what its sales do to the estimated tax (adds,
-   reduces or neither), and the amount needed put together from the cash used,
-   each year's sales and what is not raised. When the cash counted covers the
-   amount, it says so and no plans or sales are shown. The line that this is an
-   estimate, not tax advice, sits under it.
+With a plan on the page, the form folds to one line that names the amount and the
+date, so the order sheet comes first.
+
+1. **The order sheet.** The orders to place for the plan shown, read from top to
+   bottom without opening anything:
+   - **The totals, once:** the cash the sales raise (with the amount needed and the
+     part that comes from cash), the total loss of the stocks sold at a loss (in won
+     and in percent of their cost, with the gains of the other stocks named beside it
+     and not netted), the selling costs (not taken off the other amounts), the total
+     tax change, and the two parts it is made of: capital gains tax and the
+     ordinary-income deduction of a net US loss.
+   - **The conditions**, in one box per year with sales: the last trade day, that
+     Korea dates a sale of overseas stock by settlement (when the year sells one),
+     and that a stock sold at a loss must not be bought within 30 days before or
+     after its sale in any account, with the last day that covers.
+   - **The orders**, one table per span of days and account. The heading gives the
+     first and last day the orders can be placed, the account and its wrapper, how
+     many stocks and their subtotal. A span that starts later says why under its
+     heading (see **When a sale is placed** below). A row gives the stock, the
+     shares to sell, the shares held before the sale and left after it (a badge
+     marks a full sale), the estimated amount, the gain or loss of the shares sold (in
+     won and in percent of their cost) and how far the price is below its 52-week
+     high, largest amount first. Shares sold in an earlier year of the plan are
+     already off the shares held. On a phone the held and left counts sit under the
+     shares to sell and the gain under the amount, and below a wide screen the
+     52-week high sits under the name, so no table scrolls sideways.
+   - **The 52-week high** is the highest daily close of the past year, with its date,
+     in the currency the stock trades in. It comes from the daily closes the refresh
+     already stores (`historical_prices`: adjusted for splits, not for dividends, and
+     with no intraday high), or is the current price when that is higher. It compares
+     prices, not cost, so it is worded and colored apart from the loss and no tax
+     figure uses it. A stock whose closes do not reach back a year says from which
+     date they start; one with no close in its currency in the last 14 days says it
+     has no price history.
+
+   A plan that sells in two years repeats the box and the tables under a heading
+   for each year. The line that this is an estimate, not tax advice, sits under it.
+2. **Cash covers it.** When the cash counted covers the amount, this takes the place
+   of the order sheet, and no plans or sales are shown.
 3. **The plans** (folded under **Other plans and how they compare**), one card each: everything this tax year, everything next tax
    year, a split across both (see **When a sale is placed** below) and, when this
    year has a loss to sell, **Losses this year, gains next year**: every lot at a
@@ -59,7 +84,7 @@ longer repeats it.
    marked plan (when both are measured: a stored rate and no holding put first),
    what it sells in each year, and the amount short only when the plans differ in
    it (the warning at the top already says it otherwise), and choosing it shows
-   its verdict and sales. Every plan is computed and rendered in the one page
+   its order sheet and details. Every plan is computed and rendered in the one page
    load, so choosing a card switches in place: no new request, the scroll
    position stays, and the address bar (`plan=`) follows so a reload, a shared
    link or Back lands on the same plan. Without JavaScript the card is a plain
@@ -80,8 +105,8 @@ longer repeats it.
    plan's sales change it: what deducting a net US loss from ordinary income
    (federal and state, from the wage projection in the tax settings) saves with
    the sales over what it saves with none, through the same year-end. It is
-   negative when gains use up a loss that would have been deducted. The result
-   card says the same for the plan shown. It is not part of the tax change, does
+   negative when gains use up a loss that would have been deducted. The order
+   sheet shows the same for the plan shown. It is not part of the tax change, does
    not rank the plans, and is zero when no wages are set. A row beside the tax
    change shows the tax change with that saving taken off, so a plan that leaves a
    net loss can be weighed against one that does not.
@@ -90,33 +115,34 @@ longer repeats it.
    default, from 2026) and the commission on its US-listed sales (none by
    default), at the rates in the tax settings, with what the tax change would fall
    by if the costs came off the gain (the costs are taken from the gain of the
-   sale, in dollars for a dollar lot, and the plan is priced again). The result
-   card says the same for the plan shown. The costs are not taken from the
+   sale, in dollars for a dollar lot, and the plan is priced again). The order
+   sheet names the costs for the plan shown. The costs are not taken from the
    proceeds or the gains, are not in the tax change or the amount not raised, and
    do not rank the plans or choose what is sold; a currency conversion spread and
    the costs of a holding put first (its sale is not computed) are not counted.
-5. **Recommended sales** of the plan shown. A box at the top says which accounts
-   the plan sells from (taxable, plus ISA when included) and what it leaves out:
-   ISA (with an **Include ISA** link), IRP and pension savings, other wrappers, US
-   brokerages and managed accounts, each with its account count and holdings
-   value. Then by year and by account (named with its wrapper), one line per
-   holding: quantity, when it can be sold (with the reason when it waits),
-   estimated proceeds, gain or loss, **Why this year**, and **Exclude** and
-   **Sell first** links. **Why this year** is one short reason derived from the
-   computation: put first by you; a loss, or the least tax per won, when the plan
-   has one year; otherwise what moving only that holding's sales of the year to
+5. **Why each stock, and changes** (folded; open while a holding is put first). A
+   box at the top says which accounts the plan sells from (taxable, plus ISA when
+   included) and what it leaves out: ISA (with an **Include ISA** link), IRP and
+   pension savings, other wrappers, US brokerages and managed accounts, each with
+   its account count and holdings value. Then, by year, the holdings grouped by the
+   reason they are sold in that year, so a reason that several share is said once,
+   with **Exclude** and **Sell first** links on each row. The reason is derived from
+   the computation: put first by you; a loss, or the least tax per won, when the
+   plan has one year; otherwise what moving only that holding's sales of the year to
    the plan's other year would do. It says the loss offsets this year's gains,
    the gain keeps US tax high enough for Korea's credit (when most of the extra
    tax of the move is the credit shrinking), the sale costs less here, or costs
-   less in the other year (the plan as a whole still wins), each with the amount
-   and the deduction-inclusive amount when it differs; that the year makes no
-   difference; or that a wash-sale block rules the other year out. Under each account, a disclosure per holding lists the
+   less in the other year (the plan as a whole still wins), and each row then gives
+   the tax if sold in the other year and the deduction-inclusive amount when it
+   differs; that the year makes no difference; or that a wash-sale block rules the
+   other year out.
+   **Lots sold** (folded) has a disclosure per holding that lists the
    lots sold (acquired date, quantity, US term, proceeds, won and dollar gain),
    says how the account's lot method reaches them, and links to the lots page
    filtered to that holding and account.
    **How this plan was chosen** (folded, under the plan comparison) states the
    selection and ranking rules in plain language.
-6. **Why the tax changes** (one table per year with sales): each part of the
+6. **Why the tax changes** (folded, one table per year with sales): each part of the
    estimate without the plan's sales and with them, and the change: US federal,
    NIIT, state, Korea's tax on overseas stocks, Korea's credit for US tax and the
    US credit for Korean tax (credits shown negative, a part shown only when it is
@@ -155,9 +181,21 @@ Each year has a selling period, and its sales are valued for the last day of it:
   settle and one spare. Market holidays are not counted.
 
 A lot that turns long-term inside the period is therefore sold as long-term, and
-a loss is allowed once the 30 days after the latest buy have passed. Each sale row
-says **Any day** or the first day it can be sold with the tax shown. Prices and
-the exchange rate are today's: what they do while a sale waits is not modeled.
+a loss is allowed once the 30 days after the latest buy have passed. The order
+sheet groups the orders by the first day they can be sold with the tax shown; a day
+that falls on a weekend moves to the Monday. Prices and the exchange rate are
+today's: what they do while a sale waits is not modeled.
+
+A lot at a loss keeps its long-term date too, because the term of a loss can change
+the tax. It does so only in a year with both net short-term and net long-term gains
+left: a short-term loss then comes off the short-term gains, which are taxed at the
+higher rates. Selling earlier, as short-term, usually costs less in that case, but
+when Korea credits US tax on US-stock gains the credit can fall by more than the US
+tax does, and waiting costs less. With no net short-term gain left the tax is the
+same either way. The page therefore says what the tax shown assumes instead of
+forbidding an earlier sale. A wash-sale date is different: selling before it loses
+the loss, and the page says so on the stock's own row with that date, even when
+another lot of the stock waits longer for its long-term date.
 
 ## Scope
 
@@ -208,8 +246,8 @@ gain on the US measure that turns long-term within 30 days after this year's las
 sale date, and in time for next year's sales, to the second year. Every other
 plan prices such a lot short-term, sells it when that costs less than the
 alternative, and the row says from which date it would have been long-term.
-Waiting is then a choice between the plans. A lot at a loss is never held, since
-waiting gains nothing on it. **Sell first** lifts the hold.
+Waiting is then a choice between the plans. A lot at a loss is never held
+over to the second year. **Sell first** lifts the hold.
 
 In an account without fractional shares every sale is a whole number of shares,
 even when the lots hold fractions; a remainder below one share is not sold.

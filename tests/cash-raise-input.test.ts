@@ -144,6 +144,23 @@ test('a USD security stored with market KR is a priced US position with its olde
   assert.equal(ytd.usSourceLongUsd, 10 + 28_000 / 1400) // the KR-filed USD sale counts as US-market
 })
 
+test('each holding is compared with its highest stored close of the past year, in its own currency', async () => {
+  const closes = `create table historical_prices (id integer primary key, market text, ticker text, currency text, price_date text, close real);
+insert into historical_prices (market,ticker,currency,price_date,close) values
+  ('KR','111111','KRW','2025-12-05',900),('KR','111111','KRW','2025-12-08',150),('KR','111111','KRW','2026-03-04',200),('KR','111111','KRW','2026-12-04',100),
+  ('KR','USDX','KRW','2026-05-01',999999),('KR','USDX','USD','2025-12-08',110),('KR','USDX','USD','2026-12-04',100);`
+  const { positions, heldBack } = await load({ dbPath: variant('closes.db', closes) })
+  const peak = (ticker: string) => [...positions, ...heldBack].find((p) => p.ticker === ticker)!.peak
+  // The close before the past year does not count.
+  assert.deepEqual(peak('111111'), { high: 200, date: '2026-03-04', currency: 'KRW', belowPct: 50, since: null })
+  // A US stock's dollar closes filed under KR are found, and its won series is not read as dollars.
+  assert.equal(peak('USDX')?.high, 110)
+  assert.equal(peak('USDX')?.currency, 'USD')
+  assert.equal(peak('222222'), null)
+  // No stored closes at all.
+  assert.ok((await load()).positions.every((p) => p.peak === null))
+})
+
 test('ISA joins only when asked and when the tax policy measures it', async () => {
   const withIsa = await load({ includeIsa: true })
   assert.ok(withIsa.positions.some((p) => p.ticker === '555555'))

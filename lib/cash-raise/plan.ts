@@ -114,11 +114,11 @@ const addDays = (date: string, days: number) =>
   new Date(Date.parse(`${date.slice(0, 10)}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 const isWeekend = (date: string) => [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay())
 /** `date` itself if a weekday, else the next one in the direction of `step`. */
-const weekdayFrom = (date: string, step: 1 | -1): string => (isWeekend(date) ? weekdayFrom(addDays(date, step), step) : date)
+export const weekdayFrom = (date: string, step: 1 | -1): string => (isWeekend(date) ? weekdayFrom(addDays(date, step), step) : date)
 const weekdaysBefore = (date: string, count: number): string =>
   count === 0 ? date.slice(0, 10) : weekdaysBefore(weekdayFrom(addDays(date, -1), -1), count - 1)
 /** The last day a year's trades are counted on: Korea's market is closed on December 31. */
-const lastTradingDay = (year: number) => weekdayFrom(`${year}-12-30`, -1)
+export const lastTradingDay = (year: number) => weekdayFrom(`${year}-12-30`, -1)
 
 /**
  * The net capital loss left after the year, by character. The ordinary-income deduction is taken
