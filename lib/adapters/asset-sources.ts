@@ -115,7 +115,7 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
           inflows: [...source.inflows, ...ledger!.arrivals.filter((arrival) => arrival.propertyId !== sale.id).map((arrival) => ({ region: 'KR' as const, date: arrival.date, amountKrw: arrival.amountKrw }))],
           end: today,
         })
-        return { ...sale, traced: tracedFunding({ proceedsKrw: sale.proceedsKrw, trace, stocks: source.stocks, crypto: source.crypto }) }
+        return { ...sale, traced: tracedFunding({ proceedsKrw: sale.proceedsKrw, trace, stocks: source.stocks, crypto: source.crypto, realized: source.realized }) }
       })
     : []
 

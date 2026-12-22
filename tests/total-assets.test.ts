@@ -420,8 +420,12 @@ test('the sale trace reads estimates as cash, keeps own transfers out of the inf
   trade.run('Old Broker', '2024-02-01', 'Old', 'BUY')
   trade.run('New Broker', '2025-04-01', 'New', 'TRANSFER_IN')
   db.prepare(
-    `insert into realized_lots_all (market, currency, base_currency, brokerage, account, ticker, name, acquired_date, sold_date, quantity_sold, native_cost_basis, proceeds_krw, basis)
-     values ('KR', 'KRW', 'KRW', 'New Broker', 'New', 'AAA', 'Invented Corp', '2025-04-01', '2025-05-01', 2, 2000, 2600, 'replay')`
+    `insert into realized_lots_all (market, currency, base_currency, brokerage, account, ticker, name, acquired_date, sold_date, quantity_sold, native_cost_basis, proceeds_krw, realized_gl_krw, basis)
+     values (?, 'KRW', 'KRW', 'New Broker', 'New', 'AAA', 'Invented Corp', '2025-04-01', '2025-05-01', 2, 2000, 2600, 600, 'replay')`
+  ).run('KR')
+  db.prepare(
+    `insert into realized_lots_all (market, currency, base_currency, brokerage, account, ticker, name, acquired_date, sold_date, quantity_sold, native_cost_basis, proceeds_krw, realized_gl_krw, basis)
+     values ('CRYPTO', 'KRW', 'KRW', 'Coin Broker', 'Coins', 'COIN', 'Invented Coin', '2025-04-02', '2025-05-02', 1, 900, 1000, 100, 'replay')`
   ).run()
   db.close()
   config.stockDbPath = dbPath
@@ -430,5 +434,10 @@ test('the sale trace reads estimates as cash, keeps own transfers out of the inf
   assert.deepEqual(source.inflows, [{ region: 'KR', date: '2025-03-01', amountKrw: 3_000_000 }])
   assert.ok(source.balances.some((row) => row.region === 'KR' && row.date === '2025-03-01' && row.balance === 7_000_000))
   assert.deepEqual(source.remittances.map((row) => [row.sent, row.arrived]), [['2025-03-04', '2025-03-06']])
-  assert.deepEqual(source.sales, [{ region: 'KR', date: '2025-05-01', purchased: '2024-02-01', proceedsKrw: 2600 }])
+  assert.deepEqual(source.sales, [
+    { region: 'KR', date: '2025-05-01', purchased: '2024-02-01', proceedsKrw: 2600 },
+    { region: 'KR', date: '2025-05-02', purchased: '2025-04-02', proceedsKrw: 1000 },
+  ])
+  // Crypto proceeds go back to the pool, but only a stock's realized gain is counted.
+  assert.deepEqual(source.realized, [{ region: 'KR', purchased: '2024-02-01', gainKrw: 600 }])
 })

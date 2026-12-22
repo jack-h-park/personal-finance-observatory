@@ -1,6 +1,6 @@
 import { positionQuantity, type HoldingsForSale, type SalePosition } from '@/lib/domain/taxes/holding-sale'
 import type { GiftEntry, OpenStockLot, PropertyArrival, PropertyEntry } from '@/lib/domain/asset-sources'
-import { pairRemittances, purchaseDates, type PoolBalance, type PoolInflow, type PoolSale, type Region, type SaleTraceInput, type ShareMove, type TraceLot } from '@/lib/domain/sale-trace'
+import { pairRemittances, purchaseDates, type PoolBalance, type PoolInflow, type PoolSale, type Region, type SaleTraceInput, type ShareMove, type TraceLot, type TraceRealized } from '@/lib/domain/sale-trace'
 import { CRYPTO_PRICE_STALE_MS, FX_RATE_STALE_MS, priceStaleAfterMs } from '@/lib/price-staleness'
 import { buildValuationBasis, quoteWindow, securityValuationBasis, sourceText, type CashRange, type ValuationBasisItem } from '@/lib/valuation-basis'
 import { cryptoStatementCoverageEnd, cryptoStatementPeriods, strictIsoDate } from '@/lib/domain/assets/query-coverage'
@@ -5955,7 +5955,7 @@ export function getOpenStockLots(): OpenStockLot[] {
 }
 
 /** What the sale-money trace needs besides the arrivals (lib/domain/sale-trace.ts). */
-export type SaleTraceSource = Omit<SaleTraceInput, 'arrivals' | 'end'> & { stocks: TraceLot[]; crypto: TraceLot[] }
+export type SaleTraceSource = Omit<SaleTraceInput, 'arrivals' | 'end'> & { stocks: TraceLot[]; crypto: TraceLot[]; realized: TraceRealized[] }
 
 /**
  * The balances, inflows, sales and remittances the sale-money trace runs on, and the open lots it
@@ -6017,22 +6017,34 @@ export function getSaleTraceSource(): SaleTraceSource {
     const purchased = purchaseDates(buys, moves)
 
     // The replay walk has an acquisition date for every sale; a filed 1099-B row repeats one of its lots.
-    const sales: PoolSale[] = hasTable('realized_lots_all')
+    const sold = hasTable('realized_lots_all')
       ? (
           conn
             .prepare(
-              `select substr(sold_date, 1, 10) as date, substr(acquired_date, 1, 10) as acquired, brokerage, account, ticker, quantity_sold as quantity,
-                 native_cost_basis as cost, coalesce(proceeds_krw, cost_basis_krw + realized_gl_krw, 0) as proceedsKrw
+              `select market, substr(sold_date, 1, 10) as date, substr(acquired_date, 1, 10) as acquired, brokerage, account, ticker, quantity_sold as quantity,
+                 native_cost_basis as cost, coalesce(proceeds_krw, cost_basis_krw + realized_gl_krw, 0) as proceedsKrw, coalesce(realized_gl_krw, 0) as gainKrw
                from realized_lots_all r where basis = 'replay' and sold_date is not null and ${ownedStock('r')} order by sold_date, id`
             )
-            .all() as { date: string; acquired: string | null; brokerage: string | null; account: string; ticker: string; quantity: number | null; cost: number | null; proceedsKrw: number }[]
+            .all() as {
+            market: string; date: string; acquired: string | null; brokerage: string | null; account: string; ticker: string
+            quantity: number | null; cost: number | null; proceedsKrw: number; gainKrw: number
+          }[]
         ).map((row) => ({
-          region: brokerRegion(row.brokerage, row.account),
-          date: row.date,
-          purchased: row.acquired ? purchased({ account: row.account, ticker: row.ticker, acquired: row.acquired, unitCost: row.quantity && row.cost != null ? row.cost / row.quantity : null }) : null,
-          proceedsKrw: row.proceedsKrw,
+          market: row.market,
+          gainKrw: row.gainKrw,
+          sale: {
+            region: brokerRegion(row.brokerage, row.account),
+            date: row.date,
+            purchased: row.acquired ? purchased({ account: row.account, ticker: row.ticker, acquired: row.acquired, unitCost: row.quantity && row.cost != null ? row.cost / row.quantity : null }) : null,
+            proceedsKrw: row.proceedsKrw,
+          } satisfies PoolSale,
         }))
       : []
+    const sales = sold.map((row) => row.sale)
+    // A dollar lot's realized_gl_krw is its dollar gain at the sale-date rate: like the open lots, no exchange-rate move on cost.
+    const realized: TraceRealized[] = sold
+      .filter((row) => row.market !== 'CRYPTO')
+      .map((row) => ({ region: row.sale.region, purchased: row.sale.purchased, gainKrw: row.gainKrw }))
 
     const wires = hasTable('fx_events')
       ? (conn
@@ -6064,6 +6076,7 @@ export function getSaleTraceSource(): SaleTraceSource {
       rateOn,
       stocks: traced.filter((row) => row.market !== 'CRYPTO').map((row) => row.lot),
       crypto: traced.filter((row) => row.market === 'CRYPTO').map((row) => row.lot),
+      realized,
     }
   } finally {
     conn.close()
