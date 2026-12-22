@@ -13,6 +13,8 @@ type BatchRow = {
   amount?: number
   description?: string
   reason: string
+  /** Korean workbook rows name the file the row number points into. */
+  workbook?: string
   kinds: BatchKind[]
 }
 
@@ -20,6 +22,8 @@ type ReviewBatch = {
   key: string
   source: string
   account: string
+  /** Older runners wrote only US batches and left this out. */
+  currency?: 'USD' | 'KRW'
   awaitingSince: string
   inserted: number
   matched: number
