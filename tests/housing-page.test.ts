@@ -136,5 +136,8 @@ test('the glance copy exists in both languages', () => {
     assert.match(c.glance.basisIntro(12), /12/)
     assert.match(c.glance.assumptions(2), /2/)
     assert.match(c.glance.ceilingPartial(7), /7/)
+    assert.ok(c.glance.bonusAll.length > 0)
+    assert.match(c.glance.bonusPart('₩8'), /₩8/)
+    assert.ok(c.saleTaxLowers.length > 0)
   }
 })

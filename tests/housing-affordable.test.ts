@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { mean, rentCapacity, wonOrEmpty, type CapacityMonth } from '../lib/housing/affordable'
+import { bonusReliance, mean, rentCapacity, wonOrEmpty, type CapacityMonth } from '../lib/housing/affordable'
 
 // Invented months: salary each month, a bonus in some, interest, and expenses without rent.
 
@@ -132,4 +132,16 @@ test('payouts in a month that is not counted stay out of the ordinary month', ()
     m('2026-02', 9_000_000, 6_000_000, 5_000_000, false, 100_000, 3_000_000),
   ], OPTS)
   assert.equal(c.ordinaryKrw, 6_000_000 + 100_000 - 5_000_000)
+})
+
+test('bonus reliance says whether bonuses pay all, part or none of the rent covered', () => {
+  assert.equal(bonusReliance({ availableKrw: 3_000_000, bonusShareKrw: 3_000_000 }), 'all')
+  assert.equal(bonusReliance({ availableKrw: 3_000_000, bonusShareKrw: 1_000_000 }), 'part')
+  assert.equal(bonusReliance({ availableKrw: 3_000_000, bonusShareKrw: 0 }), 'none')
+})
+
+test('bonus reliance is unknown without a rent covered or an ordinary month', () => {
+  assert.equal(bonusReliance({ availableKrw: null, bonusShareKrw: null }), null)
+  assert.equal(bonusReliance({ availableKrw: 3_000_000, bonusShareKrw: null }), null)
+  assert.equal(bonusReliance({ availableKrw: -100, bonusShareKrw: 0 }), null)
 })

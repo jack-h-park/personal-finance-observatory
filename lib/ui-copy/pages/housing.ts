@@ -149,6 +149,8 @@ export const housing = defineCopy({
         basisSpendSaved: 'Expenses are the expected monthly spending saved on Settings › Housing.',
         basisLink: 'See it month by month on Affordable rent',
         assumptions: (years: number) => `Each deposit, less the loan saved on Settings › Housing, is raised from cash first, then from sales of holdings in Korean accounts, with the tax on the sales spread over ${years} years. The loan, its rates, the cash rate and insurance are the ones saved there; the contract length, the loss allowance and the cash kept back are the defaults. What you enter to compare a listing does not change these cards.`,
+        bonusAll: 'The rent covered relies entirely on bonuses: a month with no bonus leaves nothing for rent.',
+        bonusPart: (amount: string) => `Of the rent covered, ${amount} a month relies on bonuses.`,
         ceilingPartial: (months: number) => `2023 has salary in only ${months} of 12 months, so it is low.`,
         baseMissing: 'The taxable base is not saved on Settings › Housing, so the tax on the loan benefit is left out.',
         partial: 'The tax on some sales could not be computed, so those cards understate the cost.',
@@ -182,6 +184,7 @@ export const housing = defineCopy({
         lossAllowance: 'Allowance for deposit loss',
         rent: 'Rent',
       },
+      saleTaxLowers: 'Negative because the sales lower the estimated tax: losses realized offset other gains.',
       partial: {
         unfunded: (amount: string) => `${amount} of the deposit cannot be raised from cash and sales, so the cost leaves it out.`,
         taxNotComputed: 'The tax on some sales could not be computed, so it is left out.',
@@ -364,6 +367,8 @@ export const housing = defineCopy({
         basisSpendSaved: '지출은 설정 › 주거에 저장한 국내 예상 월 지출입니다.',
         basisLink: '적정 월세 탭에서 달마다 보기',
         assumptions: (years: number) => `보증금에서 설정 › 주거에 저장한 대출을 뺀 금액을 현금부터 쓰고, 모자라면 국내 계좌의 보유 자산을 팔아 마련하며, 매도 세금은 ${years}년에 나눠 계산합니다. 대출과 그 이율, 현금 이율, 보험료율은 그곳에 저장한 값이고, 거주 기간, 손실 충당률, 남겨 둘 현금은 기본값입니다. 매물 비교에 입력한 값은 이 카드들을 바꾸지 않습니다.`,
+        bonusAll: '감당하는 월세는 전부 상여에서 나옵니다. 상여가 없는 달에는 월세로 쓸 돈이 남지 않습니다.',
+        bonusPart: (amount: string) => `감당하는 월세 중 한 달 ${amount}은 상여에서 나옵니다.`,
         ceilingPartial: (months: number) => `2023년 12개월 중 ${months}개월에만 급여가 있어 낮게 나옵니다.`,
         baseMissing: '설정 › 주거에 과세표준이 저장되어 있지 않아, 대출 이익에 대한 세금은 빠져 있습니다.',
         partial: '일부 매도 세금을 계산하지 못해, 해당 카드의 비용이 실제보다 낮게 나옵니다.',
@@ -397,6 +402,7 @@ export const housing = defineCopy({
         lossAllowance: '보증금 손실 대비',
         rent: '월세',
       },
+      saleTaxLowers: '마이너스인 이유: 손실이 실현되어 다른 이익에 붙는 세금이 줄어, 팔지 않을 때보다 추산 세금이 적습니다.',
       partial: {
         unfunded: (amount: string) => `보증금 중 ${amount}은 현금과 매도로 마련할 수 없어 비용에서 빠졌습니다.`,
         taxNotComputed: '일부 매도의 세금을 계산하지 못해 빠졌습니다.',
