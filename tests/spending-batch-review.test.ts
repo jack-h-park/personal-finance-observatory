@@ -57,3 +57,11 @@ test('a batch with source issues, or nothing to approve and no choice, is refuse
   assert.equal(saveBatchApproval(folder({ batches: [{ ...batch, canApprove: false }] }), form({ key })), false)
   assert.equal(saveBatchApproval(folder({ batches: [batch] }), form({ key })), true)
 })
+
+test('a Korean batch takes approval of its confirmed rows but no row choice', () => {
+  const korean = { ...batch, currency: 'KRW', rows: [{ row: 11, workbook: 'banksalad', reason: 'unconfirmed_match', kinds: [] }], ready: [] }
+  const directory = folder({ batches: [korean] })
+  assert.equal(saveBatchApproval(directory, form({ key, 'row-11': 'purchase' })), false)
+  assert.equal(saveBatchApproval(directory, form({ key })), true)
+  assert.equal(batchApprovalExists(directory, key), true)
+})

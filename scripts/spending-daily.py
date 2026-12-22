@@ -961,11 +961,16 @@ def batch_review_key(source, run, token):
     return digest(encode([source, run, token]))
 
 
+# Sources whose batches the Data Ops queue lists. Korean workbooks have no per-row choices there:
+# approving keeps their unconfirmed rows held and out of spending.
+QUEUE_KINDS = (None, 'snaptrade-fallback', 'workbook', 'banksalad-evidence')
+
+
 def apply_batch_review(root, config, active, directory, result):
     folder = batch_review_folder(config)
     if folder is None or result['issues']:
         return result
-    if config.get('kind') not in (None, 'snaptrade-fallback'):
+    if config.get('kind') not in QUEUE_KINDS:
         return result
     key = batch_review_key(config['sourceKey'], directory.name, result['reviewToken'])
     request = folder / ('batch-' + key + '.json')
@@ -1044,7 +1049,7 @@ def publish_review_queue(root, config, results):
         if status['status'] != 'awaiting_review':
             continue
         scoped = {**config, **config['sources'][source], 'sourceKey': source}
-        if scoped.get('kind') not in (None, 'snaptrade-fallback'):
+        if scoped.get('kind') not in QUEUE_KINDS:
             continue
         # The queue is a view of the runs. A source it cannot read is listed by
         # name and reason; it never stops the tick or hides the other batches.
@@ -1061,14 +1066,17 @@ def review_queue_batch(root, scoped, source, status):
     directory = root / 'runs' / status['run']
     result = read(directory / 'preview.json')
     key = batch_review_key(source, directory.name, result['reviewToken'])
-    rows = batch_review_rows(scoped, directory, result)
+    korean = scoped.get('kind') in ('workbook', 'banksalad-evidence')
+    rows = ([dict(row=item['row'], workbook=item.get('workbook'), reason=item['reason'], kinds=[])
+             for item in result['held']] if korean else batch_review_rows(scoped, directory, result))
     return dict(key=key, source=source, account=read(Path(scoped['binding']))['accountId'],
+                currency='KRW' if korean else 'USD',
                 awaitingSince=status['awaitingSince'], inserted=result['inserted'],
                 matched=result['matched'], held=len(result['held']), issueCount=len(result['issues']),
                 ready=result.get('reviewRows', []),
                 conflict=status.get('batchReviewConflict', False), rows=[
                     {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
-                canApprove=scoped.get('kind') in (None, 'snaptrade-fallback') and not result['issues'] and bool(
+                canApprove=scoped.get('kind') in QUEUE_KINDS and not result['issues'] and bool(
                     result['inserted'] or result['matched'] or result.get('evidenceLinked')))
 
 

@@ -360,6 +360,35 @@ class DailySpendingTest(unittest.TestCase):
             with self.assertRaises(Exception):
                 daily.fallback_covered(root, other, directory)
 
+    def test_korean_workbook_batch_is_queued_and_approved_with_its_holds_kept(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / 'runs' / 'workbook-1'
+            directory.mkdir(parents=True)
+            binding = root / 'binding.json'
+            binding.write_text(json.dumps(dict(accountId='kr-card')))
+            result = dict(status='preview', issues=[], inserted=2, matched=11, keepHoldsAllowed=True, reviewToken='c' * 64,
+                          held=[dict(workbook='banksalad', row=11, reason='unconfirmed_match')])
+            (directory / 'preview.json').write_text(json.dumps(result))
+            scoped = dict(kind='workbook', binding=str(binding), sourceKey='kr')
+            batch = daily.review_queue_batch(root, scoped, 'kr', dict(run='workbook-1', awaitingSince='2026-12-22T00:00:00Z'))
+            self.assertEqual(batch['currency'], 'KRW')
+            self.assertTrue(batch['canApprove'])
+            self.assertEqual(batch['rows'], [dict(row=11, workbook='banksalad', reason='unconfirmed_match', kinds=[])])
+            folder = root / 'owner-review'
+            folder.mkdir()
+            key = daily.batch_review_key('kr', 'workbook-1', 'c' * 64)
+            with mock.patch.object(daily, 'batch_review_folder', return_value=folder), \
+                    mock.patch.object(daily, 'approve') as approve:
+                # A row choice is refused: Korean rows have none to offer.
+                (folder / ('batch-' + key + '.json')).write_text(json.dumps(dict(key=key, choices={'11': 'purchase'})))
+                with self.assertRaises(Exception):
+                    daily.apply_batch_review(root, scoped, 'active', directory, result)
+                (folder / ('batch-' + key + '.json')).write_text(json.dumps(dict(key=key, choices={})))
+                daily.apply_batch_review(root, scoped, 'active', directory, result)
+            approve.assert_called_once_with(root, 'workbook-1', 'c' * 64, keep_holds=True)
+
     def test_owner_exclusion_is_published_and_replays_without_spending(self):
         from contextlib import closing
 

@@ -23,6 +23,8 @@ export function SpendingBatchReview({ language }: { language: Language }) {
         </Callout> : null}
         {queue.batches.map(batch => {
           const account = spending.status === 'available' ? spending.accounts[language].get(batch.account)?.label : undefined
+          const currency = batch.currency ?? 'USD'
+          const korean = currency === 'KRW'
           const submitted = batchApprovalExists(directory, batch.key) && !batch.conflict
           const enabled = queue.fresh && !submitted && !batch.issueCount &&
             (batch.canApprove || batch.rows.some(row => row.kinds.length))
@@ -35,6 +37,7 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                 {submitted ? <p>{copy.queued}</p> : null}
                 {batch.conflict ? <p>{copy.conflict}</p> : null}
                 {batch.issueCount > 0 ? <p>{copy.blocked}</p> : null}
+                {korean && batch.held > 0 ? <Note size="caption" spacing="below-3">{copy.koreanHolds}</Note> : null}
                 {batch.ready.length > 0 ? <ul>
                   {batch.ready.map((row, index) => (
                     <li key={index}>{row.date} · {formatMoneyIn(row.amount / 100, 'USD')} · {row.description} · {copy.kinds[row.kind as keyof typeof copy.kinds] ?? row.kind}</li>
@@ -44,7 +47,7 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                   const id = `${batch.key}-${row.row}`
                   return (
                     <div className="my-3" key={row.row}>
-                      <p id={id + '-evidence'}>{row.day ?? copy.row(row.row)}{row.amount !== undefined ? ` · ${formatMoneyIn(row.amount / 100, 'USD')}` : ''}
+                      <p id={id + '-evidence'}>{row.day ?? (row.workbook === 'banksalad' ? copy.bankSaladRow(row.row) : copy.row(row.row))}{row.amount !== undefined ? ` · ${formatMoneyIn(row.amount / 100, currency)}` : ''}
                         {row.description ? ` · ${row.description}` : ''}</p>
                       {row.kinds.length ? <>
                         <Label as="label" htmlFor={id}>{copy.decision}</Label>{' '}
@@ -52,7 +55,7 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                           <option value="">{copy.leave}</option>
                           {row.kinds.map(kind => <option key={kind} value={kind}>{copy.kinds[kind]}</option>)}
                         </Select>
-                      </> : <Note size="caption">{copy.reason}</Note>}
+                      </> : <Note size="caption">{korean ? copy.koreanReason : copy.reason}</Note>}
                     </div>
                   )
                 })}
