@@ -62,7 +62,7 @@ import re
 import shutil
 import sys
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -115,6 +115,14 @@ DIR_BANK = "bank-statements"
 # evidence. One push entry (`pension`) carries both.
 DIR_PENSION = "pension"
 DIR_PENSION_EVIDENCE = "pension/evidence"
+# Card statements belong to the spending records. The hourly push does not carry
+# this directory: nothing on the refresh host reads it.
+DIR_CARD_STATEMENTS = "spending/card-statements"
+
+# What is still in the inbox after a run, for the ingest check that says so once
+# a file has waited too long. push-sources.sh copies it to the refresh host, so
+# it names no file: a download's name can carry an account number or a person.
+LEFTOVERS_PATH = DATA_DIR / ".inbox-leftovers.json"
 
 # What lands in the inbox but is not a source. macOS writes .DS_Store into any
 # folder a Finder window has opened; a browser writes .crdownload/.part while a
@@ -704,6 +712,9 @@ def detect_mirae_balance(doc):
     """
     cover = despace(doc.page_text(0))
     if "잔고증명서" not in cover:
+        return None
+    # KB's title is `잔액·잔고증명서`, which holds the same word.
+    if is_kb_document(cover):
         return None
     # The pension certificates share the title; their own detectors file them.
     if is_irp_balance_certificate(doc) or is_samsung_balance_certificate(doc):
@@ -1588,6 +1599,154 @@ def detect_robinhood_bank(doc):
                 [f"rows {iso(min(days))} … {iso(max(days))}", f"kind {kind} from the row descriptions"])
 
 
+BOA_STATEMENT_RE = re.compile(
+    r"^for (\w+ \d{1,2}, \d{4}) to (\w+ \d{1,2}, \d{4}) Account number: ([\d ]+\d)\s*$", re.M)
+BOA_CHECKING_RE = re.compile(r"^Your .*(?:Banking|Checking)\s*$", re.M)
+
+
+def parse_long_date(text):
+    """`May 23, 2024` → date(2024, 5, 23)."""
+    try:
+        return datetime.strptime(text, "%B %d, %Y").date()
+    except ValueError:
+        return None
+
+
+def detect_boa_statement(doc):
+    """Bank of America monthly checking statement (PDF)
+    → bank-statements/boa-checking-<last4>-statement-<from>-<to>.pdf
+
+    The account's rows come from the CSV export; this is the issuer's own copy of
+    the same period, and extract-bank-statements.py lists it without reading it.
+    A credit card statement from the same bank has no `for … to … Account number`
+    line, and a savings account is refused because none has been seen.
+    """
+    if doc.suffix != ".pdf":
+        return None
+    text = doc.page_text(0)
+    if "Bank of America, N.A." not in text or "Account summary" not in text:
+        return None
+    head = BOA_STATEMENT_RE.search(text)
+    if not head:
+        return None
+    what = "Bank of America statement (PDF)"
+    if not BOA_CHECKING_RE.search(text) or re.search(r"^Your .*Savings", text, re.M):
+        return Refusal(what, "it does not say it is a checking account, and only a checking statement is filed from this document")
+    start, stop = parse_long_date(head.group(1)), parse_long_date(head.group(2))
+    if not (start and stop) or start > stop:
+        return Refusal(what, "its statement dates are not a usable period")
+    last4 = digits(head.group(3))[-4:]
+    return Plan(DIR_BANK, f"boa-checking-{last4}-statement-{compact(start)}-{compact(stop)}.pdf",
+                [f"statement period {iso(start)} … {iso(stop)}", f"Account number …{last4}"])
+
+
+ROBINHOOD_BANK_TITLE_RE = re.compile(r"^Personal (Checking|Savings) (\d{4})\s*$", re.M)
+ROBINHOOD_BANK_PERIOD_RE = re.compile(
+    r"Beginning Balance \((\w{3} \d{1,2}, \d{4})\).*?Ending Balance \((\w{3} \d{1,2}, \d{4})\)", re.S)
+
+
+def detect_robinhood_bank_statement(doc):
+    """Robinhood checking / savings monthly statement (PDF)
+    → bank-statements/robinhood-bank-<kind>-<last4>-statement-<from>-<to>.pdf
+
+    Page 1 is a cover with the account and the month; the period is taken from
+    page 2's Beginning and Ending Balance dates. Kept as the issuer's copy: the
+    rows come from the CSV export.
+    """
+    if doc.suffix != ".pdf":
+        return None
+    cover = doc.page_text(0)
+    title = ROBINHOOD_BANK_TITLE_RE.search(cover)
+    if not title or "Robinhood Banking services" not in cover:
+        return None
+    period = ROBINHOOD_BANK_PERIOD_RE.search(doc.page_text(1))
+    start, stop = (parse_mon_d_yyyy(day) for day in period.groups()) if period else (None, None)
+    if not (start and stop) or start > stop:
+        return Refusal("Robinhood bank statement (PDF)", "page 2 has no Beginning/Ending Balance dates to take a period from")
+    kind, last4 = title.group(1).lower(), title.group(2)
+    return Plan(DIR_BANK, f"robinhood-bank-{kind}-{last4}-statement-{compact(start)}-{compact(stop)}.pdf",
+                [f"statement period {iso(start)} … {iso(stop)}", f"Personal {title.group(1)} …{last4}"])
+
+
+def parse_mon_d_yyyy(text):
+    """`Oct 1, 2026` → date(2026, 10, 1)."""
+    try:
+        return datetime.strptime(text, "%b %d, %Y").date()
+    except ValueError:
+        return None
+
+
+def is_kb_document(despaced):
+    return "국민은행" in despaced
+
+
+def detect_kb_evidence(doc):
+    """KB 거래내역 조회 / 예금잔액증명서 (PDF): recognised, never filed.
+
+    The KB rows come from the .xls export, and the extractor reads every
+    `kb-deposit-*` file, so a PDF must not land beside them. These are evidence,
+    and evidence needs a line in a hand-kept index, so the run names the
+    destination and leaves the move to a person.
+    """
+    if doc.suffix != ".pdf":
+        return None
+    cover = despace(doc.page_text(0))
+    # The last page of a history names the bank; its first page only prints the title.
+    history = cover.startswith("계좌거래내역조회")
+    if history and is_kb_document(despace("".join(doc_page_texts(doc)))):
+        what, period = "KB 거래내역 조회 (PDF)", re.search(r"조회기간:([\d.]+)~([\d.]+)", cover)
+        name = "transactions-<from>-<to>"
+        if period:
+            days = [parse_ymd(day) for day in period.groups()]
+            if all(days):
+                name = f"transactions-{compact(days[0])}-{compact(days[1])}"
+    elif "잔고증명서" in cover and is_kb_document(cover):
+        what, period = "KB 예금잔액증명서 (PDF)", re.search(r"(\d{4})년(\d{1,2})월(\d{1,2})일현재", cover)
+        name = f"balance-{int(period[1]):04d}{int(period[2]):02d}{int(period[3]):02d}" if period else "balance-<as-of>"
+    else:
+        return None
+    return Refusal(what, "it is evidence, not a source: the account's rows come from the .xls export",
+                   f"move it to tax-evidence/kb-bank/kb-<product>-<last4>-{name}.pdf and add it to docs/evidence-index.md")
+
+
+def detect_card_statement(doc):
+    """삼성카드 / 하나카드 monthly statement → spending/card-statements/, under its own name.
+
+    The one family filed without a new name. The spending records keep a card
+    original as it was downloaded, and the 삼성카드 workbook prints no payment
+    date to build a name from; which issuer it is still comes from the contents.
+    """
+    if doc.suffix == ".xlsx":
+        if doc.cell(1) != "청구요약" or doc.cell(3, 2) != "카드번호/대출번호":
+            return None
+        issuer = "삼성카드 청구요약 workbook"
+    elif doc.suffix == ".pdf":
+        text = despace(doc.page_text(0))
+        if not text.startswith("이용기간일시불및할부:") or "하나카드" not in text:
+            return None
+        issuer = "하나카드 이용대금명세서"
+    else:
+        return None
+    return Plan(DIR_CARD_STATEMENTS, doc.path.name, [issuer, "card original, kept under its download name"])
+
+
+def detect_spending_export(doc):
+    """뱅크샐러드 export / 삼성카드 이용내역: recognised, and not this filer's to move.
+
+    The spending review on the ops host reads these from its own drop folder.
+    """
+    if doc.suffix != ".xlsx":
+        return None
+    values = doc.cells.values()
+    if "1.고객정보" in values and any("신용점수" in value for value in values):
+        return Refusal("뱅크샐러드 export", "it feeds the spending review, which has its own drop folder on the ops host",
+                       "copy it to inbox/spending/ on the ops host, then move this one to spending/exports/")
+    if (doc.cell(1), doc.cell(1, 2), doc.cell(1, 3)) == ("조회기간", "이용지역", "이용구분"):
+        return Refusal("삼성카드 이용내역 export", "it feeds the spending review, which has its own drop folder on the ops host",
+                       "copy it to inbox/spending/ on the ops host, then move this one to spending/card-activity/")
+    return None
+
+
 MG_TERM_TITLE = "해지계좌"
 # A 새마을금고 계좌번호 as printed: NNNN-NNNN-NNNN-N. The 지점코드 (NNNN-NNN) and the
 # helpline (NNNN-NNNN) do not have this shape.
@@ -2336,6 +2495,11 @@ DETECTORS = [
     ("Chase deposit activity CSV", detect_chase_checking),
     ("Bank of America statement CSV", detect_boa),
     ("Robinhood checking / savings CSV", detect_robinhood_bank),
+    ("Bank of America checking statement (PDF)", detect_boa_statement),
+    ("Robinhood checking / savings statement (PDF)", detect_robinhood_bank_statement),
+    ("KB 거래내역 조회 / 예금잔액증명서 (PDF)", detect_kb_evidence),
+    ("삼성카드 / 하나카드 monthly statement", detect_card_statement),
+    ("뱅크샐러드 / 삼성카드 이용내역 export (.xlsx)", detect_spending_export),
     ("Hana KRW / KB deposit history (.xls)", detect_korean_bank_xls),
     ("새마을금고 거래내역조회 (.xls)", detect_mg_deposit),
     ("새마을금고 해지계좌 거래내역조회 (.xls)", detect_mg_term),
@@ -2428,6 +2592,26 @@ def inbox_files():
     )
 
 
+def write_leftovers(left, now=None):
+    """Record what is still in the inbox, and since when.
+
+    `left` is [(Document, label)]. `firstSeen` is carried over from the previous
+    report by content hash rather than read from the file's timestamp, so an old
+    document dropped in today gets its full grace period. No file name is
+    written (see LEFTOVERS_PATH).
+    """
+    stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    try:
+        previous = json.loads(LEFTOVERS_PATH.read_text(encoding="utf-8"))["files"]
+        seen = {item["sha256"]: item["firstSeen"] for item in previous}
+    except (OSError, ValueError, KeyError, TypeError):
+        seen = {}
+    files = [{"sha256": doc.digest, "label": label, "firstSeen": seen.get(doc.digest, stamp)} for doc, label in left]
+    temp = LEFTOVERS_PATH.with_name(LEFTOVERS_PATH.name + ".part")
+    temp.write_text(json.dumps({"checkedAt": stamp, "files": files}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.replace(temp, LEFTOVERS_PATH)
+
+
 def decrypt_tossbank(source, destination):
     """Decrypt into a temp file beside the destination, then swap it into place.
 
@@ -2468,6 +2652,8 @@ def main(argv):
     print(header)
     if not files:
         print("  empty — nothing to file")
+        if not dry_run:
+            write_leftovers([])
         return 0
 
     docs = {path: Document(path) for path in files}
@@ -2566,6 +2752,15 @@ def main(argv):
                 print(f"      could not be read as a PDF: {doc.pdf_error}")
             print(f"      no detector claimed it; looked for: "
                   f"{', '.join(label for label, _ in DETECTORS)}")
+
+    if not dry_run:
+        write_leftovers(
+            [(docs[path], "already filed") for path, *_ in skipped]
+            + [(docs[path], "conflict") for path, *_ in conflicts]
+            + [(docs[path], "failed") for path, *_ in failed]
+            + [(doc, refusal.what) for doc, refusal in refusals]
+            + [(doc, f"unidentified {doc.suffix or 'file'}") for doc in unidentified]
+        )
 
     remaining = len(skipped) + len(conflicts) + len(refusals) + len(unidentified) + len(failed)
     print(

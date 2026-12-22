@@ -7983,6 +7983,37 @@ check(
   'warning'
 )
 
+// A download the filer cannot place stays in the laptop's inbox, which never
+// travels, and the only trace used to be a line in an hourly log. The filer now
+// writes what is left and since when (no file names), the push carries that
+// report, and this check fails once something has waited more than a week.
+// 'supplementary' puts it on /data-ops and in the weekly coverage reminder.
+const INBOX_GRACE_DAYS = 7
+const inboxReportPath = path.join(dataDir, '.inbox-leftovers.json')
+let inboxStale = []
+let inboxDetail = 'no inbox report yet'
+let inboxReadable = true
+try {
+  const report = JSON.parse(fs.readFileSync(inboxReportPath, 'utf8'))
+  const ageDays = (file) => (Date.now() - Date.parse(file.firstSeen)) / 86400000
+  if (!Array.isArray(report?.files) || report.files.some((f) => !Number.isFinite(ageDays(f)))) throw new Error('unexpected shape')
+  inboxStale = report.files.filter((f) => ageDays(f) > INBOX_GRACE_DAYS)
+  const counts = new Map()
+  for (const f of inboxStale) counts.set(String(f.label), (counts.get(String(f.label)) ?? 0) + 1)
+  const oldest = inboxStale.map((f) => String(f.firstSeen).slice(0, 10)).sort()[0]
+  inboxDetail = inboxStale.length
+    ? `${inboxStale.length} file(s) in the inbox for more than ${INBOX_GRACE_DAYS} days, oldest since ${oldest}: ` +
+      `${[...counts].map(([label, n]) => `${n} × ${label}`).join(', ')}; \`make file-downloads-dry\` on the laptop says what each needs`
+    : `${report.files.length} file(s) in the inbox, none for more than ${INBOX_GRACE_DAYS} days`
+} catch (error) {
+  // Absent is normal: a sample directory, or a laptop not yet running this filer.
+  if (error?.code !== 'ENOENT') {
+    inboxReadable = false
+    inboxDetail = `${inboxReportPath} is not readable: ${error.message}`
+  }
+}
+check('inbox_leftovers_handled', inboxReadable && inboxStale.length === 0, inboxDetail, 'warning', 'supplementary')
+
 // --- Crypto ---------------------------------------------------------------
 //
 // The crypto position is a sum of transactions with no holdings export behind

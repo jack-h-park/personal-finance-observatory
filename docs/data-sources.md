@@ -1372,6 +1372,9 @@ was confirmed against the files already on disk.
 | 토스 거래내역서 | `거래내역서` + `발급번호` + 계좌 `137-…` | `kr-statements/toss-transactions-<period>[-NofM]` |
 | Hana USD account history PDF/XLS | PDF: a USD account number the account map lists under `bankAccounts` (`institution: "hana"`); both: USD rows, printed query window | `fx-statements/hana-usd-history-<period>` |
 | Hana KRW / KB checking XLS | bank-specific header layout, mapped full account number, valid transaction rows and printed query window | `bank-statements/<hana\|kb>-deposit-<last4>-<from>-<to>.xls` |
+| Bank of America checking statement PDF | `Bank of America, N.A.` + `Account summary` + the `for … to … Account number:` line; a savings one is refused | `bank-statements/boa-checking-<last4>-statement-<from>-<to>.pdf` |
+| Robinhood checking / savings statement PDF | `Personal Checking\|Savings NNNN` on the cover, `Beginning Balance (…)` / `Ending Balance (…)` on page 2 | `bank-statements/robinhood-bank-<checking\|savings>-<last4>-statement-<from>-<to>.pdf` |
+| 삼성카드 / 하나카드 monthly statement | 삼성카드: first sheet `청구요약` with `카드번호/대출번호`; 하나카드: `이용기간 일시불및할부:` + `하나카드` | `spending/card-statements/`, under the download name |
 | 삼성 주식보상 | `계좌거래내역` + `종합(주식보상)` | `kr-statements/samsung-rsu-transactions-<계좌 last 5>` |
 | Robinhood Crypto 명세서 | first line `Crypto Statement` + `MM-YYYY` | `crypto-robinhood/robinhood-crypto-statement-<YYYYMM>` |
 | Robinhood account statement (monthly, every account in one PDF) | `help@robinhood.com` + `Account Summary` on page 1, its `MM/DD/YYYY to MM/DD/YYYY` period, and the first `Account #:` | `us-transactions/robinhood-statement-<last4>-<start>-<end>` |
@@ -1412,6 +1415,24 @@ document already there under a different name is a skip rather than a duplicate
 (the KR extractor reads every `mirae-*` file it finds and would count a
 duplicate twice). *Say what it did* — every move prints `<from> → <to>` with the
 evidence the name was built from.
+
+**Statement PDFs of a bank that also exports CSV are kept, not read.** The rows
+come from the CSV; the PDF is the issuer's own copy of the same period.
+
+**Recognised but left for a person**, with the destination in the output:
+
+- KB 거래내역 조회 and 예금잔액증명서 PDFs. They are evidence (the rows come from
+  the `.xls`), and evidence also needs a line in the private evidence index.
+- 뱅크샐러드 and 삼성카드 이용내역 exports. The spending review reads those from its
+  own folder on the refresh host, see
+  [the spending pilot](operations/spending-pilot.md).
+
+**A file nobody deals with becomes a failing check.** Each run writes
+`$STOCK_DATA_DIR/.inbox-leftovers.json`: for every file still in the inbox a
+content hash, a label and the day it was first seen, and no file name. The push
+copies that report to the refresh host, and `inbox_leftovers_handled` (warning)
+fails once a file has waited more than 7 days. It shows on `/data-ops` and
+`/health`, and the weekly coverage reminder names it.
 
 Nothing in `inbox/` is pushed or read by the pipeline, so a file left there is
 inert rather than lost. An unidentified file therefore never holds up the push:

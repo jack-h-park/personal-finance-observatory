@@ -200,6 +200,15 @@ if [ -z "$DRY" ]; then
     || echo "note: heartbeat write failed (the push itself still succeeded)" >&2
 fi
 
+# What the filer left in the inbox, for the ingest check that reports a file
+# nobody has dealt with (inbox_leftovers_handled). The inbox itself still never
+# travels: this report holds labels and dates, no file names. Non-fatal, like
+# the heartbeat.
+if [ -z "$DRY" ] && [ -f "$LOCAL_DIR/.inbox-leftovers.json" ]; then
+  rsync -a "$LOCAL_DIR/.inbox-leftovers.json" "$HOST:$REMOTE_DIR/" \
+    || echo "note: inbox report was not copied (the push itself still succeeded)" >&2
+fi
+
 # Drift report: what the far side still holds that this machine no longer does.
 # --delete is absent on purpose (above), so a file moved, renamed or retired here
 # stays on the refresh host. The readers tolerate leftovers by design (newest per
