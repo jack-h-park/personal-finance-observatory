@@ -289,6 +289,14 @@ test('a pick says the first day of the window it can be sold with the same tax',
   assert.equal(earliest.get(2), '2026-12-27') // 31 days after the buy
   assert.equal(earliest.get(5), '2027-01-11')
   assert.ok(out.picks.every((p) => p.longTermOn == null))
+  const waits = new Map(out.picks.map((p) => [p.lotId, p.waitsFor]))
+  assert.deepEqual([waits.get(1), waits.get(2), waits.get(5)], [undefined, 'wash_sale', 'long_term'])
+})
+
+test('a loss that turns long-term inside the window keeps that date', () => {
+  const turning = position('TURN', [lot(1, 'TURN', 10, 150, 100, '2026-01-10')]) // long-term from 2027-01-11
+  const [only] = run([turning], 1000, { windowStart: '2026-12-07', saleDate: '2027-01-29' }).picks
+  assert.deepEqual([only.earliest, only.waitsFor], ['2027-01-11', 'long_term'])
 })
 
 

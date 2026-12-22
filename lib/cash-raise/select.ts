@@ -5,8 +5,19 @@ import { longTermEligibleOn, repriceForSaleDate, usGainUsd, type TaxPlanCandidat
 /**
  * `earliest`: the first day of the window on which the lot sells with the tax shown. `longTermOn`: set
  * when it is sold short-term at a US gain within 30 days of turning long-term on that date.
+ * `waitsFor`: what sets `earliest` when it is after the window's start. When both do on one day it is
+ * the recent buy, since selling before it loses the loss and not only its term.
  */
-export type SalePick = { positionId: string; lotId: number; quantity: number; candidate: TaxPlanCandidate; earliest: string; longTermOn?: string }
+export type SaleWait = 'long_term' | 'wash_sale'
+export type SalePick = {
+  positionId: string
+  lotId: number
+  quantity: number
+  candidate: TaxPlanCandidate
+  earliest: string
+  waitsFor?: SaleWait
+  longTermOn?: string
+}
 /**
  * `date`: the latest buy that washes the loss.
  * `quantity`: what the account's lot method cannot sell because of the position's blocked lots: those
@@ -43,7 +54,7 @@ const addDays = (date: string, days: number) =>
  */
 type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean; skipped: boolean }
 /** A pick still being scored: when it can be sold is worked out only for the ones taken. */
-type Part = Omit<SalePick, 'earliest' | 'longTermOn'>
+type Part = Omit<SalePick, 'earliest' | 'waitsFor' | 'longTermOn'>
 type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
 
 /**
@@ -186,14 +197,25 @@ export function selectForYear(args: {
     candidate: quantity === from.quantity ? from.candidate : value(from.lot, quantity),
   })
 
+  /**
+   * When a pick may be sold with the tax shown. A lot that turns long-term inside the window waits for
+   * that day whether it is a gain or a loss, because the term of a loss can change the tax: with net
+   * short-term and net long-term gains both left in the year, a short-term loss comes off the
+   * short-term gains first and a long-term one off the long-term gains. The earlier, short-term sale is
+   * then usually the cheaper one, but not always: under Korea's credit for US tax, the credit can fall by
+   * more than the US tax does. With no net short-term gain left the two terms cost the same
+   * (tests/cash-raise-select.test.ts).
+   */
   const timed = (taken: Part): SalePick => {
     const { candidate } = taken
     const eligible = longTermEligibleOn(candidate.acquired_date)
     const long = candidate.holdingBucket === 'long'
     const bought = lastBuy.get(candidate.ticker)
     const washClear = bought && mayBeLoss(candidate) ? addDays(bought, WASH_WINDOW_DAYS + 1) : windowStart
-    const earliest = [windowStart, long ? eligible : windowStart, washClear].sort()[2]
-    return { ...taken, earliest, ...(!long && eligible <= nearUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
+    const longFrom = long ? eligible : windowStart
+    const earliest = [windowStart, longFrom, washClear].sort()[2]
+    const waitsFor: SaleWait | null = earliest === windowStart ? null : washClear === earliest ? 'wash_sale' : 'long_term'
+    return { ...taken, earliest, ...(waitsFor ? { waitsFor } : {}), ...(!long && eligible <= nearUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
   }
 
   /**

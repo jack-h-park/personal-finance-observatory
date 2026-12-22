@@ -455,7 +455,7 @@ test('row reasons: a loss, the same tax either year, and a holding put first', (
   assert.deepEqual(reason, { kind: 'same_either_year', year: 2027 })
 })
 
-test('orders are grouped by account and by the first day they can be placed, any day first', () => {
+test('orders are grouped by the first day they can be placed, the earliest first', () => {
   // GAIN turns long-term on 2027-03-02, inside next year's window: it waits for that day.
   const positions = [
     position('LATE', [usdLot('LATE', 10, 100, 1000, '2026-03-01')]),
@@ -464,7 +464,9 @@ test('orders are grouped by account and by the first day they can be placed, any
   const out = build(input({ positions }), { targetKrw: 1_000_000 * RATE, neededBy: '2027-06-30' })
   const next = plan(out, 'next_year')
   const [year] = saleYears(next, input({ positions }))
-  const [group] = orderGroups(year)
-  assert.deepEqual(group.dates.map((d) => [d.from, d.rows.map((r) => r.positionId)]), [[null, ['NOW']], ['2027-03-02', ['LATE']]])
+  assert.deepEqual(orderGroups(year).map((g) => [g.from, g.waits, g.rows.map((r) => r.positionId)]), [
+    [year.windowStart, false, ['NOW']],
+    ['2027-03-02', true, ['LATE']],
+  ])
   assert.equal(year.rows.find((r) => r.positionId === 'LATE')!.waitsFor, 'long_term')
 })
