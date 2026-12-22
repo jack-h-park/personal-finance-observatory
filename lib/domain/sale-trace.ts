@@ -188,7 +188,14 @@ export type TraceLot = {
   valueKrw: number | null
 }
 
-export type TracedGroup = { key: string; label: string; costKrw: number; saleCostKrw: number; saleGainKrw: number }
+/** A lot already sold, with the day cash paid for it. `gainKrw` is its realized gain in won. */
+export type TraceRealized = { region: Region; purchased: string | null; gainKrw: number }
+
+/** `salePricedCostKrw` is the sale money in the lots that have a price: what the gain is measured against. */
+export type TracedGroup = { key: string; label: string; costKrw: number; saleCostKrw: number; salePricedCostKrw: number; saleGainKrw: number }
+
+/** A gain over the cost it was made on, as a fraction; null with no priced cost. */
+export const returnOn = (gainKrw: number, pricedCostKrw: number) => (pricedCostKrw > 0 ? gainKrw / pricedCostKrw : null)
 
 export type TracedFunding = {
   /** Sale money in the cost of the stock lots held now, priced or not. */
@@ -199,6 +206,10 @@ export type TracedFunding = {
   restKrw: number
   /** Sale money's part of the unrealized gain. */
   gainKrw: number
+  /** Sale money in the cost of the held lots that have a price. */
+  pricedStockKrw: number
+  /** Sale money's part of the gain realized on lots already sold, each at the share of the day it was bought. */
+  realizedKrw: number
   /** That part over the whole unrealized stock gain, as a fraction; null when the whole is not a gain. */
   ofTotal: number | null
   /** Largest sale money first. Only groups holding some. */
@@ -206,15 +217,22 @@ export type TracedFunding = {
   stocks: TracedGroup[]
 }
 
-export function tracedFunding(input: { proceedsKrw: number; trace: SaleTrace; stocks: readonly TraceLot[]; crypto: readonly TraceLot[] }): TracedFunding {
-  const share = (lot: TraceLot) => input.trace.shareOn(lot.region, lot.purchased)
+export function tracedFunding(input: {
+  proceedsKrw: number
+  trace: SaleTrace
+  stocks: readonly TraceLot[]
+  crypto: readonly TraceLot[]
+  realized?: readonly TraceRealized[]
+}): TracedFunding {
+  const share = (lot: { region: Region; purchased: string | null }) => input.trace.shareOn(lot.region, lot.purchased)
   const group = (keyOf: (lot: TraceLot) => string, labelOf: (lot: TraceLot) => string): TracedGroup[] => {
     const out = new Map<string, TracedGroup>()
     for (const lot of input.stocks) {
       const key = keyOf(lot)
-      const row = out.get(key) ?? { key, label: labelOf(lot), costKrw: 0, saleCostKrw: 0, saleGainKrw: 0 }
+      const row = out.get(key) ?? { key, label: labelOf(lot), costKrw: 0, saleCostKrw: 0, salePricedCostKrw: 0, saleGainKrw: 0 }
       row.costKrw += lot.costKrw
       row.saleCostKrw += lot.costKrw * share(lot)
+      if (lot.valueKrw != null) row.salePricedCostKrw += lot.costKrw * share(lot)
       row.saleGainKrw += lot.valueKrw == null ? 0 : (lot.valueKrw - lot.costKrw) * share(lot)
       out.set(key, row)
     }
@@ -231,6 +249,8 @@ export function tracedFunding(input: { proceedsKrw: number; trace: SaleTrace; st
     cashKrw: input.trace.cashKrw,
     restKrw: input.proceedsKrw - stockKrw - cryptoKrw - input.trace.cashKrw,
     gainKrw,
+    pricedStockKrw: accounts.reduce((sum, row) => sum + row.salePricedCostKrw, 0),
+    realizedKrw: (input.realized ?? []).reduce((sum, lot) => sum + lot.gainKrw * share(lot), 0),
     ofTotal: total > 0 ? gainKrw / total : null,
     accounts,
     stocks: group((lot) => `${lot.region}|${lot.ticker}`, (lot) => lot.name),

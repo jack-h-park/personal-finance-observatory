@@ -457,7 +457,16 @@ it accounts for. It is a convention, not a measurement, because the money was po
   lot tables is unchanged.
 
 The lots counted are open KR and US lots in `taxable` and `isa` accounts. What is in no
-stock, cash or crypto is shown as elsewhere. As a cross-check the view also gives the
+stock, cash or crypto is shown as elsewhere.
+
+- **Realized gain.** A stock lot already sold (`realized_lots_all`, `replay` basis)
+  counts its `realized_gl_krw` at the share of the day it was bought. For a dollar lot
+  that is the dollar gain at the sale-date rate, so, like the unrealized gain, it
+  leaves out the exchange-rate move on cost. Crypto sales return their proceeds to the
+  pool but add no realized gain.
+- **Return** is the sale money's unrealized gain over the sale money in the cost of
+  the lots that have a price; a lot with no price adds neither gain nor cost. Each
+  account and stock row has its own, measured the same way. As a cross-check the view also gives the
 range from ignoring dates (`saleFunding` in `lib/domain/asset-sources.ts`): the
 proceeds spread by cost over every lot bought since the first arrival, with all of them
 invested at one end and all cash held now still uninvested at the other. Two sales are

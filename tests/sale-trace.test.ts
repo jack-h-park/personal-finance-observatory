@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pairRemittances, purchaseDates, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
+import { pairRemittances, purchaseDates, returnOn, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
 
 // Every figure, ticker and account below is invented.
 
@@ -104,12 +104,24 @@ test('the proceeds split into stocks, crypto, cash and the rest, and the gain by
       lot({ region: 'US', account: 'C', ticker: 'CCC', valueKrw: 50 * M }),
     ],
     crypto: [lot({ ticker: 'COIN', costKrw: 20 * M })],
+    realized: [
+      { region: 'KR', purchased: '2025-05-11', gainKrw: 8 * M },
+      { region: 'KR', purchased: '2025-05-01', gainKrw: 100 * M },
+      { region: 'US', purchased: '2025-05-11', gainKrw: -4 * M },
+    ],
   })
   near(funding.stockKrw, 105 * M)
   near(funding.cryptoKrw, 15 * M)
   near(funding.restKrw, 90 * M)
   near(funding.gainKrw, 7.5 * M)
   near(funding.ofTotal!, 7.5 / 40)
+  // Bought before the money arrived, or from the US pool here, a sold lot's gain is not the sale's.
+  near(funding.realizedKrw, 6 * M)
+  // The unpriced lot's 15M of sale money is in the invested cost but not in what the return is measured on.
+  near(funding.pricedStockKrw, 90 * M)
+  near(returnOn(funding.gainKrw, funding.pricedStockKrw)!, 7.5 / 90)
+  assert.equal(returnOn(5, 0), null)
+  near(funding.accounts.find((row) => row.key === 'B')!.salePricedCostKrw, 60 * M)
   assert.deepEqual(funding.accounts.map((row) => [row.key, Math.round(row.costKrw / M), Math.round(row.saleCostKrw / M)]), [['B', 100, 75], ['A', 50, 30]])
   assert.deepEqual(funding.stocks.map((row) => row.label), ['Invented B', 'Invented A'])
   near(funding.accounts.reduce((sum, row) => sum + row.saleGainKrw, 0), funding.gainKrw)

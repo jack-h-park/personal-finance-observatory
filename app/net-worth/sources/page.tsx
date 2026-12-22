@@ -27,7 +27,7 @@ import {
   type BridgeReading,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
-import type { TracedGroup } from '@/lib/domain/sale-trace'
+import { returnOn, type TracedGroup } from '@/lib/domain/sale-trace'
 import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -239,6 +239,7 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
       {read.saleFunding.map((sale) => {
         const traced = sale.traced
         const pct = (fraction: number) => fmtPct(fraction * 100, { digits: 0 })
+        const rate = (fraction: number | null) => (fraction == null ? copy.none : fmtPct(fraction * 100, { digits: 1, signed: true }))
         const [low, high] = [sale.cashUnspent.ofTotal, sale.allInvested.ofTotal].sort((a, b) => (a ?? 0) - (b ?? 0))
         const simple = low == null || high == null ? null : pct(low) === pct(high) ? pct(high) : fmtPctRange(low * 100, high * 100, 0)
         const columns = (label: string) => [
@@ -247,6 +248,7 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
           { key: 'saleCost', label: copy.fundingColumns.saleCost, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => krw(row.saleCostKrw) },
           { key: 'share', label: copy.fundingColumns.share, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => pct(row.saleCostKrw / row.costKrw) },
           { key: 'gain', label: copy.fundingColumns.gain, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => <Signed value={row.saleGainKrw} format={krw} /> },
+          { key: 'return', label: copy.fundingColumns.return, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => rate(returnOn(row.saleGainKrw, row.salePricedCostKrw)) },
         ]
         const stocks = traced.stocks.slice(0, FUNDING_STOCK_LIMIT)
         const more = traced.stocks.length - stocks.length
@@ -261,6 +263,14 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
                   value={traced.ofTotal == null ? copy.none : pct(traced.ofTotal)}
                   hint={copy.fundingShareHint(fmtSigned(traced.gainKrw, krw), fmtSigned(sale.totalGainKrw, krw))}
                 />
+              ) : null}
+              {traced.accounts.length ? (
+                <Columns columns="2-md-4" gap={4}>
+                  <MetricField label={copy.fundingInvested} value={krw(traced.stockKrw)} hint={copy.fundingInvestedHint} />
+                  <MetricField label={copy.fundingUnrealized} value={<Signed value={traced.gainKrw} format={krw} />} hint={copy.fundingUnrealizedHint} />
+                  <MetricField label={copy.fundingRealized} value={<Signed value={traced.realizedKrw} format={krw} />} hint={copy.fundingRealizedHint} />
+                  <MetricField label={copy.fundingReturn} value={rate(returnOn(traced.gainKrw, traced.pricedStockKrw))} hint={copy.fundingReturnHint} />
+                </Columns>
               ) : null}
               <Note relaxed>{copy.fundingProceeds(krw(sale.proceedsKrw), fmtDate(sale.from, language))}</Note>
               <Columns columns="2-md-4" gap={4}>
