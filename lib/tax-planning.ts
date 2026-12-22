@@ -379,8 +379,8 @@ export type MonthlySalePlanSet = {
 
 /**
  * The lots the estimate may use. A plain brokerage lot always counts; any other
- * wrapper counts only while its US treatment is `taxable`. `undecided`, `deferred`
- * and `exempt_within_limit` keep the lot out, and the tax pages list the account
+ * wrapper counts only while its US treatment is `taxable`. `undecided`,
+ * `separately_reported`, `deferred` and `exempt_within_limit` keep the lot out, and the tax pages list the account
  * under "Needs review for US tax" instead. With the example policy every ISA lot
  * stays in (US `isa` is `taxable`), so the default view does not move.
  */

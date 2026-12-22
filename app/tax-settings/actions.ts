@@ -9,5 +9,6 @@ export async function saveTaxSettings(formData: FormData) {
   saveTaxPolicy(policy)
   revalidatePath('/tax-settings')
   revalidatePath('/tax-planning')
+  revalidatePath('/net-worth/pension')
   redirect('/tax-settings?saved=1')
 }

@@ -118,6 +118,10 @@ export const taxSettings = defineCopy({
       domesticMajorShareholder: 'KR domestic major shareholder taxable scope',
       listedOffMarketSale: 'KR listed off-market sale taxable scope',
     },
+    pensionTreatment: {
+      title: 'US treatment of pension accounts',
+      note: 'Only Taxable adds an account to the US capital gain estimate. Choose Reported separately when the return already covers the funds another way, such as Form 8621 for foreign funds (PFICs); the planner does not compute that tax. The choice covers your own accounts, not a child\'s. The warning on System Health updates at the next data refresh.',
+    },
     localPolicy: {
       title: 'Local policy file',
       localPath: 'Local path',
@@ -252,6 +256,10 @@ export const taxSettings = defineCopy({
       usForm1116Limit: '한국 세금에 대한 미국 Form 1116식 한도',
       domesticMajorShareholder: '한국 국내 대주주 과세 범위',
       listedOffMarketSale: '한국 상장주식 장외거래 과세 범위',
+    },
+    pensionTreatment: {
+      title: '연금 계좌의 미국 세금 처리',
+      note: '과세를 선택한 계좌만 미국 양도소득세 추정에 들어갑니다. 해외 펀드(PFIC)를 Form 8621로 신고하는 경우처럼 신고서에서 이미 다른 방식으로 다루고 있으면 별도 신고를 선택하세요. 그 세금은 플래너가 계산하지 않습니다. 이 설정은 본인 계좌에만 적용되고 자녀 계좌에는 적용되지 않습니다. 시스템 상태의 경고는 다음 데이터 새로고침 때 바뀝니다.',
     },
     localPolicy: {
       title: '로컬 정책 파일',

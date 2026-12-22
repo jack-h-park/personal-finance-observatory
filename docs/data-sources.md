@@ -814,14 +814,17 @@ or no purchase is known, it pages backwards (`page=2,3,…`) until it does.
   says so and passes.
 - `us_wrapper_treatment_decided`: fails while an account under a wrapper whose
   US treatment is `undecided` holds or trades anything. `wrapperTreatment.US` in
-  the tax policy decides it; absent, `irp` and `pension_savings` are `undecided`
+  the tax policy decides it (`/tax-settings` sets `irp` and `pension_savings`); absent, `irp` and `pension_savings` are `undecided`
   and `isa` is `taxable`. The ingest and the app read the same defaults, from
   `scripts/wrapper-treatment.mjs`.
 
 **Wrapper treatment and pension credit limits (`tax-policy.json`).**
 `wrapperTreatment.<KR|US>.<isa|irp|pension_savings>` is one of `taxable`,
-`undecided`, `deferred` or `exempt_within_limit`. Only `taxable` puts a
-wrapper's lots (from `tax_lots_all`) into that jurisdiction's estimate; every
+`undecided`, `separately_reported`, `deferred` or `exempt_within_limit`. Only
+`taxable` puts a wrapper's lots (from `tax_lots_all`, the owner's accounts only,
+never a child's) into that jurisdiction's estimate. `separately_reported` is for
+an account the return already covers another way, such as PFICs on Form 8621: a
+decided treatment, so the check passes, and a tax the app does not compute. Every
 other value keeps them out, and the tax pages list the account under "Needs
 review for US tax" with its realized gains, dividends and likely-PFIC count.
 `pensionTaxCredit.byYear` lists the Korean pension tax-credit limits, each band

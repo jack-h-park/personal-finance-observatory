@@ -5,6 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import Database from 'better-sqlite3'
 import { config } from '@/config'
+import type { TaxPolicy } from '@/lib/tax-policy'
 import { runIngest } from './ingest-harness'
 import { CHILD_LABEL, CHILD_OWNER, CHILD_PENSION, CHILD_TOKEN, writeScenario } from './pension-fixtures'
 
@@ -118,6 +119,31 @@ test('stock pages, the briefing figures, tax planning and the stock checks never
   )
   for (const check of checks.filter((check) => !check.name.startsWith('pension_'))) {
     assert.ok(!String(check.detail ?? '').includes(CHILD_PENSION), `${check.name} names the child account`)
+  }
+})
+
+test("a child's lots stay out of the tax estimate when pension savings is taxable in the US", async () => {
+  const rw = new Database(withKids.dbPath)
+  const insert = rw.prepare(
+    `insert into tax_lots_all (market, currency, base_currency, fx_rate_to_base, brokerage, account, ticker, name,
+       acquired_date, open_quantity, native_cost_basis, native_market_value, native_unrealized_gl, cost_basis_krw,
+       holding_days, tax_term, asset_class, account_wrapper, owner)
+     values ('KR', 'KRW', 'KRW', 1, 'Example Securities', ?, '069500', 'Example 200 ETF', '2025-01-02', 10, 300000,
+       360000, 60000, 300000, 600, 'Long-term', 'security', 'pension_savings', ?)`
+  )
+  const childLot = Number(insert.run(CHILD_PENSION, CHILD_OWNER).lastInsertRowid)
+  const ownLot = Number(insert.run('Example Securities(own pension)', 'self').lastInsertRowid)
+  try {
+    const { getTaxPlanningLots } = await adapter(withKids)
+    const policy = { version: 3, jurisdictions: [], wrapperTreatment: { US: { pension_savings: 'taxable' } } } as unknown as TaxPolicy
+    const ids = getTaxPlanningLots(5000, policy).map((lot) => lot.id)
+    assert.ok(ids.includes(ownLot))
+    assert.ok(!ids.includes(childLot))
+    // The asset events list values every lot, the child's included, and carries no tax on it.
+    assert.ok(getTaxPlanningLots(5000, policy, { allWrappers: true }).some((lot) => lot.id === childLot))
+  } finally {
+    rw.prepare('delete from tax_lots_all where id in (?, ?)').run(childLot, ownLot)
+    rw.close()
   }
 })
 

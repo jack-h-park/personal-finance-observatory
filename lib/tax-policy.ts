@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { config } from '@/config'
 import { DEFAULT_KR_COMMISSION_PCT, DEFAULT_KR_TRANSACTION_TAX_PCT, DEFAULT_US_COMMISSION_PCT } from '@/lib/cash-raise/cost-defaults'
-import { DECIDABLE_WRAPPERS, resolveWrapperTreatment } from '@/scripts/wrapper-treatment.mjs'
+import { DECIDABLE_WRAPPERS, WRAPPER_TREATMENTS, resolveWrapperTreatment } from '@/scripts/wrapper-treatment.mjs'
 
 export type FilingScenario = 'US_ONLY' | 'KR_ONLY' | 'US_AND_KR'
 
@@ -17,7 +17,10 @@ export type TaxYearProfile = {
   }[]
 }
 
-export type WrapperTreatment = 'taxable' | 'undecided' | 'deferred' | 'exempt_within_limit'
+export type WrapperTreatment = 'taxable' | 'undecided' | 'separately_reported' | 'deferred' | 'exempt_within_limit'
+
+/** The wrappers whose US treatment Tax Settings can set. An ISA's stays a policy-file edit. */
+export const SETTABLE_US_WRAPPERS = ['irp', 'pension_savings'] as const
 
 export type PensionTaxCreditBand = {
   fromYear: number
@@ -238,6 +241,16 @@ export function policyFromFormData(formData: FormData): TaxPolicy {
   setAssumption(policy, 'KR', 'foreignStockTaxableResidenceYearsThreshold', numeric(formData.get('krForeignStockTaxableResidenceYearsThreshold')) ?? 5)
   setAssumption(policy, 'KR', 'residentThroughYear', numeric(formData.get('krResidentThroughYear')))
   setAssumption(policy, 'KR', 'foreignTaxCreditMode', String(formData.get('krForeignTaxCreditMode') ?? 'manual'))
+
+  for (const wrapper of SETTABLE_US_WRAPPERS) {
+    const treatment = formData.get(`usWrapperTreatment_${wrapper}`)
+    // A missing or unknown value leaves the stored one: it is not a choice to undecide.
+    if (!WRAPPER_TREATMENTS.includes(treatment as WrapperTreatment)) continue
+    policy.wrapperTreatment = {
+      ...policy.wrapperTreatment,
+      US: { ...policy.wrapperTreatment?.US, [wrapper]: String(treatment) },
+    }
+  }
 
   const profileYears = formData
     .getAll('profileYear')

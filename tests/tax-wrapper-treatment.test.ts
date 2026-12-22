@@ -6,7 +6,18 @@ import test from 'node:test'
 import Database from 'better-sqlite3'
 import { config } from '@/config'
 import { buildMonthlySalePlanSet, buildTaxPlan, type TaxPlanningLot } from '@/lib/tax-planning'
-import { normalizeTaxPolicy, pensionCreditLimit, wrapperTreatment, type TaxPolicy } from '@/lib/tax-policy'
+import {
+  normalizeTaxPolicy,
+  pensionCreditLimit,
+  policyFromFormData,
+  SETTABLE_US_WRAPPERS,
+  usTaxableWrappers,
+  wrapperTreatment,
+  type TaxPolicy,
+} from '@/lib/tax-policy'
+import { getPageCopy } from '@/lib/ui-copy'
+import { WRAPPER_TREATMENT_TONE } from '@/lib/tone'
+import { WRAPPER_TREATMENTS } from '@/scripts/wrapper-treatment.mjs'
 import { runIngest } from './ingest-harness'
 import { IRP, SAMSUNG_PENSION, writeScenario } from './pension-fixtures'
 
@@ -166,6 +177,55 @@ test('an undecided irp lot leaves the US estimate unchanged; a taxable one moves
   assert.ok(planLotIds(taxable).has(2))
 })
 
+test('separately_reported is a decided treatment that keeps the lots out of the US estimate', () => {
+  const policy = basePolicy({
+    wrapperTreatment: { US: { irp: 'separately_reported', pension_savings: 'separately_reported' } },
+  } as Partial<TaxPolicy>)
+  assert.equal(wrapperTreatment(policy, 'US', 'irp'), 'separately_reported')
+  assert.equal(wrapperTreatment(policy, 'US', 'pension_savings'), 'separately_reported')
+  assert.deepEqual(usTaxableWrappers(policy), ['isa'])
+  const plan = (lots: TaxPlanningLot[]) => buildTaxPlan({ lots, policy, scenario: 'US_ONLY', objective: 'raise-cash' }).summary
+  assert.deepEqual(plan([stockLot, irpLot]), plan([stockLot]))
+})
+
+test('every treatment has a label in both languages and a tone', () => {
+  for (const treatment of WRAPPER_TREATMENTS) {
+    for (const language of ['en', 'ko'] as const) {
+      assert.ok(getPageCopy('taxPlanning', language).wrapperReview.treatments[treatment], `${language} ${treatment}`)
+    }
+    assert.ok(WRAPPER_TREATMENT_TONE[treatment], treatment)
+  }
+})
+
+test('the settings form writes the pension treatments and leaves the rest of wrapperTreatment alone', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'wrapper-form-'))
+  const before = config.stockTaxPolicyPath
+  config.stockTaxPolicyPath = path.join(dir, 'tax-policy.json')
+  try {
+    const stored = { US: { isa: 'deferred', irp: 'deferred' }, KR: { irp: 'deferred' } }
+    writeFileSync(config.stockTaxPolicyPath, JSON.stringify(basePolicy({ wrapperTreatment: stored })), 'utf8')
+    assert.deepEqual([...SETTABLE_US_WRAPPERS], ['irp', 'pension_savings'])
+
+    const form = new FormData()
+    form.set('usWrapperTreatment_irp', 'separately_reported')
+    form.set('usWrapperTreatment_pension_savings', 'separately_reported')
+    // Not a field of the form: an ISA value in a hand-made post is ignored.
+    form.set('usWrapperTreatment_isa', 'taxable')
+    assert.deepEqual(policyFromFormData(form).wrapperTreatment, {
+      US: { isa: 'deferred', irp: 'separately_reported', pension_savings: 'separately_reported' },
+      KR: { irp: 'deferred' },
+    })
+
+    // A post without the fields, or with a value nobody offers, changes nothing.
+    assert.deepEqual(policyFromFormData(new FormData()).wrapperTreatment, stored)
+    const bad = new FormData()
+    bad.set('usWrapperTreatment_irp', 'nonsense')
+    assert.deepEqual(policyFromFormData(bad).wrapperTreatment, stored)
+  } finally {
+    config.stockTaxPolicyPath = before
+  }
+})
+
 // ---------------------------------------------------------------------------
 // Database side: the ingest check and the adapter read the same policy helper.
 
@@ -193,6 +253,9 @@ test('us_wrapper_treatment_decided follows wrapperTreatment from the policy', ()
 
   const decided = ingest({ wrapperTreatment: { US: { irp: 'taxable', pension_savings: 'deferred' } } })
   assert.equal(decided.check.status, 'pass', decided.check.detail)
+
+  const reported = ingest({ wrapperTreatment: { US: { irp: 'separately_reported', pension_savings: 'separately_reported' } } })
+  assert.equal(reported.check.status, 'pass', reported.check.detail)
 
   const partly = ingest({ wrapperTreatment: { US: { irp: 'taxable' } } })
   assert.equal(partly.check.status, 'fail')

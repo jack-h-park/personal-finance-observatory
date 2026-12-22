@@ -436,6 +436,7 @@ export const TRADE_SIDE_TONE: Record<string, Tone> = {
 export const WRAPPER_TREATMENT_TONE: Record<string, Tone> = {
   taxable: 'info',
   undecided: 'warning',
+  separately_reported: 'neutral',
   deferred: 'neutral',
   exempt_within_limit: 'neutral',
 }

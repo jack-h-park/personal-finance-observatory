@@ -5739,13 +5739,14 @@ export function getPositionDetail(market: string, ticker: string): PositionDetai
  * `taxable` in the policy. The brokerage wrapper always is; `isa` is by default,
  * so with the defaults this is exactly the stock view. An `isa` set to anything
  * else drops the ISA lots, and a pension wrapper set to `taxable` adds its lots.
+ * A child's lots are never among them: the estimate is the owner's return.
  */
 export function getTaxPlanningLots(
   limit = 500,
   policy: TaxPolicy = getTaxPolicyState().policy,
   // Every security lot whatever its wrapper, for a reader that values lots the
   // tax estimate leaves out (the asset events list). The tax planner never sets it.
-  { allWrappers = false, dbPath, selfOnly = false }: { allWrappers?: boolean; dbPath?: string; selfOnly?: boolean } = {}
+  { allWrappers = false, dbPath, selfOnly = !allWrappers }: { allWrappers?: boolean; dbPath?: string; selfOnly?: boolean } = {}
 ): TaxPlanningLot[] {
   const conn = db(dbPath)
   try {
@@ -5755,7 +5756,7 @@ export function getTaxPlanningLots(
     // A database older than the *_all tables has only the stock rows, and is
     // read as it always was.
     const scoped = lotsTable === 'tax_lots_all'
-    // selfOnly keeps a child's account out; the rebalancer sets it, the tax planner does not.
+    // selfOnly keeps a child's account out: always for the tax estimate, on request when every wrapper is read.
     const owned = (alias: string) => (selfOnly && scoped ? ` and coalesce(${alias}.owner, 'self') = 'self'` : '')
     const rowFilter = (alias: string) =>
       scoped && allWrappers

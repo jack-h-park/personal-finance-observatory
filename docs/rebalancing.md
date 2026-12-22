@@ -276,5 +276,5 @@ Resume order: `rebalance-notify` first. Its first run seeds the state, so existi
 ## What stays open
 
 - **Lot method per broker.** Each account defaults to `fifo`. Which method a broker actually applies on a sale (first-in-first-out, specific lot or average cost) is a fact about the broker, not something the Observatory can read. Confirm it at each broker and set it on the account before trusting which lots a sell names. Until then, treat the lot choice as a suggestion to verify at order time.
-- **Pension tax treatment** (IRP, pension savings) stays undecided on purpose; nothing here picks a value. An ISA's treatment is read from the tax policy's `wrapperTreatment`, not set here.
+- **Pension tax treatment** (IRP, pension savings) is set on `/tax-settings`; nothing here picks a value. An ISA's treatment is read from the tax policy's `wrapperTreatment`, not set here.
 - **Enabling the jobs.** The three rebalance jobs are declared and installed paused (see "Operations"). Whether and when to resume each one is an operator decision.
