@@ -1,7 +1,7 @@
 # Housing compare: a page that answers at once
 
-Status: draft for approval. Loading feedback is a separate design and a separate change:
-[2026-12-22-loading-feedback-design.md](2026-12-22-loading-feedback-design.md).
+Status: approved and built, not deployed. Loading feedback across the Studio apps is a separate
+design and a separate change.
 
 ## Why
 
@@ -152,3 +152,22 @@ Names and file placement, how to yield, and the skeleton's exact line counts.
 - **The pause has to outlast a round trip.** With a 5 ms pause the server sent the first part in 0.03 s
   but the browser showed it after 0.8 s, because its style and script requests waited behind the first
   calculation. The pause is 50 ms.
+- **One line for all long work.** With a listing entered both sections calculate, and separate pauses
+  ran out during each other's work, so pieces ran back to back. The planner input and every deposit now
+  share one queue with a pause before each piece.
+
+## Measured before the deploy
+
+Local production builds on sample data, with the planner slowed to 0.7 s per run:
+
+| | Before | After |
+|---|---|---|
+| First byte, nothing computed yet | 2.9 s | 0.02 s |
+| Tab press until the page shows | 3.3 s | 0.1 s |
+| All figures, first visit | 2.9 s | 3.2 s |
+| Return switch | 2.9 s | 0.1 s |
+| Another page meanwhile | 2.6 s | 0.7 s |
+
+72 return switches in three browsers: none stuck. On the live data, read-only, the planner input and
+five fundings were equal between the old and the new code, and reading the input took 0.5 s instead of
+1.2 s. The live targets are still to be measured after a deploy.

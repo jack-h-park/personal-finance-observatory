@@ -92,7 +92,7 @@ test('each fallback has one status that says what is being worked out', () => {
     [html(DepositFallback({ copy })), copy.glance.calculating],
     [html(ListingFallback({ copy, params: entered })), copy.calculating],
   ]) {
-    const exposed = out.replace(/<div aria-hidden="true">.*$/s, '')
+    const exposed = out.replace(/<div aria-hidden="true"><div[^>]*>.*?<\/div><\/div>/gs, '')
     assert.equal((exposed.match(/role="status"/g) ?? []).length, 1)
     assert.ok(exposed.includes(`aria-label="${label}"`))
     assert.ok(exposed.includes(`>${label}</p>`))

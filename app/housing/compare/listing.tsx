@@ -53,7 +53,7 @@ export async function ListingSection({ copy, exclusionsCopy, plan, policy, param
 /** With no listing entered the hint is already the answer, so it shows at once. */
 export function ListingFallback({ copy, params }: { copy: Copy; params: CompareParams }) {
   if (!entered(params)) return <NoListing copy={copy} />
-  return <Card spacing="below"><SectionSkeleton label={copy.calculating} lines={6} showLabel /></Card>
+  return <Card spacing="below"><SectionSkeleton label={copy.calculating} lines={6} /></Card>
 }
 
 function NoListing({ copy }: { copy: Copy }) {

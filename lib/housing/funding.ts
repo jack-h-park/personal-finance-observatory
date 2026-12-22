@@ -8,11 +8,30 @@ export type FundingArgs = { input: CashRaiseInput; policy: TaxPolicy; targetKrw:
 export type FundingSource = (args: FundingArgs) => Promise<Readonly<Funding>>
 
 /**
- * Lets what is already rendered be sent and other requests run before a long calculation. Long enough
- * for a browser to receive the first part and ask for its styles and scripts: at 5 ms those requests
- * waited behind the first calculation, so the page was sent at once and still seen late.
+ * Long enough for a browser to receive the first part of the page and ask for its styles and scripts.
+ * At 5 ms those requests waited behind the first calculation, so the page was sent at once and still
+ * seen late.
  */
-export const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
+const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
+
+export type TakeTurn = <T>(work: () => T) => Promise<T>
+
+/**
+ * Runs long blocking work one piece at a time with a pause before each, so other requests get in
+ * between. One line for every caller: with a pause each, the timers of two callers would run out during
+ * each other's work and the pieces would run back to back.
+ */
+export function createTurns(pause: () => Promise<void> = pauseForOthers): TakeTurn {
+  let last: Promise<unknown> = Promise.resolve()
+  return (work) => {
+    const mine = last.then(pause).then(work)
+    last = mine.catch(() => {})
+    return mine
+  }
+}
+
+/** The app's one line, shared by the planner input and every deposit. */
+export const takeTurn = createTurns()
 
 /**
  * How a deposit is raised, computed once per distinct set of inputs. The key is the content of
@@ -24,9 +43,9 @@ export const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(re
 export function createFundingSource({
   plan = buildCashRaisePlans,
   limit = 64,
-  pause = pauseForOthers,
+  turn = takeTurn,
   year = () => new Date().getFullYear(),
-}: { plan?: typeof buildCashRaisePlans; limit?: number; pause?: () => Promise<void>; year?: () => number } = {}): FundingSource {
+}: { plan?: typeof buildCashRaisePlans; limit?: number; turn?: TakeTurn; year?: () => number } = {}): FundingSource {
   const known = new Map<string, Promise<Readonly<Funding>>>()
   return async (args) => {
     const { targetKrw, keepBackKrw } = args
@@ -40,14 +59,13 @@ export function createFundingSource({
       known.set(key, seen)
       return seen
     }
-    const computed = (async () => {
-      await pause()
+    const computed = turn(() => {
       const result = plan({
         input, policy, targetKrw, keepBackKrw, neededBy,
         excluded: new Set(), sellFirst: new Set(), excludedCash: new Set(), includedCash: new Set(),
       })
       return Object.freeze(fundingFrom(result, targetKrw, keepBackKrw))
-    })()
+    })
     known.set(key, computed)
     if (known.size > limit) known.delete(known.keys().next().value!)
     computed.catch(() => {

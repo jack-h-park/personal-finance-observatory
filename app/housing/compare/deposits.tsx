@@ -1,4 +1,4 @@
-import { SectionSkeleton } from '@/components/PageSkeleton'
+import { PlaceholderLines, SectionSkeleton } from '@/components/PageSkeleton'
 import { CardRow } from '@/components/layout'
 import { LinkSegmentedControl } from '@/components/LinkChips'
 import { PartLine } from '@/app/housing/part-line'
@@ -64,14 +64,12 @@ export function DepositFallback({ copy }: { copy: Copy }) {
       <Card accent spacing="below" title={g.title}>
         <div className="flex flex-col gap-3">
           <Note>{g.intro}</Note>
-          <SectionSkeleton label={g.calculating} lines={4} showLabel />
+          <SectionSkeleton label={g.calculating} lines={4} />
         </div>
       </Card>
-      <div aria-hidden="true">
-        <CardRow columns={2}>
-          {GLANCE_DEPOSITS_KRW.map((d) => <Card key={d}><SectionSkeleton lines={16} /></Card>)}
-        </CardRow>
-      </div>
+      <CardRow columns={2}>
+        {GLANCE_DEPOSITS_KRW.map((d) => <Card key={d}><PlaceholderLines lines={16} /></Card>)}
+      </CardRow>
     </>
   )
 }

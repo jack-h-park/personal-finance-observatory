@@ -5,7 +5,7 @@ import test from 'node:test'
 import type { CashRaiseInput } from '../lib/adapters/cash-raise-input'
 import { buildCashRaisePlans } from '../lib/cash-raise/plan'
 import { fundingFrom } from '../lib/housing/compare'
-import { createFundingSource, type FundingArgs } from '../lib/housing/funding'
+import { createFundingSource, createTurns, type FundingArgs } from '../lib/housing/funding'
 import type { TaxPolicy } from '../lib/tax-policy'
 
 // Invented tickers, accounts and amounts throughout; the repository is public.
@@ -111,8 +111,25 @@ test('the least recently used entry is dropped at the limit, and a result cannot
 
 test('it pauses before computing and not when the answer is known', async () => {
   let pauses = 0
-  const fund = createFundingSource({ pause: async () => { pauses += 1 } })
+  const fund = createFundingSource({ turn: createTurns(async () => { pauses += 1 }) })
   await fund(args())
   await fund(args())
   assert.equal(pauses, 1)
+})
+
+test('two callers at once still leave a gap before every calculation', async () => {
+  const order: string[] = []
+  const turn = createTurns(async () => { order.push('gap'); await new Promise((resolve) => setTimeout(resolve, 5)) })
+  const fund = createFundingSource({ turn, plan: (a) => { order.push('plan'); return buildCashRaisePlans(a) } })
+  const section = async (first: number) => { for (const keepBackKrw of [first, first + 1]) await fund(args({ keepBackKrw })) }
+  await Promise.all([section(1), section(11)])
+  assert.deepEqual(order, Array.from({ length: 4 }, () => ['gap', 'plan']).flat())
+})
+
+test('a failed turn does not hold up the next', async () => {
+  const turn = createTurns(async () => {})
+  const failed = turn(() => { throw new Error('first') })
+  const next = turn(() => 2)
+  await assert.rejects(failed, /first/)
+  assert.equal(await next, 2)
 })
