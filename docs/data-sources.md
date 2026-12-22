@@ -715,6 +715,10 @@ a display `ownerLabel`, for example `"owner": "child:a", "ownerLabel": "자녀(�
   their own band, column and table, never inside a total. `/net-worth/pension` lists them in
   their own section. The stock pages, the briefing and the stock checks never see
   them (a pension wrapper is never a stock row).
+- `/taxes/children` is the one tax page that reads them, one child at a time: filing checks for the
+  income tax return, Form 8615, Form 8621 and FBAR, and preparer worksheets
+  (`lib/child-tax.ts`). It computes no PFIC tax, and its figures never reach the
+  maintainer's estimate.
 - `pdfPassword` opens that account's encrypted certificates: the filer tries no
   password, then `STOCK_PDF_PASSWORD`, then every map `pdfPassword`, and still
   decides the account by the full 계좌번호 printed inside. A 미래에셋 연금저축

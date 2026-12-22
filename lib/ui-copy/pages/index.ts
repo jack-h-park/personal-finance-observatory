@@ -5,6 +5,7 @@ import { accountInventory } from '@/lib/ui-copy/pages/accountInventory'
 import { annualTaxSummary } from '@/lib/ui-copy/pages/annualTaxSummary'
 import { assetCoverage } from '@/lib/ui-copy/pages/assetCoverage'
 import { taxSettings } from '@/lib/ui-copy/pages/taxSettings'
+import { childTax } from '@/lib/ui-copy/pages/childTax'
 import { taxHistory } from '@/lib/ui-copy/pages/taxHistory'
 import { taxPlanning } from '@/lib/ui-copy/pages/taxPlanning'
 import { sidebar } from '@/lib/ui-copy/pages/sidebar'
@@ -55,6 +56,7 @@ export const PAGE_COPY = {
   annualTaxSummary,
   assetCoverage,
   taxHistory,
+  childTax,
   taxSettings,
   taxPlanning,
   sidebar,
