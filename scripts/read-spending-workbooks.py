@@ -59,7 +59,7 @@ def identifier(*values):
     return sha256(json.dumps(values, ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
 
 
-def samsung(book, card, account, restrict=None):
+def samsung(book, card, account, restrict=None, card_holder='본인'):
     (_, summary), = sheet(book, '■ 카드이용내역', SAMSUNG_SUMMARY)
     window = re.fullmatch(r'(\d{4}\.\d{2}\.\d{2})\s*~\s*(\d{4}\.\d{2}\.\d{2})', summary[0])
     if not window or summary[1] != '국내':
@@ -83,7 +83,7 @@ def samsung(book, card, account, restrict=None):
         if isinstance(merchant, str):
             candidates[(day, amount, merchant_name(merchant))].append(row)
             economic_candidates[(day, amount)].append((row, legal_merchant_name(merchant)))
-        if number != card or holder != '본인':
+        if number != card or holder != card_holder:
             continue
         selected += 1
         if (not isinstance(merchant, str) or not merchant_name(merchant) or not isinstance(code, str) or not code.strip()
@@ -192,16 +192,21 @@ def main():
     data = json.load(sys.stdin)
     binding = data['binding']
     start, end = data['periodStart'], data['periodEnd']
+    # A card BankSalad does not track has no payment method to match. Its rows come
+    # from the issuer alone, so the BankSalad window does not limit them.
+    label = binding['bankSaladPaymentMethod']
     sources = [BytesIO(base64.b64decode(data[name], validate=True)) for name in ('samsung', 'banksalad')]
     issuer, bank = [load_workbook(source, read_only=True, data_only=True, keep_links=False) for source in sources]
     try:
-        restrict = (start, end) if data.get('constrainIssuer') is True else None
+        restrict = (start, end) if data.get('constrainIssuer') is True and label is not None else None
         issuer_start, issuer_end, accepted, eligible, economics, held = samsung(
-            issuer, binding['samsungCardNumber'], binding['accountId'], restrict)
+            issuer, binding['samsungCardNumber'], binding['accountId'], restrict,
+            binding.get('samsungHolder', '본인'))
         if max(start, issuer_start) > min(end, issuer_end):
             raise ValueError('disjoint_workbook_periods')
-        links = banksalad(bank, binding['bankSaladPaymentMethod'], start, end, issuer_start, issuer_end,
-                          eligible, economics, accepted, held, inbox=restrict is not None)
+        links = [] if label is None else banksalad(
+            bank, label, start, end, issuer_start, issuer_end,
+            eligible, economics, accepted, held, inbox=restrict is not None)
         print(json.dumps(dict(issuerStart=issuer_start, issuerEnd=issuer_end,
                               transactions=[dict(row=row, transaction=event) for row,event in sorted(accepted.items())],
                               links=links, held=held)))

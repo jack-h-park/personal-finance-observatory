@@ -115,6 +115,68 @@ class DailySpendingTest(unittest.TestCase):
             enqueue.assert_called_once()
             self.assertEqual(enqueue.call_args.args[3], stage / 'originals' / ('a' * 64 + '.xlsx'))
 
+    def test_folder_intake_reviews_a_further_card_only_where_the_workbook_lists_it(self):
+        from types import SimpleNamespace
+
+        labels = dict(en='Family card', ko='가족카드')
+        config = {**self.config, 'workbookInbox': {'folder': str(self.root / 'drop'), 'binding': str(self.binding),
+            'additionalCards': [dict(accountId='family-card', binding='/family.json', accountLabels=labels)]},
+            'workbookPython': 'python', 'checkout': str(self.root)}
+        pair = lambda issuer: dict(bank='a' * 64, issuer=issuer * 64, start='2026-10-01', end='2026-11-30')
+        capture = dict(files=[], pairs=[pair('b'), pair('c')], cardIssuers=[['c' * 64]])
+        directory = self.root / 'runs/workbook-sample'
+        directory.mkdir()
+        (directory / 'published.json').write_bytes(daily.encode(dict(status='published')))
+        with patch.object(daily.subprocess, 'run') as scan, patch.object(daily, 'enqueue_workbook') as enqueue:
+            scan.return_value = SimpleNamespace(returncode=0, stdout=daily.encode(capture))
+            enqueue.return_value = dict(run=directory.name)
+            report = daily.tick_workbook_inbox(self.root, config)
+        self.assertEqual(json.loads(scan.call_args.args[0][-1]), ['/family.json'])
+        self.assertEqual([item.get('accountId') for item in report['pairs']], [None, None, 'family-card'])
+        self.assertEqual(report['pairs'][2]['issuer'], 'c' * 64)
+        sources = [next(iter(call.args[1]['sources'].values())) for call in enqueue.call_args_list]
+        self.assertEqual(len({call.args[2] for call in enqueue.call_args_list}), 3)
+        self.assertEqual(sources[1]['binding'], str(self.binding))
+        self.assertNotIn('accountLabels', sources[1])
+        self.assertEqual((sources[2]['binding'], sources[2]['accountLabels']), ('/family.json', labels))
+
+    def test_folder_scan_reports_which_workbooks_list_a_further_card(self):
+        import runpy
+        from datetime import datetime
+        from openpyxl import Workbook
+
+        inbox = runpy.run_path(str(Path(daily.__file__).with_name('spending-inbox.py')))
+        reader = inbox['reader']
+        drop = self.root / 'drop'
+        drop.mkdir()
+
+        def issuer(name, holders):
+            book = Workbook()
+            book.active.title = '■ 카드이용내역'
+            book.active.append(reader['SAMSUNG_SUMMARY'])
+            book.active.append(['2026.10.01 ~ 2026.10.31', '국내', '일시불', 0, len(holders)])
+            rows = book.create_sheet('■ 국내이용내역')
+            rows.append(reader['SAMSUNG_COLUMNS'])
+            for index, (card, holder) in enumerate(holders):
+                rows.append([card, holder, '2026.10.05', '12:00:00', 'Store', 1000, '일시불', '0', str(index), '-', 0, ' '])
+            book.save(drop / name)
+            return daily.digest((drop / name).read_bytes())
+
+        both = issuer('both.xlsx', [('0000-1', '본인'), ('0000-2', '가족')])
+        issuer('own.xlsx', [('0000-1', '본인')])
+        book = Workbook()
+        book.active.title = '가계부 내역'
+        book.active.append(reader['BANKSALAD_COLUMNS'])
+        book.active.append([datetime(2026, 10, 5), None, '지출', '', '', 'Store', -1000, 'KRW', 'Card', None])
+        book.save(drop / 'bank.xlsx')
+        family = dict(accountId='family', samsungCardNumber='0000-2', samsungHolder='가족', bankSaladPaymentMethod=None)
+        main = dict(accountId='main', samsungCardNumber='0000-1')
+        later = lambda: (drop / 'bank.xlsx').stat().st_mtime + 600
+        result = inbox['scan'](drop, self.root / 'stage', main, now=later, cards=[family])
+        self.assertEqual(len(result['pairs']), 2)
+        self.assertEqual(result['cardIssuers'], [[both]])
+        self.assertNotIn('cardIssuers', inbox['scan'](drop, self.root / 'stage', main, now=later))
+
     def test_us_auto_review_requires_unique_posting_and_exact_merchant(self):
         from datetime import date
         rows = [

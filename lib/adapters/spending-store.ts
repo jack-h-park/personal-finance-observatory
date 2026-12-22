@@ -139,6 +139,7 @@ type WorkbookEvidence = {
   periodStart: string
   periodEnd: string
   scope: string
+  accountId: string
   sourceRows: number[]
   links: { row: number; issuerRow: number; basis?: 'legal_name_marker' }[]
   held: WorkbookHold[]
@@ -319,6 +320,27 @@ function validateSavedBankScope(db: Database.Database, evidence: SavedBankEviden
   }
 }
 
+/**
+ * One ledger can hold several cards of the same issuer, but each account keeps
+ * the binding it was first imported with, and an approval belongs to one account.
+ */
+function validateWorkbookScope(db: Database.Database, workbook: WorkbookEvidence, batch: SpendingBatch) {
+  const others = db.prepare(`
+    SELECT w.scope, max(t.account_id = ?) AS sameAccount, count(t.id) AS observed
+    FROM spending_workbook w
+    LEFT JOIN spending_observation o ON o.batch_id = w.batch_id
+    LEFT JOIN spending_transaction t ON t.id = o.transaction_id
+    WHERE w.scope <> ? GROUP BY w.scope
+  `).all(workbook.accountId, workbook.scope) as { scope: string; sameAccount: number | null; observed: number }[]
+  // A binding with nothing observed cannot be tied to an account, so it blocks.
+  if (others.some(other => !other.observed || other.sameAccount)) throw new Error('offline_scope_changed')
+  const elsewhere = db.prepare(
+    'SELECT 1 FROM spending_transaction WHERE source = ? AND source_id = ? AND account_id <> ? LIMIT 1')
+  if (batch.transactions.some(row => row.sourceId && elsewhere.get(batch.source, row.sourceId, workbook.accountId))) {
+    throw new Error('offline_scope_changed')
+  }
+}
+
 function processBatch(db: Database.Database | null, input: ImportInput) {
   const { batch, bytes, format, workbook, savedBank, snaptrade } = input
   const adapter = workbook ? 'samsung-banksalad-xlsx-v1' :
@@ -332,9 +354,7 @@ function processBatch(db: Database.Database | null, input: ImportInput) {
   if (savedBank) batchKey.push(savedBank.scope)
   const batchId = digest(batchKey)
   const hasWorkbookTable = workbook && db?.prepare("SELECT 1 FROM sqlite_master WHERE name = 'spending_workbook' AND type = 'table'").get()
-  if (hasWorkbookTable && db!.prepare('SELECT 1 FROM spending_workbook WHERE scope <> ? LIMIT 1').get(workbook.scope)) {
-    throw new Error('offline_scope_changed')
-  }
+  if (hasWorkbookTable) validateWorkbookScope(db!, workbook, batch)
   if (savedBank && db) validateSavedBankScope(db, savedBank)
   if (snaptrade && db?.prepare("SELECT 1 FROM sqlite_master WHERE name = 'spending_snaptrade' AND type = 'table'").get() &&
       db.prepare('SELECT 1 FROM spending_snaptrade WHERE (account_id = ?) <> (provider_account_id = ?) LIMIT 1')

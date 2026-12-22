@@ -9,6 +9,7 @@ import type { WorkbookHold } from './spending-store'
 import { resolvePythonBin } from '../../scripts/python-bin.mjs'
 
 const reader = fileURLToPath(new URL('../../scripts/read-spending-workbooks.py', import.meta.url))
+const bindingKeys = ['accountId', 'samsungCardNumber', 'samsungHolder', 'bankSaladPaymentMethod']
 const maxSize = 16 * 1024 * 1024
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 
@@ -41,9 +42,11 @@ export function loadSpendingWorkbooks(options: {
   const periodEnd = strictIsoDate(options.to)
   if (!periodStart || !periodEnd || periodStart > periodEnd) throw new Error('invalid_banksalad_period')
   const binding: unknown = JSON.parse(fs.readFileSync(options.binding, 'utf8'))
-  if (!object(binding) || Object.keys(binding).length !== 3 || typeof binding.accountId !== 'string' ||
+  if (!object(binding) || Object.keys(binding).some(key => !bindingKeys.includes(key)) || typeof binding.accountId !== 'string' ||
     typeof binding.samsungCardNumber !== 'string' || !binding.samsungCardNumber.trim() ||
-    typeof binding.bankSaladPaymentMethod !== 'string' || !binding.bankSaladPaymentMethod.trim()) {
+    (binding.samsungHolder !== undefined && binding.samsungHolder !== '본인' && binding.samsungHolder !== '가족') ||
+    (binding.bankSaladPaymentMethod !== null &&
+      (typeof binding.bankSaladPaymentMethod !== 'string' || !binding.bankSaladPaymentMethod.trim()))) {
     throw new Error('invalid_workbook_binding')
   }
   if (!options.accountIds.has(binding.accountId)) throw new Error('unknown_account')
@@ -68,7 +71,10 @@ export function loadSpendingWorkbooks(options: {
     batch, bytes: samsung, format: 'xlsx' as const,
     workbook: {
       bytes: banksalad, periodStart, periodEnd,
-      scope: hash(JSON.stringify([binding.accountId, binding.samsungCardNumber, binding.bankSaladPaymentMethod])),
+      scope: hash(JSON.stringify([binding.accountId, binding.samsungCardNumber, binding.bankSaladPaymentMethod,
+        // Appended only for a family card, so existing ledgers keep their scope.
+        ...(binding.samsungHolder === '가족' ? [binding.samsungHolder] : [])])),
+      accountId: binding.accountId,
       sourceRows: read.transactions.map(r => r.row), links: read.links, held: read.held,
     },
   }
