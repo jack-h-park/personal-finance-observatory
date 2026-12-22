@@ -23,6 +23,9 @@ from zoneinfo import ZoneInfo
 STORAGE = Path('private-data/personal-finance-offline/state/spending.sqlite')
 HEX = re.compile(r'[0-9a-f]{64}')
 RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,100}')
+# Card debits that are not purchases: issuer charges and cash. They wait for review under any policy.
+NOT_A_PURCHASE = re.compile(r'\b(INTEREST|FEES?|FINANCE CHARGE|CASH ADVANCE|BALANCE TRANSFER|LATE PAYMENT|ANNUAL MEMBERSHIP|'
+                            r'ADJUSTMENT|PAYMENT)\b', re.IGNORECASE)
 
 
 def require(condition, reason):
@@ -710,10 +713,17 @@ def reject_workbook(root, config, key, run):
     return dict(status='rejected', run=run)
 
 
-def auto_card_choices(rows, held, merchants, existing, earliest):
+def auto_card_choices(rows, held, merchants, existing, earliest, all_debits=False):
+    """Purchases the policy may approve: each a unique posted USD debit with no same-amount ledger row within three days.
+
+    With `all_debits` every such debit qualifies unless its description reads as an issuer charge or cash
+    (`NOT_A_PURCHASE`); otherwise only exact descriptions in `merchants` do. Credits never qualify.
+    """
     postings = Counter((row['postedAt'][:10], int(Decimal(row['amount']) * 100))
                        for row in rows if row['state'] == 'posted')
     indexed = {row['providerTransactionId']: row for row in rows}
+    basis = ('Posted card debit approved as a purchase by the account-specific all-debits policy.' if all_debits
+             else 'Exact merchant approved in the account-specific auto-review policy.')
     choices = []
     for item in held:
         fp = item.get('fingerprint')
@@ -721,7 +731,9 @@ def auto_card_choices(rows, held, merchants, existing, earliest):
             continue
         row = indexed.get(fp['sourceId'])
         day, amount = fp['postedDate'], fp['amountMinor']
-        if not row or row['description'] not in merchants or amount >= 0 or day < earliest.isoformat():
+        if not row or amount >= 0 or day < earliest.isoformat():
+            continue
+        if (NOT_A_PURCHASE.search(row['description']) if all_debits else row['description'] not in merchants):
             continue
         if (row['state'] != 'posted' or row['currency'] != 'USD' or row['postedAt'][:10] != day or
                 Decimal(row['amount']) * 100 != amount or digest(row['description'].encode()) != fp['descriptionSha256'] or
@@ -730,7 +742,7 @@ def auto_card_choices(rows, held, merchants, existing, earliest):
         if any(value == amount and abs((date.fromisoformat(posted) - date.fromisoformat(day)).days) <= 3
                for posted, value in existing):
             continue
-        choices.append({**fp, 'kind': 'purchase', 'basis': 'Exact merchant approved in the account-specific auto-review policy.'})
+        choices.append({**fp, 'kind': 'purchase', 'basis': basis})
     return choices
 
 
@@ -739,6 +751,34 @@ def apply_auto_card_policy(root, config, active, directory, result):
     binding = read(Path(config['binding']))
     if binding.get('accountKind') != 'credit_card' or (directory / 'decisions.json').is_file() or result['issues']:
         return result
+    all_debits = policy.get('allDebits') is True
+    require(isinstance(policy, dict) and policy.keys() <= {'from', 'merchants', 'allDebits'} and (
+        all_debits and 'merchants' not in policy or
+        'allDebits' not in policy and isinstance(policy.get('merchants'), list) and
+        all(isinstance(x, str) and x for x in policy['merchants'])), 'invalid_auto_card_policy')
+    source = read(Path(config['simplefinConfig']))
+    normalized = Path(source['recordsDir']) / 'simplefin/live/runs' / directory.name / 'normalized/transactions.json'
+    with closing(db_at(root / 'runs' / active / STORAGE)) as db:
+        existing = set(db.execute("SELECT posted_date, amount_minor FROM spending_transaction WHERE account_id=? AND currency='USD'",
+                                  (binding['accountId'],)))
+    decisions = auto_card_choices(read(normalized), result['held'], policy.get('merchants', []), existing,
+                                  date.fromisoformat(policy['from']), all_debits=all_debits)
+    # All debits: credits, issuer charges and anything else unresolved stay held and out of spending, and the
+    # purchases are approved without them, as the batch review's "approve confirmed rows" does.
+    scoped = {**config, 'keepHeld': True} if all_debits else config
+    if decisions:
+        carried = directory / 'carried-decisions.json'
+        prior = read(carried)['decisions'] if carried.is_file() else []
+        new = {x['sourceId']: x for x in (*prior, *decisions)}
+        atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=list(new.values()))))
+        result = preview(root, scoped, active, directory)
+    elif all_debits:
+        result = {**result, 'keepHoldsAllowed': True}
+        atomic(directory / 'preview.json', encode(result))
+    if not result['issues'] and (result['inserted'] or result['matched']) and (
+            not result['held'] or result.get('keepHoldsAllowed')):
+        approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
+    return result
     require(isinstance(policy['merchants'], list) and all(isinstance(x, str) and x for x in policy['merchants']),
             'invalid_auto_card_policy')
     source = read(Path(config['simplefinConfig']))

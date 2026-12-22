@@ -135,6 +135,75 @@ class DailySpendingTest(unittest.TestCase):
         self.assertEqual(daily.auto_card_choices(
             rows, holds, ['Known merchant'], {('2026-11-23', -400)}, date(2026,11,24)), [])
 
+    def test_all_debits_policy_takes_any_unique_debit_but_not_charges_or_credits(self):
+        from datetime import date
+        rows = [
+            dict(providerTransactionId=key, description=text, state='posted', currency='USD',
+                 amount=amount, postedAt='2026-12-21T12:00:00Z')
+            for key, text, amount in [
+                ('shop', 'SQ *NEW CAFE 1234', '-6.50'), ('grocer', 'EXAMPLE GROCER #88', '-41.20'),
+                ('interest', 'PURCHASE INTEREST CHARGE', '-12.00'), ('fee', 'Foreign transaction fee', '-0.31'),
+                ('refund', 'EXAMPLE GROCER #88', '5.00'), ('payment', 'AUTOPAY PAYMENT - THANK YOU', '300.00'),
+                ('early', 'EXAMPLE SHOP', '-9.00')]
+        ]
+        rows[-1]['postedAt'] = '2026-12-10T12:00:00Z'
+        def fingerprint(row):
+            return dict(sourceId=row['providerTransactionId'], postedDate=row['postedAt'][:10],
+                        amountMinor=int(round(float(row['amount']) * 100)),
+                        descriptionSha256=daily.digest(row['description'].encode()))
+        holds = [dict(reason='unreviewed_transaction', fingerprint=fingerprint(row)) for row in rows]
+        chosen = daily.auto_card_choices(rows, holds, [], set(), date(2026, 12, 15), all_debits=True)
+        self.assertEqual([r['sourceId'] for r in chosen], ['shop', 'grocer'])
+        self.assertTrue(all(r['kind'] == 'purchase' and 'all-debits' in r['basis'] for r in chosen))
+        # The merchant list is ignored in this mode, and the duplicate rule still applies.
+        self.assertEqual([r['sourceId'] for r in daily.auto_card_choices(
+            rows, holds, [], {('2026-12-19', -650)}, date(2026, 12, 15), all_debits=True)], ['grocer'])
+        # Without the mode, an unlisted merchant still waits.
+        self.assertEqual(daily.auto_card_choices(rows, holds, [], set(), date(2026, 12, 15)), [])
+
+    def test_all_debits_policy_approves_purchases_and_keeps_the_rest_held(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            directory = root / 'runs' / 'run-1'
+            directory.mkdir(parents=True)
+            binding = root / 'binding.json'
+            binding.write_text(json.dumps(dict(accountKind='credit_card', accountId='card')))
+            source = root / 'simplefin.json'
+            source.write_text(json.dumps(dict(recordsDir=str(root / 'records'))))
+            config = dict(binding=str(binding), simplefinConfig=str(source),
+                          autoCardPolicy={'from': '2026-12-15', 'allDebits': True})
+            held = [dict(row=1, reason='unreviewed_transaction', fingerprint=dict(sourceId='shop')),
+                    dict(row=2, reason='unreviewed_transaction', fingerprint=dict(sourceId='refund'))]
+            first = dict(status='preview', issues=[], held=held, inserted=0, matched=3, reviewToken='a' * 64)
+            reviewed = dict(first, held=held[1:], inserted=1, keepHoldsAllowed=True, reviewToken='b' * 64)
+            choice = [dict(sourceId='shop', kind='purchase', basis='x')]
+            with mock.patch.object(daily, 'read', side_effect=lambda path: json.loads(Path(path).read_text()) if Path(path).suffix == '.json' and Path(path).exists() else []), \
+                    mock.patch.object(daily, 'db_at', return_value=sqlite3.connect(':memory:')), \
+                    mock.patch.object(daily, 'auto_card_choices', return_value=choice) as choices, \
+                    mock.patch.object(daily, 'preview', return_value=reviewed) as preview, \
+                    mock.patch.object(daily, 'approve') as approve:
+                daily.db_at.return_value.execute('CREATE TABLE spending_transaction (posted_date, amount_minor, account_id, currency)')
+                result = daily.apply_auto_card_policy(root, config, 'active', directory, first)
+            self.assertTrue(choices.call_args.kwargs['all_debits'])
+            self.assertTrue(preview.call_args.args[1]['keepHeld'])
+            approve.assert_called_once_with(root, 'run-1', 'b' * 64, keep_holds=True)
+            self.assertEqual(result, reviewed)
+            self.assertEqual(json.loads((directory / 'decisions.json').read_text())['decisions'], choice)
+
+    def test_auto_card_policy_refuses_both_modes_at_once(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            binding = root / 'binding.json'
+            binding.write_text(json.dumps(dict(accountKind='credit_card', accountId='card')))
+            config = dict(binding=str(binding), simplefinConfig=str(root / 'missing.json'),
+                          autoCardPolicy={'from': '2026-12-15', 'allDebits': True, 'merchants': ['Shop']})
+            result = dict(status='preview', issues=[], held=[], inserted=0, matched=1, reviewToken='a' * 64)
+            (root / 'runs' / 'run-1').mkdir(parents=True)
+            with self.assertRaises(Exception) as caught:
+                daily.apply_auto_card_policy(root, config, 'active', root / 'runs' / 'run-1', result)
+            self.assertIn('invalid_auto_card_policy', str(caught.exception))
+
     def test_owner_exclusion_is_published_and_replays_without_spending(self):
         from contextlib import closing
 
