@@ -361,19 +361,29 @@ def tick_workbook_inbox(root, config):
     inbox = config['workbookInbox']
     stage = root / 'intake'
     binding = Path(inbox['binding'])
+    cards = inbox.get('additionalCards', [])
     result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/spending-inbox.py'),
                              inbox['folder'], str(stage), str(binding),
                              str(root / 'runs' / active_run(root) / STORAGE),
-                             json.dumps(inbox.get('chaseDocuments', {}))], capture_output=True, timeout=120)
+                             json.dumps(inbox.get('chaseDocuments', {})),
+                             json.dumps([card['binding'] for card in cards])], capture_output=True, timeout=120)
     require(result.returncode == 0, 'spending_inbox_scan_failed')
     packet = json.loads(result.stdout)
     reviews = []
-    for pair in packet['pairs']:
+    # The main card first, then each further card the same issuer workbook lists.
+    work = [(pair, None) for pair in packet['pairs']]
+    work += [(pair, card) for card, issuers in zip(cards, packet.get('cardIssuers', []))
+             for pair in packet['pairs'] if pair['issuer'] in issuers]
+    for pair, card in work:
         bank, issuer = pair['bank'], pair['issuer']
         require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
-        key = 'inbox-' + digest(encode(pair))
+        key = 'inbox-' + digest(encode(pair if card is None else {**pair, 'card': card['accountId']}))
+        if card is not None:
+            pair = {**pair, 'accountId': card['accountId']}
         scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
-                  'binding': str(binding), 'pointer': str(stage / 'pairs' / (key + '.json'))}
+                  'binding': str(binding if card is None else card['binding']), 'pointer': str(stage / 'pairs' / (key + '.json'))}
+        if card is not None:
+            scoped['accountLabels'] = card['accountLabels']
         combined = {**config, 'sources': {key: scoped}}
         existing = Path(scoped['pointer'])
         if existing.is_file():

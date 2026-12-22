@@ -71,7 +71,17 @@ def save(target, body):
             pending.unlink(missing_ok=True)
 
 
-def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None):
+def has_card(path, card):
+    """Whether this issuer workbook lists the card; a month without its use does not."""
+    book = reader['load_workbook'](path, read_only=True, data_only=True, keep_links=False)
+    try:
+        return any(values[0] == card['samsungCardNumber'] and values[1] == card.get('samsungHolder', '본인')
+                   for _, values in reader['sheet'](book, '■ 국내이용내역', reader['SAMSUNG_COLUMNS']))
+    finally:
+        book.close()
+
+
+def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None, cards=()):
     originals = stage / 'originals'
     index = stage / 'index'
     for path in (originals, index):
@@ -124,7 +134,12 @@ def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None):
     for report in files:
         if report['status'] == 'archived' and not any(report['sha256'] in (p['bank'], p['issuer']) for p in pairs):
             report['status'] = 'waiting_for_companion'
-    return {'files': files, 'pairs': pairs, 'documents': documents}
+    result = {'files': files, 'pairs': pairs, 'documents': documents}
+    if cards:
+        paired = {pair['issuer'] for pair in pairs}
+        result['cardIssuers'] = [[issuer for issuer in sorted(paired)
+                                  if has_card(originals / (issuer + catalog[issuer]['suffix']), card)] for card in cards]
+    return result
 
 
 if __name__ == '__main__':
@@ -132,4 +147,5 @@ if __name__ == '__main__':
     inbox, work, binding_file = map(Path, sys.argv[1:4])
     ledger = Path(sys.argv[4]) if len(sys.argv) > 4 else None
     accounts = json.loads(sys.argv[5]) if ledger else None
-    print(json.dumps(scan(inbox, work, json.loads(binding_file.read_bytes()), ledger=ledger, accounts=accounts)))
+    cards = [json.loads(Path(path).read_bytes()) for path in json.loads(sys.argv[6])] if len(sys.argv) > 6 else ()
+    print(json.dumps(scan(inbox, work, json.loads(binding_file.read_bytes()), ledger=ledger, accounts=accounts, cards=cards)))

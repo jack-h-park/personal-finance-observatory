@@ -9,6 +9,7 @@ import { PYTHON_BIN } from '../scripts/python-bin.mjs'
 
 type Item = [string, string, number, string, string?]
 const card = '0000-****-****-1234'
+const familyCard = '0000-****-****-5678'
 const label = 'Example Samsung Card'
 const original: Item = ['2026-06-28', 'Store A', 10000, '1001']
 const partial: Item = ['2026-06-28', 'Store A', -2000, '1001', '부분취소']
@@ -24,11 +25,15 @@ function testWorkspace(t: TestContext) {
   fs.writeFileSync(accounts, JSON.stringify({ accounts: { 'Example Samsung Card': { institution: 'samsung', inventory: {
     role: 'primary', accountId: 'sample-card', providerId: 'samsung', owner: { state: 'confirmed', ownerId: 'self' },
     dimensions: { wrappers: [], assetClasses: [] }, lifecycle: { state: 'active' }, requirements: [],
+  } }, 'Example Family Card': { institution: 'samsung', inventory: {
+    role: 'primary', accountId: 'sample-family-card', providerId: 'samsung', owner: { state: 'confirmed', ownerId: 'self' },
+    dimensions: { wrappers: [], assetClasses: [] }, lifecycle: { state: 'active' }, requirements: [],
   } } } }))
   const binding = path.join(root, 'binding.json')
   fs.writeFileSync(binding, JSON.stringify({ accountId: 'sample-card', samsungCardNumber: card, bankSaladPaymentMethod: label }))
 
-  function files(name: string, issuer: Item[], salad: [string, string, number][], from='2026-06-01', to='2026-07-31') {
+  function files(name: string, issuer: Item[], salad: [string, string, number][], from='2026-06-01', to='2026-07-31',
+    family: Item[] = [], bindingFile = binding) {
     const samsung = path.join(root, name + '-samsung.xlsx')
     const bankSalad = path.join(root, name + '-banksalad.xlsx')
     const generated = spawnSync(PYTHON_BIN, ['-c', String.raw`
@@ -39,11 +44,13 @@ x=json.load(sys.stdin)
 w=Workbook()
 w.active.title='■ 카드이용내역'
 w.active.append(['조회기간','이용지역','이용구분','금액합계(원)','건수합계(건)'])
-w.active.append([x['start'].replace('-','.')+' ~ '+x['end'].replace('-','.'),'국내','일시불+할부',sum(r[2] for r in x['issuer']),len(x['issuer'])])
+w.active.append([x['start'].replace('-','.')+' ~ '+x['end'].replace('-','.'),'국내','일시불+할부',sum(r[2] for r in x['issuer']+x['family']),len(x['issuer']+x['family'])])
 s=w.create_sheet('■ 국내이용내역')
 s.append(['카드번호','본인가족구분','승인일자','승인시각','가맹점명','승인금액(원)','일시불할부구분','할부개월','승인번호','취소여부','사용포인트','결제일'])
 for day, merchant, amount, approval, *status in x['issuer']:
  s.append([x['card'],'본인',day.replace('-','.'),'12:00:00',merchant,amount,'일시불','0',approval,status[0] if status else '-',0,' '])
+for day, merchant, amount, approval, *status in x['family']:
+ s.append([x['familyCard'],'가족',day.replace('-','.'),'13:00:00',merchant,amount,'일시불','0',approval,status[0] if status else '-',0,' '])
 w.save(x['samsung'])
 w=Workbook()
 w.active.title='가계부 내역'
@@ -51,10 +58,10 @@ w.active.append(['날짜','시간','타입','대분류','소분류','내용','�
 for day, merchant, amount in x['salad']:
  w.active.append([datetime.fromisoformat(day),time(12), '지출','분류','소분류',merchant,amount,'KRW',x['label'],None])
 w.save(x['bankSalad'])
-`], { input: JSON.stringify({ issuer, salad, card, label, samsung, bankSalad, start: from, end: to }), encoding:'utf8' })
+`], { input: JSON.stringify({ issuer, salad, family, familyCard, card, label, samsung, bankSalad, start: from, end: to }), encoding:'utf8' })
     assert.equal(generated.status, 0, generated.stderr)
     const argv = ['--workspace', workspace, '--accounts', accounts, '--input', samsung,
-      '--banksalad', bankSalad, '--binding', binding, '--from', from, '--to', to]
+      '--banksalad', bankSalad, '--binding', bindingFile, '--from', from, '--to', to]
     function run(...extra: string[]) {
       return spawnSync(process.execPath, ['--import', 'tsx', 'scripts/import-spending.ts', ...argv, ...extra], { encoding: 'utf8' })
     }
@@ -65,7 +72,12 @@ w.save(x['bankSalad'])
     }
   }
   const state = path.join(workspace, 'private-data/personal-finance-offline/state/spending.sqlite')
-  return { workspace, state, files }
+  function bind(name: string, value: object) {
+    const file = path.join(root, name + '.json')
+    fs.writeFileSync(file, JSON.stringify(value))
+    return file
+  }
+  return { workspace, state, files, bind }
 }
 
 function output(result: ReturnType<typeof spawnSync>) {
@@ -154,4 +166,59 @@ test('BankSalad links a legal name marker only when both economic keys have a si
   const overlap = repeated.preview()
   assert.equal(overlap.evidenceLinked, 0)
   assert.equal(overlap.held[0].reason, 'ambiguous_match')
+})
+
+test('a family card joins the same ledger under its own account, from the issuer alone', (t) => {
+  const p = testWorkspace(t)
+  const family: Item[] = [
+    ['2026-06-20', 'Family Store', 3000, '9001'],
+    ['2026-06-20', 'Family Store', -3000, '9001', '전체취소'],
+    ['2026-07-20', 'Family Store', 4000, '9002'],
+  ]
+  const familyBinding = { accountId: 'sample-family-card', samsungCardNumber: familyCard, samsungHolder: '가족', bankSaladPaymentMethod: null }
+  const binding = p.bind('family', familyBinding)
+  const window = ['2026-07-01', '2026-07-31'] as const
+  const salad: [string, string, number][] = [['2026-07-02', 'Store A', -1000]]
+  const issuer: Item[] = [['2026-07-02', 'Store A', 1000, '1001']]
+
+  const own = p.files('own', issuer, salad, undefined, undefined, family)
+  const first = own.apply(own.preview().reviewToken)
+  assert.equal(first.inserted, 1, 'the main card never picks up family rows')
+
+  // Same issuer file: its family rows reach back before the BankSalad window.
+  const wide = p.files('wide', issuer, [], '2026-06-01', '2026-07-31', family, binding)
+  const narrow = ['--issuer-window', '--from', '2026-07-01']
+  const preview = output(wide.run(...narrow))
+  assert.equal(preview.inserted, 3)
+  assert.deepEqual(preview.held, [])
+  assert.equal(output(wide.run(...narrow, '--apply', '--review-token', preview.reviewToken)).status, 'applied')
+  const again = p.files('again', issuer, salad, ...window, family.slice(2), binding).preview()
+  assert.equal(again.inserted, 0)
+  assert.equal(again.matched, 1)
+  assert.equal(own.preview().status, 'already_applied')
+
+  const db = new Database(p.state, { readonly: true })
+  t.after(() => db.close())
+  assert.deepEqual(db.prepare('select account_id, count(*) from spending_transaction group by 1 order by 1').raw().all(),
+    [['sample-card', 1], ['sample-family-card', 3]])
+
+  const rejected = (name: string, value: object, code: RegExp) => {
+    const run = p.files(name, issuer, salad, ...window, family.slice(2), p.bind(name, value)).run()
+    assert.notEqual(run.status, 0)
+    assert.match(run.stderr.toString(), code)
+  }
+  rejected('rebound', { ...familyBinding, bankSaladPaymentMethod: label }, /offline_scope_changed/)
+  rejected('taken', { ...familyBinding, accountId: 'sample-card' }, /offline_scope_changed/)
+  rejected('holder', { ...familyBinding, samsungHolder: 'other' }, /invalid_workbook_binding/)
+  rejected('own-holder', { accountId: 'sample-family-card', samsungCardNumber: familyCard, bankSaladPaymentMethod: null }, /issuer_card_not_found/)
+})
+
+test('one approval cannot be recorded under a second account', (t) => {
+  const p = testWorkspace(t)
+  const first = p.files('first', [other1], [])
+  first.apply(first.preview().reviewToken)
+  const moved = p.bind('moved', { accountId: 'sample-family-card', samsungCardNumber: card, bankSaladPaymentMethod: label })
+  const run = p.files('moved-card', [other1], [], undefined, undefined, [], moved).run()
+  assert.notEqual(run.status, 0)
+  assert.match(run.stderr.toString(), /offline_scope_changed/)
 })

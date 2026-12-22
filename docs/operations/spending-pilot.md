@@ -367,8 +367,9 @@ Prepare a private account inventory file with a valid primary account ID and
 confirmed owner. Prepare a separate private binding for that one card.
 `samsungCardNumber` must equal the masked value in the Samsung workbook.
 `bankSaladPaymentMethod` must equal the exact label in the BankSalad workbook.
-A workspace keeps one reviewed binding. Use a separate workspace for another
-binding.
+A workspace can hold several cards. Each account keeps the binding it was first
+imported with, and an approval already recorded under one account is refused
+under another.
 
 ```json
 {
@@ -383,6 +384,11 @@ pnpm spending:import --workspace "$pilot_dir" --accounts "$inventory" \
   --binding "$binding" --input "$samsung_xlsx" --banksalad "$banksalad_xlsx" \
   --from "$banksalad_period_start" --to "$banksalad_period_end"
 ```
+
+A family card (`본인가족구분` is `가족`) needs `"samsungHolder": "가족"` in its
+binding. If BankSalad does not track the card, set `bankSaladPaymentMethod` to
+`null`: the rows then come from the Samsung workbook alone, over its whole
+window, and no BankSalad links or holds are recorded for that card.
 
 The dates are the declared inclusive BankSalad export window (YYYY-MM-DD).
 The Samsung workbook declares its own window. Review projected totals,
@@ -636,6 +642,12 @@ identical replays safe. The authorized copy path and receipts are private.
 The runtime `intake-status.json` reports file and pair status. Other file types
 are retained as unsupported until their parser contract has been validated.
 Keep the general finance inbox and the dedicated spending drop separate.
+
+Further cards in the same Samsung workbook are listed in the inbox's
+`additionalCards`: objects with the canonical `accountId`, an absolute `binding`
+path and `accountLabels` (`en`, `ko`). Each one gets its own review and receipt.
+A workbook that does not list the card is skipped for it. The account must be in
+the inventory file first.
 
 The operating acceptance test is a normal Studio tick with a matching pair,
 a repeat drop and an overlapping export, plus recovery when a companion arrives
