@@ -72,7 +72,8 @@ function readPositions(conn: Database.Database, wrappers: string[]): RebalancePo
     .all() as RebalancePosition[]
 }
 
-function readCash(conn: Database.Database, usdKrw: number, wrappers: string[]): RebalanceCash[] {
+/** The latest balance of every cash account and brokerage pool in scope. */
+export function readCash(conn: Database.Database, usdKrw: number, wrappers: string[]): RebalanceCash[] {
   const toKrw = (currency: string, balance: number) =>
     currency === 'KRW' ? balance : currency === 'USD' ? balance * usdKrw : null
   const cash: RebalanceCash[] = []
@@ -101,13 +102,14 @@ function readCash(conn: Database.Database, usdKrw: number, wrappers: string[]): 
       : ''
     const rows = conn
       .prepare(
+        // Ranked in one pass: a subquery per row grew with the square of the stored balances.
         `select institution as brokerage, account, currency, balance, as_of_date as asOf
-           from brokerage_cash c
-          where account_wrapper in ${wrapperList(wrappers)} and asset_class = 'security'${notChild}
-            and id = (select id from brokerage_cash l
-                       where l.institution = c.institution and l.account = c.account and l.pool = c.pool
-                         and l.currency = c.currency and l.account_wrapper = c.account_wrapper and l.asset_class = 'security'
-                       order by l.as_of_date desc, l.id desc limit 1)
+           from (select *, row_number() over (
+                          partition by institution, account, pool, currency, account_wrapper
+                          order by as_of_date desc, id desc) as recency
+                   from brokerage_cash
+                  where asset_class = 'security') c
+          where recency = 1 and account_wrapper in ${wrapperList(wrappers)}${notChild}
           order by institution, account, pool, currency`
       )
       .all() as Omit<RebalanceCash, 'krw'>[]
