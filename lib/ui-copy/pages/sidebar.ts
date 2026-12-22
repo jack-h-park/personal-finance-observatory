@@ -1,6 +1,7 @@
 import { navSections } from '@/lib/nav'
 import { defineCopy } from '@/lib/ui-copy/define'
 import { spending, spendingTitles } from '@/lib/ui-copy/pages/spending'
+import { childTax } from '@/lib/ui-copy/pages/childTax'
 import { taxHistory } from '@/lib/ui-copy/pages/taxHistory'
 
 export const sidebar = defineCopy({
@@ -87,6 +88,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/taxes', label: taxHistory.en.yearView },
               { href: '/taxes/history', label: taxHistory.en.cashView },
+              { href: '/taxes/children', label: childTax.en.tab, supplementary: true },
             ],
           },
           {
@@ -231,6 +233,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/taxes', label: taxHistory.ko.yearView },
               { href: '/taxes/history', label: taxHistory.ko.cashView },
+              { href: '/taxes/children', label: childTax.ko.tab, supplementary: true },
             ],
           },
           {

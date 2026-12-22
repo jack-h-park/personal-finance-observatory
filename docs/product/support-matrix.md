@@ -18,6 +18,7 @@ Status combines source support with the bounded operating acceptance recorded in
 | Saved tax/rebalance plans | Implemented | Local state with review/execution records; [tax plans](../../lib/tax-plan-store.ts), [proposals](../../lib/rebalance/proposal-store.ts) |
 | Returns/assessments/payments/refunds | Implemented; bounded private adoption verified | Versioned structured import and evidence links operating; private web history writes remain disabled; [workflow](../operations/tax-history.md); no completion inferred from file names |
 | Foreign-account reporting preparation | Partial | Maximum-balance reference tables, not filed FBAR/Form 8938; [FBAR helpers](../../lib/fbar.ts) |
+| Children's US filing preparation | Partial | Per-child filing checks and preparer worksheets (income, PFIC distributions, account maxima); no PFIC tax, Form 8615 tax or filled forms; [child tax rules](../../lib/child-tax.ts) |
 | PFIC and unresolved tax treatments | Partial evidence/review only | [Preparer questions](../tax-preparer-questions.md); comprehensive automated calculation is unsupported |
 | Public synthetic execution | Implemented with isolated sample roots | [Sample seed](../../scripts/seed-sample.mjs), [CI](../../.github/workflows/ci.yml) |
 | Automatic trade/tax execution | Unsupported | No order placement, tax submission, or payment authorization |
