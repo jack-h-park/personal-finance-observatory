@@ -69,7 +69,7 @@ export function DepositFallback({ copy }: { copy: Copy }) {
       </Card>
       <div aria-hidden="true">
         <CardRow columns={2}>
-          {GLANCE_DEPOSITS_KRW.map((d) => <Card key={d}><SectionSkeleton lines={8} /></Card>)}
+          {GLANCE_DEPOSITS_KRW.map((d) => <Card key={d}><SectionSkeleton lines={16} /></Card>)}
         </CardRow>
       </div>
     </>

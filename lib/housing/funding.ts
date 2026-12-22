@@ -7,8 +7,12 @@ import type { TaxPolicy } from '@/lib/tax-policy'
 export type FundingArgs = { input: CashRaiseInput; policy: TaxPolicy; targetKrw: number; keepBackKrw: number; neededBy: string }
 export type FundingSource = (args: FundingArgs) => Promise<Readonly<Funding>>
 
-/** Lets what is already rendered be sent and other requests run before a long calculation. */
-export const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(resolve, 5))
+/**
+ * Lets what is already rendered be sent and other requests run before a long calculation. Long enough
+ * for a browser to receive the first part and ask for its styles and scripts: at 5 ms those requests
+ * waited behind the first calculation, so the page was sent at once and still seen late.
+ */
+export const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
 
 /**
  * How a deposit is raised, computed once per distinct set of inputs. The key is the content of

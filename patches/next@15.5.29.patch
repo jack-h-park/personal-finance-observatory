@@ -13,6 +13,37 @@ index a4857f077f82ac32f1593c41cb005ab4e225175e..ab1cbd5ac58863333c6fbe5b1540de6a
              const result = (0, _aliasedprefetchnavigations.handleAliasedPrefetchEntry)(navigatedAt, state, flightData, urlWithCanonicalPathname, mutable);
              // We didn't return new router state because we didn't apply the aliased entry for some reason.
              // We'll re-invoke the navigation handler but ensure that we don't attempt to use the aliased entry. This
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.development.js b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+index 4376913076151ad78dcc4059ad4152fad25478da..0702644c6373c137424110ccccd7f81bc9f60d66 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.development.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.development.js
+@@ -16469,8 +16469,9 @@
+           (workInProgressRootRenderLanes & 62914560) ===
+             workInProgressRootRenderLanes &&
+           now$1() - globalMostRecentFallbackTime < FALLBACK_THROTTLE_MS)
+-          ? (executionContext & RenderContext) === NoContext &&
+-            prepareFreshStack(root, 0)
++          ? (executionContext & RenderContext) === NoContext
++            ? prepareFreshStack(root, 0)
++            : (workInProgressRootPingedLanes |= pingedLanes) /* Patched (personal-finance-observatory): facebook/react#36134. Record a ping that arrives while rendering, or a streamed navigation can stay uncommitted. */
+           : (workInProgressRootPingedLanes |= pingedLanes),
+         workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+           (workInProgressSuspendedRetryLanes = 0));
+diff --git a/dist/compiled/react-dom/cjs/react-dom-client.production.js b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+index 755076a5cf15273f024c18fdc6a8805f1e36860b..dca042e5080b402157185e5a02ea773418a551e5 100644
+--- a/dist/compiled/react-dom/cjs/react-dom-client.production.js
++++ b/dist/compiled/react-dom/cjs/react-dom-client.production.js
+@@ -11733,7 +11733,9 @@ function pingSuspendedRoot(root, wakeable, pingedLanes) {
+       (workInProgressRootRenderLanes & 62914560) ===
+         workInProgressRootRenderLanes &&
+       300 > now() - globalMostRecentFallbackTime)
+-      ? 0 === (executionContext & 2) && prepareFreshStack(root, 0)
++      ? 0 === (executionContext & 2)
++        ? prepareFreshStack(root, 0)
++        : (workInProgressRootPingedLanes |= pingedLanes) /* Patched (personal-finance-observatory): facebook/react#36134. Record a ping that arrives while rendering, or a streamed navigation can stay uncommitted. */
+       : (workInProgressRootPingedLanes |= pingedLanes),
+     workInProgressSuspendedRetryLanes === workInProgressRootRenderLanes &&
+       (workInProgressSuspendedRetryLanes = 0));
 diff --git a/dist/esm/client/components/router-reducer/reducers/navigate-reducer.js b/dist/esm/client/components/router-reducer/reducers/navigate-reducer.js
 index 1cf5576491e626c501da8aab9d5a640cd3412170..a5b47f2f82d7a27e12b5ddf02447c318ba4b768c 100644
 --- a/dist/esm/client/components/router-reducer/reducers/navigate-reducer.js

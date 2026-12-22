@@ -17,7 +17,7 @@ overrides:
 
 patchedDependencies:
   next@15.5.29:
-    hash: fad8f899ab4b20bfab1e9ab5c77881635bc84f1037162ef550b5b853a423db80
+    hash: 3890471789a98115979ca7b3cb034149d0ec294c2361a57a0805e67bf4e648b1
     path: patches/next@15.5.29.patch
 
 importers:
@@ -35,7 +35,7 @@ importers:
         version: 2.1.1
       next:
         specifier: ^15.5.29
-        version: 15.5.29(patch_hash=fad8f899ab4b20bfab1e9ab5c77881635bc84f1037162ef550b5b853a423db80)(@types/node@22.20.1)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+        version: 15.5.29(patch_hash=3890471789a98115979ca7b3cb034149d0ec294c2361a57a0805e67bf4e648b1)(@types/node@22.20.1)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       react:
         specifier: ^19.1.1
         version: 19.2.7
@@ -3990,7 +3990,7 @@ snapshots:
 
   natural-compare@1.4.0: {}
 
-  next@15.5.29(patch_hash=fad8f899ab4b20bfab1e9ab5c77881635bc84f1037162ef550b5b853a423db80)(@types/node@22.20.1)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
+  next@15.5.29(patch_hash=3890471789a98115979ca7b3cb034149d0ec294c2361a57a0805e67bf4e648b1)(@types/node@22.20.1)(react-dom@19.2.7(react@19.2.7))(react@19.2.7):
     dependencies:
       '@next/env': 15.5.29
       '@swc/helpers': 0.5.15

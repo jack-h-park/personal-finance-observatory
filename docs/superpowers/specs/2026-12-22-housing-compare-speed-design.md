@@ -140,3 +140,15 @@ running service, so it needs its own approval.
 ## Left to the builder
 
 Names and file placement, how to yield, and the skeleton's exact line counts.
+
+## Found while building
+
+- **A press could go unanswered.** Once content streams, a return switch or refresh could be answered
+  in full by the server and never shown. The cause is a known React fault
+  ([facebook/react#37830](https://github.com/facebook/react/issues/37830)) in the React build inside
+  Next 15.5.29, and still in 15.5.31. The one-line upstream fix (facebook/react#36134) is added to the
+  existing `patches/next@15.5.29.patch`. A deploy therefore has to install dependencies before it
+  builds. Drop it once Next bundles React 19.3 or later.
+- **The pause has to outlast a round trip.** With a 5 ms pause the server sent the first part in 0.03 s
+  but the browser showed it after 0.8 s, because its style and script requests waited behind the first
+  calculation. The pause is 50 ms.
