@@ -13,6 +13,7 @@ import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { ExclusionListError } from '@/lib/cash-raise/classify'
 import { CASH_RAISE_PATH, cashRaiseHref, parseCashRaiseParams, toggles, type CashRaiseParams } from '@/lib/cash-raise/params'
 import { buildCashRaisePlans, type CashRaisePlan, type CashRaiseResult, type TaxParts } from '@/lib/cash-raise/plan'
+import type { PricePeak } from '@/lib/cash-raise/price-peak'
 import {
   accountName,
   bestMark,
@@ -20,6 +21,8 @@ import {
   byAccount,
   choicesToUndo,
   forcedOvershootKrw,
+  gainPct,
+  gainTotals,
   lotsHref,
   missingWonCost,
   NOT_COMPUTED,
@@ -40,7 +43,7 @@ import {
   type SaleYear,
   type ShortfallSource,
 } from '@/lib/cash-raise/view'
-import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber } from '@/lib/format'
+import { EMPTY_VALUE, fmtDateShort, fmtKrw, fmtMoney, fmtNumber, fmtPct, fmtSigned } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -642,6 +645,9 @@ function LotDetail({ copy, language, row }: { copy: Copy['sales']; language: Lan
   )
 }
 
+/** A percentage with its sign, to one digit. */
+const percent = (n: number) => fmtPct(n, { digits: 1, signed: true })
+
 const shares = (n: number) => fmtNumber(n, QUANTITY_DIGITS, 0)
 
 /**
@@ -658,6 +664,7 @@ function OrderSummary({ copy, params, input, result, plan, hasRate }: {
 }) {
   const s = copy.decision.summary
   const parts = raiseParts(plan, input, { targetKrw: params.targetKrw, needKrw: result.needKrw })
+  const totals = gainTotals(saleYears(plan, input))
   const change = (krw: number) => {
     if (!hasRate && hasPicks(plan)) return <span className="text-ink-3">{copy.comparison.notComputed}</span>
     const effect = taxEffect(krw)
@@ -669,13 +676,22 @@ function OrderSummary({ copy, params, input, result, plan, hasRate }: {
   }
   return (
     <div className="mb-4">
-      <StatStrip columns="lg-4">
+      <StatStrip columns="sm-3">
         <Stat size="body-lg" label={s.raised} value={fmtKrw(parts.years.reduce((n, year) => n + year.krw, 0))} sub={s.need(fmtKrw(params.targetKrw), fmtKrw(parts.cashKrw))} />
+        <Stat
+          size="body-lg"
+          label={s.loss}
+          value={<Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}><Signed value={totals.lossKrw} format={fmtKrw} /></Measured>}
+          sub={<>
+            {totals.lossPct != null ? s.lossHint(percent(totals.lossPct)) : hasPicks(plan) ? s.noLoss : null}
+            {totals.gainKrw > 0 && <span className="block">{s.gains(fmtSigned(totals.gainKrw, fmtKrw))}</span>}
+          </>}
+        />
+        <Stat size="body-lg" label={s.costs} value={<Measured copy={copy} picks={hasPicks(plan)} forced={hasForced(plan)}>{fmtKrw(plan.costsKrw)}</Measured>} sub={s.costsHint} />
         <Stat size="body-lg" label={s.total} value={change(taxAfterDeductionKrw(plan))} sub={s.totalHint} />
         <Stat size="body-lg" label={s.tax} value={change(plan.taxKrw)} sub={s.taxHint} />
         <Stat size="body-lg" label={s.deduction} value={change(-plan.deductionSavingKrw)} sub={s.deductionHint(plan.lossCarriedInto - 1)} />
       </StatStrip>
-      {hasPicks(plan) && plan.costsKrw >= 1 && <Note spacing="above-2">{s.costs(fmtKrw(plan.costsKrw))}</Note>}
     </div>
   )
 }
@@ -699,13 +715,32 @@ function Conditions({ copy, language, year }: { copy: Copy; language: Language; 
 
 /**
  * The orders for one account and one span of days, one row each. On a phone the held and left counts
- * move under the quantity and the gain under the amount, so the row fits without scrolling sideways.
+ * move under the quantity and the gain under the amount, and below a wide screen the 52-week high moves
+ * under the name, so the row fits without scrolling sideways.
  */
 function OrderTable({ copy, language, group }: { copy: Copy; language: Language; group: OrderGroup }) {
   const d = copy.decision
   const s = copy.sales
-  const gain = (row: SaleRow) =>
-    row.gainKrw == null ? <span className="text-ink-3">{s.notComputed}</span> : <Signed value={row.gainKrw} format={fmtKrw} />
+  const gain = (row: SaleRow) => {
+    if (row.gainKrw == null) return <span className="text-ink-3">{s.notComputed}</span>
+    const pct = gainPct(row.proceedsKrw, row.gainKrw)
+    return (
+      <>
+        <span className="block"><Signed value={row.gainKrw} format={fmtKrw} /></span>
+        {pct != null && <span className="block text-ink-2">{percent(pct)}</span>}
+      </>
+    )
+  }
+  // In words and in no gain or loss colour: it compares prices, and must not read as the loss beside it.
+  const below = (peak: PricePeak) => (peak.belowPct >= 0.05 ? d.peak.below(fmtPct(peak.belowPct, { digits: 1 })) : d.peak.at)
+  const high = (peak: PricePeak) => (
+    <span className="block text-label text-ink-3">
+      <span className="whitespace-nowrap">{fmtMoney(peak.high, peak.currency)} ·</span> <span className="whitespace-nowrap">{fmtDateShort(peak.date, language)}</span>
+      {peak.since && <span className="block">{d.peak.since(fmtDateShort(peak.since, language))}</span>}
+    </span>
+  )
+  const peakCell = ({ position: { peak } }: SaleRow) =>
+    peak ? <><span className="block text-ink-2">{below(peak)}</span>{high(peak)}</> : <span className="text-ink-3">{d.peak.none}</span>
   // A loss on the US return the won figure does not show still falls under the no-buying rule above.
   const hiddenLoss = (row: SaleRow) => row.usLoss === true && (row.gainKrw ?? 0) >= 0 && <span className="block text-label text-ink-3">{d.includesLoss}</span>
   // One width per column in every group, so the figures line up down the whole sheet.
@@ -713,17 +748,22 @@ function OrderTable({ copy, language, group }: { copy: Copy; language: Language;
   const columns: DataTableColumn<SaleRow>[] = [
     {
       key: 'holding',
-      label: wide(d.columns.holding, 'md:w-56'),
+      label: wide(d.columns.holding, 'md:w-36 xl:w-44'),
       render: (row) => (
         <>
           <span className="block break-words text-body font-medium text-ink">{row.position.name}</span>
           <PositionCell market={row.position.market} ticker={row.position.ticker} layout="ticker" />
+          <span className="mt-1 block break-keep text-label text-ink-3 xl:hidden">
+            <span className="whitespace-nowrap">{d.peak.short}</span>{' '}
+            <span className="whitespace-nowrap text-ink-2">{row.position.peak ? below(row.position.peak) : d.peak.none}</span>
+            {row.position.peak && high(row.position.peak)}
+          </span>
         </>
       ),
     },
     {
       key: 'sell',
-      label: wide(d.columns.sell, 'md:w-20'),
+      label: wide(d.columns.sell, 'md:w-16'),
       align: 'right',
       nowrap: true,
       render: (row) => (
@@ -742,11 +782,11 @@ function OrderTable({ copy, language, group }: { copy: Copy; language: Language;
         </>
       ),
     },
-    { key: 'held', label: wide(d.columns.held, 'md:w-20'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => shares(row.held) },
-    { key: 'left', label: wide(d.columns.left, 'md:w-20'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => (row.left === 0 ? <Badge tone="neutral">{d.sellAll}</Badge> : shares(row.left)) },
+    { key: 'held', label: wide(d.columns.held, 'md:w-12'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => shares(row.held) },
+    { key: 'left', label: wide(d.columns.left, 'md:w-12'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => (row.left === 0 ? <Badge tone="neutral">{d.sellAll}</Badge> : shares(row.left)) },
     {
       key: 'proceeds',
-      label: wide(d.columns.proceeds, 'md:w-32'),
+      label: wide(d.columns.proceeds, 'md:w-24'),
       align: 'right',
       nowrap: true,
       render: (row) => (
@@ -756,7 +796,8 @@ function OrderTable({ copy, language, group }: { copy: Copy; language: Language;
         </>
       ),
     },
-    { key: 'gain', label: wide(d.columns.gain, 'md:w-32'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => <>{gain(row)}{hiddenLoss(row)}</> },
+    { key: 'gain', label: wide(d.columns.gain, 'md:w-28'), align: 'right', nowrap: true, priority: 'secondary', render: (row) => <>{gain(row)}{hiddenLoss(row)}</> },
+    { key: 'peak', label: wide(d.columns.peak, 'w-40'), align: 'right', nowrap: true, priority: 'tertiary', render: peakCell },
   ]
   const dates = d.dates(fmtDateShort(group.from, language), fmtDateShort(group.to, language))
   const account = `${group.account} · ${wrapperName(s, group.wrapper)}`
@@ -805,7 +846,8 @@ function OrderSheet({ copy, language, params, input, result, plan, hasRate }: {
           </section>
         ))}
       </div>
-      <Note spacing="above-3">{copy.notes.notAdvice}</Note>
+      <Note spacing="above-3">{d.peak.note}</Note>
+      <Note spacing="above-2">{copy.notes.notAdvice}</Note>
     </Card>
   )
 }

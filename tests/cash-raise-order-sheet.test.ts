@@ -5,7 +5,7 @@ import test from 'node:test'
 import type { CashRaiseInput, HeldBack, SellablePosition } from '../lib/adapters/cash-raise-input'
 import { NO_TAX, type CashRaisePlan, type Move, type YearPlan } from '../lib/cash-raise/plan'
 import type { SalePick } from '../lib/cash-raise/select'
-import { orderConditions, orderGroups, reasonGroups, rowReason, saleYears } from '../lib/cash-raise/view'
+import { gainPct, gainTotals, orderConditions, orderGroups, reasonGroups, rowReason, saleYears } from '../lib/cash-raise/view'
 import { estimateSaleSet, type TaxPlanCandidate } from '../lib/tax-planning'
 import type { TaxPolicy } from '../lib/tax-policy'
 
@@ -100,6 +100,17 @@ test('the conditions name the last trade day and how long a loss may not be boug
   const forced = (atGain: boolean) => saleYears(plan([year(2026, [], { forced: [fund(atGain)] })]), input([], { heldBack: [fund(atGain)] }))[0]
   assert.equal(orderConditions(forced(false)).lossCount, 1)
   assert.equal(orderConditions(forced(true)).lossCount, 0)
+})
+
+test('the total loss adds up the losses the rows show and nets no gain into it', () => {
+  const shown = plan([year(2026, [pick('A', 1, 1, 60, -40), pick('B', 2, 1, 90, -10), pick('G', 3, 1, 150, 50)]), year(2027, [pick('C', 4, 1, 50, -50)])])
+  const years = saleYears(shown, input([position('A', 1), position('B', 1), position('G', 1), position('C', 1)]))
+  assert.deepEqual(gainTotals(years), { lossKrw: -100, lossPct: (-100 / 300) * 100, gainKrw: 50 })
+  assert.equal(gainPct(60, -40), -40)
+  // A holding whose tax is not computed has no gain, and shares with no cost have no percentage.
+  assert.equal(gainPct(60, null), null)
+  assert.equal(gainPct(60, 60), null)
+  assert.deepEqual(gainTotals([]), { lossKrw: 0, lossPct: null, gainKrw: 0 })
 })
 
 test('a row’s gain is summed in one currency', () => {

@@ -230,6 +230,25 @@ export function choicesToUndo(
   return rows
 }
 
+/** A gain or loss in percent of what the shares sold cost, in won like the amount beside it. Null with no known cost. */
+export function gainPct(proceedsKrw: number | null, gainKrw: number | null): number | null {
+  if (proceedsKrw == null || gainKrw == null) return null
+  const cost = proceedsKrw - gainKrw
+  return cost > 0 ? (gainKrw / cost) * 100 : null
+}
+
+/**
+ * The rows sold at a loss and the rows sold at a gain, each summed, so the total loss is the sum of the
+ * losses the order rows show and no gain is netted into it. Holdings with no computed gain are in neither.
+ */
+export function gainTotals(years: SaleYear[]): { lossKrw: number; lossPct: number | null; gainKrw: number } {
+  const rows = years.flatMap((year) => year.rows)
+  const losses = rows.filter((row) => (row.gainKrw ?? 0) < -LOSS_EPS)
+  const sum = (list: SaleRow[], key: 'gainKrw' | 'proceedsKrw') => list.reduce((n, row) => n + (row[key] ?? 0), 0)
+  const lossKrw = sum(losses, 'gainKrw')
+  return { lossKrw, lossPct: gainPct(sum(losses, 'proceedsKrw'), lossKrw), gainKrw: sum(rows.filter((row) => (row.gainKrw ?? 0) > LOSS_EPS), 'gainKrw') }
+}
+
 /** What a plan's tax figure means to the reader: the sales add tax, reduce it, or change nothing. */
 export function taxEffect(taxKrw: number): { kind: 'more' | 'less' | 'none'; krw: number } {
   if (Math.abs(taxKrw) <= KRW_EPS) return { kind: 'none', krw: 0 }

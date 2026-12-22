@@ -41,9 +41,11 @@ date, so the order sheet comes first.
 1. **The order sheet.** The orders to place for the plan shown, read from top to
    bottom without opening anything:
    - **The totals, once:** the cash the sales raise (with the amount needed and the
-     part that comes from cash), the total tax change, and the two parts it is made
-     of: capital gains tax and the ordinary-income deduction of a net US loss.
-     Selling costs are named under them and are not taken off.
+     part that comes from cash), the total loss of the stocks sold at a loss (in won
+     and in percent of their cost, with the gains of the other stocks named beside it
+     and not netted), the selling costs (not taken off the other amounts), the total
+     tax change, and the two parts it is made of: capital gains tax and the
+     ordinary-income deduction of a net US loss.
    - **The conditions**, in one box per year with sales: the last trade day, that
      Korea dates a sale of overseas stock by settlement (when the year sells one),
      and that a stock sold at a loss must not be bought within 30 days before or
@@ -53,10 +55,20 @@ date, so the order sheet comes first.
      many stocks and their subtotal. A span that starts later says why under its
      heading (see **When a sale is placed** below). A row gives the stock, the
      shares to sell, the shares held before the sale and left after it (a badge
-     marks a full sale), the estimated amount and the gain or loss, largest amount
-     first. Shares sold in an earlier year of the plan are already off the shares
-     held. On a phone the held and left counts sit under the shares to sell and the
-     gain sits under the amount, so no table scrolls sideways.
+     marks a full sale), the estimated amount, the gain or loss of the shares sold (in
+     won and in percent of their cost) and how far the price is below its 52-week
+     high, largest amount first. Shares sold in an earlier year of the plan are
+     already off the shares held. On a phone the held and left counts sit under the
+     shares to sell and the gain under the amount, and below a wide screen the
+     52-week high sits under the name, so no table scrolls sideways.
+   - **The 52-week high** is the highest daily close of the past year, with its date,
+     in the currency the stock trades in. It comes from the daily closes the refresh
+     already stores (`historical_prices`: adjusted for splits, not for dividends, and
+     with no intraday high), or is the current price when that is higher. It compares
+     prices, not cost, so it is worded and colored apart from the loss and no tax
+     figure uses it. A stock whose closes do not reach back a year says from which
+     date they start; one with no close in its currency in the last 14 days says it
+     has no price history.
 
    A plan that sells in two years repeats the box and the tables under a heading
    for each year. The line that this is an estimate, not tax advice, sits under it.
