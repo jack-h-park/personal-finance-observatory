@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { DEFAULT_HOUSING_SETTINGS } from '../lib/housing/settings'
-import { affordableHref, compareHref, DEFAULT_RETURN_PCT, detailsChanged, glanceParams, parseAffordableParams, parseCompareParams } from '../lib/housing/params'
+import { affordableHref, compareHref, DEFAULT_RETURN_PCT, detailsChanged, glanceParams, glanceReturnHref, parseAffordableParams, parseCompareParams, parseGlanceReturn } from '../lib/housing/params'
 
 // Invented figures only.
 
@@ -114,4 +114,22 @@ test('the table reads the defaults, so a listing below the saved loan does not m
 test('a detail that could not be read opens the details', () => {
   assert.equal(detailsChanged(parseCompareParams({ T: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), true)
   assert.equal(detailsChanged(parseCompareParams({ D: 'abc' }, DEFAULT_HOUSING_SETTINGS, TODAY), DEFAULT_HOUSING_SETTINGS, TODAY), false)
+})
+
+test('the cards read one return at a time, the default unless g names one of the three', () => {
+  assert.equal(parseGlanceReturn({}), DEFAULT_RETURN_PCT)
+  assert.equal(parseGlanceReturn({ g: '3' }), 3)
+  assert.equal(parseGlanceReturn({ g: '7' }), 7)
+  for (const g of ['4', 'abc', '', '3.0x']) assert.equal(parseGlanceReturn({ g }), DEFAULT_RETURN_PCT, g)
+  assert.equal(parseGlanceReturn({ g: ['7', '3'] }), 7)
+})
+
+test('switching the return keeps what the listing form holds', () => {
+  const href = glanceReturnHref({ D: '500000000', R: '1500000', g: '5' }, 7)
+  const url = new URL(href, 'http://x')
+  assert.equal(url.pathname, '/housing/compare')
+  assert.equal(url.searchParams.get('g'), '7')
+  assert.equal(url.searchParams.get('D'), '500000000')
+  assert.equal(url.searchParams.get('R'), '1500000')
+  assert.equal(new URL(glanceReturnHref({}, 3), 'http://x').search, '?g=3')
 })

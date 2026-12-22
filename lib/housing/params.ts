@@ -1,5 +1,6 @@
 import { addMonths, isDate, parseWonAmount } from '@/lib/cash-raise/params'
 import type { HousingSettings } from '@/lib/housing/settings'
+import { GLANCE_RETURNS_PCT } from '@/lib/housing/compare'
 
 export const HOUSING_PATH = '/housing'
 export const HOUSING_COMPARE_PATH = '/housing/compare'
@@ -142,6 +143,24 @@ export function parseCompareParams(raw: Raw, settings: HousingSettings, today: s
 
 /** The listing's own query keys: its deposits, rent and return. Every other key is a detailed condition. */
 const LISTING_KEYS = new Set(['D', 'd', 'R', 'e'])
+
+/** The return the deposit cards read at: one of the three the table computes, the tab's default otherwise. */
+export function parseGlanceReturn(raw: Raw): number {
+  const value = Array.isArray(raw.g) ? raw.g[0] : raw.g
+  const pct = Number(value)
+  return value && (GLANCE_RETURNS_PCT as readonly number[]).includes(pct) ? pct : DEFAULT_RETURN_PCT
+}
+
+/** The compare tab at another return for the cards, keeping every other key the page was opened with. */
+export function glanceReturnHref(raw: Raw, returnPct: number): string {
+  const query = new URLSearchParams()
+  for (const [key, value] of Object.entries(raw)) {
+    if (key === 'g' || value == null) continue
+    for (const v of Array.isArray(value) ? value : [value]) query.append(key, v)
+  }
+  query.set('g', String(returnPct))
+  return `${HOUSING_COMPARE_PATH}?${query.toString()}`
+}
 
 /** The conditions the table at a glance uses: settings and defaults only, whatever the listing form holds. */
 export function glanceParams(settings: HousingSettings, today: string): CompareParams {

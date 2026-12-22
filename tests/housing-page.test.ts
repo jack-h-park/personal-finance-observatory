@@ -123,14 +123,18 @@ test('the 2023 expense notes say the expenses are 2023’s own', () => {
 test('the glance copy exists in both languages', () => {
   for (const language of ['en', 'ko'] as const) {
     const c = getPageCopy('housing', language).compare
-    for (const text of [c.glance.title, c.glance.intro, c.glance.deposit, c.glance.ceilingNone, c.glance.above, c.glance.partial, c.form.listing, c.form.details]) {
-      assert.ok(typeof text === 'string' && text.length > 0)
+    for (const text of [c.glance.title, c.glance.intro, c.glance.returnLabel, c.glance.returnHint, c.glance.asRent, c.glance.raised, c.glance.loan, c.glance.cash, c.glance.sold, c.glance.unfunded, c.glance.costTitle, c.glance.above, c.glance.ceilingNone, c.glance.basisSpendSaved, c.glance.basisLink, c.glance.partial, c.glance.shortNote, c.glance.baseMissing, c.glance.how, c.glance.rounded, c.form.listing, c.form.details]) {
+      assert.ok(text.length > 0)
     }
-    assert.match(c.glance.at('5.0'), /5\.0/)
-    assert.match(c.glance.ceiling('₩1'), /₩1/)
+    assert.match(c.glance.verdictAll('₩1'), /₩1/)
+    assert.match(c.glance.verdictNone('₩2', '₩1'), /₩2.*₩1/)
+    const upTo = c.glance.verdictUpTo('₩5', '₩7', '₩1')
+    assert.ok(upTo.includes('₩5') && upTo.includes('₩7') && upTo.includes('₩1'))
+    assert.match(c.glance.cardTitle('₩3'), /₩3/)
+    assert.match(c.glance.reading('₩4'), /₩4/)
+    assert.match(c.glance.basisSummary('₩6'), /₩6/)
+    assert.match(c.glance.basisIntro(12), /12/)
     assert.match(c.glance.assumptions(2), /2/)
-    assert.match(c.glance.short('₩3'), /₩3/)
-    assert.ok(c.glance.shortNote.length > 0 && c.glance.baseMissing.length > 0 && c.glance.how.length > 0 && c.glance.rounded.length > 0)
     assert.match(c.glance.ceilingPartial(7), /7/)
   }
 })
