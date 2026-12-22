@@ -188,8 +188,8 @@ export type TraceLot = {
   valueKrw: number | null
 }
 
-/** A lot already sold, with the day cash paid for it. `gainKrw` is its realized gain in won. */
-export type TraceRealized = { region: Region; purchased: string | null; gainKrw: number }
+/** A stock lot already sold, with the day cash paid for it. `gainKrw` is its realized gain in won. */
+export type TraceRealized = { region: Region; purchased: string | null; sold: string; costKrw: number; proceedsKrw: number; gainKrw: number }
 
 /** `salePricedCostKrw` is the sale money in the lots that have a price: what the gain is measured against. */
 export type TracedGroup = { key: string; label: string; costKrw: number; saleCostKrw: number; salePricedCostKrw: number; saleGainKrw: number }
@@ -217,14 +217,10 @@ export type TracedFunding = {
   stocks: TracedGroup[]
 }
 
-export function tracedFunding(input: {
-  proceedsKrw: number
-  trace: SaleTrace
-  stocks: readonly TraceLot[]
-  crypto: readonly TraceLot[]
-  realized?: readonly TraceRealized[]
-}): TracedFunding {
-  const share = (lot: { region: Region; purchased: string | null }) => input.trace.shareOn(lot.region, lot.purchased)
+type FundingInput = { proceedsKrw: number; stocks: readonly TraceLot[]; crypto: readonly TraceLot[]; realized?: readonly TraceRealized[] }
+
+/** The figures of a reading, given each lot's share of sale money and the sale money left in cash. */
+function summarize(input: FundingInput, share: (lot: TraceLot | TraceRealized) => number, cashKrw: number): TracedFunding {
   const group = (keyOf: (lot: TraceLot) => string, labelOf: (lot: TraceLot) => string): TracedGroup[] => {
     const out = new Map<string, TracedGroup>()
     for (const lot of input.stocks) {
@@ -246,8 +242,8 @@ export function tracedFunding(input: {
   return {
     stockKrw,
     cryptoKrw,
-    cashKrw: input.trace.cashKrw,
-    restKrw: input.proceedsKrw - stockKrw - cryptoKrw - input.trace.cashKrw,
+    cashKrw,
+    restKrw: input.proceedsKrw - stockKrw - cryptoKrw - cashKrw,
     gainKrw,
     pricedStockKrw: accounts.reduce((sum, row) => sum + row.salePricedCostKrw, 0),
     realizedKrw: (input.realized ?? []).reduce((sum, lot) => sum + lot.gainKrw * share(lot), 0),
@@ -255,4 +251,64 @@ export function tracedFunding(input: {
     accounts,
     stocks: group((lot) => `${lot.region}|${lot.ticker}`, (lot) => lot.name),
   }
+}
+
+/** The pooled reading: each lot takes the share of sale money in its pool's cash on the day it was bought. */
+export function tracedFunding(input: FundingInput & { trace: SaleTrace }): TracedFunding {
+  return summarize(input, (lot) => input.trace.shareOn(lot.region, lot.purchased), input.trace.cashKrw)
+}
+
+/** How the sale money is shared out: in proportion to the pooled cash, or into stocks before anything else. */
+export const FUNDING_READINGS = ['pooled', 'investFirst'] as const
+export type FundingReading = (typeof FUNDING_READINGS)[number]
+
+export function resolveFundingReading(value: string | undefined): FundingReading {
+  return (FUNDING_READINGS as readonly string[]).includes(value ?? '') ? (value as FundingReading) : 'pooled'
+}
+
+/**
+ * The investment-first reading: the sale money pays for stocks before any other money does, and
+ * spending is paid from other money. It is the opposite convention to the pooled one, not a better
+ * measurement.
+ *
+ * Unspent sale money waits in its pool from the day it arrives. A stock lot bought from a pool takes
+ * as much of its cost as the waiting money covers, in date order; a remittance to the US accounts
+ * carries waiting Korean money first. Selling a lot returns its proceeds to the waiting money in the
+ * part the sale money paid for, so they can buy again. A lot with no purchase date was not paid for
+ * with cash and takes none. Crypto takes none: this reading is about stocks.
+ */
+export function investFirstFunding(input: FundingInput & { arrivals: readonly { date: string; amountKrw: number }[]; remittances: readonly Remittance[] }): TracedFunding {
+  type Lot = TraceLot | TraceRealized
+  type Step = { date: string; order: number; run: () => void }
+  const waiting: Record<Region, number> = { KR: 0, US: 0 }
+  const shares = new Map<Lot, number>()
+  const steps: Step[] = []
+  // A day's money comes in before it is spent: arrivals, then proceeds, then wires, then purchases.
+  for (const arrival of input.arrivals) steps.push({ date: arrival.date, order: 0, run: () => void (waiting.KR += Math.max(0, arrival.amountKrw)) })
+  for (const wire of input.remittances) {
+    let carried = 0
+    steps.push({ date: wire.sent, order: 2, run: () => {
+      carried = Math.min(waiting.KR, Math.max(0, wire.amountKrw))
+      waiting.KR -= carried
+    } })
+    steps.push({ date: wire.arrived, order: 3, run: () => void (waiting.US += carried) })
+  }
+  const lots: Lot[] = [...input.stocks, ...(input.realized ?? [])]
+  for (const lot of lots) {
+    if (!lot.purchased) continue
+    const purchased = lot.purchased
+    steps.push({ date: purchased, order: 4, run: () => {
+      const paid = Math.min(waiting[lot.region], Math.max(0, lot.costKrw))
+      waiting[lot.region] -= paid
+      shares.set(lot, lot.costKrw > 0 ? paid / lot.costKrw : 0)
+    } })
+  }
+  for (const lot of input.realized ?? [])
+    // A lot sold the day it was bought is paid for before its proceeds come back.
+    steps.push({ date: lot.sold, order: lot.sold === lot.purchased ? 5 : 1, run: () => void (waiting[lot.region] += Math.max(0, lot.proceedsKrw) * (shares.get(lot) ?? 0)) })
+  steps
+    .map((step, index) => ({ step, index }))
+    .sort((a, b) => a.step.date.localeCompare(b.step.date) || a.step.order - b.step.order || a.index - b.index)
+    .forEach(({ step }) => step.run())
+  return summarize(input, (lot) => shares.get(lot) ?? 0, waiting.KR + waiting.US)
 }

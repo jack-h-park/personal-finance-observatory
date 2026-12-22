@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { pairRemittances, purchaseDates, returnOn, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
+import { investFirstFunding, pairRemittances, purchaseDates, resolveFundingReading, returnOn, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
 
 // Every figure, ticker and account below is invented.
 
@@ -105,9 +105,9 @@ test('the proceeds split into stocks, crypto, cash and the rest, and the gain by
     ],
     crypto: [lot({ ticker: 'COIN', costKrw: 20 * M })],
     realized: [
-      { region: 'KR', purchased: '2025-05-11', gainKrw: 8 * M },
-      { region: 'KR', purchased: '2025-05-01', gainKrw: 100 * M },
-      { region: 'US', purchased: '2025-05-11', gainKrw: -4 * M },
+      { region: 'KR', purchased: '2025-05-11', sold: '2025-06-01', costKrw: 10 * M, proceedsKrw: 18 * M, gainKrw: 8 * M },
+      { region: 'KR', purchased: '2025-05-01', sold: '2025-06-01', costKrw: 10 * M, proceedsKrw: 110 * M, gainKrw: 100 * M },
+      { region: 'US', purchased: '2025-05-11', sold: '2025-06-01', costKrw: 10 * M, proceedsKrw: 6 * M, gainKrw: -4 * M },
     ],
   })
   near(funding.stockKrw, 105 * M)
@@ -125,4 +125,34 @@ test('the proceeds split into stocks, crypto, cash and the rest, and the gain by
   assert.deepEqual(funding.accounts.map((row) => [row.key, Math.round(row.costKrw / M), Math.round(row.saleCostKrw / M)]), [['B', 100, 75], ['A', 50, 30]])
   assert.deepEqual(funding.stocks.map((row) => row.label), ['Invented B', 'Invented A'])
   near(funding.accounts.reduce((sum, row) => sum + row.saleGainKrw, 0), funding.gainKrw)
+})
+
+test('investment first: the sale money buys stocks before anything else, and a sold lot\'s proceeds buy again', () => {
+  const lot = (over: Partial<TraceLot>): TraceLot => ({ region: 'KR', account: 'A', ticker: 'AAA', name: 'Invented A', purchased: '2025-05-02', costKrw: 40 * M, valueKrw: 50 * M, ...over })
+  const funding = investFirstFunding({
+    proceedsKrw: 150 * M,
+    arrivals: [{ date: '2025-05-01', amountKrw: 100 * M }, { date: '2025-06-01', amountKrw: 50 * M }],
+    remittances: [{ sent: '2025-05-05', arrived: '2025-05-07', amountKrw: 30 * M }],
+    stocks: [
+      lot({ ticker: 'OLD', name: 'Invented Old', purchased: '2025-04-01', costKrw: 20 * M, valueKrw: 90 * M }),
+      lot({}),
+      lot({ region: 'US', account: 'U', ticker: 'USA', name: 'Invented US', purchased: '2025-05-08', valueKrw: 44 * M }),
+      lot({ ticker: 'DDD', name: 'Invented D', purchased: '2025-05-25', costKrw: 100 * M, valueKrw: 120 * M }),
+      lot({ ticker: 'PAY', name: 'Invented Pay', purchased: null, costKrw: 10 * M, valueKrw: 30 * M }),
+    ],
+    crypto: [lot({ ticker: 'COIN', costKrw: 5 * M })],
+    realized: [{ region: 'KR', purchased: '2025-05-03', sold: '2025-05-20', costKrw: 50 * M, proceedsKrw: 70 * M, gainKrw: 20 * M }],
+  })
+  // 100 arrives; 40 and 50 buy, 10 of the 30 wired goes with it and pays a quarter of the US lot;
+  // the sold lot's 70 pays 70 of the 100 lot; 50 arrives last and waits.
+  near(funding.stockKrw, (40 + 10 + 70) * M)
+  near(funding.cashKrw, 50 * M)
+  near(funding.cryptoKrw, 0)
+  near(funding.realizedKrw, 20 * M)
+  near(funding.gainKrw, (10 + 1 + 14) * M)
+  // Nothing is lost: the proceeds and the realized gain are all in stocks or waiting.
+  near(funding.stockKrw + funding.cashKrw, 150 * M + funding.realizedKrw)
+  assert.deepEqual(funding.stocks.map((row) => row.label), ['Invented D', 'Invented A', 'Invented US'])
+  assert.equal(resolveFundingReading('investFirst'), 'investFirst')
+  assert.equal(resolveFundingReading('anything'), 'pooled')
 })

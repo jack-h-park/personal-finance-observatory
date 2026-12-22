@@ -13,7 +13,7 @@ import {
   portfolioToday,
 } from '@/lib/adapters/portfolio-db'
 import { bridgeStartIndex, monthlyBridge, propertyMonths, receivedMonths, saleFunding, type BridgeMonth, type MonthEnd, type MonthFlows, type SaleFunding } from '@/lib/domain/asset-sources'
-import { tracedFunding, traceSaleMoney, type TracedFunding } from '@/lib/domain/sale-trace'
+import { investFirstFunding, tracedFunding, traceSaleMoney, type TracedFunding } from '@/lib/domain/sale-trace'
 import type { InvestmentPoint } from '@/lib/total-assets-change'
 
 export type AssetSourcesRead =
@@ -36,7 +36,7 @@ export type AssetSourcesRead =
        */
       receivedBeforeStart: { amount: number; entries: number } | null
       /** One per property sold inside the bridge whose proceeds are on file: the stocks bought since, as of today. */
-      saleFunding: (SaleFunding & { traced: TracedFunding })[]
+      saleFunding: (SaleFunding & { traced: TracedFunding; investFirst: TracedFunding })[]
     }
 
 const monthsBetween = (start: string, end: string) => {
@@ -108,14 +108,16 @@ export function getAssetSources(now: Date = new Date()): AssetSourcesRead {
   const source = funding.length ? getSaleTraceSource() : null
   const traced = source
     ? funding.map((sale) => {
+        const arrivals = ledger!.arrivals.filter((arrival) => arrival.propertyId === sale.id)
         const trace = traceSaleMoney({
           ...source,
-          arrivals: ledger!.arrivals.filter((arrival) => arrival.propertyId === sale.id),
+          arrivals,
           // Another property's proceeds are other money to this sale.
           inflows: [...source.inflows, ...ledger!.arrivals.filter((arrival) => arrival.propertyId !== sale.id).map((arrival) => ({ region: 'KR' as const, date: arrival.date, amountKrw: arrival.amountKrw }))],
           end: today,
         })
-        return { ...sale, traced: tracedFunding({ proceedsKrw: sale.proceedsKrw, trace, stocks: source.stocks, crypto: source.crypto, realized: source.realized }) }
+        const lots = { proceedsKrw: sale.proceedsKrw, stocks: source.stocks, crypto: source.crypto, realized: source.realized }
+        return { ...sale, traced: tracedFunding({ ...lots, trace }), investFirst: investFirstFunding({ ...lots, arrivals, remittances: source.remittances }) }
       })
     : []
 
