@@ -5092,7 +5092,7 @@ export function getSupplementaryCoverage(): SupplementaryCoverage {
     // is 'missing', which is the reminder's whole point.
     // A closed or token-less entry (a child's retired account) is known, never reminded.
     // A child's account is listed under its owner's label, on the same cadence.
-    const pensionAccounts: { token?: unknown; account?: unknown; wrapper?: unknown; owner?: unknown; ownerLabel?: unknown }[] = (
+    const pensionAccounts: { token?: unknown; account?: unknown; wrapper?: unknown; owner?: unknown; ownerLabel?: unknown; bankSaladCash?: unknown }[] = (
       accountMap?.pensionAccounts ?? []
     ).filter(isActivePensionEntry)
     const snapshotStmt = hasTable('holdings_all')
@@ -5115,7 +5115,9 @@ export function getSupplementaryCoverage(): SupplementaryCoverage {
       const owner = String(entry?.owner ?? '').trim()
       const ownerLabel = String(entry?.ownerLabel ?? '').trim()
       const label = owner && owner !== 'self' ? `${ownerLabel || owner} ${account}` : account
-      push('pension', label, latest, `${label} 보유 현황을 캡처해 pension/${token}-holdings-YYYYMMDD.csv로 넣으세요`)
+      push('pension', label, latest, entry?.bankSaladCash
+        ? `${label} 잔고가 들어 있는 뱅크샐러드 엑셀을 내보내 inbox에 넣으세요`
+        : `${label} 보유 현황을 캡처해 pension/${token}-holdings-YYYYMMDD.csv로 넣으세요`)
     }
 
     // Gold certificate periods are independent of whether any trade occurred.

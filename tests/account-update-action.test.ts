@@ -48,6 +48,14 @@ test('needed supplementary history actions include both query endpoints',async()
  }
 })
 
+test('a pension read from the monthly workbook is asked for that workbook, not for a capture',async()=>{
+ const {getPageCopy}=await import('../lib/ui-copy')
+ const original='Sample 잔고가 들어 있는 뱅크샐러드 엑셀을 내보내 inbox에 넣으세요'
+ assert.match(getPageCopy('accountUpdates','ko').action('pension',null,original,'2026-11-13'),/뱅크샐러드 엑셀/)
+ assert.match(getPageCopy('accountUpdates','en').action('pension',null,original,'2026-11-13'),/BankSalad workbook/)
+ assert.match(getPageCopy('accountUpdates','ko').action('pension',null,'capture it','2026-11-13'),/캡처/)
+})
+
 test('the unconfirmed supplementary action reads from copy for each kind that can be unconfirmed', async () => {
   const {accountUpdates} = await import('../lib/ui-copy/pages/accountUpdates')
   const label = 'Sample Bank ••1234'

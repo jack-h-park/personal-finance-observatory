@@ -2,6 +2,8 @@ import { defineCopy } from '@/lib/ui-copy/define'
 
 const INBOX_DIRECTORY = 'inbox'
 const KINDS = {goldPrice: 'gold_price', pension: 'pension', gold: 'gold', deposit: 'deposit', cma: 'cma'}
+/** The adapter's own action names the workbook when the account's balance is read from it. */
+const WORKBOOK_PENSION = '뱅크샐러드'
 /** Deposit and CMA rows share the bank statement wording; with gold, they are the kinds the adapter marks unconfirmed. */
 const isBankKind = (kind: string) => kind === KINDS.deposit || kind === KINDS.cma
 
@@ -38,8 +40,9 @@ export const accountUpdates = defineCopy({
     window: (days: number) => `${days}-day window`,
     kinds: { deposit: 'Deposits', cma: 'CMA', pension: 'Pension', gold: 'Gold', gold_price: 'Gold price' },
     statuses: { unconfirmed: 'Confirm query period', action_needed: 'Update needed', missing: 'No data', due_soon: 'Due soon', current: 'Current' },
-    action: (kind: string, date: string | null, _original: string, to: string) => {
+    action: (kind: string, date: string | null, original: string, to: string) => {
       if (kind === KINDS.goldPrice) return 'Refresh KRX gold prices.'
+      if (kind === KINDS.pension && original.includes(WORKBOOK_PENSION)) return 'Export the BankSalad workbook that holds this balance and place it in inbox.'
       if (kind === KINDS.pension) return `Capture holdings as of ${to} and place the pension CSV in inbox.`
       const artifact = kind === KINDS.gold ? 'Gold transaction certificate' : 'Account transaction history'
       return date ? `${artifact}: ${date} – ${to}. Download and place it in inbox.` : `${artifact}: full available history through ${to}. Download and place it in inbox.`
@@ -76,8 +79,9 @@ export const accountUpdates = defineCopy({
     window: (days: number) => `${days}일 기준`,
     kinds: { deposit: '예금', cma: 'CMA', pension: '연금', gold: '금현물', gold_price: '금 시세' },
     statuses: { unconfirmed: '조회기간 확인 필요', action_needed: '업데이트 필요', missing: '자료 없음', due_soon: '곧 필요', current: '현재 기준' },
-    action: (kind: string, date: string | null, _original: string, to: string) => {
+    action: (kind: string, date: string | null, original: string, to: string) => {
       if (kind === KINDS.goldPrice) return '한국거래소 금 시세를 갱신하세요.'
+      if (kind === KINDS.pension && original.includes(WORKBOOK_PENSION)) return `이 잔고가 들어 있는 뱅크샐러드 엑셀을 내보내 ${INBOX_DIRECTORY}에 넣으세요.`
       if (kind === KINDS.pension) return `${to} 기준 보유 현황을 캡처해 연금 보유내역 CSV를 ${INBOX_DIRECTORY}에 넣으세요.`
       const artifact = kind === KINDS.gold ? '금현물 거래내역증명서' : '계좌 거래내역'
       const range = date ? `${date} ~ ${to}` : `가능한 전체 기간 ~ ${to}`
