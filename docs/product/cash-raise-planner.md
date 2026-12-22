@@ -194,7 +194,8 @@ when Korea credits US tax on US-stock gains the credit can fall by more than the
 tax does, and waiting costs less. With no net short-term gain left the tax is the
 same either way. The page therefore says what the tax shown assumes instead of
 forbidding an earlier sale. A wash-sale date is different: selling before it loses
-the loss, and the page says so.
+the loss, and the page says so on the stock's own row with that date, even when
+another lot of the stock waits longer for its long-term date.
 
 ## Scope
 

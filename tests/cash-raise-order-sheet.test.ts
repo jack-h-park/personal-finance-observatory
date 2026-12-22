@@ -84,6 +84,19 @@ test('a wait gives the reason of the pick that sets the day, and none when none 
   assert.deepEqual(only.rows.map((r) => [r.positionId, r.waitsFor]), [['A', 'long_term'], ['B', null], ['C', 'wash_sale']])
 })
 
+test('a recent buy keeps its own date on a row that waits longer for the long term', () => {
+  const picks = [
+    pick('A', 1, 1, 100, -10, { earliest: '2026-12-10', waitsFor: 'wash_sale', washClear: '2026-12-10' }),
+    pick('A', 2, 1, 100, -10, { earliest: '2026-12-11', waitsFor: 'long_term', washClear: '2026-12-10' }),
+    pick('B', 3, 1, 100, -10, { earliest: '2026-12-11', waitsFor: 'long_term' }),
+  ]
+  const [only] = saleYears(plan([year(2026, picks)]), input([position('A', 2), position('B', 1)]))
+  assert.deepEqual(only.rows.map((r) => [r.positionId, r.earliest, r.waitsFor, r.washClear]), [
+    ['A', '2026-12-11', 'long_term', '2026-12-10'],
+    ['B', '2026-12-11', 'long_term', null],
+  ])
+})
+
 test('the conditions name the last trade day and how long a loss may not be bought back', () => {
   const lossInDollars = pick('DOLLAR', 2, 1, 100, 10, {}, -1)
   const sold = [pick('LOSS', 1, 1, 100, -50), lossInDollars, pick('GAIN', 3, 1, 100, 50)]

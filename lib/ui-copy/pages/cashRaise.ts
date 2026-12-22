@@ -106,6 +106,7 @@ export const cashRaise = defineCopy({
       heldShort: (held: string) => `of ${held}`,
       leftShort: (left: string) => `${left} left`,
       includesLoss: 'Includes a US loss',
+      notBefore: (date: string) => `Do not sell before ${date}: a recent buy cancels the loss`,
       peak: {
         below: (pct: string) => `${pct} below`,
         at: 'At its high',
@@ -434,6 +435,7 @@ export const cashRaise = defineCopy({
       heldShort: (held: string) => `보유 ${held}`,
       leftShort: (left: string) => `${left} 남음`,
       includesLoss: '미국 기준 손실 포함',
+      notBefore: (date: string) => `${date} 전 매도 금지: 최근 매수로 손실이 인정되지 않음`,
       peak: {
         below: (pct: string) => `${pct} 낮음`,
         at: '고점과 같음',

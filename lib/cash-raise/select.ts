@@ -6,7 +6,9 @@ import { longTermEligibleOn, repriceForSaleDate, usGainUsd, type TaxPlanCandidat
  * `earliest`: the first day of the window on which the lot sells with the tax shown. `longTermOn`: set
  * when it is sold short-term at a US gain within 30 days of turning long-term on that date.
  * `waitsFor`: what sets `earliest` when it is after the window's start. When both do on one day it is
- * the recent buy, since selling before it loses the loss and not only its term.
+ * the recent buy, since selling before it loses the loss and not only its term. `washClear`: the first
+ * day a recent buy no longer washes the pick's loss, when that is after the window's start; it can be
+ * earlier than `earliest`.
  */
 export type SaleWait = 'long_term' | 'wash_sale'
 export type SalePick = {
@@ -16,6 +18,7 @@ export type SalePick = {
   candidate: TaxPlanCandidate
   earliest: string
   waitsFor?: SaleWait
+  washClear?: string
   longTermOn?: string
 }
 /**
@@ -54,7 +57,7 @@ const addDays = (date: string, days: number) =>
  */
 type OpenLot = { lot: TaxPlanningLot; quantity: number; candidate: TaxPlanCandidate; blocked: boolean; skipped: boolean }
 /** A pick still being scored: when it can be sold is worked out only for the ones taken. */
-type Part = Omit<SalePick, 'earliest' | 'waitsFor' | 'longTermOn'>
+type Part = Omit<SalePick, 'earliest' | 'waitsFor' | 'washClear' | 'longTermOn'>
 type Chunk = { position: SellablePosition; parts: Part[]; proceedsKrw: number }
 
 /**
@@ -215,7 +218,7 @@ export function selectForYear(args: {
     const longFrom = long ? eligible : windowStart
     const earliest = [windowStart, longFrom, washClear].sort()[2]
     const waitsFor: SaleWait | null = earliest === windowStart ? null : washClear === earliest ? 'wash_sale' : 'long_term'
-    return { ...taken, earliest, ...(waitsFor ? { waitsFor } : {}), ...(!long && eligible <= nearUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
+    return { ...taken, earliest, ...(waitsFor ? { waitsFor } : {}), ...(washClear > windowStart ? { washClear } : {}), ...(!long && eligible <= nearUntil && atUsGain(candidate) ? { longTermOn: eligible } : {}) }
   }
 
   /**

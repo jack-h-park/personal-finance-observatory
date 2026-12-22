@@ -753,6 +753,7 @@ function OrderTable({ copy, language, group }: { copy: Copy; language: Language;
         <>
           <span className="block break-words text-body font-medium text-ink">{row.position.name}</span>
           <PositionCell market={row.position.market} ticker={row.position.ticker} layout="ticker" />
+          {row.washClear && <span className="mt-1 block break-keep text-label text-warning">{d.notBefore(fmtDateShort(row.washClear, language))}</span>}
           <span className="mt-1 block break-keep text-label text-ink-3 xl:hidden">
             <span className="whitespace-nowrap">{d.peak.short}</span>{' '}
             <span className="whitespace-nowrap text-ink-2">{row.position.peak ? below(row.position.peak) : d.peak.none}</span>
