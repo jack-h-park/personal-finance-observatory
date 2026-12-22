@@ -109,12 +109,16 @@ export function compareHousing(p: CompareParams, jeonse: Funding, wolse: Funding
 export const GLANCE_DEPOSITS_KRW = [300_000_000, 500_000_000, 700_000_000, 1_000_000_000] as const
 export const GLANCE_RETURNS_PCT = [3, 5, 7] as const
 
-export type GlanceCell = { returnPct: number; monthlyKrw: number; lines: CostLine[]; partial: boolean; aboveCeiling: boolean }
+/** `overCeilingKrw` is the monthly cost less the rent the cash flow covers; null when it covers none or is unknown. */
+export type GlanceCell = { returnPct: number; monthlyKrw: number; lines: CostLine[]; partial: boolean; overCeilingKrw: number | null }
 /**
  * How a deposit is raised (the loan, cash, sales) and what it costs at each return. `unfundedKrw` is what
  * cash and sales cannot raise; the cells price it at the return, without a sale tax, and are partial.
  */
 export type GlanceRow = { depositKrw: number; loanKrw: number; cashKrw: number; soldKrw: number; unfundedKrw: number; cells: GlanceCell[] }
+
+/** Whether there is a rent to compare against: with none covered, nothing can be said about the rents covered. */
+const coversRent = (ceilingKrw: number | null): ceilingKrw is number => ceilingKrw != null && ceilingKrw > 0
 
 /** The saved loan for a deposit of the table: never more than the deposit itself. */
 export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
@@ -127,7 +131,9 @@ export function glanceLoanKrw(p: CompareParams, depositKrw: number): number {
  * funding of each deposit less its loan; a deposit missing from it is all unfunded. Money that cash and
  * sales cannot raise would still come out of some investment, so it is priced at the return like sold
  * holdings, with no sale tax known for it, and its cells are partial. The listing fields of `p` (deposit, rent, monthly-rent deposit, return) are not used.
- * A cell is above the ceiling when it costs more than `ceilingKrw`, the rent the cash flow covers.
+ * Each cell carries how far it is from `ceilingKrw`, the rent the cash flow covers. The cost includes returns
+ * given up, not only cash paid, so being over it says every rent covered costs less than the jeonse, not that
+ * the jeonse is out of reach.
  */
 export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, Funding>, ceilingKrw: number | null): GlanceRow[] {
   const none = fundingFrom(null, 0, 0)
@@ -145,7 +151,7 @@ export function jeonseAtAGlance(p: CompareParams, funding: ReadonlyMap<number, F
       unfundedKrw: jeonse.unfundedKrw,
       cells: GLANCE_RETURNS_PCT.map((returnPct) => {
         const cost = costs(at, priced, none, returnPct).jeonse
-        return { returnPct, monthlyKrw: cost.monthlyKrw, lines: cost.lines, partial: cost.partial || jeonse.unfundedKrw > 0, aboveCeiling: ceilingKrw != null && cost.monthlyKrw > ceilingKrw }
+        return { returnPct, monthlyKrw: cost.monthlyKrw, lines: cost.lines, partial: cost.partial || jeonse.unfundedKrw > 0, overCeilingKrw: coversRent(ceilingKrw) ? cost.monthlyKrw - ceilingKrw : null }
       }),
     }
   })
@@ -156,10 +162,10 @@ export type GlanceVerdict = { kind: 'all' } | { kind: 'none'; aboveKrw: number }
 /**
  * What the deposits say at one return, against the rent the cash flow covers: every one is within it,
  * none is, or the deposits up to one are and the next is not. The run of covered deposits ends at the
- * first above the ceiling, so a larger, cheaper deposit never reads as covered past it. Null without a ceiling.
+ * first above the ceiling, so a larger, cheaper deposit never reads as covered past it. Null when the cash flow covers no rent or it is unknown.
  */
 export function glanceVerdict(rows: GlanceRow[], returnPct: number, ceilingKrw: number | null): GlanceVerdict | null {
-  if (ceilingKrw == null) return null
+  if (!coversRent(ceilingKrw)) return null
   const above = rows.findIndex((r) => (r.cells.find((c) => c.returnPct === returnPct)?.monthlyKrw ?? 0) > ceilingKrw)
   if (above < 0) return { kind: 'all' }
   if (above === 0) return { kind: 'none', aboveKrw: rows[0].depositKrw }

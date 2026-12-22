@@ -183,12 +183,14 @@ test('an uncomputed sale tax marks the cells partial without a shortfall', () =>
   assert.ok(row.cells.every((c) => c.partial))
 })
 
-test('cells above the rent the cash flow covers are marked, and none without it', () => {
-  const rows = jeonseAtAGlance(G, FUNDING, 1_500_000)
-  const cells = rows.flatMap((r) => r.cells)
-  assert.ok(cells.some((c) => c.aboveCeiling) && cells.some((c) => !c.aboveCeiling))
-  assert.ok(cells.every((c) => c.aboveCeiling === c.monthlyKrw > 1_500_000))
-  assert.ok(jeonseAtAGlance(G, FUNDING, null).flatMap((r) => r.cells).every((c) => !c.aboveCeiling))
+test('a cell says how far its cost is from the rent the cash flow covers, and nothing without one', () => {
+  const cells = jeonseAtAGlance(G, FUNDING, 1_500_000).flatMap((r) => r.cells)
+  assert.ok(cells.some((c) => c.overCeilingKrw! > 0) && cells.some((c) => c.overCeilingKrw! < 0))
+  for (const c of cells) near(c.overCeilingKrw!, c.monthlyKrw - 1_500_000)
+  // With no rent covered, "any rent you can cover is cheaper" would be empty, so there is no gap to state.
+  for (const ceiling of [null, 0, -200_000]) {
+    assert.ok(jeonseAtAGlance(G, FUNDING, ceiling).flatMap((r) => r.cells).every((c) => c.overCeilingKrw === null))
+  }
 })
 
 test('the table tells why it is partial: an uncomputed sale tax, or the loan tax without a taxable base', () => {
@@ -239,7 +241,7 @@ test('the verdict says up to which deposit the cash flow covers, at the chosen r
   assert.deepEqual(glanceVerdict(rows, 5, mid), { kind: 'upTo', coveredKrw: 500_000_000, aboveKrw: 700_000_000 })
   assert.deepEqual(glanceVerdict(rows, 5, at5[3] + 1), { kind: 'all' })
   assert.deepEqual(glanceVerdict(rows, 5, at5[0] - 1), { kind: 'none', aboveKrw: 300_000_000 })
-  assert.equal(glanceVerdict(rows, 5, null), null)
+  for (const ceiling of [null, 0, -200_000]) assert.equal(glanceVerdict(rows, 5, ceiling), null)
   // The same ceiling reads differently at another return.
   assert.notDeepEqual(glanceVerdict(rows, 7, mid), glanceVerdict(rows, 3, mid))
 })
