@@ -238,7 +238,8 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
   const partial = rows.some((r) => cellOf(r).partial)
   const verdict = glanceVerdict(rows, returnPct, ceiling.krw)
   const ceiling$ = ceiling.krw == null ? '' : short$(ceiling.krw)
-  const verdictText = verdict == null ? g.ceilingNone
+  const verdictText = ceiling.krw == null ? g.ceilingNone
+    : verdict == null ? affordable.lead.none
     : verdict.kind === 'all' ? g.verdictAll(ceiling$)
     : verdict.kind === 'none' ? g.verdictNone(short$(verdict.aboveKrw), ceiling$)
     : g.verdictUpTo(short$(verdict.coveredKrw), short$(verdict.aboveKrw), ceiling$)
@@ -276,7 +277,7 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
         </div>
       </Card>
       <CardRow columns={2}>
-        {rows.map((r) => <DepositCard key={r.depositKrw} copy={copy} row={r} cell={cellOf(r)} short$={short$} />)}
+        {rows.map((r) => <DepositCard key={r.depositKrw} copy={copy} row={r} cell={cellOf(r)} ceiling$={ceiling$} short$={short$} />)}
       </CardRow>
     </>
   )
@@ -285,8 +286,8 @@ function Glance({ copy, affordable, rows, returnPct, returnHref, partial: why, c
 /** Sales that realize losses can lower the year's tax, so the sale tax can be below zero. */
 const lowersTax = (line: CostLine) => line.key === 'saleTax' && line.monthlyKrw != null && line.monthlyKrw < 0
 
-/** One deposit: its monthly cost as rent, how it is raised, what each part costs, and how to read it. */
-function DepositCard({ copy, row, cell, short$ }: { copy: Copy; row: GlanceRow; cell: GlanceRow['cells'][number]; short$: (krw: number) => string }) {
+/** One deposit: its monthly cost as rent, how far that is from the rent covered, how it is raised, what each part costs, and how to read it. */
+function DepositCard({ copy, row, cell, ceiling$, short$ }: { copy: Copy; row: GlanceRow; cell: GlanceRow['cells'][number]; ceiling$: string; short$: (krw: number) => string }) {
   const g = copy.glance
   const raised = [
     { key: 'loan', label: g.loan, krw: row.loanKrw },
@@ -295,13 +296,14 @@ function DepositCard({ copy, row, cell, short$ }: { copy: Copy; row: GlanceRow; 
     { key: 'unfunded', label: g.unfunded, krw: row.unfundedKrw },
   ].filter((part) => part.krw > 0)
   const lines = cell.lines.filter((line) => line.monthlyKrw !== 0)
-  // Above the ceiling says more than partial, so it wins the one badge a card has.
-  const badgeText = cell.aboveCeiling ? g.above : cell.partial ? copy.options.partial : null
-  const badge = badgeText == null ? undefined : <Badge tone="warning">{badgeText}</Badge>
+  const over = cell.overCeilingKrw
   return (
-    <Card title={g.cardTitle(short$(row.depositKrw))} action={badge}>
+    <Card title={g.cardTitle(short$(row.depositKrw))} action={cell.partial ? <Badge tone="warning">{copy.options.partial}</Badge> : undefined}>
       <MetricField size="metric" label={g.asRent} value={short$(cell.monthlyKrw)} />
       <Note size="caption" spacing="above-2">{g.reading(short$(cell.monthlyKrw))}</Note>
+      {over != null && (
+        <Note size="caption" spacing="above-2">{over > 0 ? g.overCeiling(ceiling$, short$(over)) : g.underCeiling(ceiling$, short$(-over))}</Note>
+      )}
       <div className="mt-4 flex flex-col gap-3">
         <div>
           <Note weight="medium" size="caption">{g.raised}</Note>
