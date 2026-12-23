@@ -91,7 +91,7 @@ function Comparison({ copy, params, ceiling, jeonse, wolse, today }: {
           <MetricField
             label={copy.breakEven.ceiling}
             value={ceiling.krw == null ? EMPTY_VALUE : fmtSigned(ceiling.krw, fmtKrw)}
-            hint={ceiling.krw == null ? copy.breakEven.ceilingNone : ceiling.partialMonths != null ? copy.breakEven.ceilingPartial(ceiling.partialMonths) : copy.breakEven.ceilingNote}
+            hint={ceiling.krw == null ? copy.breakEven.ceilingNone : ceiling.partialMonths != null ? copy.breakEven.ceilingPartial(ceiling.partialMonths) : `${copy.breakEven.ceilingNote}${ceiling.range ? ` ${copy.breakEven.ceilingLow(fmtKrw(ceiling.range.lowKrw))}` : ''}`}
           />
         </KpiBand>
         <Note size="body" spacing="above-3">

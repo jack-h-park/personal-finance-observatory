@@ -68,13 +68,14 @@ test('the recent basis is Cash Flow’s last 12 months, complete months counted,
   assert.equal(b.parts.consumption, 3_000_000)
 })
 
-test('the 2023 basis moves the incentive within the year and carries the recent averages', async () => {
+test('the 2023 basis carries the average incentive and the recent averages', async () => {
   const { getHousingBases, DEFAULT_HOUSING_SETTINGS } = await load()
   const b = getHousingBases(NOW, { ...DEFAULT_HOUSING_SETTINGS, incentivePattern: 'YEAR-END' }, deps)
   assert.equal(b.korea.length, 12)
-  assert.deepEqual(b.korea[0], { month: '2023-01', earned: 35_000_000, salary: 5_000_000, payouts: 0, financial: 100_000, expenses: 4_000_000, counted: true })
-  assert.equal(b.korea.reduce((s, m) => s + m.earned, 0), 60_000_000 + 30_000_000)
-  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000, expensesFrom: 'year', cardDetail: false, oneOffKrw: 0, oneOffs: [], recordUnreadable: false })
+  assert.deepEqual(b.korea[0], { month: '2023-01', earned: 25_000_000, salary: 5_000_000, payouts: 0, financial: 100_000, expenses: 4_000_000, counted: true })
+  assert.equal(b.korea.reduce((s, m) => s + m.earned, 0), 60_000_000 + 20_000_000)
+  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000, expensesFrom: 'year', cardDetail: false, oneOffKrw: 0, oneOffs: [], recordUnreadable: false,
+    incentives: { payments: 2, averageKrw: 20_000_000, low: { year: 2023, krw: 10_000_000 }, high: { year: 2024, krw: 30_000_000 } } })
   assert.equal(b.koreaParts.consumption, 4_000_000)
   assert.equal(b.koreaParts.rent, 0)
 })
@@ -83,6 +84,7 @@ test('with no rule the 2023 basis is by deposit date, and says so', async () => 
   const { getHousingBases, DEFAULT_HOUSING_SETTINGS } = await load()
   const b = getHousingBases(NOW, DEFAULT_HOUSING_SETTINGS, deps)
   assert.equal(b.koreaInfo.ruleSet, false)
+  assert.equal(b.koreaInfo.incentives, null)
   assert.equal(b.korea[0].earned, 15_000_000)
 })
 

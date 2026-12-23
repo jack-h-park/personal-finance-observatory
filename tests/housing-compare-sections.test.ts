@@ -26,7 +26,7 @@ const copy = housing.compare
 const exclusionsCopy = getPageCopy('cashRaise', 'en').exclusionsError
 const policy = {} as TaxPolicy
 const ceiling = {
-  krw: null, partialMonths: null, yearNotes: [],
+  krw: null, range: null, incentives: null, partialMonths: null, yearNotes: [],
   capacity: { availableKrw: null, bonusShareKrw: null, ordinaryKrw: null, countedMonths: 0 },
 } as unknown as Ceiling
 const ready: PlanInput = { input: {} as CashRaiseInput, exclusionsError: null }
@@ -118,4 +118,16 @@ test('the planner input is read once, after a pause, and only an exclusions fail
   await assert.rejects(failing, /no database/)
   process.off('unhandledRejection', note)
   assert.deepEqual(unhandled, [])
+})
+
+test('the deposits are judged by the range, and every deposit is named once in the verdict', async () => {
+  const { fund } = recorder()
+  const range = { cases: [], lowKrw: 1_500_000, highKrw: 3_500_000 }
+  const covered = { ...ceiling, krw: 3_500_000, range, capacity: { ...ceiling.capacity, availableKrw: 3_500_000 } }
+  const out = html(await DepositSection({ copy, affordable: housing.affordable, plan: Promise.resolve(ready), policy, settings, today: TODAY, raw: {}, ceiling: covered, language: 'en', fund }))
+  assert.ok(out.includes(copy.glance.rangeIs('₩1.5M', '₩3.5M')))
+  assert.ok(out.includes(copy.glance.rangeWhyPlain))
+  assert.ok(out.includes(copy.glance.verdictBelow('₩300M')))
+  assert.ok(out.includes(copy.glance.verdictWithin('₩500M · ₩700M')))
+  assert.ok(out.includes(copy.glance.verdictAbove('₩1,000M')))
 })

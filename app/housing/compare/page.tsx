@@ -13,6 +13,7 @@ import { periodChangeView } from '@/app/holdings/period-change-view'
 import { getHoldings, portfolioToday } from '@/lib/adapters/portfolio-db'
 import { fmtNumber } from '@/lib/format'
 import { rentCapacity } from '@/lib/housing/affordable'
+import { rentRange } from '@/lib/housing/rent-range'
 import { referenceReturnPct } from '@/lib/housing/reference-return'
 import { detailsChanged, HOUSING_COMPARE_PATH, parseCompareParams, type CompareParams } from '@/lib/housing/params'
 import { getHousingSettingsState } from '@/lib/housing/settings'
@@ -49,6 +50,8 @@ export default async function HousingComparePage({ searchParams }: { searchParam
   const capacity = rentCapacity(bases.korea, { ratioPct: settings.ratioPct, expectedSpendKrw: settings.expectedSpendKrw > 0 ? settings.expectedSpendKrw : null })
   const ceiling: Ceiling = {
     krw: capacity.availableKrw,
+    range: rentRange(capacity, bases.koreaInfo.incentives),
+    incentives: bases.koreaInfo.incentives,
     partialMonths: bases.koreaInfo.partial ? bases.koreaInfo.salaryMonths : null,
     capacity,
     yearNotes: bases.koreaInfo.expensesFrom === 'year' ? yearExpenseNotes(housing.affordable.lead, bases.koreaInfo) : [],
