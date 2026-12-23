@@ -225,10 +225,10 @@ export default async function RealizedLotsPage({
               </Button>
             </form>
             <div className="flex flex-wrap items-center gap-3">
-              <a href={`${BASE}/export?${exportQuery}`} className={downloadLinkClass}>
+              <a href={`${BASE}/export?${exportQuery}`} download className={downloadLinkClass}>
                 {copy.taxExport.csv}
               </a>
-              <a href={`${BASE}/export/notes?${exportQuery}`} className={downloadLinkClass}>
+              <a href={`${BASE}/export/notes?${exportQuery}`} download className={downloadLinkClass}>
                 {copy.taxExport.notes}
               </a>
             </div>

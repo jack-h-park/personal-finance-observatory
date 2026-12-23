@@ -1571,24 +1571,17 @@ test('AssetCoverageNote summaries and links have a 24px target', () => {
   for (const tag of links) assert.ok(tag.includes('min-h-6') && tag.includes('inline-flex'), tag)
 })
 
-test('PageSkeleton is one kit skeleton', () => {
-  for (const language of ['en', 'ko'] as const) {
-    const html = renderToStaticMarkup(h(PageSkeleton, { language }))
-    // One status, named by the loading copy; no second status region inside it.
-    assert.equal((html.match(/role="status"/g) ?? []).length, 1, html)
-    const { tag, attrs, className } = outer(html)
-    assert.equal(tag, 'div')
-    assert.equal(className, 'jhp-skeleton')
-    assert.ok(attrs.includes('role="status"'), attrs)
-    assert.ok(attrs.includes(`aria-label="${getUiCopy(language).common.loading}"`), attrs)
-    // Four shimmer lines, each hidden from assistive technology.
-    const lines = html.match(/<span[^>]*>/g) ?? []
-    assert.equal(lines.length, 4, html)
-    for (const line of lines) assert.equal(line, '<span class="jhp-skeleton__line" aria-hidden="true">')
-    // The kit draws the fill and the motion; no app utility does.
-    assert.ok(!html.includes('animate-pulse'), html)
-    assert.ok(!/class="[^"]*\bbg-/.test(html), html)
-  }
+test('PageSkeleton is the delayed kit skeleton, with no announcement of its own', () => {
+  const html = renderToStaticMarkup(h(PageSkeleton))
+  // The kit's route marker and delay: the navigation is announced once, by the kit.
+  assert.match(html, /^<div class="jhp-loading-delayed" data-jhp-route-loading="">/)
+  assert.match(html, /^<div[^>]*><div aria-hidden="true">/)
+  const lines = html.match(/<span[^>]*>/g) ?? []
+  assert.equal(lines.length, 4, html)
+  for (const line of lines) assert.equal(line, '<span class="jhp-skeleton__line" aria-hidden="true">')
+  // The kit draws the fill and the motion; no app utility does.
+  assert.ok(!html.includes('animate-pulse'), html)
+  assert.ok(!/class="[^"]*\bbg-/.test(html), html)
 })
 
 const MENU_ICON = h('svg', { width: 20, height: 20, 'aria-hidden': true }, h('line', { x1: 3, y1: 6, x2: 21, y2: 6 }))

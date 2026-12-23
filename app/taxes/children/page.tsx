@@ -132,6 +132,7 @@ export default async function ChildTaxPage({ searchParams }: { searchParams: Pro
                     <a
                       key={file}
                       href={`/taxes/children/export?child=${index + 1}&year=${year}&file=${file}`}
+                      download
                       className={downloadLinkClass}
                     >
                       {copy.files[file]}

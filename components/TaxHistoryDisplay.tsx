@@ -37,8 +37,11 @@ export function EmptyCashHistory({
 export function TaxEvidenceLink({ language, evidenceId }: { language: Language; evidenceId: string }) {
   const copy = getPageCopy('taxHistory', language)
   return (
-    <TextLink className="mt-2 break-all underline" href={`/taxes/evidence/${encodeURIComponent(evidenceId)}`}>
-      {copy.openEvidence} · {evidenceId}
-    </TextLink>
+    // A file, so there is no page to wait for. Not `download`: a missing document answers with the reason, which that would hide.
+    <span data-jhp-loading="off">
+      <TextLink className="mt-2 break-all underline" href={`/taxes/evidence/${encodeURIComponent(evidenceId)}`}>
+        {copy.openEvidence} · {evidenceId}
+      </TextLink>
+    </span>
   )
 }

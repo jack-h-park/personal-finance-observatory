@@ -1,0 +1,110 @@
+/* Canonical source: workspace-governance/docs/ux/kit/jhp-loading.css
+ *
+ * Loading feedback (guidelines D28): the line under the Studio app bar, the
+ * mark on the clicked item, the long-wait sentence, and the delay for route
+ * skeletons. Copy this file unchanged and load it after jhp-app-theme.css
+ * (kit v3 or later). It moves with jhp-loading.js, which creates the elements
+ * and decides when they show.
+ *
+ * Tokens only. The timings are in jhp-loading.js, except the skeleton's delay,
+ * which is here so that it works before any script runs.
+ *
+ * loading-kit-version: 2 (2026-12-23): a route skeleton takes over from the
+ *   mark as well as the line.
+ * loading-kit-version 1 (2026-12-22): first release.
+ */
+
+/* Created once by jhp-loading.js at the end of <body>. It is out of the page's
+   flow, so nothing moves when it shows. --jhp-loading-top is the bottom edge of
+   the app bar, 0 when the bar is not on screen. */
+.jhp-loading {
+  position: fixed;
+  inset-block-start: var(--jhp-loading-top, 0px);
+  inset-inline: 0;
+  z-index: var(--jhp-loading-z, 35);
+  pointer-events: none;
+}
+
+.jhp-loading__line {
+  block-size: 3px;
+  overflow: hidden;
+}
+
+.jhp-loading__line::before {
+  content: "";
+  display: block;
+  inline-size: 40%;
+  block-size: 100%;
+  background: var(--border-selected);
+  animation: jhp-loading-slide 1.2s var(--ease-std) infinite;
+}
+
+@keyframes jhp-loading-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+.jhp-loading__slow {
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  color: var(--text-primary);
+  background: var(--bg-raised);
+  border-block-end: 1px solid var(--border-default);
+  font: var(--t-ui)/var(--lh-ui) var(--font-sans);
+  text-align: center;
+  word-break: keep-all; /* Korean wraps between words */
+}
+
+.jhp-loading__status {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.jhp-loading [hidden] { display: none; }
+
+/* The clicked link or submit button. An outline, so the item keeps its size;
+   it sits inside the edge, so the focus ring outside it stays visible. The
+   attribute is repeated to outrank a component's own single-class fill. */
+[data-jhp-pending][data-jhp-pending] {
+  color: var(--text-primary);
+  background: var(--bg-selected);
+  outline: 1px dashed var(--border-selected);
+  outline-offset: -1px;
+}
+
+/* A route skeleton: <div class="jhp-loading-delayed" data-jhp-route-loading>.
+   Its delay is an animation, so a fast page never shows it. The theme's
+   reduced-motion rule shortens durations, not delays. */
+.jhp-loading-delayed {
+  animation: jhp-loading-appear 1ms linear 150ms both;
+}
+
+@keyframes jhp-loading-appear {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
+/* A route skeleton takes over from the line; jhp-loading.js clears the mark. */
+:root:has([data-jhp-route-loading]) .jhp-loading__line { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jhp-loading__line::before {
+    inline-size: 100%;
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .jhp-loading__line::before {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+  [data-jhp-pending][data-jhp-pending] { outline: 2px dashed Highlight; }
+}

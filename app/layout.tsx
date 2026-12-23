@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import { geistSans, geistMono } from '@/lib/fonts'
 import '@/styles/app.css'
 import { LanguageProvider } from '@/components/LanguageProvider'
@@ -7,6 +7,7 @@ import { StudioAppNavigation } from '@/components/StudioAppNavigation'
 import { Sidebar } from '@/components/Sidebar'
 import { EntranceMotion } from '@/components/EntranceMotion'
 import { ThemeColorSync } from '@/components/ThemeColorSync'
+import { RouteLoading } from '@/components/RouteLoading'
 import { DevCopyBadge } from '@/components/DevCopyBadge'
 import { PrivateAccessNotice } from '@/components/PrivateAccessNotice'
 import { config } from '@/config'
@@ -68,6 +69,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <EntranceMotion />
         <ThemeColorSync />
+        <Suspense fallback={null}>
+          <RouteLoading />
+        </Suspense>
         <LanguageProvider language={language} currencyPreferences={currencyPreferences}>
           <StudioAppNavigation language={language} />
           <div className="finance-shell flex flex-col lg:flex-row">

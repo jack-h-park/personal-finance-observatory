@@ -1,9 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { SegmentedControl } from '@/components/ui'
 import { Button } from '@/components/controls'
+import { useViewRefresh } from '@/components/view-navigation'
 import {
   DISPLAY_CURRENCIES,
   DISPLAY_CURRENCY_COOKIE,
@@ -26,7 +26,7 @@ export function CurrencySwitcher({
   label: string
   labels: Record<DisplayCurrency, string>
 }) {
-  const router = useRouter()
+  const refreshView = useViewRefresh()
 
   return (
     <SegmentedControl
@@ -35,14 +35,14 @@ export function CurrencySwitcher({
       options={DISPLAY_CURRENCIES.map((option) => ({ value: option, label: labels[option] }))}
       onChange={(next) => {
         persist(DISPLAY_CURRENCY_COOKIE, next)
-        router.refresh()
+        refreshView()
       }}
     />
   )
 }
 
 export function AssetViewSwitcher({ assetView, label, labels }: { assetView: AssetView; label: string; labels: Record<AssetView, string> }) {
-  const router = useRouter()
+  const refreshView = useViewRefresh()
 
   return (
     <SegmentedControl
@@ -51,7 +51,7 @@ export function AssetViewSwitcher({ assetView, label, labels }: { assetView: Ass
       options={ASSET_VIEWS.map((option) => ({ value: option, label: labels[option] }))}
       onChange={(next) => {
         persist(ASSET_VIEW_COOKIE, next)
-        router.refresh()
+        refreshView()
       }}
     />
   )
@@ -60,14 +60,14 @@ export function AssetViewSwitcher({ assetView, label, labels }: { assetView: Ass
 // A link-styled button that switches the asset view the same way the header
 // switch does: same cookie, then a server refresh.
 export function AssetViewLink({ to, children }: { to: AssetView; children: ReactNode }) {
-  const router = useRouter()
+  const refreshView = useViewRefresh()
 
   return (
     <Button
       variant="link"
       onClick={() => {
         persist(ASSET_VIEW_COOKIE, to)
-        router.refresh()
+        refreshView()
       }}
     >
       {children}

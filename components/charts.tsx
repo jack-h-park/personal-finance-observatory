@@ -1,7 +1,6 @@
 'use client'
 
 import { FINANCE_ASSET_CLASSES, type FinanceAssetClass } from '@/lib/domain/assets/overview'
-import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
@@ -27,6 +26,7 @@ import type { CumulativeEffectPoint, DailyChangePoint } from '@/lib/daily-change
 import { axisTick, hasPlottablePoint, tooltipValue, type ChartUnit } from '@/lib/chart-format'
 import type { Language } from '@/lib/i18n'
 import { EmptyState, LegendItem, TextLink } from '@/components/ui'
+import { useViewPush } from '@/components/view-navigation'
 import { orderedDragRange, rangeHref } from '@/lib/range-selection'
 
 const AXIS = { fontSize: 10, fill: 'var(--text-tertiary)' }
@@ -482,7 +482,7 @@ export function StackedSeriesChart({
   /** False when the page draws its own legend, such as filter chips with the series' colours. */
   legend?: boolean
 }) {
-  const router = useRouter()
+  const pushView = useViewPush()
   const [dragStart, setDragStart] = useState<string | null>(null)
   const [dragEnd, setDragEnd] = useState<string | null>(null)
   const shown = series.map((s) => s.key)
@@ -497,7 +497,7 @@ export function StackedSeriesChart({
     setDragStart(null)
     setDragEnd(null)
     // Stay where the reader is: the default scrolls a client navigation to the top.
-    if (range && rangeSelect) router.push(rangeHref(rangeSelect.baseHref, range[0], range[1]), { scroll: false })
+    if (range && rangeSelect) pushView(rangeHref(rangeSelect.baseHref, range[0], range[1]), { scroll: false })
   }
   const dragging = rangeSelect ? orderedDragRange(dragStart, dragEnd) : null
   const selectedBand = rangeSelect?.from && rangeSelect.to ? [rangeSelect.from, rangeSelect.to] : null
@@ -658,7 +658,7 @@ export function StackedBarChart({
    *  tooltip title adds `partial.label`: a period still in progress. */
   partial?: { key: string; label: string }
 }) {
-  const router = useRouter()
+  const pushView = useViewPush()
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   const toggle = (key: unknown) => {
     if (typeof key !== 'string') return
@@ -672,7 +672,7 @@ export function StackedBarChart({
   const open = (seriesKey: string) => (entry: { payload?: Record<string, unknown> }) => {
     const links = linkKey ? (entry?.payload?.[linkKey] as Record<string, string> | undefined) : undefined
     const href = links?.[seriesKey]
-    if (href) router.push(href)
+    if (href) pushView(href)
   }
   if (!hasPlottablePoint(data, series.map((s) => s.key))) return <EmptyState>{emptyMessage}</EmptyState>
   return (
