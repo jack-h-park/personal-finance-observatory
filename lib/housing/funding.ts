@@ -8,11 +8,15 @@ export type FundingArgs = { input: CashRaiseInput; policy: TaxPolicy; targetKrw:
 export type FundingSource = (args: FundingArgs) => Promise<Readonly<Funding>>
 
 /**
- * Long enough for a browser to receive the first part of the page and ask for its styles and scripts.
- * At 5 ms those requests waited behind the first calculation, so the page was sent at once and still
- * seen late.
+ * About 50 ms: long enough for a browser to receive the first part of the page and ask for its styles
+ * and scripts. At 5 ms those requests waited behind the first calculation, so the page was sent at
+ * once and still seen late. Taken in steps because a single timer also runs while the server is
+ * blocked: the rest of the page held it longer than that, and the calculation started before the page
+ * was sent. A block uses up one step at most.
  */
-const pauseForOthers = () => new Promise<void>((resolve) => setTimeout(resolve, 50))
+const pauseForOthers = async () => {
+  for (let step = 0; step < 5; step += 1) await new Promise<void>((resolve) => setTimeout(resolve, 10))
+}
 
 export type TakeTurn = <T>(work: () => T) => Promise<T>
 

@@ -133,3 +133,19 @@ test('a failed turn does not hold up the next', async () => {
   await assert.rejects(failed, /first/)
   assert.equal(await next, 2)
 })
+
+test('time the server spends blocked does not use up the pause', async () => {
+  const block = (ms: number) => { const until = performance.now() + ms; while (performance.now() < until); }
+  const order: string[] = []
+  const long = createTurns()(() => { order.push('long work') })
+  // The rest of the page holds the thread for longer than the whole pause, then is sent in steps.
+  await new Promise<void>((resolve) => setTimeout(resolve, 0))
+  block(120)
+  const send = (step: number) => {
+    order.push(`page ${step}`)
+    if (step < 3) setImmediate(send, step + 1)
+  }
+  setImmediate(send, 1)
+  await long
+  assert.deepEqual(order, ['page 1', 'page 2', 'page 3', 'long work'])
+})

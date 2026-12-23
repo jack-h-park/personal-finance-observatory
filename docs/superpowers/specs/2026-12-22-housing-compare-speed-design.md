@@ -1,6 +1,7 @@
 # Housing compare: a page that answers at once
 
-Status: approved and built, not deployed. Loading feedback across the Studio apps is a separate
+Status: approved, built and deployed on 2026-12-22. The first deploy sent the page late; the fix is under
+"Measured after the deploy" and is not deployed yet. Loading feedback across the Studio apps is a separate
 design and a separate change.
 
 ## Why
@@ -151,7 +152,7 @@ Names and file placement, how to yield, and the skeleton's exact line counts.
   builds. Drop it once Next bundles React 19.3 or later.
 - **The pause has to outlast a round trip.** With a 5 ms pause the server sent the first part in 0.03 s
   but the browser showed it after 0.8 s, because its style and script requests waited behind the first
-  calculation. The pause is 50 ms.
+  calculation. The pause is about 50 ms, taken in five steps (see "Measured after the deploy").
 - **One line for all long work.** With a listing entered both sections calculate, and separate pauses
   ran out during each other's work, so pieces ran back to back. The planner input and every deposit now
   share one queue with a pause before each piece.
@@ -170,4 +171,33 @@ Local production builds on sample data, with the planner slowed to 0.7 s per run
 
 72 return switches in three browsers: none stuck. On the live data, read-only, the planner input and
 five fundings were equal between the old and the new code, and reading the input took 0.5 s instead of
-1.2 s. The live targets are still to be measured after a deploy.
+1.2 s.
+
+## Measured after the deploy (2026-12-22)
+
+Live service over loopback, on a host busy with other work. "Before" was taken minutes earlier.
+
+| Case | Before | After | Target |
+|---|---|---|---|
+| First byte, first visit after the restart | not measured | 1.6 s | 0.5 s, missed |
+| All figures, first visit after the restart | not measured | 7.5 s | 4.5 s, missed |
+| First byte, repeat view | 5.9 s | 0.8-1.0 s, once 1.7 s | 0.5 s, missed |
+| All figures, repeat view | 5.9 s | 0.8-1.0 s, once 1.8 s | 0.5 s, missed |
+| `/taxes` while compare computes | 5.6 s | 0.5-1.3 s | 1.5 s, met |
+| `/rebalance` | 1.5 s | 0.7 s | 0.8 s, met |
+
+The page did not arrive ahead of its figures. A trace of the same build on the live data showed why:
+the 50 ms timer was set, the same request then held the server for another 138 ms, and the timer, by
+then overdue, started the data read before the page was sent. The pause is now five steps of 10 ms, so
+a block uses up one step at most.
+
+Local production builds with that block and a 0.5 s data read added, at the service's lower priority:
+
+| | Deployed build | With the fix |
+|---|---|---|
+| Tab press until the page shows | 1.3 s | 0.2 s |
+| Tab press until the figures show | 1.3 s | 1.1 s |
+| First byte, repeat view | 0.9-2.0 s | 0.2 s |
+
+Figures on a repeat view still wait for the data read, about 0.5 s, so that target stays out of reach
+without reusing the read itself. What holds the server for 138 ms has not been identified.
