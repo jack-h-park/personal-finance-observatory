@@ -421,6 +421,91 @@ class DailySpendingTest(unittest.TestCase):
         with closing(daily.db_at(self.root / 'runs' / daily.active_run(self.root) / daily.STORAGE)) as db:
             self.assertEqual(db.execute('SELECT count(*) FROM spending_owner_exclusion').fetchone(), (1,))
 
+    def owner_held_card(self, amount, outcome):
+        """A published card run with one held row, and the owner's saved decision about it."""
+        decision = dict(amountMinor=amount, postedDate='2026-12-04', sourceId='held-row',
+                        descriptionSha256=daily.digest(b'Sample store'))
+        run = self.root / 'runs/card-run'
+        ledger = run / daily.STORAGE
+        ledger.parent.mkdir(parents=True)
+        with sqlite3.connect(ledger) as db:
+            db.execute('CREATE TABLE spending_transaction (id TEXT PRIMARY KEY,account_id,posted_date,currency,amount_minor,payload)')
+        records = ledger.parent.parent / 'records/spending'
+        records.mkdir(parents=True)
+        (ledger.parent.parent / 'account-labels.json').write_bytes(b'{}')
+        evidence = daily.encode(dict(manifestSha256=TOKEN, run=dict(manifest=dict(runId='card-run')), decisions=[]))
+        (records / (daily.digest(evidence) + '.json')).write_bytes(evidence)
+        (run / 'pointer.json').write_bytes(daily.encode(dict(runId='card-run', manifestSha256=TOKEN, connectionKey='card')))
+        (run / 'preview.json').write_bytes(daily.encode(dict(held=[
+            dict(row=3, reason='unreviewed_transaction', fingerprint=decision)])))
+        (run / 'published.json').write_bytes(daily.encode(dict(evidenceSha256=daily.digest(evidence), parentRun='seed')))
+        hold = dict(accountId='checking', source='simplefin', row=3, date='2026-12-04', currency='USD',
+                    amountMinor=amount, reason='unreviewed_transaction', ingestSource='card')
+        packet = json.loads(self.original)
+        packet['snapshot']['holds'] = [hold]
+        (run / 'snapshot.json').write_bytes(daily.encode(packet))
+        (self.root / 'current.json').write_bytes(daily.encode(dict(run='card-run')))
+        folder = self.root / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        key = daily.owner_hold_key(hold)
+        (folder / (key + '.json')).write_bytes(daily.encode(dict(key=key, hold=hold, outcome=outcome,
+                                                                note='Checked', reviewedAt='2026-12-05T00:00:00Z')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'card': dict(simplefinConfig='collector.json', carryDecisions=True, binding=str(self.binding))}}
+        applied = []
+
+        def preview(root, scoped, active, directory):
+            result = dict(status='preview', reviewToken=TOKEN, issues=[], held=[], inserted=1, matched=0)
+            (directory / 'preview.json').write_bytes(daily.encode(result))
+            return result
+
+        def apply(root, scoped, active, directory, result):
+            applied.extend(daily.read(directory / 'decisions.json')['decisions'])
+
+        with patch.object(daily, 'preview', preview), patch.object(daily, 'apply', apply):
+            return daily.apply_owner_decisions(self.root, config), applied
+
+    def test_owner_can_record_a_held_card_credit_as_a_refund(self):
+        result, applied = self.owner_held_card(3190, 'refund')
+        self.assertEqual((result['posted'], result['awaiting_evidence']), (1, 0))
+        self.assertEqual([(row['sourceId'], row['kind']) for row in applied], [('held-row', 'refund')])
+
+    def test_owner_can_still_record_a_held_debit_as_personal_spending(self):
+        result, applied = self.owner_held_card(-3190, 'personal_expense')
+        self.assertEqual(result['posted'], 1)
+        self.assertEqual([row['kind'] for row in applied], ['purchase'])
+
+    def test_a_decision_that_does_not_fit_the_direction_posts_nothing(self):
+        result, applied = self.owner_held_card(3190, 'personal_expense')
+        self.assertEqual((result['posted'], result['awaiting_evidence'], applied), (0, 1, []))
+
+    def test_published_holds_name_the_merchant_and_keep_one_identity_across_captures(self):
+        collector = self.root / 'collector.json'
+        collector.write_bytes(daily.encode(dict(recordsDir=str(self.root / 'records'))))
+        config = {'simplefinConfig': str(collector), 'sourceKey': 'card'}
+        seen = []
+        for run, row in (('day-one', 3), ('day-two', 8)):
+            directory = self.root / 'runs' / run
+            directory.mkdir()
+            (directory / 'pointer.json').write_bytes(daily.encode(dict(runId=run)))
+            capture = self.root / 'records/simplefin/live/runs' / run / 'normalized'
+            capture.mkdir(parents=True)
+            (capture / 'transactions.json').write_bytes(daily.encode([
+                dict(providerTransactionId='held-row', description='Sample store')]))
+            held = [dict(row=row, reason='unreviewed_transaction', fingerprint=dict(
+                sourceId='held-row', postedDate='2026-12-04', amountMinor=3190,
+                descriptionSha256=daily.digest(b'Sample store')))]
+            described = daily.describe_holds(config, directory, held)
+            base = self.root / 'runs/seed' / daily.STORAGE
+            view = json.loads(daily.projection(base, base, self.original, 'checking', 0, source_key='card',
+                                               reviewed_holds=described))['snapshot']
+            self.assertNotIn('description', held[0])
+            seen.append(next(hold for hold in view['holds'] if isinstance(hold, dict)))
+        self.assertEqual([hold['description'] for hold in seen], ['Sample store', 'Sample store'])
+        self.assertEqual([hold['row'] for hold in seen], [3, 8])
+        self.assertEqual(seen[0]['observationKey'], seen[1]['observationKey'])
+
     def cli(self, config, directory, apply_token=None):
         result = {}
         if apply_token:

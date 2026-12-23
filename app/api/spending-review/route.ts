@@ -1,6 +1,6 @@
 import { saveBatchApproval } from '@/lib/adapters/spending-batch-review'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
-import { ownerReviewDirectory, ownerReviewKey, ownerReviewOrigin, reviewOutcomes, saveReviewNote } from '@/lib/adapters/spending-owner-review'
+import { ownerReviewDirectory, ownerReviewKey, ownerReviewOrigin, reviewOutcomesFor, saveReviewNote } from '@/lib/adapters/spending-owner-review'
 
 export async function POST(request: Request) {
   const directory = ownerReviewDirectory()
@@ -36,12 +36,13 @@ export async function POST(request: Request) {
   }
   const key = form.get('key')
   const note = form.get('note')?.trim()
-  const outcome = reviewOutcomes.find(value => value === form.get('outcome'))
-  if (!key || !/^[a-f0-9]{64}$/.test(key) || !note || !outcome || note.length > 500 || note.includes('\0'))
+  if (!key || !/^[a-f0-9]{64}$/.test(key) || !note || note.length > 500 || note.includes('\0'))
     return new Response(null, { status: 400 })
   const spending = loadSpendingPilot()
   const hold = spending.status === 'available' ? spending.snapshot.holds.find(e => ownerReviewKey(e) === key) : undefined
   if (!hold) return new Response(null, { status: 409 })
+  const outcome = reviewOutcomesFor(hold).find(value => value === form.get('outcome'))
+  if (!outcome) return new Response(null, { status: 400 })
   saveReviewNote(directory, hold, note, outcome)
   return new Response(null, { status: 303, headers: { Location: '/data-ops#spending-owner-review' } })
 }
