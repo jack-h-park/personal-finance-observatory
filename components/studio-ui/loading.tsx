@@ -2,7 +2,7 @@
 // Loading feedback for a React app with a client router (guidelines D28). Copy
 // to components/studio-ui/; jhp-loading.js and jhp-loading.d.ts go to
 // lib/studio-ui/, and jhp-loading.css beside the app's theme.
-// loading-kit-version: 1
+// loading-kit-version: 2
 'use client'
 
 import { useEffect, type ReactNode } from 'react'

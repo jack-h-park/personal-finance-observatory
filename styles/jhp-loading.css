@@ -9,7 +9,9 @@
  * Tokens only. The timings are in jhp-loading.js, except the skeleton's delay,
  * which is here so that it works before any script runs.
  *
- * loading-kit-version: 1 (2026-12-22)
+ * loading-kit-version: 2 (2026-12-23): a route skeleton takes over from the
+ *   mark as well as the line.
+ * loading-kit-version 1 (2026-12-22): first release.
  */
 
 /* Created once by jhp-loading.js at the end of <body>. It is out of the page's
@@ -89,7 +91,7 @@
   to { visibility: visible; }
 }
 
-/* A route skeleton takes over from the line and the mark. */
+/* A route skeleton takes over from the line; jhp-loading.js clears the mark. */
 :root:has([data-jhp-route-loading]) .jhp-loading__line { visibility: hidden; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -22,10 +22,10 @@ const PINS: Record<string, string> = {
   'components/studio-ui/studio-app-bar.tsx': 'c7c2f65f6aba9454bffee5350514092d28926e77f49a239d54986b1189e0b181',
   'lib/studio-ui/format.ts': 'd83ea2f3dfead61d6dfc028841a462c84c537f7a9d8900a3dc91ba00ad9919c4',
   'lib/studio-ui/preferences.ts': '0cc19f60ad1a5a90528d6d9d5f1f33d3327bd99050424daa0bea4b8ae68e8d5c',
-  'styles/jhp-loading.css': 'e257048b0bf840080394f9e3ab878c45ef1b9dfca7949452e94b2a65d178ac77',
-  'components/studio-ui/loading.tsx': '87ae1662a19d2b3472d0631a10e33df2cf569d9e08431d7aac0a64913640cfe4',
-  'lib/studio-ui/jhp-loading.js': '8879e323fb08f1a21571eef7d2a005083d10c794af954c30f4bc01a38840a180',
-  'lib/studio-ui/jhp-loading.d.ts': 'a33737fc5641287fbc1fa4ce966188699f37166937787ae5bedfd3eee6201412',
+  'styles/jhp-loading.css': 'dace6a34d458b8453244fe9f4e0215651070f7ff560d909c50e578bbba6a639f',
+  'components/studio-ui/loading.tsx': '07f57576df91ab8c35679610772252fb92ce96986f27e33ce203f64220c3ec1a',
+  'lib/studio-ui/jhp-loading.js': '1dfbc80593ec30803507e9a166f8b044e545f54fe55f354508f7e72c9ed1a4a5',
+  'lib/studio-ui/jhp-loading.d.ts': '5be910973fd9de3b5dfe008c35a8ca1c2f7340cdddbb99b254849b8fb7f74cf4',
 }
 
 const ROOT = path.resolve(import.meta.dirname, '..')
@@ -44,6 +44,6 @@ test('the kit copies carry the versions the pins were taken at', () => {
   assert.match(read('styles/jhp-app-theme.css').toString('utf8'), /^ \* kit-version: 4 \(/m)
   assert.match(read('styles/jhp-nav.css').toString('utf8'), /^\/\* nav-kit-version: 6\b/m)
   for (const file of ['styles/jhp-loading.css', 'components/studio-ui/loading.tsx', 'lib/studio-ui/jhp-loading.js', 'lib/studio-ui/jhp-loading.d.ts']) {
-    assert.match(read(file).toString('utf8'), /^(?:\/\/| \*) loading-kit-version: 1\b/m, file)
+    assert.match(read(file).toString('utf8'), /^(?:\/\/| \*) loading-kit-version: 2\b/m, file)
   }
 })
