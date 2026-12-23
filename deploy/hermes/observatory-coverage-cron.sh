@@ -14,7 +14,7 @@
 # Exit codes follow the other wrappers: 1 only when the reminder could not be
 # built at all (no checkout, no summary), 0 otherwise.
 #
-# Installed into ~/.hermes/profiles/trader/scripts/ by deploy/hermes/install-cron.sh.
+# Installed into ~/.hermes/profiles/finance-ops/scripts/ by deploy/hermes/install-cron.sh.
 
 set -uo pipefail
 

@@ -12,7 +12,8 @@ set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$HERE/../deploy/hermes/install-cron.sh"
-JOBS=(observatory-health observatory-refresh observatory-close-refresh observatory-coverage rebalance-monthly rebalance-triggers rebalance-notify)
+JOBS=(observatory-health observatory-refresh observatory-close-refresh rebalance-monthly rebalance-triggers rebalance-notify)
+FINANCE_JOBS=(observatory-coverage ledger-monthly-inputs observatory-spending-health)
 FAIL=0
 ACCOUNT="$(id -un)"   # expanded up front: a substitution inside a check's arguments would clobber $?
 
@@ -29,7 +30,7 @@ new_home() {
 #!/usr/bin/env bash
 # stand-in for `python -m hermes_cli.main [--profile P] <args>`
 shift 2
-[[ "${1:-}" == "--profile" ]] && shift 2
+[[ "${1:-}" == "--profile" ]] && { echo "$2 $*" >> "$FAKE_LOG.profiles"; shift 2; }
 echo "$*" >> "$FAKE_LOG"
 case "${1:-} ${2:-}" in
   "cron list")
@@ -53,7 +54,7 @@ run_installer() { HOME="$TEST_HOME" HERMES_REAL_HOME="" "$@" "$INSTALLER" ${ARGS
 set_role() { mkdir -p "$TEST_HOME/.hermes"; printf '%s\n' "$1" > "$TEST_HOME/.hermes/role"; }
 created() { grep -c '^cron create' "$FAKE_LOG"; }
 
-unset TRADER_CRON_DELIVER
+unset TRADER_CRON_DELIVER FINANCE_OPS_CRON_DELIVER
 
 # 1. the role marker gates the host, the account name does not
 new_home; ARGS=(local)
@@ -115,6 +116,33 @@ grep '^cron create' "$FAKE_LOG" | grep -- '--name rebalance-notify' | grep -Fq -
 check "rebalance-notify is created every 30 minutes" $?
 [[ -f "$TEST_HOME/.hermes/profiles/trader/scripts/rebalance-lib.sh" ]]
 check "rebalance-lib.sh is installed beside the wrappers" $?
+
+# the finance-ops jobs: skipped out loud until the profile and its target exist, and the
+# installer never creates the profile itself
+[[ ! -e "$TEST_HOME/.hermes/profiles/finance-ops" && "$(grep -c '^skipped job' "$TEST_HOME/out.log")" -eq "${#FINANCE_JOBS[@]}" ]]
+check "no finance-ops profile: its jobs are skipped and the profile is not created" $?
+
+new_home; ARGS=(local); set_role ops; mkdir -p "$TEST_HOME/.hermes/profiles/finance-ops"
+run_installer env; rc=$?
+[[ $rc -eq 0 && "$(created)" -eq "${#JOBS[@]}" ]] && grep -q "FINANCE_OPS_CRON_DELIVER is not set" "$TEST_HOME/out.log"
+check "finance-ops profile without a target: its jobs are skipped with the reason" $?
+
+new_home; ARGS=(telegram:1:2); set_role ops; mkdir -p "$TEST_HOME/.hermes/profiles/finance-ops"
+run_installer env FINANCE_OPS_CRON_DELIVER=telegram:3:4; rc=$?
+[[ $rc -eq 0 && "$(created)" -eq $(( ${#JOBS[@]} + ${#FINANCE_JOBS[@]} )) ]] && ! grep -q ' active$' "$FAKE_STATE"
+check "finance-ops profile with a target: its jobs are created, paused" $?
+OK=0
+for job in "${FINANCE_JOBS[@]}"; do
+  grep -q "^finance-ops .*cron create --name $job " "$FAKE_LOG.profiles" || OK=1
+  grep -q "^trader .*cron create --name $job " "$FAKE_LOG.profiles" && OK=1
+done
+check "each finance-ops job is created under finance-ops and not under trader" $OK
+grep -- '--name ledger-monthly-inputs ' "$FAKE_LOG" | grep -F -- '5 10 * * 6' | grep -q -- '--deliver telegram:3:4 '
+check "ledger-monthly-inputs is weekly and uses the finance-ops target" $?
+grep -- '--name observatory-spending-health ' "$FAKE_LOG" | grep -q -- '--deliver local '
+check "observatory-spending-health delivers locally" $?
+grep -- '--name observatory-refresh ' "$FAKE_LOG" | grep -q -- '--deliver telegram:1:2 '
+check "trader jobs keep the trader target" $?
 
 # 4. no chat id in the tree
 ! grep -rEq 'telegram:-?[0-9]{6,}' "$INSTALLER"; check "installer carries no chat id" $?

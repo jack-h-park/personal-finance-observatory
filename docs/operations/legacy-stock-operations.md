@@ -682,9 +682,23 @@ without noticing; a venv built from the lock cannot be missing either.
 This applies to either scheduler — the launchd job inherits `.env.local` from the
 repo working directory just as the cron wrapper does.
 
+#### Which profile runs which job
+
+`install-cron.sh` declares jobs for two Hermes profiles. `trader` runs the refresh,
+health and rebalance jobs. `finance-ops` runs the ones about whether the household's
+records are complete: `observatory-coverage`, `ledger-monthly-inputs` and
+`observatory-spending-health`. The first and the last have run under other profiles
+(`trader` and `ops`), and the installer does not remove those copies. When moving
+one, pause the old job before resuming the new one, so that two schedulers never own
+it, then remove the old one.
+
+The finance-ops jobs need the profile to exist and `FINANCE_OPS_CRON_DELIVER` to be
+set (`telegram:<chat-id>[:<thread-id>]`). Without either, the installer says it
+skipped them and still installs the trader jobs. It never creates a profile.
+
 Re-running `install-cron.sh` refreshes the wrapper and leaves an existing
 schedule alone. Hermes executes an **installed copy** of the wrapper under
-`~/.hermes/profiles/trader/scripts/`, so `git pull` alone does not update it —
+`~/.hermes/profiles/<profile>/scripts/`, so `git pull` alone does not update it —
 re-run the installer after editing the wrapper.
 
 Then open `/health` and confirm that validation checks pass, price/FX snapshots are fresh, source drift is clear, and the latest refresh run succeeded.

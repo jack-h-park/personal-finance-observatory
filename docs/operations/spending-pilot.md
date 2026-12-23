@@ -713,3 +713,45 @@ Review the source descriptions and classify supported transactions there. A batc
 approval references the exact preview. The next runner tick revalidates the
 approval against the current ledger before applying it. A transaction that still
 conflicts with the ledger stays in review. Leaving a row undecided retains its hold.
+
+### Monthly export and approval reminder
+
+`ledger-monthly-inputs` (Hermes cron, `finance-ops` profile, Saturday 10:05) sends one
+Korean message naming the spending exports last month still needs and the number of
+batches waiting on Data Ops. It sends nothing when nothing is owed, and repeats weekly
+until the files arrive and the batches are decided. It only reads.
+
+```bash
+pnpm exec tsx scripts/ledger-monthly-inputs.ts                       # what it would send today
+pnpm exec tsx scripts/ledger-monthly-inputs.ts --today 2027-01-09    # and on another day
+```
+
+- **When.** The previous month is asked for from the 3rd, because issuers need a few days
+  to post it.
+- **What counts as received.** The files the inbox has archived must together cover the
+  whole month. A BankSalad range starts and ends at a transaction, not at the export
+  window, so it gets a few days of slack.
+- **What it cannot see.** BankSalad is judged by the inbox workbook alone. The Hana and
+  Toss evidence sources are fed separately.
+- **Exit 1** when an input is missing, unreadable or older than 90 minutes, so silence
+  never means that it could not check.
+
+BankSalad and Samsung Card are asked for by default. A host replaces that list with
+`ledger-monthly-inputs.json` in the state directory: `kind` is an inbox workbook, and
+`accounts` is a list of canonical accounts whose coverage says whether a file is owed.
+
+```json
+{
+  "schemaVersion": 1,
+  "exports": [
+    { "label": "뱅크샐러드", "kind": "banksalad" },
+    { "label": "Example Card", "accounts": ["example:card"] }
+  ]
+}
+```
+
+### Spending collector health check
+
+`observatory-spending-health` (every 30 minutes, `finance-ops` profile, delivered
+nowhere) exits 1 when the SimpleFIN collector or the review runner is broken or late. A
+batch that waits for a person is not a fault: the weekly reminder above reports it.

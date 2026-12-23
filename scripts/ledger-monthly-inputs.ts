@@ -1,0 +1,216 @@
+// ledger-monthly-inputs.ts — which spending files are owed for last month, and how many
+// batches wait for approval on Data Ops.
+//
+// Printed by the finance-ops Hermes cron (deploy/hermes/ledger-monthly-inputs-cron.sh):
+// standard output is the message and no output means nothing is owed. It keeps no
+// "already reminded" state; the inputs say whether the work is done, so the same line
+// comes back every week until it is.
+//
+// It only ever reads. Counts, dates and institution names go into the message; merchants,
+// amounts, account ids and account labels do not.
+//
+// usage: tsx scripts/ledger-monthly-inputs.ts [--state <dir>] [--today YYYY-MM-DD]
+//
+// Exit 0 when it could check, whether or not something is owed. Exit 1 when an input is
+// missing, unreadable or stale: silence must never mean "could not check".
+
+import fs from 'node:fs'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { readBatchQueue } from '../lib/adapters/spending-batch-review'
+import { assessSpendingCoverage, GRACE_DAYS } from '../lib/domain/spending-coverage'
+import type { SpendingSnapshot } from '../lib/domain/spending-view'
+
+/** The previous month is asked for from this day on; issuers need a few days to post it. */
+export const DUE_DAY = 3
+const DATA_OPS_URL = 'https://finance.jackpark.me/data-ops#spending-batches'
+const TIME_ZONE = 'America/Los_Angeles'
+const DAY = 86_400_000
+
+type WorkbookKind = 'banksalad' | 'samsung'
+/** One file marker the inbox scanner keeps for every original it has archived. */
+type Marker = { sha256: string; status: string; kind?: string; start?: string; end?: string }
+type Pair = { bank: string; issuer: string; status: string }
+/** An export is recognised either by the inbox workbook it arrives as or by the accounts it feeds. */
+export type ExpectedExport = { label: string; kind: WorkbookKind } | { label: string; accounts: string[] }
+
+export type LedgerInputs = {
+  today: string
+  expected: ExpectedExport[]
+  markers: Marker[]
+  pairs: Pair[]
+  snapshot: Pick<SpendingSnapshot, 'rows' | 'coverage'>
+  queue: { batches: { awaitingSince: string; canApprove: boolean }[]; unreadable: unknown[] }
+}
+
+/** The two workbooks the inbox can import today. The host adds others in its own config file. */
+export const DEFAULT_EXPORTS: ExpectedExport[] = [
+  { label: '뱅크샐러드', kind: 'banksalad' },
+  { label: '삼성카드', kind: 'samsung' },
+]
+
+const dayNumber = (iso: string) => Date.parse(iso + 'T00:00:00Z') / DAY
+const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(dayNumber(value))
+const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
+
+/** The month that is due on this day, or null before DUE_DAY. */
+export function dueMonth(today: string): { month: string; first: string; last: string } | null {
+  const [year, month, day] = today.split('-').map(Number)
+  if (day < DUE_DAY) return null
+  const first = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
+  const last = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10)
+  return { month: first.slice(0, 7), first, last }
+}
+
+/** Whether the files together cover the whole month, allowing `slack` missing days at any edge. */
+function coversMonth(files: Marker[], first: string, last: string, slack: number) {
+  let reach = dayNumber(first) - 1
+  for (const file of [...files].sort((a, b) => a.start!.localeCompare(b.start!))) {
+    if (dayNumber(file.start!) > reach + 1 + slack) break
+    reach = Math.max(reach, dayNumber(file.end!))
+  }
+  return reach + slack >= dayNumber(last)
+}
+
+type ExportState = { state: 'needed' | 'processing' | 'done'; through: string | null }
+
+function workbookState(kind: WorkbookKind, inputs: LedgerInputs, due: { first: string; last: string }): ExportState {
+  const files = inputs.markers.filter(marker => marker.kind === kind && marker.status === 'archived' && isDay(marker.start) && isDay(marker.end))
+  // A Samsung workbook states the period it was queried for. A BankSalad one does not, so its
+  // range is its first and last transaction, and a quiet month-end would read as missing.
+  const slack = kind === 'banksalad' ? GRACE_DAYS : 0
+  const through = files.map(file => file.end!).sort().at(-1) ?? null
+  if (!coversMonth(files, due.first, due.last, slack)) return { state: 'needed', through }
+  const published = new Set(inputs.pairs.filter(pair => pair.status === 'already_published' || pair.status === 'published')
+    .map(pair => kind === 'banksalad' ? pair.bank : pair.issuer))
+  const done = coversMonth(files.filter(file => published.has(file.sha256)), due.first, due.last, slack)
+  return { state: done ? 'done' : 'processing', through }
+}
+
+/**
+ * An export that is not an inbox workbook is judged by the published ledger alone, with the
+ * same rule /spending uses: a dormant account, or one whose own rhythm says it is current,
+ * is not owed.
+ */
+function accountState(ids: string[], inputs: LedgerInputs, due: { last: string }): ExportState {
+  const accounts = assessSpendingCoverage(inputs.snapshot, { today: inputs.today }).accounts.filter(account => ids.includes(account.accountId))
+  if (accounts.length === 0) return { state: 'needed', through: null }
+  const owed = accounts.filter(account => account.through < due.last && (account.status === 'behind' || account.status === 'unknown'))
+  return owed.length ? { state: 'needed', through: owed.map(account => account.through).sort()[0] } : { state: 'done', through: null }
+}
+
+/** The message, or null when nothing is owed. */
+export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
+  const due = dueMonth(inputs.today)
+  const states = due
+    ? inputs.expected.map(item => ({ label: item.label, ...('kind' in item ? workbookState(item.kind, inputs, due) : accountState(item.accounts, inputs, due)) }))
+    : []
+  const needed = states.filter(item => item.state === 'needed')
+  const processing = states.filter(item => item.state === 'processing')
+  const { batches, unreadable } = inputs.queue
+  if (!needed.length && !processing.length && !batches.length && !unreadable.length) return null
+
+  const lines = [`🧾 가계부 월간 자료${due ? ` — ${Number(due.month.slice(5))}월분` : ''}`]
+  if (needed.length) {
+    lines.push('', `내보내기 필요 ${needed.length}건`)
+    for (const item of needed) lines.push(`• ${item.label} — ${item.through ? `${item.through}까지 받음` : '받은 자료 없음'}`)
+  }
+  if (processing.length) {
+    lines.push('', `받음, 반영 대기 ${processing.length}건`)
+    for (const item of processing) lines.push(`• ${item.label}`)
+  }
+  if (batches.length) {
+    const ready = batches.filter(batch => batch.canApprove).length
+    const oldest = batches.map(batch => Date.parse(batch.awaitingSince)).filter(Number.isFinite).sort((a, b) => a - b)[0]
+    const days = oldest === undefined ? null : Math.max(0, dayNumber(inputs.today) - dayNumber(localDay(new Date(oldest))))
+    const split = [ready ? `바로 승인 가능 ${ready}건` : '', batches.length > ready ? `행별 확인 필요 ${batches.length - ready}건` : ''].filter(Boolean).join(', ')
+    lines.push('', `승인 대기 ${batches.length}건${days === null ? '' : ` (가장 오래된 것 ${days}일째)`}: ${split}`)
+  }
+  if (unreadable.length) lines.push('', `⚠️ 승인 목록을 만들지 못한 자료 ${unreadable.length}건은 위 숫자에 없습니다.`)
+  if (batches.length || unreadable.length) lines.push(DATA_OPS_URL)
+  return lines.join('\n')
+}
+
+function localDay(date: Date) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+}
+
+function readJson(file: string): unknown {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch (error) {
+    // Only the file name and the kind of failure: this text goes to a chat.
+    throw new Error(`${path.basename(file)} ${(error as NodeJS.ErrnoException).code ?? 'invalid JSON'}`)
+  }
+}
+
+export function readExpectedExports(file: string): ExpectedExport[] {
+  if (!fs.existsSync(file)) return DEFAULT_EXPORTS
+  const doc = readJson(file)
+  const items = isObject(doc) && doc.schemaVersion === 1 && Array.isArray(doc.exports) ? doc.exports : []
+  const valid = items.filter((item): item is ExpectedExport => isObject(item) && typeof item.label === 'string' && !!item.label.trim() &&
+    (item.kind === 'banksalad' || item.kind === 'samsung'
+      ? item.accounts === undefined
+      : item.kind === undefined && Array.isArray(item.accounts) && item.accounts.length > 0 && item.accounts.every(id => typeof id === 'string')))
+  if (!items.length || valid.length !== items.length) throw new Error(`${path.basename(file)} is not a valid export list`)
+  return valid
+}
+
+export function readLedgerInputs(stateDir: string, today: string): LedgerInputs {
+  const pipeline = path.join(stateDir, 'spending-pipeline', 'studio-v1')
+  const published = path.join(stateDir, 'spending-readonly')
+
+  const intake = readJson(path.join(pipeline, 'intake-status.json'))
+  // A failed scan writes { status: 'failed' } in place of the lists.
+  if (!isObject(intake) || !Array.isArray(intake.pairs)) throw new Error('intake-status.json reports a failed scan')
+
+  // The scanner's own index, not the file list in intake-status.json: that list holds only
+  // what is still in the drop folder, so a tidied folder would look like missing exports.
+  const index = path.join(pipeline, 'intake', 'index')
+  let names: string[]
+  try {
+    names = fs.readdirSync(index).filter(name => name.endsWith('.json'))
+  } catch (error) {
+    throw new Error(`intake index ${(error as NodeJS.ErrnoException).code}`)
+  }
+  const markers = names.map(name => ({ ...(readJson(path.join(index, name)) as Omit<Marker, 'sha256'>), sha256: path.basename(name, '.json') }))
+
+  const snapshot = readJson(path.join(published, 'snapshot.json'))
+  const view = isObject(snapshot) ? snapshot.snapshot : undefined
+  if (!isObject(view) || !Array.isArray(view.rows) || !Array.isArray(view.coverage)) throw new Error('snapshot.json has an unexpected shape')
+
+  const queue = readBatchQueue(path.join(published, 'owner-review'))
+  if (!queue) throw new Error('batch-queue.json is missing or unreadable')
+  if (!queue.fresh) throw new Error(`batch-queue.json is stale (checked ${queue.checkedAt})`)
+
+  return {
+    today,
+    expected: readExpectedExports(path.join(stateDir, 'ledger-monthly-inputs.json')),
+    markers,
+    pairs: intake.pairs as Pair[],
+    snapshot: view as unknown as LedgerInputs['snapshot'],
+    queue,
+  }
+}
+
+function arg(name: string) {
+  const index = process.argv.indexOf(name)
+  return index >= 0 ? process.argv[index + 1] : undefined
+}
+
+async function main() {
+  const { loadLocalEnv } = await import('./env.mjs')
+  const { resolveFinancePaths } = await import('./finance-paths.mjs')
+  loadLocalEnv()
+  const today = arg('--today') ?? localDay(new Date())
+  if (!isDay(today)) throw new Error('--today must be YYYY-MM-DD')
+  const message = ledgerInputsMessage(readLedgerInputs(arg('--state') ?? resolveFinancePaths().stateDir, today))
+  if (message) process.stdout.write(message + '\n')
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((error: Error) => {
+    process.stdout.write(`⚠️ 가계부 월간 자료를 확인하지 못했습니다 — ${error.message}\n`)
+    process.exitCode = 1
+  })
+}
