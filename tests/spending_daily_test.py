@@ -466,6 +466,83 @@ class DailySpendingTest(unittest.TestCase):
         with patch.object(daily, 'preview', preview), patch.object(daily, 'apply', apply):
             return daily.apply_owner_decisions(self.root, config), applied
 
+    def published_card_capture(self, rows):
+        """A card capture already published with its debits held, and the policy set after it was approved."""
+        run = self.root / 'runs/card-run'
+        ledger = run / daily.STORAGE
+        ledger.parent.mkdir(parents=True)
+        with sqlite3.connect(ledger) as db:
+            db.execute('CREATE TABLE spending_transaction (id TEXT PRIMARY KEY,account_id,posted_date,currency,amount_minor,payload)')
+        records = ledger.parent.parent / 'records/spending'
+        records.mkdir(parents=True)
+        evidence = daily.encode(dict(manifestSha256=TOKEN, run=dict(manifest=dict(runId='card-run')),
+                                     decisions=[dict(sourceId='earlier', kind='purchase')]))
+        (records / (daily.digest(evidence) + '.json')).write_bytes(evidence)
+        (run / 'pointer.json').write_bytes(daily.encode(dict(runId='card-run', manifestSha256=TOKEN, connectionKey='card')))
+        held = [dict(row=index, reason='unreviewed_transaction', fingerprint=dict(
+            sourceId=row['providerTransactionId'], postedDate=row['postedAt'][:10],
+            amountMinor=int(float(row['amount']) * 100), descriptionSha256=daily.digest(row['description'].encode())))
+            for index, row in enumerate(rows, 1)]
+        (run / 'preview.json').write_bytes(daily.encode(dict(held=held)))
+        (run / 'published.json').write_bytes(daily.encode(dict(evidenceSha256=daily.digest(evidence), parentRun='seed')))
+        (self.root / 'current.json').write_bytes(daily.encode(dict(run='card-run')))
+        normalized = self.root / 'records/simplefin/live/runs/card-run/normalized/transactions.json'
+        normalized.parent.mkdir(parents=True)
+        normalized.write_bytes(daily.encode([dict(row, state='posted', currency='USD') for row in rows]))
+        collector = self.root / 'collector.json'
+        collector.write_bytes(daily.encode(dict(recordsDir=str(self.root / 'records'))))
+        self.binding.write_bytes(daily.encode(dict(accountId='card', accountKind='credit_card')))
+        return {**self.config, 'sources': {'card': dict(simplefinConfig=str(collector), carryDecisions=True,
+                binding=str(self.binding), autoCardPolicy={'from': '2026-12-01', 'allDebits': True})}}, held
+
+    def replay(self, config, inserted=None):
+        previews, applied = [], []
+
+        def preview(root, scoped, active, directory):
+            decisions = daily.read(directory / 'decisions.json')['decisions']
+            previews.append(decisions)
+            chosen = {x['sourceId'] for x in decisions if x.get('basis', '').startswith('Posted card debit')}
+            held = [x for x in daily.read(self.root / 'runs/card-run/preview.json')['held']
+                    if x['fingerprint']['sourceId'] not in chosen]
+            result = dict(status='preview', reviewToken=TOKEN, issues=[], held=held,
+                          inserted=len(chosen) if inserted is None else inserted, matched=1)
+            (directory / 'preview.json').write_bytes(daily.encode(result))
+            return result
+
+        with patch.object(daily, 'preview', preview), patch.object(daily, 'approve') as approve, \
+                patch.object(daily, 'apply', lambda *args: applied.append(args[3].name)):
+            return daily.replay_auto_card_policies(self.root, config), previews, applied, approve
+
+    def test_a_policy_set_after_a_capture_was_published_posts_its_held_debits(self):
+        config, held = self.published_card_capture([
+            dict(providerTransactionId='shop', postedAt='2026-12-05T12:00:00Z', amount='-12.50', description='Sample cafe'),
+            dict(providerTransactionId='credit', postedAt='2026-12-06T12:00:00Z', amount='4.00', description='Sample credit')])
+        result, previews, applied, approve = self.replay(config)
+        self.assertEqual(result['card']['status'], 'posted')
+        self.assertEqual((result['card']['inserted'], result['card']['held']), (1, 1))
+        self.assertEqual([x['sourceId'] for x in previews[0]], ['earlier', 'shop'])
+        self.assertEqual(len(applied), 1)
+        self.assertTrue(approve.call_args.kwargs['keep_holds'])
+        self.assertEqual(self.replay(config)[0], {})
+
+    def test_a_policy_replay_that_would_insert_other_rows_is_refused_once(self):
+        config, held = self.published_card_capture([
+            dict(providerTransactionId='shop', postedAt='2026-12-05T12:00:00Z', amount='-12.50', description='Sample cafe')])
+        result, previews, applied, approve = self.replay(config, inserted=2)
+        self.assertEqual(result['card']['status'], 'refused')
+        self.assertEqual(applied, [])
+        approve.assert_not_called()
+        self.assertTrue((self.root / 'runs' / result['card']['run'] / 'rejected.json').is_file())
+        self.assertEqual(self.replay(config)[0], {})
+
+    def test_a_policy_replay_leaves_credits_and_repeats_held(self):
+        config, held = self.published_card_capture([
+            dict(providerTransactionId='a', postedAt='2026-12-05T12:00:00Z', amount='-8.22', description='Sample store'),
+            dict(providerTransactionId='b', postedAt='2026-12-05T12:00:00Z', amount='-8.22', description='Sample store'),
+            dict(providerTransactionId='credit', postedAt='2026-12-06T12:00:00Z', amount='4.00', description='Sample credit')])
+        result, previews, applied, approve = self.replay(config)
+        self.assertEqual((result, previews, applied), ({}, [], []))
+
     def test_owner_can_record_a_held_card_credit_as_a_refund(self):
         result, applied = self.owner_held_card(3190, 'refund')
         self.assertEqual((result['posted'], result['awaiting_evidence']), (1, 0))

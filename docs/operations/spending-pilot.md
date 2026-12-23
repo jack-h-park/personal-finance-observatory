@@ -716,6 +716,17 @@ Credits, issuer charges and repeated postings stay held and out of spending,
 and the purchases are approved without them, as the batch review's approval of
 confirmed rows does. A policy names one mode, never both.
 
+A policy reaches a capture only while that capture waits for review. A capture
+that was approved before the policy was set or widened keeps its qualifying
+debits held, and nothing refreshes them while collection fails. Each tick
+therefore replays the policy on the holds the source's last published capture
+kept: it re-reviews that capture with the policy's choices added, the way an
+owner classification on Data Ops does, and posts only when the preview inserts
+exactly those rows. A refused replay is recorded in its review directory
+(`rejected.json`, `auto_policy_replay_mismatch`) and is not retried for the
+same policy and choices. The tick report names each replay under
+`autoCardReplay`.
+
 US bank sources can opt in to `autoBankPolicy`:
 `{"from": DATE, "moneyIn": true, "descriptions": {EXACT: KIND}}`. From `from`
 on, money into the account is recorded as `other`, outside spending, and each
