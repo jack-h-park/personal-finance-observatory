@@ -10,3 +10,18 @@ import type { Language } from '@/lib/i18n'
 export function PageSkeleton({ language }: { language: Language }) {
   return <Skeleton label={getUiCopy(language).common.loading} lines={4} />
 }
+
+/** One section's loading state on a page that is already visible: what is being worked out, and its place. */
+export function SectionSkeleton({ label, lines = 3 }: { label: string; lines?: number }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <p aria-hidden="true" className="text-body text-ink-2">{label}</p>
+      <Skeleton label={label} lines={lines} />
+    </div>
+  )
+}
+
+/** Lines that only hold a place beside a SectionSkeleton, which carries the status. */
+export function PlaceholderLines({ lines }: { lines: number }) {
+  return <div aria-hidden="true"><Skeleton label="" lines={lines} /></div>
+}

@@ -270,6 +270,14 @@ four shimmer lines, each `aria-hidden`, the last one shorter. The theme's
 reduced-motion rule stops the shimmer. `PageSkeleton is one kit skeleton` in
 `tests/ui-primitives.test.ts` pins it.
 
+A slow section of a page that is already visible goes in its own `Suspense`
+boundary with `SectionSkeleton` as the fallback, inside the cards that will hold
+the figures. Its label says what is being worked out. `/housing/compare` is the
+example: await long work inside the section, not in the page, and leave the
+boundary without a key so a filter press keeps the current figures on screen.
+Streamed navigations rely on the React fix in `patches/next@15.5.29.patch`
+(`tests/next-react-ping-patch.test.ts`): without it a press can go unanswered.
+
 ### Tables
 
 An account cell shows the broker over the masked account label, each line
