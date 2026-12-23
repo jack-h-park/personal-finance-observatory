@@ -784,6 +784,91 @@ else:
         self.assertEqual(queue['unreadable'], [dict(source='checking', reason='provider_description_changed')])
         self.assertEqual(self.remote.read_bytes(), self.original)
 
+    def test_the_tick_publishes_an_automation_summary_next_to_the_queue(self):
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}}
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
+            report = daily.tick(self.root, config)
+        self.assertEqual(report['automationSummary'], dict(sources=1, ledger=False))
+        summary = daily.read(folder / 'automation-summary.json')
+        self.assertEqual(summary['schemaVersion'], 1)
+        self.assertEqual(summary['status'], report['status'])
+        # The seed ledger predates the source column: the summary says so instead of failing the tick.
+        self.assertIsNone(summary['ledger'])
+        self.assertIsNone(summary['inbox'])
+        [source] = summary['sources']
+        self.assertEqual({k: source[k] for k in ('key', 'kind', 'accounts', 'collection', 'policies', 'status')},
+                         dict(key='checking', kind='unknown', accounts=['checking'], collection='unknown',
+                              policies={}, status='awaiting_review'))
+        self.assertTrue(source['awaitingSince'])
+        self.assertTrue(source['receivedAt'])
+
+    def test_the_automation_summary_names_policies_kinds_ledger_sources_and_the_inbox(self):
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        ledger = self.root / 'runs/summary' / daily.STORAGE
+        ledger.parent.mkdir(parents=True)
+        db = sqlite3.connect(ledger)
+        db.execute('CREATE TABLE spending_transaction (id TEXT PRIMARY KEY,source,account_id,posted_date,currency,amount_minor,source_id,payload)')
+        db.executemany('INSERT INTO spending_transaction VALUES (?,?,?,?,?,?,?,?)', [
+            ('a', 'offline-simplefin-card', 'card', '2026-11-20', 'USD', -100, None, '{}'),
+            ('b', 'offline-simplefin-card', 'card', '2026-11-24', 'USD', -200, None, '{}'),
+            ('c', 'reviewed-sample-statement', 'old-card', '2026-08-01', 'USD', -300, None, '{}'),
+            ('d', 'owner-reviewed-sample-transfers', 'wallet', '2026-07-01', 'KRW', -4000, None, '{}')])
+        db.commit()
+        db.close()
+        (self.root / 'current.json').write_bytes(daily.encode(dict(run='summary')))
+        card = self.root / 'card-binding.json'
+        card.write_bytes(daily.encode(dict(accountId='card')))
+        family = self.root / 'family-binding.json'
+        index = self.root / 'intake/index'
+        index.mkdir(parents=True)
+        (index / ('1' * 64 + '.json')).write_bytes(daily.encode(dict(status='archived', kind='banksalad', start='2026-10-01', end='2026-11-19')))
+        (index / ('2' * 64 + '.json')).write_bytes(daily.encode(dict(status='archived', kind='banksalad', start='2026-11-01', end='2026-11-28')))
+        (index / ('3' * 64 + '.json')).write_bytes(daily.encode(dict(status='rejected', kind='samsung', start='2026-11-01', end='2026-11-30')))
+        config = {'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'workbookInbox': {'binding': str(self.binding), 'folder': 'drop',
+                                    'additionalCards': [{'accountId': 'family-card', 'binding': str(family), 'accountLabels': 'x'}],
+                                    'chaseDocuments': {'0001': 'card'}},
+                  'sources': {
+                      'card': {'pointer': str(self.source), 'binding': str(card), 'simplefinConfig': 'private',
+                               'autoCardPolicy': {'from': '2026-11-01', 'merchants': ['Sample Market', 'Sample Cafe']}},
+                      'bank': {'pointer': str(self.root / 'missing.json'), 'binding': str(self.binding), 'simplefinConfig': 'private',
+                               'autoBankPolicy': {'from': '2026-11-02', 'descriptions': {'SAMPLE TRANSFER': 'own_transfer'}}},
+                      'fallback': {'pointer': str(self.source), 'binding': str(card), 'kind': 'snaptrade-fallback',
+                                   'fallbackCapture': {}, 'autoFallbackPolicy': {'primary': 'card'}},
+                      'statement': {'pointer': str(self.source), 'binding': str(self.root / 'absent.json'), 'kind': 'banksalad-evidence'}}}
+        results = {'card': dict(status='already_published'), 'bank': dict(status='failed', reason='invalid_auto_bank_policy'),
+                   'fallback': dict(status='covered_by_primary', run='x')}
+        report = dict(status='attention_required', inbox=dict(files=[], documents=[], pairs=[
+            dict(status='awaiting_review'), dict(status='already_published')]))
+        self.assertEqual(daily.publish_automation_summary(self.root, config, results, report), dict(sources=4, ledger=True))
+        summary = daily.read(folder / 'automation-summary.json')
+        sources = {item['key']: item for item in summary['sources']}
+        self.assertEqual(sources['card']['policies'], dict(card=dict(mode='merchants', merchants=2, since='2026-11-01')))
+        self.assertEqual((sources['card']['kind'], sources['card']['collection']), ('simplefin', 'automatic'))
+        self.assertEqual(sources['bank']['policies'], dict(bank=dict(moneyIn=True, descriptions=1, since='2026-11-02')))
+        self.assertEqual((sources['bank']['status'], sources['bank']['reason']), ('failed', 'invalid_auto_bank_policy'))
+        self.assertIsNone(sources['bank']['receivedAt'])
+        self.assertEqual((sources['fallback']['collection'], sources['fallback']['policies']),
+                         ('automatic', dict(fallback=dict(primary='card'))))
+        self.assertEqual((sources['statement']['collection'], sources['statement']['accounts'], sources['statement']['status']),
+                         ('manual', [], 'unknown'))
+        # Only names and counts: the merchant and description lists never leave the config.
+        self.assertNotIn('Sample Market', json.dumps(summary))
+        self.assertNotIn('SAMPLE TRANSFER', json.dumps(summary))
+        self.assertEqual(summary['ledger'], [
+            dict(account='card', source='offline-simplefin-card', count=2, last='2026-11-24', oneTime=False),
+            dict(account='old-card', source='reviewed-sample-statement', count=1, last='2026-08-01', oneTime=True),
+            dict(account='wallet', source='owner-reviewed-sample-transfers', count=1, last='2026-07-01', oneTime=True)])
+        self.assertEqual(summary['inbox'], dict(accounts=['checking', 'family-card'], documentAccounts=['card'],
+                                                status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28')))
+
     def test_a_refused_batch_choice_leaves_the_earlier_approval_in_place(self):
         folder = self.remote.parent / 'owner-review'
         folder.mkdir()

@@ -16,6 +16,7 @@ import { rebalance } from '@/lib/ui-copy/pages/rebalance'
 import { rebalanceSettings } from '@/lib/ui-copy/pages/rebalanceSettings'
 import { rebalanceProposal } from '@/lib/ui-copy/pages/rebalanceProposal'
 import { dataOps } from '@/lib/ui-copy/pages/dataOps'
+import { spendingIntake } from '@/lib/ui-copy/pages/spendingIntake'
 import { holdings } from '@/lib/ui-copy/pages/holdings'
 import { income } from '@/lib/ui-copy/pages/income'
 import { cashInflow } from '@/lib/ui-copy/pages/cashInflow'
@@ -67,6 +68,7 @@ export const PAGE_COPY = {
   rebalanceSettings,
   rebalanceProposal,
   dataOps,
+  spendingIntake,
   holdings,
   income,
   cashInflow,

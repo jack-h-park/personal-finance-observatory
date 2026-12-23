@@ -77,7 +77,7 @@ export function SpendingAccountPanel({ language, mode }: { language: Language; m
     const report = assessSpendingCoverage(snapshot, { today: portfolioToday() })
     return (
       <Card title={title} id={id} spacing="below" action={<TextLink href="/data-ops#spending-review">{copy.spendingReview}</TextLink>}>
-        <Note size="caption" spacing="below-3">{copy.coverageHint}</Note>
+        <Note size="caption" spacing="below-3">{copy.coverageHint} <TextLink href="/accounts/spending-intake">{copy.viewIntake}</TextLink></Note>
         {incomplete}
         <ul aria-label={copy.coverageLegend} className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-label text-ink-2">
           {SPENDING_COVERAGE_CELLS.map(status => <li key={status} className="inline-flex items-center gap-1.5">

@@ -48,6 +48,7 @@ export const UI_ROUTES = [
   '/spending',
   '/spending/transactions',
   '/spending/review',
+  '/accounts/spending-intake',
   '/rebalance/settings',
   '/taxes',
   '/taxes/history',

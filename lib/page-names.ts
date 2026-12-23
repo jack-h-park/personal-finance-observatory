@@ -61,6 +61,7 @@ export const ROUTE_HREFS = [
   '/data-ops/reconciliation',
   '/accounts/connections',
   '/accounts/sources',
+  '/accounts/spending-intake',
 ] as const
 
 export type RouteHref = (typeof ROUTE_HREFS)[number]

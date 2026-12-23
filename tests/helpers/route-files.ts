@@ -45,6 +45,7 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/data-ops/reconciliation': 'app/data-ops/reconciliation/page.tsx',
   '/accounts/connections': 'app/accounts/connections/page.tsx',
   '/accounts/sources': 'app/accounts/sources/page.tsx',
+  '/accounts/spending-intake': 'app/accounts/spending-intake/page.tsx',
 }
 
 /** The routes whose `page.tsx` delegates its header and tab row to a shared screen. */

@@ -12,6 +12,7 @@
  */
 import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
 import type { SpendingCoverageStatus } from '@/lib/domain/spending-coverage'
+import type { IntakeCoverage, IntakeMode, IntakeRunState } from '@/lib/domain/spending-automation'
 import type { ProposalStatus } from '@/lib/rebalance/proposal-store'
 import type { SavedInstructionStatus } from '@/lib/tax-plan-store'
 
@@ -234,6 +235,40 @@ export const COVERAGE_CALENDAR_TONE: Record<CoverageMonthStatus, Tone> = {
   conflicting: 'danger',
   outside: 'neutral',
   unavailable: 'neutral',
+}
+
+/**
+ * A spending account's intake path. Only the path that needs no person is success; a path that
+ * leaves the work to a person is warning when nothing repeats (manual only, no path), and an
+ * unknown path is muted, never success.
+ */
+export const SPENDING_INTAKE_MODE_TONE: Record<IntakeMode, Tone> = {
+  autoApproval: 'success',
+  autoCollection: 'info',
+  inbox: 'info',
+  manualEnqueue: 'neutral',
+  importOnly: 'warning',
+  none: 'warning',
+  unknown: 'neutral',
+}
+
+/** The last runner result for an account. Stale is warning, never danger; unknown is never success. */
+export const SPENDING_INTAKE_RUN_TONE: Record<IntakeRunState, Tone> = {
+  failed: 'danger',
+  waiting: 'warning',
+  stale: 'warning',
+  unknown: 'neutral',
+  idle: 'neutral',
+  ran: 'success',
+}
+
+/** Coverage on the intake page: the coverage tones, and an account with no rows yet is not known. */
+export const SPENDING_INTAKE_COVERAGE_TONE: Record<IntakeCoverage, Tone> = {
+  behind: 'warning',
+  current: 'success',
+  unknown: 'neutral',
+  dormant: 'neutral',
+  noData: 'neutral',
 }
 
 /**

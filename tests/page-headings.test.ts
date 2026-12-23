@@ -66,6 +66,7 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/data-ops/reconciliation': 'dataOps',
   '/accounts/connections': 'accounts',
   '/accounts/sources': 'accounts',
+  '/accounts/spending-intake': 'accounts',
 }
 
 type Loose = Record<string, unknown> & { page?: Record<string, unknown> }
