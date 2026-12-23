@@ -125,7 +125,7 @@ export const assetSources = defineCopy({
       other: 'Sale proceeds filed as asset_sale, and gifts filed as gift: they have their own figures.',
       propertyPrincipal: 'The loan principal repaid while the property was held, which was counted under expenses as loan repayments.',
       propertyPurchase: 'Improvements are placed in the purchase month, whenever they were paid.',
-      expenses: 'Purchase reimbursements, which reduce consumption.',
+      expenses: 'Reimbursements, which reduce consumption.',
       notExplained: 'It holds what the data does not see: missing accounts, cash spent, unclassified bank rows, gold and member capital.',
       combined: 'Its split between expenses and gaps.',
     },

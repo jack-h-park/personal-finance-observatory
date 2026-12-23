@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { yearExpenseNotes } from '../app/housing/year-expenses'
 import { getPageCopy } from '../lib/ui-copy'
 
 const LANGUAGES = ['en', 'ko'] as const
@@ -143,5 +144,15 @@ test('the glance copy exists in both languages', () => {
     assert.ok(c.glance.bonusAll.length > 0)
     assert.match(c.glance.bonusPart('₩8'), /₩8/)
     assert.ok(c.saleTaxLowers.length > 0)
+  }
+})
+
+test('the 2023 expense notes follow what the record corrected', () => {
+  for (const language of LANGUAGES) {
+    const lead = getPageCopy('housing', language).affordable.lead
+    assert.deepEqual(yearExpenseNotes(lead, { cardDetail: false, oneOffKrw: 0, oneOffs: [] }), [lead.expensesYear])
+    const notes = yearExpenseNotes(lead, { cardDetail: true, oneOffKrw: 1_500_000, oneOffs: [{ month: '2023-09', amountKrw: 1_500_000, label: 'Example event' }] })
+    assert.equal(notes[0], lead.expensesYearCards)
+    assert.match(notes[1], /₩1,500,000.*Example event/)
   }
 })

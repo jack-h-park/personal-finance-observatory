@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -44,6 +44,8 @@ db.prepare('insert into cash_balances values (?,?,?,?,?,?,?)').run('Invented Ban
 db.close()
 
 process.env.STOCK_DB_PATH = dbPath
+const recordPath = path.join(path.dirname(dbPath), 'housing-spending.json')
+process.env.STOCK_HOUSING_SPENDING_PATH = recordPath
 const NOW = new Date('2026-12-18T12:00:00Z')
 const spending = {
   status: 'available', accounts: { en: new Map(), ko: new Map() }, publicationDate: undefined,
@@ -72,7 +74,7 @@ test('the 2023 basis moves the incentive within the year and carries the recent 
   assert.equal(b.korea.length, 12)
   assert.deepEqual(b.korea[0], { month: '2023-01', earned: 35_000_000, salary: 5_000_000, payouts: 0, financial: 100_000, expenses: 4_000_000, counted: true })
   assert.equal(b.korea.reduce((s, m) => s + m.earned, 0), 60_000_000 + 30_000_000)
-  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000, expensesFrom: 'year' })
+  assert.deepEqual(b.koreaInfo, { salaryMonths: 12, partial: false, ruleSet: true, ruleMonth: 1, shiftedOutKrw: 10_000_000, shiftedInKrw: 30_000_000, expensesFrom: 'year', cardDetail: false, oneOffKrw: 0, oneOffs: [], recordUnreadable: false })
   assert.equal(b.koreaParts.consumption, 4_000_000)
   assert.equal(b.koreaParts.rent, 0)
 })
@@ -91,4 +93,22 @@ test('without a spending snapshot the expenses are unknown', async () => {
   assert.ok(b.recent.every((m) => m.expenses === null))
   assert.ok(b.korea.every((m) => m.expenses === null))
   assert.equal(b.koreaInfo.expensesFrom, 'recent')
+})
+
+test('the spending record corrects 2023 and leaves the recent basis alone', async () => {
+  const { getHousingBases, DEFAULT_HOUSING_SETTINGS } = await load()
+  const before = getHousingBases(NOW, DEFAULT_HOUSING_SETTINGS, deps)
+  const months = Object.fromEntries(before.korea.map((m) => [m.month, 3_000_000]))
+  writeFileSync(recordPath, JSON.stringify({ cards: [{ billIncludes: 'EXAMPLE', months }], oneOffs: [{ month: '2023-09', amountKrw: 1_200_000, label: 'Example event' }] }))
+  try {
+    const b = getHousingBases(NOW, DEFAULT_HOUSING_SETTINGS, deps)
+    assert.equal(b.korea[0].expenses, 3_000_000)
+    assert.equal(b.korea[8].expenses, 1_800_000)
+    assert.equal(b.koreaParts.consumption, 2_900_000)
+    assert.equal(b.koreaInfo.cardDetail, true)
+    assert.equal(b.koreaInfo.oneOffKrw, 1_200_000)
+    assert.deepEqual(b.recent, before.recent)
+  } finally {
+    rmSync(recordPath)
+  }
 })

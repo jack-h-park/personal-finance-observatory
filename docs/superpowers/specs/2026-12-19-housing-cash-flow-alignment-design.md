@@ -31,3 +31,15 @@ The tab's lead figure was a share of income (25% by default), a convention rathe
 ## Left to the builder
 
 Component structure, copy wording within these definitions, and test fixtures (invented values only; the repository is public).
+
+## Amendment, 2026-12-22: the 2023 spending record
+
+One year of bank debits is a weak guide to ordinary spending. Three corrections apply to the 2023 basis:
+
+- **Money paid back.** Employer refunds of work expenses and medical bills are filed as `reimbursement` in `bankInflowRules`, so `/cash-flow` takes them off consumption for every period, not only here.
+- **Card use instead of card bills.** `data/housing-spending.json` (`STOCK_HOUSING_SPENDING_PATH`) may hold a card's own totals by month of use. They replace that card's bills, found among the `card_bill` debits by `billIncludes`. Both are never counted: the totals are used only when they cover all twelve months and there are bills to replace.
+- **One-off spending.** `oneOffs` in the same file lists spending that will not come round again. It is left out of the average, and the page names it with its total.
+
+The file is private, entered by hand on the host that serves the app, gitignored and never pushed. Its shape is in `data/housing-spending.example.json`. A bad entry refuses the whole file and the page says so. If the spending ledger is ever extended back to 2023 for the same card, remove its `cards` entry, because the ledger's purchases would count the same use again.
+
+The 2023 basis therefore differs from what `/cash-flow` shows for 2023 by the card timing and the one-offs. The page also shows the rent covered with all financial income reinvested, next to the figure that spends all of it.

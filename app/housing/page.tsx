@@ -7,6 +7,7 @@ import { ChipGroup, LinkSegmentedControl } from '@/components/LinkChips'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { PartLine } from '@/app/housing/part-line'
+import { yearExpenseNotes } from '@/app/housing/year-expenses'
 import { StackedBarChart } from '@/components/charts'
 import { Button, Callout, Card, EmptyState, MetricField, Note, SectionHeading, Signed, TextLink } from '@/components/ui'
 import { getHousingBases, type HousingBases } from '@/lib/adapters/housing-income'
@@ -107,12 +108,15 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
 }) {
   const info = bases.koreaInfo
   const available = capacity.availableKrw
+  const ownYear = params.basis === '2023' && info.expensesFrom === 'year' && capacity.expensesSource === 'cashFlow'
+  const [yearSource, ...yearLeftOut] = yearExpenseNotes(copy.lead, info)
   const expensesNote = capacity.expensesSource === 'entered' ? copy.lead.expensesEntered
-    : capacity.expensesSource === 'cashFlow' && params.basis === '2023' && info.expensesFrom === 'year' ? copy.lead.expensesYear
+    : ownYear ? yearSource
     : capacity.expensesSource === 'cashFlow' ? copy.lead.expensesCashFlow(recentCounted)
     // Unknown because no month is complete, not because Cash Flow has no snapshot: say which.
     : bases.completeCounted ? copy.lead.expensesNone : copy.lead.notComplete
   const notes: ReactNode[] = [
+    ...(ownYear ? yearLeftOut : []),
     bases.completeCounted || capacity.expensesSource === 'none' ? null : copy.lead.notComplete,
     available != null && available < 0 ? copy.lead.none : null,
     available != null && available > 0 && capacity.ordinaryKrw != null && capacity.ordinaryKrw <= 0 ? copy.lead.ordinaryNone : null,
@@ -136,9 +140,11 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
         <Callout tone={EXPENSE_NOTE_TONE[capacity.expensesSource]} emphasis="soft" size="label">
           {expensesNote} <TextLink href="/cash-flow">{copy.lead.cashFlowLink}</TextLink>
         </Callout>
+        {ownYear && info.recordUnreadable && <Callout tone="warning" emphasis="soft" size="label">{copy.lead.recordUnreadable}</Callout>}
         {/* With nothing covered, an ordinary month and a bonus share have nothing to split. */}
         {available != null && available > 0 && capacity.ordinaryKrw != null && capacity.bonusShareKrw != null && (
           <KpiBand className="border-t border-line-subtle pt-4">
+            {capacity.reinvestedKrw != null && <MetricField size="caption" label={copy.lead.reinvested} value={signedWon(capacity.reinvestedKrw)} tone={signTone(capacity.reinvestedKrw)} hint={copy.lead.reinvestedHint} />}
             <MetricField size="caption" label={copy.lead.ordinary} value={signedWon(capacity.ordinaryKrw)} tone={signTone(capacity.ordinaryKrw)} hint={copy.lead.ordinaryHint} />
             <MetricField size="caption" label={copy.lead.bonusShare} value={fmtKrw(capacity.bonusShareKrw)} hint={copy.lead.bonusShareHint} />
           </KpiBand>
@@ -232,7 +238,7 @@ function Parts({ copy, params, bases, capacity, recentCounted, language }: { cop
         <Note spacing="below-2">{capacity.expensesSource === 'entered' ? copy.parts.entered : ownYear ? copy.parts.yearOnly : copy.parts.recentOnly(recentCounted)}</Note>
         <dl className="text-body">
           <PartLine label={copy.parts.tax} value={wonOrEmpty(p.tax)} />
-          <PartLine label={copy.parts.consumption} value={wonOrEmpty(p.consumption)} />
+          <PartLine label={copy.parts.consumption} value={wonOrEmpty(p.consumption)} hint={copy.parts.consumptionHint} />
           <PartLine label={copy.parts.insurance} value={wonOrEmpty(p.insurance)} />
           <PartLine label={copy.parts.loan} value={wonOrEmpty(p.loan)} />
           <PartLine label={copy.parts.household} value={wonOrEmpty(p.household)} />
@@ -259,6 +265,7 @@ function BothBases({ copy, params, bases }: { copy: Copy; params: AffordablePara
     { key: 'income', label: copy.bases.income, align: 'right', render: (row) => wonOrEmpty(row.capacity.incomeKrw) },
     { key: 'expenses', label: copy.bases.expenses, align: 'right', render: (row) => wonOrEmpty(row.capacity.expensesKrw) },
     { key: 'available', label: copy.bases.available, align: 'right', render: (row) => signedOrEmpty(row.capacity.availableKrw) },
+    { key: 'reinvested', label: copy.bases.reinvested, align: 'right', render: (row) => signedOrEmpty(row.capacity.reinvestedKrw) },
     { key: 'ordinary', label: copy.bases.ordinary, align: 'right', render: (row) => signedOrEmpty(row.capacity.ordinaryKrw) },
   ]
   return (

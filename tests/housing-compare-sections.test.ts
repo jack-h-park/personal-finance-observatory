@@ -26,7 +26,7 @@ const copy = housing.compare
 const exclusionsCopy = getPageCopy('cashRaise', 'en').exclusionsError
 const policy = {} as TaxPolicy
 const ceiling = {
-  krw: null, partialMonths: null, expensesFromYear: false,
+  krw: null, partialMonths: null, yearNotes: [],
   capacity: { availableKrw: null, bonusShareKrw: null, ordinaryKrw: null, countedMonths: 0 },
 } as unknown as Ceiling
 const ready: PlanInput = { input: {} as CashRaiseInput, exclusionsError: null }

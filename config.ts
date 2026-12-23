@@ -51,6 +51,9 @@ export const config = {
   stockNetWorthSettingsPath: env('STOCK_NET_WORTH_SETTINGS_PATH', repoPath('data/net-worth-settings.json')),
   // Loan, tax and affordability defaults for /housing, edited on /housing/settings. Owned by the host that serves the app, never pushed.
   stockHousingSettingsPath: env('STOCK_HOUSING_SETTINGS_PATH', repoPath('data/housing-settings.json')),
+  // What the 2023 basis on /housing knows beyond the bank debits: a card's use by month and one-off spending.
+  // Private, entered by hand on the host that serves the app, never pushed.
+  stockHousingSpendingPath: env('STOCK_HOUSING_SPENDING_PATH', repoPath('data/housing-spending.json')),
   stockRebalancePolicyPath: env('STOCK_REBALANCE_POLICY_PATH', repoPath('data/rebalance-policy.json')),
   // Sleeve targets, bounds and preferred instruments for the tax-aware rebalancer. Host-owned like
   // rebalance-policy.json: edited on the host that serves the app and never pushed.

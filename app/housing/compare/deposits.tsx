@@ -74,7 +74,7 @@ export function DepositFallback({ copy }: { copy: Copy }) {
   )
 }
 
-export type Ceiling = { krw: number | null; partialMonths: number | null; capacity: Capacity; expensesFromYear: boolean }
+export type Ceiling = { krw: number | null; partialMonths: number | null; capacity: Capacity; yearNotes: string[] }
 
 type AffordableCopy = ReturnType<typeof getPageCopy<'housing'>>['affordable']
 
@@ -196,7 +196,7 @@ function CeilingBasis({ copy, affordable, ceiling, amount }: { copy: Copy; affor
   const g = copy.glance
   const c = ceiling.capacity
   const a = affordable
-  const expensesNote = c.expensesSource === 'entered' ? g.basisSpendSaved : ceiling.expensesFromYear ? a.lead.expensesYear : null
+  const expensesNote = c.expensesSource === 'entered' ? g.basisSpendSaved : ceiling.yearNotes.join(' ')
   const showOrdinary = c.availableKrw != null && c.availableKrw > 0 && c.ordinaryKrw != null && c.bonusShareKrw != null
   return (
     <Disclosure variant="link" size="caption" summary={g.basisSummary(amount)}>
@@ -206,8 +206,9 @@ function CeilingBasis({ copy, affordable, ceiling, amount }: { copy: Copy; affor
           <PartLine label={a.parts.earned} value={wonOrEmpty(c.earnedKrw)} />
           <PartLine label={a.parts.financial} value={wonOrEmpty(c.financialKrw)} />
           <PartLine label={a.lead.income} value={wonOrEmpty(c.incomeKrw)} strong />
-          <PartLine label={`− ${a.lead.expenses}`} value={wonOrEmpty(c.expensesKrw)} hint={expensesNote ?? undefined} />
+          <PartLine label={`− ${a.lead.expenses}`} value={wonOrEmpty(c.expensesKrw)} hint={expensesNote || undefined} />
           <PartLine label={a.lead.available} value={c.availableKrw == null ? EMPTY_VALUE : fmtSigned(c.availableKrw, fmtKrw)} strong />
+          {showOrdinary && c.reinvestedKrw != null && <PartLine label={a.lead.reinvested} value={fmtSigned(c.reinvestedKrw, fmtKrw)} hint={a.lead.reinvestedHint} />}
           {showOrdinary && <PartLine label={a.lead.ordinary} value={fmtSigned(c.ordinaryKrw!, fmtKrw)} hint={a.lead.ordinaryHint} />}
           {showOrdinary && <PartLine label={a.lead.bonusShare} value={fmtKrw(c.bonusShareKrw!)} hint={a.lead.bonusShareHint} />}
         </dl>

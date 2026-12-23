@@ -1,20 +1,39 @@
+import Database from 'better-sqlite3'
+import { config } from '@/config'
 import { getCashFlow, getCashFlowForWindow, type CashFlowDeps, type CashFlowRead } from '@/lib/adapters/cash-flow'
 import { getCashInflow, getCashInflowRows, portfolioToday } from '@/lib/adapters/portfolio-db'
 import type { CapacityMonth } from '@/lib/housing/affordable'
 import { completeByCashFlow, koreaMonths, recentMonths, recentParts, yearHasExpenses, type RecentParts } from '@/lib/housing/bases'
 import { attributionYearEarned, EARNED_CATEGORIES, incentiveRuleFrom, KOREA_BASIS_YEAR } from '@/lib/housing/income'
 import type { HousingSettings } from '@/lib/housing/settings'
+import { applySpendingRecord, getSpendingRecord, type CardBill, type OneOff } from '@/lib/housing/spending-record'
 
 /**
  * The two bases for /housing, month by month in KRW, from the figures /cash-flow shows: `recent` is
  * Cash Flow's last 12 months, and `korea` is 2023 by attribution year (see lib/housing/income.ts)
- * with Cash Flow's 2023 expenses, or the recent averages when 2023 has none, and the recent average
+ * with Cash Flow's 2023 expenses, corrected by the private spending record (see
+ * lib/housing/spending-record.ts), or the recent averages when 2023 has none, and the recent average
  * for financial income. `koreaInfo.expensesFrom` says which expenses the 2023 basis uses.
  */
 export type HousingBases = {
   recent: CapacityMonth[]
   korea: CapacityMonth[]
-  koreaInfo: { salaryMonths: number; partial: boolean; ruleSet: boolean; ruleMonth: number | null; shiftedOutKrw: number; shiftedInKrw: number; expensesFrom: 'year' | 'recent' }
+  koreaInfo: {
+    salaryMonths: number
+    partial: boolean
+    ruleSet: boolean
+    ruleMonth: number | null
+    shiftedOutKrw: number
+    shiftedInKrw: number
+    expensesFrom: 'year' | 'recent'
+    /** Card use by month replaced that card's bills in 2023. */
+    cardDetail: boolean
+    /** 2023 spending left out as one-off, in total for the year. */
+    oneOffKrw: number
+    oneOffs: OneOff[]
+    /** The spending record exists but could not be used. */
+    recordUnreadable: boolean
+  }
   parts: RecentParts
   /** The 2023 basis's parts: Cash Flow's 2023 when it has expenses, else the recent parts. */
   koreaParts: RecentParts
@@ -22,6 +41,20 @@ export type HousingBases = {
   completeThrough: string | null
   /** False when no month is complete yet, so the months before the current one are counted. */
   completeCounted: boolean
+}
+
+/** The card bills the bank accounts paid in `year`, in KRW. */
+function cardBills(year: number): CardBill[] {
+  const conn = new Database(config.stockDbPath, { readonly: true, fileMustExist: true })
+  try {
+    if (!conn.prepare("select 1 from sqlite_master where type = 'table' and name = 'bank_outflows'").get()) return []
+    return conn.prepare(
+      `select substr(date, 1, 7) as month, coalesce(description, '') || ' ' || coalesce(counterparty, '') as text, amount as amountKrw
+       from bank_outflows where category = 'card_bill' and currency = 'KRW' and date between ? and ?`
+    ).all(`${year}-01-01`, `${year}-12-31`) as CardBill[]
+  } finally {
+    conn.close()
+  }
 }
 
 export function getHousingBases(now: Date, settings: HousingSettings, deps: CashFlowDeps = {}): HousingBases {
@@ -37,7 +70,10 @@ export function getHousingBases(now: Date, settings: HousingSettings, deps: Cash
   ]
   const korea = attributionYearEarned(rows, KOREA_BASIS_YEAR, rule)
   const yearMonths = korea.months.map((m) => m.month)
-  const year = getCashFlowForWindow({ start: yearMonths[0], end: yearMonths[yearMonths.length - 1], months: yearMonths }, 'KRW', now, deps).months
+  const cashFlowYear = getCashFlowForWindow({ start: yearMonths[0], end: yearMonths[yearMonths.length - 1], months: yearMonths }, 'KRW', now, deps).months
+  const { record, unreadable } = getSpendingRecord()
+  const corrected = applySpendingRecord(cashFlowYear, record.cards.length ? cardBills(KOREA_BASIS_YEAR) : [], record)
+  const year = corrected.months
   const ownExpenses = yearHasExpenses(year)
   const koreaBasis = koreaMonths(korea.months, recent, ownExpenses ? year : [])
   const parts = recentParts(flow.months, recent)
@@ -53,6 +89,10 @@ export function getHousingBases(now: Date, settings: HousingSettings, deps: Cash
       shiftedOutKrw: korea.shiftedOutKrw,
       shiftedInKrw: korea.shiftedInKrw,
       expensesFrom: ownExpenses ? 'year' : 'recent',
+      cardDetail: corrected.cardDetail,
+      oneOffKrw: corrected.oneOffKrw,
+      oneOffs: corrected.oneOffs,
+      recordUnreadable: unreadable,
     },
     parts,
     koreaParts: ownExpenses ? recentParts(year, koreaBasis) : parts,

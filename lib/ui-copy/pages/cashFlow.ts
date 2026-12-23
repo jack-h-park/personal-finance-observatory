@@ -16,7 +16,7 @@ export const cashFlow = defineCopy({
     window: (start: string, end: string) => (start === end ? start : `${start} to ${end}`),
     figures: { income: 'Income', expenses: 'Expenses', leftOver: 'Left over' },
     definitions:
-      'Income is take-home pay: tax withheld at source is on neither side. Moves between your own accounts are left out. Loan repayments count in full, principal and interest. Purchase reimbursements reduce consumption instead of adding to income. Bank outflows are filed by the bankOutflowRules entries in manual-mappings.json.',
+      'Income is take-home pay: tax withheld at source is on neither side. Moves between your own accounts are left out. Loan repayments count in full, principal and interest. Reimbursements reduce consumption instead of adding to income. Bank outflows are filed by the bankOutflowRules entries in manual-mappings.json.',
     completeThrough: (date: string) => `Complete through ${date}`,
     noCompleteDate: 'No source reports how far it reaches yet.',
     quietAccounts: (items: QuietAccount[]) =>
@@ -43,7 +43,7 @@ export const cashFlow = defineCopy({
       loan: 'Loan repayments', household: 'Sent to family, not returned',
     },
     consumptionHint: 'Card and bank purchases and bank-paid living costs, less reimbursements.',
-    reimbursementLine: 'Purchase reimbursements taken off',
+    reimbursementLine: 'Reimbursements taken off',
     householdExcessHint: (amount: string) => `Includes ${amount} received from family beyond what was sent.`,
     unclassifiedTitle: 'Unclassified bank outflows',
     unclassifiedNote: (limit: number) =>
@@ -66,7 +66,7 @@ export const cashFlow = defineCopy({
     window: (start: string, end: string) => (start === end ? start : `${start} ~ ${end}`),
     figures: { income: '수입', expenses: '지출', leftOver: '남은 돈' },
     definitions:
-      '수입은 세후 실수령액입니다. 원천징수된 세금은 수입에도 지출에도 넣지 않습니다. 내 계좌 간 이체는 빼고, 대출 상환은 원금과 이자를 모두 지출로 셉니다. 구매대행 정산으로 돌려받은 돈은 수입이 아니라 소비를 줄입니다. 은행 출금 분류는 manual-mappings.json의 bankOutflowRules 규칙을 따릅니다.',
+      '수입은 세후 실수령액입니다. 원천징수된 세금은 수입에도 지출에도 넣지 않습니다. 내 계좌 간 이체는 빼고, 대출 상환은 원금과 이자를 모두 지출로 셉니다. 정산·환급으로 돌려받은 돈은 수입이 아니라 소비를 줄입니다. 은행 출금 분류는 manual-mappings.json의 bankOutflowRules 규칙을 따릅니다.',
     completeThrough: (date: string) => `완결 기준일 ${date}`,
     noCompleteDate: '아직 어디까지 반영됐는지 알려 주는 출처가 없습니다.',
     quietAccounts: (items: QuietAccount[]) =>
@@ -93,7 +93,7 @@ export const cashFlow = defineCopy({
       loan: '대출 상환', household: '가족에게 보낸 돈(돌아오지 않음)',
     },
     consumptionHint: '카드와 은행 결제, 은행에서 낸 생활비에서 정산받은 금액을 뺀 값입니다.',
-    reimbursementLine: '소비에서 뺀 구매대행 정산',
+    reimbursementLine: '소비에서 뺀 정산·환급',
     householdExcessHint: (amount: string) => `가족에게 보낸 것보다 더 받은 돈 ${amount} 포함`,
     unclassifiedTitle: '미분류 은행 출금',
     unclassifiedNote: (limit: number) =>

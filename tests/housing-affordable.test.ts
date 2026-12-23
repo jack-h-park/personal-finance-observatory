@@ -145,3 +145,9 @@ test('bonus reliance is unknown without a rent covered or an ordinary month', ()
   assert.equal(bonusReliance({ availableKrw: 3_000_000, bonusShareKrw: null }), null)
   assert.equal(bonusReliance({ availableKrw: -100, bonusShareKrw: 0 }), null)
 })
+
+test('with all financial income reinvested, the rent covered falls by that income', () => {
+  const c = rentCapacity(MONTHS, OPTS)
+  assert.equal(c.reinvestedKrw, 7_000_000)
+  assert.equal(rentCapacity(MONTHS.map((x) => ({ ...x, expenses: null })), OPTS).reinvestedKrw, null)
+})
