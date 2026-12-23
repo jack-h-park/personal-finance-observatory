@@ -7,7 +7,7 @@
 // comes back every week until it is.
 //
 // It only ever reads. Counts, dates and institution names go into the message; merchants,
-// amounts, account ids and account labels do not.
+// amounts, account ids, account labels and runner source names do not.
 //
 // usage: tsx scripts/ledger-monthly-inputs.ts [--state <dir>] [--today YYYY-MM-DD]
 //
@@ -18,6 +18,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { readBatchQueue } from '../lib/adapters/spending-batch-review'
+import { readAutomationSummary } from '../lib/adapters/spending-automation'
 import { assessSpendingCoverage, GRACE_DAYS } from '../lib/domain/spending-coverage'
 import type { SpendingSnapshot } from '../lib/domain/spending-view'
 
@@ -41,7 +42,17 @@ export type LedgerInputs = {
   pairs: Pair[]
   snapshot: Pick<SpendingSnapshot, 'rows' | 'coverage'>
   queue: { batches: { awaitingSince: string; canApprove: boolean }[]; unreadable: unknown[] }
+  /**
+   * The BankSalad evidence sources the runner lists in automation-summary.json: each is fed
+   * by hand with enqueue-workbook, so the inbox never sees it.
+   */
+  evidence: EvidenceSource[]
 }
+
+/** A runner source fed by hand: its last tick status and when its latest file was enqueued. */
+export type EvidenceSource = { status: string; receivedAt: string | null }
+
+const EVIDENCE_LABEL = '뱅크샐러드 증빙 경로'
 
 /** The two workbooks the inbox can import today. The host adds others in its own config file. */
 export const DEFAULT_EXPORTS: ExpectedExport[] = [
@@ -99,25 +110,45 @@ function accountState(ids: string[], inputs: LedgerInputs, due: { last: string }
   return owed.length ? { state: 'needed', through: owed.map(account => account.through).sort()[0] } : { state: 'done', through: null }
 }
 
+/**
+ * The evidence sources together. A file enqueued on or before the month's last day cannot
+ * cover it, so a source is owed until one arrives later; one that arrived and still waits
+ * for approval is processing.
+ */
+function evidenceState(sources: EvidenceSource[], due: { last: string }) {
+  const received = (source: EvidenceSource) => source.receivedAt ? localDay(new Date(source.receivedAt)) : null
+  const owed = sources.filter(source => { const day = received(source); return day === null || day <= due.last })
+  const processing = sources.filter(source => !owed.includes(source) && source.status === 'awaiting_review')
+  const days = sources.map(received).filter((day): day is string => day !== null).sort()
+  return { owed: owed.length, processing: processing.length, total: sources.length, last: days.at(-1) ?? null }
+}
+
 /** The message, or null when nothing is owed. */
 export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
   const due = dueMonth(inputs.today)
   const states = due
     ? inputs.expected.map(item => ({ label: item.label, ...('kind' in item ? workbookState(item.kind, inputs, due) : accountState(item.accounts, inputs, due)) }))
     : []
+  const evidence = due && inputs.evidence.length ? evidenceState(inputs.evidence, due) : null
   const needed = states.filter(item => item.state === 'needed')
   const processing = states.filter(item => item.state === 'processing')
   const { batches, unreadable } = inputs.queue
-  if (!needed.length && !processing.length && !batches.length && !unreadable.length) return null
+  const neededCount = needed.length + (evidence?.owed ? 1 : 0)
+  const processingCount = processing.length + (evidence?.processing ? 1 : 0)
+  if (!neededCount && !processingCount && !batches.length && !unreadable.length) return null
 
   const lines = [`🧾 가계부 월간 자료${due ? ` — ${Number(due.month.slice(5))}월분` : ''}`]
-  if (needed.length) {
-    lines.push('', `내보내기 필요 ${needed.length}건`)
+  if (neededCount) {
+    lines.push('', `내보내기 필요 ${neededCount}건`)
     for (const item of needed) lines.push(`• ${item.label} — ${item.through ? `${item.through}까지 받음` : '받은 자료 없음'}`)
+    if (evidence?.owed) {
+      lines.push(`• ${EVIDENCE_LABEL} — ${evidence.total}개 중 ${evidence.owed}개 등록 필요 (enqueue-workbook)${evidence.last ? `, 마지막 등록 ${evidence.last}` : ''}`)
+    }
   }
-  if (processing.length) {
-    lines.push('', `받음, 반영 대기 ${processing.length}건`)
+  if (processingCount) {
+    lines.push('', `받음, 반영 대기 ${processingCount}건`)
     for (const item of processing) lines.push(`• ${item.label}`)
+    if (evidence?.processing) lines.push(`• ${EVIDENCE_LABEL} ${evidence.processing}개`)
   }
   if (batches.length) {
     const ready = batches.filter(batch => batch.canApprove).length
@@ -183,6 +214,10 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
   if (!queue) throw new Error('batch-queue.json is missing or unreadable')
   if (!queue.fresh) throw new Error(`batch-queue.json is stale (checked ${queue.checkedAt})`)
 
+  const automation = readAutomationSummary(path.join(published, 'owner-review', 'automation-summary.json'))
+  if (automation.status !== 'available') throw new Error(`automation-summary.json is ${automation.status}`)
+  if (!automation.fresh) throw new Error(`automation-summary.json is stale (checked ${automation.summary.checkedAt})`)
+
   return {
     today,
     expected: readExpectedExports(path.join(stateDir, 'ledger-monthly-inputs.json')),
@@ -190,6 +225,8 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
     pairs: intake.pairs as Pair[],
     snapshot: view as unknown as LedgerInputs['snapshot'],
     queue,
+    evidence: automation.summary.sources.filter(source => source.kind === 'banksalad-evidence')
+      .map(source => ({ status: source.status, receivedAt: source.receivedAt })),
   }
 }
 

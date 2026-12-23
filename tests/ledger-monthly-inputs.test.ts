@@ -20,6 +20,7 @@ function inputs(overrides: Partial<LedgerInputs> = {}): LedgerInputs {
     pairs: [pair()],
     snapshot: { rows: [], coverage: [] },
     queue: empty,
+    evidence: [],
     ...overrides,
   }
 }
@@ -85,6 +86,20 @@ test('an account-based export follows the published ledger rule: behind is asked
   assert.equal(run('2026-12-01', ['2026-12-01']), null)
 })
 
+test('BankSalad evidence sources are owed until a file is enqueued after the month ends', () => {
+  // Enqueued at 2026-12-01 02:00 UTC is still 2026-11-30 in Los Angeles: too early to cover November.
+  const early = { status: 'already_published', receivedAt: '2026-12-01T02:00:00Z' }
+  const late = { status: 'already_published', receivedAt: '2026-12-04T18:00:00Z' }
+  const message = ledgerInputsMessage(inputs({ evidence: [early, late, { status: 'awaiting_source', receivedAt: null }] }))!
+  assert.match(message, /내보내기 필요 1건\n• 뱅크샐러드 증빙 경로 — 3개 중 2개 등록 필요 \(enqueue-workbook\), 마지막 등록 2026-12-04/)
+  assert.equal(ledgerInputsMessage(inputs({ evidence: [late, late] })), null)
+  const waiting = ledgerInputsMessage(inputs({ evidence: [late, { ...late, status: 'awaiting_review' }] }))!
+  assert.match(waiting, /받음, 반영 대기 1건\n• 뱅크샐러드 증빙 경로 1개/)
+  assert.doesNotMatch(waiting, /내보내기 필요/)
+  // Before the 3rd nothing is due yet.
+  assert.equal(ledgerInputsMessage(inputs({ today: '2026-12-02', evidence: [early] })), null)
+})
+
 test('the queue is split by what can be approved, and unread sources are not hidden', () => {
   const queue = {
     batches: [{ awaitingSince: '2026-12-01T20:00:00Z', canApprove: true }, { awaitingSince: '2026-12-04T20:00:00Z', canApprove: false }],
@@ -125,7 +140,11 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
     encoding: 'utf8',
     env: { PATH: process.env.PATH, HOME: records, OBSERVATORY_REPO: repo, FINANCE_MODE: 'private', FINANCE_RECORDS_DIR: records, FINANCE_STATE_DIR: state } as unknown as NodeJS.ProcessEnv,
   })
-  const queue = (minutesAgo: number) => ({ checkedAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(), batches: [], unreadable: [] })
+  const checkedAt = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
+  const queue = (minutesAgo: number) => ({ checkedAt: checkedAt(minutesAgo), batches: [], unreadable: [] })
+  // A synthetic evidence source enqueued just now, so nothing is owed.
+  const summary = (minutesAgo: number) => ({ schemaVersion: 1, checkedAt: checkedAt(minutesAgo), status: 'checked', ledger: [], inbox: null,
+    sources: [{ key: 'example-evidence', kind: 'banksalad-evidence', accounts: ['example'], collection: 'manual', policies: {}, status: 'already_published', receivedAt: checkedAt(0) }] })
   try {
     const missing = run()
     assert.equal(missing.status, 1)
@@ -137,6 +156,11 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
     write(`spending-pipeline/studio-v1/intake/index/${card}.json`, { status: 'archived', kind: 'samsung', start: '2020-01-01', end: '2099-12-31' })
     write('spending-readonly/snapshot.json', { version: 1, snapshot: { rows: [], coverage: [] } })
     write('spending-readonly/owner-review/batch-queue.json', queue(5))
+    const unsummarized = run()
+    assert.equal(unsummarized.status, 1)
+    assert.match(unsummarized.stdout, /automation-summary\.json is missing/)
+
+    write('spending-readonly/owner-review/automation-summary.json', summary(5))
     const before = fs.readdirSync(records, { recursive: true }).sort()
     const quiet = run()
     assert.deepEqual([quiet.status, quiet.stdout], [0, ''])
@@ -146,6 +170,13 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
     const stale = run()
     assert.equal(stale.status, 1)
     assert.match(stale.stdout, /batch-queue\.json is stale/)
+
+    write('spending-readonly/owner-review/batch-queue.json', queue(5))
+    write('spending-readonly/owner-review/automation-summary.json', summary(120))
+    const staleSummary = run()
+    assert.equal(staleSummary.status, 1)
+    assert.match(staleSummary.stdout, /automation-summary\.json is stale/)
+    write('spending-readonly/owner-review/automation-summary.json', summary(5))
 
     write('spending-readonly/owner-review/batch-queue.json', queue(5))
     write('spending-pipeline/studio-v1/intake-status.json', { status: 'failed', reason: 'x' })

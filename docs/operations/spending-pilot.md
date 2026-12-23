@@ -759,9 +759,14 @@ pnpm exec tsx scripts/ledger-monthly-inputs.ts --today 2027-01-09    # and on an
 - **What counts as received.** The files the inbox has archived must together cover the
   whole month. A BankSalad range starts and ends at a transaction, not at the export
   window, so it gets a few days of slack.
-- **What it cannot see.** BankSalad is judged by the inbox workbook alone. The Hana and
-  Toss evidence sources are fed separately.
-- **Exit 1** when an input is missing, unreadable or older than 90 minutes, so silence
+- **Evidence sources.** The Hana and Toss sources (kind `banksalad-evidence` in
+  `automation-summary.json`) are fed by hand with `enqueue-workbook`, so the inbox never
+  sees them. Each one is owed until a file is enqueued after the month's last day (local
+  time), because a file enqueued earlier cannot cover the month. The message names only
+  how many of them are owed and the date of the latest enqueue, never a source or account;
+  one whose file waits for approval is reported as received.
+- **Exit 1** when an input (including `automation-summary.json`) is missing, unreadable or
+  older than 90 minutes, so silence
   never means that it could not check.
 
 BankSalad and Samsung Card are asked for by default. A host replaces that list with
