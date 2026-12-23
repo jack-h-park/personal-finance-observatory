@@ -7,6 +7,7 @@ import { Button, Disclosure, Note, SectionHeading } from '@/components/ui'
 import { DepositFallback, DepositSection, type Ceiling, type Copy } from '@/app/housing/compare/deposits'
 import { ListingFallback, ListingSection } from '@/app/housing/compare/listing'
 import { readPlanInput } from '@/app/housing/compare/plan-input'
+import { yearExpenseNotes } from '@/app/housing/year-expenses'
 import { getHousingBases } from '@/lib/adapters/housing-income'
 import { periodChangeView } from '@/app/holdings/period-change-view'
 import { getHoldings, portfolioToday } from '@/lib/adapters/portfolio-db'
@@ -50,7 +51,7 @@ export default async function HousingComparePage({ searchParams }: { searchParam
     krw: capacity.availableKrw,
     partialMonths: bases.koreaInfo.partial ? bases.koreaInfo.salaryMonths : null,
     capacity,
-    expensesFromYear: bases.koreaInfo.expensesFrom === 'year',
+    yearNotes: bases.koreaInfo.expensesFrom === 'year' ? yearExpenseNotes(housing.affordable.lead, bases.koreaInfo) : [],
   }
 
   // One read for both sections. It starts now and is awaited inside them, so the page does not wait.

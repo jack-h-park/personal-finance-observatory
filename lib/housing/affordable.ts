@@ -22,6 +22,8 @@ export type Capacity = {
   expensesSource: 'entered' | 'cashFlow' | 'none'
   /** The rent the cash flow covers: income less expenses without rent, Cash Flow's left over before rent. */
   availableKrw: number | null
+  /** The same with all financial income reinvested: earned income less expenses without rent. */
+  reinvestedKrw: number | null
   /**
    * The same for a month with no bonus: the median salary month, plus expense payouts and financial
    * income at their monthly averages, less expenses. Payouts are regular reimbursements, not bonuses.
@@ -71,6 +73,7 @@ export function rentCapacity(input: CapacityMonth[], opts: { ratioPct: number; e
     expensesKrw,
     expensesSource,
     availableKrw,
+    reinvestedKrw: availableKrw == null ? null : availableKrw - (financial ?? 0),
     ordinaryKrw,
     // An ordinary month can cover more than the average (bonuses are not what pays the rent): nothing relies on them.
     // What an ordinary month covers is at most the whole and at least nothing; bonuses cover the rest.
