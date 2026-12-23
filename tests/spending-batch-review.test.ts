@@ -3,7 +3,12 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import * as React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { SpendingBatchReview } from '../components/SpendingBatchReview'
 import { batchApprovalExists, readBatchQueue, saveBatchApproval } from '../lib/adapters/spending-batch-review'
+
+Object.assign(globalThis, { React })
 
 // Invented queue: one batch with one held row the owner may classify.
 const key = 'a'.repeat(64)
@@ -64,4 +69,23 @@ test('a Korean batch takes approval of its confirmed rows but no row choice', ()
   assert.equal(saveBatchApproval(directory, form({ key, 'row-11': 'purchase' })), false)
   assert.equal(saveBatchApproval(directory, form({ key })), true)
   assert.equal(batchApprovalExists(directory, key), true)
+})
+
+test('each batch shows its amounts in its own currency', () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'batch-review-'))
+  const review = path.join(state, 'spending-readonly', 'owner-review')
+  fs.mkdirSync(review, { recursive: true })
+  fs.writeFileSync(path.join(review, '.enabled'), '')
+  const won = { ...batch, key: 'b'.repeat(64), currency: 'KRW',
+    rows: [{ ...batch.rows[0], amount: -43210 }], ready: [{ ...batch.ready[0], amount: -98760 }] }
+  fs.writeFileSync(path.join(review, 'batch-queue.json'),
+    JSON.stringify({ checkedAt: new Date().toISOString(), batches: [batch, won] }))
+  const before = { ...process.env }
+  Object.assign(process.env, { NODE_ENV: 'production', FINANCE_MODE: 'private', FINANCE_STATE_DIR: state })
+  try {
+    const page = renderToStaticMarkup(React.createElement(SpendingBatchReview, { language: 'en' }))
+    for (const shown of ['$8.00', '$12.50', '₩98,760', '₩43,210']) assert.ok(page.includes(shown), shown)
+  } finally {
+    process.env = before
+  }
 })
