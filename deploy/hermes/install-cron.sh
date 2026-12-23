@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# install-cron.sh — declare the Observatory Hermes cron jobs under the `trader`
-# profile (ops host only). Versioned, reproducible source for the jobs; the jobs
-# themselves live in the trader profile's runtime cron store once created.
+# install-cron.sh — declare the Observatory Hermes cron jobs (ops host only).
+# Versioned, reproducible source for the jobs; the jobs themselves live in their
+# profile's runtime cron store once created.
 #
+# Under `trader`, which decides what to buy, sell or rebalance:
 #   observatory-refresh  every 6 hours — pnpm refresh (FX, prices, evidence, ingest)
 #   observatory-health   daily 09:00    — reads the summary the refresh publishes
-#   observatory-coverage Saturday 10:00 — weekly list of broker statements to download
 #   rebalance-monthly    first Monday 09:30 — monthly proposal with the LLM judgment
 #   rebalance-triggers   daily 10:15    — band, cap, harvest and year-end triggers (engine only)
 #   rebalance-notify     every 30 min   — Telegram lines and the proposal's Discord thread
 #
+# Under `finance-ops`, which keeps the household's records complete:
+#   observatory-coverage        Saturday 10:00 — weekly list of broker statements to download
+#   ledger-monthly-inputs       Saturday 10:05 — spending exports owed, batches waiting for approval
+#   observatory-spending-health every 30 min   — spending collector and review runner faults
+#
+# The finance-ops jobs are skipped, and said to be skipped, until that profile exists and
+# FINANCE_OPS_CRON_DELIVER is set. The installer never creates a profile.
+#
 # The rebalance wrappers source rebalance-lib.sh, which is installed beside them.
 #
-# Mirrors the briefing's tools/hermes/install-cron.sh, and shares that profile's
-# TELEGRAM_BOT_TOKEN. Pass "local" to install without Telegram delivery.
+# Mirrors the briefing's tools/hermes/install-cron.sh. Each profile delivers with its
+# own TELEGRAM_BOT_TOKEN. Pass "local" to install without Telegram delivery.
 #
-# The delivery target is required and has no default: the first argument, or
-# TRADER_CRON_DELIVER when there is none, as `telegram:<chat_id>[:<thread_id>]`.
+# The trader delivery target is required and has no default: the first argument, or
+# TRADER_CRON_DELIVER when there is none, as `telegram:<chat_id>[:<thread_id>]`. The
+# finance-ops target comes only from FINANCE_OPS_CRON_DELIVER, in the same form.
 # This repo is public; a chat id is not a credential, but it is private
 # infrastructure, and a default written into the script delivers to the wrong place
 # as soon as the job moves to another host.
@@ -63,16 +72,17 @@ if [[ -z "$DELIVER" ]]; then
   echo "  telegram:<chat_id>[:<thread_id>] | local" >&2
   exit 2
 fi
-PROFILE="trader"
+FINANCE_OPS_DELIVER="${FINANCE_OPS_CRON_DELIVER:-}"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="${OBSERVATORY_REPO:-$(cd "$HERE/../.." && pwd)}"
-SCRIPTS_DIR="$HOME/.hermes/profiles/$PROFILE/scripts"   # Hermes --script resolves under $HERMES_HOME
 
 PY="$HOME/.hermes/hermes-agent/venv/bin/python"
 hermes() { "$PY" -m hermes_cli.main "$@"; }
 
-# Job table: "<name>|<schedule>|<wrapper>"
+# Job table: "<profile>|<name>|<schedule>|<wrapper>[|local]"
+#
+# A trailing `local` keeps the job's output on the host whatever the profile's target is.
 #
 # observatory-health is the one that watches the OUTPUT. It reads the summary the refresh
 # publishes and speaks only when the situation changes — including when the summary
@@ -105,6 +115,18 @@ hermes() { "$PY" -m hermes_cli.main "$@"; }
 # to log in to a broker; weekly rather than on change, because a statement that
 # was not downloaded does not clear itself.
 #
+# ledger-monthly-inputs is the same idea for household spending: the exports the previous
+# month still needs, and the batches waiting on Data Ops. Five minutes after coverage, so
+# the two to-do lists arrive together.
+#
+# observatory-spending-health runs every 30 minutes, so it delivers locally: a fault that
+# lasts a day would otherwise be 48 messages. cron-health-watchdog in the control plane
+# reads its last status and speaks once.
+#
+# Moving a job between profiles is not done here. The installer creates the new copy
+# PAUSED and leaves the old one alone; pause the old one before resuming the new one, or
+# both deliver.
+#
 # The rebalance jobs (docs/rebalancing.md § Operations). rebalance-monthly is the only
 # one that calls an LLM. Its expression fires on days 1-7 and on every Monday, since
 # cron ORs the two day fields; the wrapper exits quietly unless it is both, so it
@@ -113,42 +135,68 @@ hermes() { "$PY" -m hermes_cli.main "$@"; }
 # the events both of them produce, and the page's own status changes, every 30
 # minutes; all three share one lock so their notify-state writes never interleave.
 JOBS=(
-  "observatory-health|0 9 * * *|observatory-health-cron.sh"
-  "observatory-refresh|0 */6 * * *|observatory-refresh-cron.sh"
-  "observatory-close-refresh|10 13 * * 1-5|observatory-refresh-cron.sh"
-  "observatory-coverage|0 10 * * 6|observatory-coverage-cron.sh"
-  "rebalance-monthly|30 9 1-7 * 1|rebalance-monthly-cron.sh"
-  "rebalance-triggers|15 10 * * *|rebalance-triggers-cron.sh"
-  "rebalance-notify|*/30 * * * *|rebalance-notify-cron.sh"
+  "trader|observatory-health|0 9 * * *|observatory-health-cron.sh"
+  "trader|observatory-refresh|0 */6 * * *|observatory-refresh-cron.sh"
+  "trader|observatory-close-refresh|10 13 * * 1-5|observatory-refresh-cron.sh"
+  "trader|rebalance-monthly|30 9 1-7 * 1|rebalance-monthly-cron.sh"
+  "trader|rebalance-triggers|15 10 * * *|rebalance-triggers-cron.sh"
+  "trader|rebalance-notify|*/30 * * * *|rebalance-notify-cron.sh"
+  "finance-ops|observatory-coverage|0 10 * * 6|observatory-coverage-cron.sh"
+  "finance-ops|ledger-monthly-inputs|5 10 * * 6|ledger-monthly-inputs-cron.sh"
+  "finance-ops|observatory-spending-health|*/30 * * * *|observatory-spending-health.py|local"
 )
 
 # Files the wrappers source rather than run. Hermes runs the installed copies, so a
 # helper left in the repo would not be found beside them.
 SUPPORT=(rebalance-lib.sh)
 
-mkdir -p "$SCRIPTS_DIR"
+scripts_dir() { printf '%s' "$HOME/.hermes/profiles/$1/scripts"; }   # Hermes --script resolves under $HERMES_HOME
+
+TRADER_SCRIPTS="$(scripts_dir trader)"
+mkdir -p "$TRADER_SCRIPTS"
 
 for SUPPORT_FILE in "${SUPPORT[@]}"; do
   [ -f "$HERE/$SUPPORT_FILE" ] || { echo "support file not found: $HERE/$SUPPORT_FILE" >&2; exit 1; }
-  install -m 0644 "$HERE/$SUPPORT_FILE" "$SCRIPTS_DIR/$SUPPORT_FILE"
-  echo "installed support file -> $SCRIPTS_DIR/$SUPPORT_FILE"
+  install -m 0644 "$HERE/$SUPPORT_FILE" "$TRADER_SCRIPTS/$SUPPORT_FILE"
+  echo "installed support file -> $TRADER_SCRIPTS/$SUPPORT_FILE"
 done
+
+# Creating the scripts directory of a profile that does not exist would leave something
+# that looks like a profile, so its absence is a skip and not a mkdir.
+FINANCE_OPS_SKIP=""
+if [[ ! -d "$HOME/.hermes/profiles/finance-ops" ]]; then
+  FINANCE_OPS_SKIP="the finance-ops profile does not exist on this host"
+elif [[ -z "$FINANCE_OPS_DELIVER" ]]; then
+  FINANCE_OPS_SKIP="FINANCE_OPS_CRON_DELIVER is not set"
+fi
 
 # `cron create` and `cron pause` exit 0 even when they did nothing, so the state is
 # read back rather than assumed. `cron list` hides paused jobs; --all does not.
-job_state() {
-  hermes --profile "$PROFILE" cron list --all 2>/dev/null \
-    | awk -v n="$1" '/^ +[0-9a-f]+ \[/ {st=$2} $1 == "Name:" && $2 == n {print st; exit}' || true
+job_state() { # <profile> <job>
+  hermes --profile "$1" cron list --all 2>/dev/null \
+    | awk -v n="$2" '/^ +[0-9a-f]+ \[/ {st=$2} $1 == "Name:" && $2 == n {print st; exit}' || true
 }
 
 for spec in "${JOBS[@]}"; do
-  IFS='|' read -r JOB_NAME SCHEDULE WRAPPER <<<"$spec"
+  IFS='|' read -r PROFILE JOB_NAME SCHEDULE WRAPPER TARGET <<<"$spec"
   [ -f "$HERE/$WRAPPER" ] || { echo "wrapper not found: $HERE/$WRAPPER" >&2; exit 1; }
+
+  if [[ "$PROFILE" == "finance-ops" ]]; then
+    if [[ -n "$FINANCE_OPS_SKIP" ]]; then
+      echo "skipped job '$JOB_NAME': $FINANCE_OPS_SKIP"
+      continue
+    fi
+    TARGET="${TARGET:-$FINANCE_OPS_DELIVER}"
+  else
+    TARGET="${TARGET:-$DELIVER}"
+  fi
+  SCRIPTS_DIR="$(scripts_dir "$PROFILE")"
+  mkdir -p "$SCRIPTS_DIR"
 
   install -m 0755 "$HERE/$WRAPPER" "$SCRIPTS_DIR/$WRAPPER"
   echo "installed wrapper -> $SCRIPTS_DIR/$WRAPPER"
 
-  if [[ -n "$(job_state "$JOB_NAME")" ]]; then
+  if [[ -n "$(job_state "$PROFILE" "$JOB_NAME")" ]]; then
     echo "job '$JOB_NAME' already exists — leaving its schedule untouched"
   else
     # `schedule` is positional; there is no --schedule flag.
@@ -156,16 +204,16 @@ for spec in "${JOBS[@]}"; do
       --name "$JOB_NAME" \
       --no-agent \
       --script "$WRAPPER" \
-      --deliver "$DELIVER" \
+      --deliver "$TARGET" \
       "$SCHEDULE"
     hermes --profile "$PROFILE" cron pause "$JOB_NAME"
-    STATE="$(job_state "$JOB_NAME")"
+    STATE="$(job_state "$PROFILE" "$JOB_NAME")"
     if [[ "$STATE" != "[paused]" ]]; then
       echo "job '$JOB_NAME' is not paused after create (state: ${STATE:-<not found>})." >&2
       echo "  Check it, and pause it before a gateway starts: $PY -m hermes_cli.main --profile $PROFILE cron pause $JOB_NAME" >&2
       exit 1
     fi
-    echo "created job '$JOB_NAME' ($SCHEDULE, deliver=$DELIVER) PAUSED"
+    echo "created job '$JOB_NAME' ($SCHEDULE, deliver=$TARGET) PAUSED"
     echo "enable it with: hermes --profile $PROFILE cron resume $JOB_NAME"
   fi
 done
