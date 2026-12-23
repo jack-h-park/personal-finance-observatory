@@ -565,6 +565,51 @@ two preceding completed months and keep originals in the financial-records
 inbox. This workflow can use already archived issuer evidence; new issuer
 exports are needed only for an uncovered period with relevant activity.
 
+#### BankSalad spending: the exception to the issuer-binding rule
+
+Korean spending normally enters the ledger only from an issuer original, with
+BankSalad as corroborating evidence. Some accounts have no issuer file the
+runner can read: their history came from one-time reviewed imports, and the
+evidence path above only links to rows that already exist, so new months never
+reached the ledger. For those accounts a `banksalad-evidence` source may opt in
+to BankSalad spending, and BankSalad becomes the record from a start date on:
+
+```json
+"banksaladSpending": { "from": "2026-11-04", "sharedLabel": true }
+```
+
+- **Trigger.** The newest BankSalad export the inbox archived (whose last day is
+  on or after `from`) is queued for the source on its own, with no issuer file
+  and no `enqueue-workbook`. A batch still waiting for a decision keeps its
+  place; the next export waits for it.
+- **Scope.** Only the source's payment label is read. Rows before `from` are
+  left to the evidence rules above. A row on or before the account's latest
+  ledger row is never inserted (it is held as `on_or_before_ledger_end`), so
+  the earlier one-time imports are not repeated. Set `from` to the day after
+  that row.
+- **Classification.** A merchant payment (`지출`, money out) is a `purchase`. An
+  approval cancellation (`지출`, money in) is a `refund` linked to the one
+  purchase with the same merchant and amount; with none or several it is held.
+  `내계좌이체` is `own_transfer` and `카드대금` is `card_payment`. Money in from
+  someone else (`수입`, a generic incoming `이체`) is not spending and is
+  skipped. Anything else, a generic outgoing transfer, cash or a foreign
+  currency row, is held.
+- **Replays.** Each row gets a stable id from its day, amount, merchant and
+  occurrence, so an overlapping later export links the rows already inserted
+  instead of adding them again.
+- **Review.** No approval rule applies: the source refuses `autoCardPolicy`,
+  `autoBankPolicy` and `autoFallbackPolicy`, and every batch waits in the Data
+  Ops queue, which lists the rows it would insert. The inserted rows carry the
+  source `offline-banksalad-spending`.
+- **Shared labels.** BankSalad names an account only by its payment label. When
+  two sources share a label, a row could belong to either, so the tick fails
+  (`shared_banksalad_label`) unless the one spending source says
+  `"sharedLabel": true`, asserting that it owns the label. Two spending sources
+  never share one.
+
+The intake page shows these accounts as fed by the inbox (BankSalad spending,
+with its start date) rather than by hand.
+
 ### Retained US provider and issuer pairs
 
 Register an explicitly scoped `snaptrade-card` (Chase) or `us-evidence` source,
@@ -760,8 +805,9 @@ pnpm exec tsx scripts/ledger-monthly-inputs.ts --today 2027-01-09    # and on an
   whole month. A BankSalad range starts and ends at a transaction, not at the export
   window, so it gets a few days of slack.
 - **Evidence sources.** The Hana and Toss sources (kind `banksalad-evidence` in
-  `automation-summary.json`) are fed by hand with `enqueue-workbook`, so the inbox never
-  sees them. Each one is owed until a file is enqueued after the month's last day (local
+  `automation-summary.json`) that are fed by hand with `enqueue-workbook` are counted
+  here; the inbox never sees them. A BankSalad spending source (`spending` in the
+  summary) is fed by the inbox export, so the BankSalad check covers it instead. Each one is owed until a file is enqueued after the month's last day (local
   time), because a file enqueued earlier cannot cover the month. The message names only
   how many of them are owed and the date of the latest enqueue, never a source or account;
   one whose file waits for approval is reported as received.

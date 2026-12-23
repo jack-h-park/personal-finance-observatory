@@ -143,6 +143,28 @@ test('tones: unknown is never success and stale is a warning', () => {
   assert.equal(SPENDING_INTAKE_RUN_TONE.failed, 'danger')
 })
 
+test('a BankSalad spending source reads as the inbox, needing only the BankSalad export', () => {
+  const spending = source('spending-e', ['bank-e'], { kind: 'banksalad-evidence', collection: 'inbox', spending: { since: '2026-10-06' }, status: 'awaiting_review' })
+  const rows = byId(buildSpendingIntake({
+    summary: summary({ sources: [...summary().sources, spending], ledger: [...summary().ledger!,
+      { account: 'bank-e', source: 'reviewed-sample-statement', count: 9, last: '2026-10-05', oneTime: true }] }),
+    fresh: true, coverage: [...ledgerCoverage, coverage('bank-e', 'behind', '2026-10-05')], batches: [],
+  }))
+  const row = rows.get('bank-e')!
+  // Its earlier rows are one-time imports, but it has a path now: never "manual only".
+  assert.equal(row.mode, 'inbox')
+  assert.deepEqual(row.duty, { kind: 'dropInbox', files: ['banksalad'], through: { banksalad: '2026-11-30', samsung: '2026-11-22' } })
+  assert.equal(row.run, 'waiting')
+  // A paired card still needs both files.
+  assert.deepEqual((rows.get('issuer-d')!.duty as { files: string[] }).files, ['banksalad', 'samsung'])
+  const parsed = parseAutomationSummary({ schemaVersion: 1, checkedAt: '2026-12-01T10:00:00Z', status: 'checked',
+    sources: [{ key: 'spending-e', kind: 'banksalad-evidence', accounts: ['bank-e'], collection: 'inbox', status: 'queued',
+      policies: {}, spending: { since: '2026-10-06' }, receivedAt: null }] })!
+  assert.deepEqual([parsed.sources[0].collection, parsed.sources[0].spending], ['inbox', { since: '2026-10-06' }])
+  assert.equal(spendingIntake.en.spendingKind('2026-10-06'), 'BankSalad spending, from 2026-10-06')
+  assert.equal(spendingIntake.ko.spendingKind(null), '뱅크샐러드 지출')
+})
+
 test('both catalogs name every mode, run state and coverage state', () => {
   for (const language of ['en', 'ko'] as const) {
     const copy = spendingIntake[language]

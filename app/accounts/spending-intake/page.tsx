@@ -48,7 +48,7 @@ function SourceDetail({ row, copy, count }: { row: SpendingIntakeRow; copy: Copy
       <ul className="mt-1 space-y-1 text-caption text-ink-2">
         {row.sources.map(source => (
           <li key={source.key}>
-            <span className="font-mono">{source.key}</span> · {copy.kinds[source.kind] ?? source.kind}
+            <span className="font-mono">{source.key}</span> · {source.spending ? copy.spendingKind(source.spending.since) : copy.kinds[source.kind] ?? source.kind}
             <Note size="caption">{policyText(source, copy, count)} · <span className="font-mono">{source.status}</span>{source.reason ? <> · <span className="font-mono">{source.reason}</span></> : null}</Note>
           </li>
         ))}

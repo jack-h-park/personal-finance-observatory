@@ -25,7 +25,8 @@ function parseSource(value: unknown): AutomationSource | null {
   const bank = isObject(policies.bank) ? policies.bank : undefined
   const fallback = isObject(policies.fallback) ? policies.fallback : undefined
   const kind = AUTOMATION_SOURCE_KINDS.includes(value.kind as never) ? value.kind as AutomationSource['kind'] : 'unknown'
-  const collection = value.collection === 'automatic' || value.collection === 'manual' ? value.collection : 'unknown'
+  const collection = value.collection === 'automatic' || value.collection === 'inbox' || value.collection === 'manual' ? value.collection : 'unknown'
+  const spending = isObject(value.spending) ? { since: textOrNull(value.spending.since) } : undefined
   return {
     key: value.key,
     kind,
@@ -36,6 +37,7 @@ function parseSource(value: unknown): AutomationSource | null {
       ...(bank ? { bank: { moneyIn: bank.moneyIn === true, descriptions: Number(bank.descriptions) || 0, since: textOrNull(bank.since) } } : {}),
       ...(fallback ? { fallback: { primary: textOrNull(fallback.primary) } } : {}),
     },
+    ...(spending ? { spending } : {}),
     status: value.status,
     ...(isText(value.reason) ? { reason: value.reason } : {}),
     ...(isText(value.awaitingSince) ? { awaitingSince: value.awaitingSince } : {}),

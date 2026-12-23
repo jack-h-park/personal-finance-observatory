@@ -1,4 +1,10 @@
-"""Attach reviewed BankSalad observations to existing KRW spending rows."""
+"""Attach reviewed BankSalad observations to existing KRW spending rows.
+
+A source that opts in to BankSalad spending (its pointer carries `spendingFrom`) also turns the
+account's BankSalad rows from that day on into ledger rows: there is no issuer file for it, so
+BankSalad is the record. Rows on or before the account's latest ledger row are never inserted,
+so earlier imports are not repeated, and anything this cannot classify stays held.
+"""
 import argparse
 from collections import defaultdict
 from contextlib import closing
@@ -50,6 +56,104 @@ def observations(workbook, binding, start, end):
         finally:
             book.close()
     return records
+
+
+SPENDING_SOURCE = 'offline-banksalad-spending'
+
+
+def spending_rows(workbook, binding, start, end):
+    """Every row of the account's payment label, with its type and category, for BankSalad spending."""
+    rows = {}
+    with workbook.open('rb') as stream:
+        book = reader.load_workbook(stream, read_only=True, data_only=True, keep_links=False)
+        try:
+            for number, values in reader.sheet(book, '가계부 내역', reader.BANKSALAD_COLUMNS):
+                raw, _, kind, category, _, description, amount, currency, method, _ = values
+                day = raw.date() if isinstance(raw, datetime) else raw
+                checked(isinstance(day, date) and start <= day.isoformat() <= end, 'invalid_banksalad_period')
+                if method != binding['bankSaladPaymentMethod']:
+                    continue
+                rows[number] = dict(day=day.isoformat(), amount=reader.integer(amount or 0), kind=kind,
+                                    category=category, currency=currency,
+                                    description=description.strip() if isinstance(description, str) else '')
+        finally:
+            book.close()
+    return rows
+
+
+def classify(item):
+    """The ledger kind for a BankSalad row, 'skip' for money in that is not spending, or a hold reason."""
+    if item['currency'] != 'KRW':
+        return 'held', 'unsupported_currency'
+    if not item['amount'] or not item['description']:
+        return 'held', 'unsupported_banksalad_row'
+    if item['kind'] == '지출':
+        if not reader.merchant_name(item['description']):
+            return 'held', 'unsupported_banksalad_row'
+        return ('purchase', None) if item['amount'] < 0 else ('refund', None)
+    if item['kind'] == '이체':
+        if item['category'] == '내계좌이체':
+            return 'own_transfer', None
+        if item['category'] == '카드대금':
+            return 'card_payment', None
+        # Money in from someone else is not spending; money out to someone may be.
+        return ('skip', None) if item['amount'] > 0 else ('held', 'unclassified_transfer')
+    if item['kind'] == '수입':
+        return 'skip', None
+    return 'held', 'unsupported_banksalad_row'
+
+
+def plan_spending(db, rows, binding, since, links, fees):
+    """New ledger rows from BankSalad alone, from `since` and after the account's latest ledger row."""
+    account = binding['accountId']
+    ledger = [{**json.loads(payload), 'id': key, 'sourceId': source_id, 'day': day, 'amount': amount}
+              for key, source_id, day, amount, payload in db.execute(
+                  "SELECT id,source_id,posted_date,amount_minor,payload FROM spending_transaction "
+                  "WHERE account_id=? AND currency='KRW'", (account,))]
+    latest = max((row['day'] for row in ledger), default='')
+    existing = {row['id'] for row in ledger}
+    purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
+    refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
+    occurrence = defaultdict(int)
+    spend, holds = {}, []
+    for number in sorted(rows):
+        item = rows[number]
+        signature = (account, item['day'], item['amount'], reader.merchant_name(item['description']))
+        occurrence[signature] += 1
+        if number in links or number in fees or item['day'] < since:
+            continue
+        source_id = digest(encode([*signature, occurrence[signature]]))
+        key = digest(encode([SPENDING_SOURCE, account, source_id]))
+        if key in existing:
+            # An earlier export already inserted it.
+            links[number] = key
+            continue
+        kind, reason = classify(item)
+        if kind == 'skip':
+            continue
+        if kind != 'held' and item['day'] <= latest:
+            kind, reason = 'held', 'on_or_before_ledger_end'
+        related = None
+        if kind == 'refund':
+            name = reader.merchant_name(item['description'])
+            candidates = [row for row in purchases if row['amount'] == -item['amount'] and row['day'] <= item['day']
+                          and reader.merchant_name(row['description']) == name and row['sourceId'] not in refunded]
+            if len(candidates) == 1:
+                related = candidates[0]['sourceId']
+                refunded.add(related)
+            else:
+                kind, reason = 'held', 'unlinked_cancellation'
+        if kind == 'held':
+            holds.append(held(number, item) | dict(reason=reason))
+            continue
+        txn = dict(accountId=account, postedDate=item['day'], transactionDate=item['day'],
+                   description=item['description'][:1000], amountMinor=item['amount'], currency='KRW', kind=kind,
+                   sourceId=source_id, originalCurrency=None, originalAmountMinor=None,
+                   relatedSourceId=related, transferRef=None)
+        spend[number] = key, txn
+        if kind == 'purchase':
+            purchases.append(dict(id=key, **txn, day=item['day'], amount=item['amount']))
+    return spend, holds
 
 
 def exact_key(row):
@@ -148,14 +252,22 @@ def run(ledger, directory, binding_path, apply_token):
             and isinstance(binding['bankSaladPaymentMethod'], str) and binding['bankSaladPaymentMethod']
             and binding['product'] in ('card', 'bank') and type(binding['matchExact']) is bool
             and type(binding['showUnmatched']) is bool, 'invalid_banksalad_binding')
-    checked(pointer.get('issuerFile') in ('issuer.xlsx', 'issuer.xls', 'issuer.pdf'), 'invalid_issuer_file')
-    for name, checksum in ((binding_path, 'bindingSha256'), (directory / 'banksalad.xlsx', 'bankSaladSha256'),
-                           (directory / pointer['issuerFile'], 'issuerSha256')):
+    since = pointer.get('spendingFrom')
+    checked(since is None or (isinstance(since, str) and date.fromisoformat(since).isoformat() == since),
+            'invalid_spending_from')
+    # BankSalad spending is the one case with no issuer original: BankSalad is the record.
+    checked(pointer.get('issuerFile') in ('issuer.xlsx', 'issuer.xls', 'issuer.pdf') or
+            (pointer.get('issuerFile') is None and since is not None and 'issuerSha256' not in pointer),
+            'invalid_issuer_file')
+    inputs = [(binding_path, 'bindingSha256'), (directory / 'banksalad.xlsx', 'bankSaladSha256')]
+    if pointer.get('issuerFile'):
+        inputs.append((directory / pointer['issuerFile'], 'issuerSha256'))
+    for name, checksum in inputs:
         checked(digest(name.read_bytes()) == pointer[checksum], 'workbook_input_changed')
     review_path = directory / 'decisions.json'
     review = read(review_path) if review_path.is_file() else {'links': []}
     checked(set(review) <= {'links', 'issuerFees', 'bankSaladSha256', 'issuerSha256'} and
-            (not review_path.is_file() or all(review.get(k) == pointer[k] for k in ('bankSaladSha256', 'issuerSha256'))),
+            (not review_path.is_file() or all(review.get(k) == pointer.get(k) for k in ('bankSaladSha256', 'issuerSha256'))),
             'banksalad_review_input_changed')
     records = observations(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to'])
     db_uri = ledger.as_uri() + ('?mode=rw' if apply_token else '?mode=ro')
@@ -175,12 +287,25 @@ def run(ledger, directory, binding_path, apply_token):
                         ''', (binding['accountId'], pointer['from'], pointer['to']))}
         links, holds = plan(records, transactions, binding, review)
         fees = plan_fees(db, records, binding, review, links)
-        holds = [item for item in holds if item['row'] not in fees and item['row'] not in links]
+        spend, spend_holds = ({}, []) if since is None else plan_spending(
+            db, spending_rows(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to']),
+            binding, since, links, fees)
+        # A row BankSalad spending inserted or held is no longer an unmatched observation.
+        decided = set(fees) | set(links) | set(spend) | {item['row'] for item in spend_holds}
+        holds = [item for item in holds if item['row'] not in decided] + spend_holds
+        holds.sort(key=lambda item: item['row'])
+        added = {**fees, **spend}
         batch = digest(encode([pointer, review]))
-        token = digest(encode([str(ledger), generation, batch, sorted(transactions.items()), links, holds, fees]))
-        totals = [dict(currency='KRW', addedPurchaseMinor=str(sum(-row['amountMinor'] for _, row in fees.values())))]
-        result = dict(status='preview', reviewToken=token, inserted=len(fees), matched=len(set(links.values())),
+        token = digest(encode([str(ledger), generation, batch, sorted(transactions.items()), links, holds, fees,
+                               sorted(spend.items())]))
+        totals = [dict(currency='KRW', addedPurchaseMinor=str(sum(
+            -row['amountMinor'] for _, row in added.values() if row['kind'] in ('purchase', 'fee', 'refund'))))]
+        result = dict(status='preview', reviewToken=token, inserted=len(added), matched=len(set(links.values())),
                       evidenceLinked=len(links), issues=[], held=holds, totals=totals)
+        if spend:
+            result['reviewRows'] = [dict(date=row['postedDate'], amount=row['amountMinor'],
+                                         description=row['description'][:240], kind=row['kind'])
+                                    for _, (_, row) in sorted(spend.items())]
         exists = db.execute("SELECT 1 FROM sqlite_master WHERE name='spending_banksalad_batch'").fetchone()
         if exists and db.execute('SELECT 1 FROM spending_banksalad_batch WHERE id=?', (batch,)).fetchone():
             return {**result, 'status': 'already_applied', 'inserted': 0, 'matched': 0, 'evidenceLinked': 0,
@@ -197,7 +322,7 @@ def run(ledger, directory, binding_path, apply_token):
             PRIMARY KEY (batch_id,row_number))''')
         db.execute('INSERT INTO spending_banksalad_batch VALUES (?,?,?,?)',
                    (batch, binding['accountId'], encode(pointer).decode(), encode(review).decode()))
-        source = 'offline-banksalad-issuer-fee' if fees else 'offline-banksalad-evidence'
+        source = SPENDING_SOURCE if spend else 'offline-banksalad-issuer-fee' if fees else 'offline-banksalad-evidence'
         evidence = encode(dict(pointer=pointer, review=review))
         record_hash = digest(evidence)
         archive = ledger.parent.parent / 'records/spending'
@@ -210,17 +335,18 @@ def run(ledger, directory, binding_path, apply_token):
                 stream.write(evidence)
         db.execute('INSERT INTO spending_batch VALUES (?,?,?,?,?,?,?,?,?)',
                    (batch, source, pointer['from'], pointer['to'], record_hash, record.name,
-                   'banksalad-reviewed-evidence-v1', len(fees) + len(links), datetime.now().isoformat()))
-        for row, (key, item) in fees.items():
+                   'banksalad-spending-v1' if spend else 'banksalad-reviewed-evidence-v1',
+                   len(added) + len(links), datetime.now().isoformat()))
+        for row, (key, item) in sorted(added.items()):
             db.execute('INSERT INTO spending_transaction VALUES (?,?,?,?,?,?,?,?)',
-                       (key, source, item['accountId'], item['postedDate'], 'KRW', item['amountMinor'],
-                        item['sourceId'], encode(item).decode()))
+                       (key, SPENDING_SOURCE if row in spend else 'offline-banksalad-issuer-fee', item['accountId'],
+                        item['postedDate'], 'KRW', item['amountMinor'], item['sourceId'], encode(item).decode()))
         db.executemany('INSERT INTO spending_observation VALUES (?,?,?)',
                        [(batch, row, target) for row, target in links.items()] +
-                       [(batch, row, key) for row, (key, _) in fees.items()])
+                       [(batch, row, key) for row, (key, _) in added.items()])
         db.executemany('INSERT INTO spending_banksalad_evidence VALUES (?,?,?,?)',
                        [(batch, row, target, None) for row, target in links.items()] +
-                       [(batch, row, key, None) for row, (key, _) in fees.items()] +
+                       [(batch, row, key, None) for row, (key, _) in added.items()] +
                        [(batch, item['row'], None, item['reason']) for item in holds])
         return {**result, 'status': 'applied'}
 
