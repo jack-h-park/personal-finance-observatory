@@ -13,7 +13,12 @@ export function incentiveRuleFrom(settings: HousingSettings): IncentiveRule {
   return settings.incentivePattern ? { pattern: settings.incentivePattern, month: settings.incentiveMonth } : null
 }
 
-type EarnedRow = { date: string; category: string; label: string; amount: number }
+export type EarnedRow = { date: string; category: string; label: string; amount: number }
+
+/** Whether a deposit is the rule's incentive: a bonus, in the rule's month, whose description contains its pattern. */
+export function matchesIncentive(r: EarnedRow, rule: IncentiveRule): boolean {
+  return rule != null && r.category === 'bonus' && Number(r.date.slice(5, 7)) === rule.month && r.label.toLowerCase().includes(rule.pattern.toLowerCase())
+}
 
 /** The categories Cash Flow counts as earned income: salary, bonus and expense payouts. */
 export const EARNED_CATEGORIES = ['salary', 'bonus', 'expense'] as const
@@ -30,9 +35,7 @@ const earnedCategory = (category: string) => (EARNED_CATEGORIES as readonly stri
 export function attributionYearEarned(rows: EarnedRow[], year: number, rule: IncentiveRule) {
   const next = String(year + 1)
   const own = String(year)
-  const needle = rule?.pattern.toLowerCase() ?? ''
-  const matches = (r: EarnedRow) =>
-    rule != null && r.category === 'bonus' && Number(r.date.slice(5, 7)) === rule.month && r.label.toLowerCase().includes(needle)
+  const matches = (r: EarnedRow) => matchesIncentive(r, rule)
   const months = Array.from({ length: 12 }, (_, i) => ({ month: `${own}-${String(i + 1).padStart(2, '0')}`, earned: 0, salary: 0, payouts: 0 }))
   const at = (month: string) => months[Number(month.slice(5, 7)) - 1]
   let shiftedOutKrw = 0

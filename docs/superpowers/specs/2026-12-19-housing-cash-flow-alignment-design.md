@@ -43,3 +43,13 @@ One year of bank debits is a weak guide to ordinary spending. Three corrections 
 The file is private, entered by hand on the host that serves the app, gitignored and never pushed. Its shape is in `data/housing-spending.example.json`. A bad entry refuses the whole file and the page says so. If the spending ledger is ever extended back to 2023 for the same card, remove its `cards` entry, because the ledger's purchases would count the same use again.
 
 The 2023 basis therefore differs from what `/cash-flow` shows for 2023 by the card timing and the one-offs. The page also shows the rent covered with all financial income reinvested, next to the figure that spends all of it.
+
+## Amendment, 2026-12-23: a range instead of one year's incentive
+
+The year-end incentive varies widely from year to year, so a basis carrying one year's payment can sit at either extreme of what is usual. Attributing it to the year it was earned does not help: it only picks a different single year.
+
+- **Average.** When the incentive rule matches payments in two or more years, the 2023 basis carries their average in the month it is paid (`lib/housing/rent-range.ts`). With no rule, or one year of payments, it stays as before.
+- **Cases.** The Affordable rent tab lists the rent covered in a month with no bonus, with the lowest incentive on record, on average, and with the highest, each with financial income spent and reinvested. The table replaces the separate figures for a month with no bonus and for reinvestment.
+- **Range.** The compare tab judges each deposit by a range, not by one ceiling. The low end is the lowest incentive with all financial income reinvested, never below zero. The high end is the average with all of it spent. A deposit costs less than the range, falls inside it, or costs more; inside it, the page says the answer depends on those two assumptions.
+
+Spending is still 2023's alone, and nothing is adjusted for prices or pay since then.

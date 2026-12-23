@@ -13,6 +13,8 @@ import { Button, Callout, Card, EmptyState, MetricField, Note, SectionHeading, S
 import { getHousingBases, type HousingBases } from '@/lib/adapters/housing-income'
 import { EMPTY_VALUE, fmtKrw, fmtMonth, fmtNumber, fmtSigned } from '@/lib/format'
 import { rentCapacity, wonOrEmpty, type Capacity, type CapacityRow } from '@/lib/housing/affordable'
+import { rentRange, type IncentiveSpread, type RentCase, type RentRange } from '@/lib/housing/rent-range'
+import { glanceKrw } from '@/lib/housing/compare'
 import { affordableHref, HOUSING_PATH, HOUSING_SETTINGS_PATH, parseAffordableParams, type AffordableParams, type IncomeBasis } from '@/lib/housing/params'
 import { getHousingSettingsState } from '@/lib/housing/settings'
 import { getLanguage } from '@/lib/i18n-server'
@@ -115,7 +117,11 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
     : capacity.expensesSource === 'cashFlow' ? copy.lead.expensesCashFlow(recentCounted)
     // Unknown because no month is complete, not because Cash Flow has no snapshot: say which.
     : bases.completeCounted ? copy.lead.expensesNone : copy.lead.notComplete
+  const incentives = params.basis === '2023' ? info.incentives : null
+  const range = rentRange(capacity, incentives)
   const notes: ReactNode[] = [
+    range && capacity.bonusShareKrw ? copy.lead.bonusShareNote(fmtKrw(capacity.bonusShareKrw)) : null,
+    incentives ? copy.lead.incentives(incentives.payments, fmtKrw(incentives.averageKrw)) : null,
     ...(ownYear ? yearLeftOut : []),
     bases.completeCounted || capacity.expensesSource === 'none' ? null : copy.lead.notComplete,
     available != null && available < 0 ? copy.lead.none : null,
@@ -141,14 +147,7 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
           {expensesNote} <TextLink href="/cash-flow">{copy.lead.cashFlowLink}</TextLink>
         </Callout>
         {ownYear && info.recordUnreadable && <Callout tone="warning" emphasis="soft" size="label">{copy.lead.recordUnreadable}</Callout>}
-        {/* With nothing covered, an ordinary month and a bonus share have nothing to split. */}
-        {available != null && available > 0 && capacity.ordinaryKrw != null && capacity.bonusShareKrw != null && (
-          <KpiBand className="border-t border-line-subtle pt-4">
-            {capacity.reinvestedKrw != null && <MetricField size="caption" label={copy.lead.reinvested} value={signedWon(capacity.reinvestedKrw)} tone={signTone(capacity.reinvestedKrw)} hint={copy.lead.reinvestedHint} />}
-            <MetricField size="caption" label={copy.lead.ordinary} value={signedWon(capacity.ordinaryKrw)} tone={signTone(capacity.ordinaryKrw)} hint={copy.lead.ordinaryHint} />
-            <MetricField size="caption" label={copy.lead.bonusShare} value={fmtKrw(capacity.bonusShareKrw)} hint={copy.lead.bonusShareHint} />
-          </KpiBand>
-        )}
+        {range && <RangeTable copy={copy} range={range} incentives={incentives} language={language} />}
         {params.basis === '2023' && (
           <div className="space-y-2">
             {info.partial && <Callout tone="warning" emphasis="soft" size="label">{copy.income.partial(info.salaryMonths)}</Callout>}
@@ -157,7 +156,7 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
                 {copy.income.noRule} <TextLink href={HOUSING_SETTINGS_PATH}>{copy.income.settingsLink}</TextLink>
               </Callout>
             )}
-            {info.ruleSet && info.ruleMonth != null && (info.shiftedOutKrw > 0 || info.shiftedInKrw > 0) && (
+            {info.ruleSet && !incentives && info.ruleMonth != null && (info.shiftedOutKrw > 0 || info.shiftedInKrw > 0) && (
               <Note>{copy.income.shifted(fmtKrw(info.shiftedOutKrw), fmtKrw(info.shiftedInKrw), fmtMonth(`2023-${String(info.ruleMonth).padStart(2, '0')}`, language))}</Note>
             )}
           </div>
@@ -187,6 +186,38 @@ function Lead({ copy, params, bases, capacity, recentCounted, language }: {
   )
 }
 
+/** The rent covered in each case, so no single year's incentive stands for every year. */
+function RangeTable({ copy, range, incentives, language }: { copy: Copy; range: RentRange; incentives: IncentiveSpread | null; language: Language }) {
+  const r = copy.range
+  // Rounded: these are cases to weigh, and three columns have to fit a phone.
+  const short = (krw: number) => glanceKrw(krw, language)
+  const hint = (key: RentCase['key']) => {
+    if (key === 'ordinary') return r.ordinaryHint
+    if (key === 'average') return r.averageHint
+    return incentives ? r.paidIn(short(incentives[key].krw), incentives[key].year) : null
+  }
+  const columns: DataTableColumn<RentCase>[] = [
+    {
+      key: 'kind',
+      label: r.kind,
+      render: (c) => (
+        <>
+          <span className={c.key === 'average' ? 'font-medium text-ink' : undefined}>{r.cases[c.key]}</span>
+          <span className="block text-caption text-ink-3">{hint(c.key)}</span>
+        </>
+      ),
+    },
+    { key: 'spent', label: r.spent, align: 'right', render: (c) => <Signed value={c.spentKrw} format={short} nullText={EMPTY_VALUE} /> },
+    { key: 'reinvested', label: r.reinvested, align: 'right', render: (c) => <Signed value={c.reinvestedKrw} format={short} nullText={EMPTY_VALUE} /> },
+  ]
+  return (
+    <div className="border-t border-line-subtle pt-4">
+      <Note weight="medium" spacing="below-2">{r.title}</Note>
+      <DataTable caption={r.title} rows={range.cases} columns={columns} getRowKey={(c) => c.key} minWidth="0" />
+    </div>
+  )
+}
+
 function Months({ copy, params, bases, capacity, language }: { copy: Copy; params: AffordableParams; bases: HousingBases; capacity: Capacity; language: Language }) {
   const columns: DataTableColumn<CapacityRow>[] = [
     {
@@ -208,7 +239,10 @@ function Months({ copy, params, bases, capacity, language }: { copy: Copy; param
     <CardRow columns={1}>
       <Card title={copy.months.title}>
         {params.basis === '2023' && (
-          <Note spacing="below-3">{bases.koreaInfo.expensesFrom === 'year' ? copy.months.koreaNoteYear : copy.months.koreaNote}</Note>
+          <Note spacing="below-3">
+            {bases.koreaInfo.expensesFrom === 'year' ? copy.months.koreaNoteYear : copy.months.koreaNote}
+            {bases.koreaInfo.incentives && bases.koreaInfo.ruleMonth != null ? ` ${copy.months.incentiveNote(fmtMonth(`2023-${String(bases.koreaInfo.ruleMonth).padStart(2, '0')}`, language))}` : null}
+          </Note>
         )}
         <DataTable caption={copy.months.title} rows={[...capacity.months].reverse()} columns={columns} getRowKey={(m) => m.month} minWidth="28rem" pinFirstColumn />
       </Card>

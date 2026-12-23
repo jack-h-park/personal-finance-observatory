@@ -127,17 +127,15 @@ test('the glance copy exists in both languages', () => {
     for (const text of [c.glance.title, c.glance.intro, c.glance.returnLabel, c.glance.returnHint, c.glance.asRent, c.glance.raised, c.glance.loan, c.glance.cash, c.glance.sold, c.glance.unfunded, c.glance.costTitle, c.glance.ceilingNone, c.glance.basisSpendSaved, c.glance.basisLink, c.glance.partial, c.glance.shortNote, c.glance.baseMissing, c.glance.how, c.glance.rounded, c.form.listing, c.form.details]) {
       assert.ok(text.length > 0)
     }
-    assert.match(c.glance.verdictAll('₩1'), /₩1/)
-    const none = c.glance.verdictNone('₩2', '₩1')
-    assert.ok(none.includes('₩2') && none.includes('₩1'))
-    const upTo = c.glance.verdictUpTo('₩5', '₩7', '₩1')
-    assert.ok(upTo.includes('₩5') && upTo.includes('₩7') && upTo.includes('₩1'))
-    // Each card says what it was compared with and by how much, not only that it is over.
-    for (const text of [c.glance.overCeiling('₩1', '₩9'), c.glance.underCeiling('₩1', '₩9')]) assert.match(text, /₩1.*₩9|₩9.*₩1/)
-    assert.notEqual(c.glance.overCeiling('₩1', '₩9'), c.glance.underCeiling('₩1', '₩9'))
+    for (const text of [c.glance.rangeIs('₩1', '₩9'), c.glance.withinRange('₩1', '₩9'), c.glance.basisSummary('₩1', '₩9')]) assert.match(text, /₩1.*₩9/)
+    const verdicts = [c.glance.verdictBelow('₩5'), c.glance.verdictWithin('₩5'), c.glance.verdictAbove('₩5')]
+    assert.equal(new Set(verdicts).size, 3)
+    for (const text of verdicts) assert.match(text, /₩5/)
+    // Each card says which end it was compared with and by how much.
+    for (const text of [c.glance.aboveRange('₩1', '₩9'), c.glance.belowRange('₩1', '₩9')]) assert.match(text, /₩1.*₩9|₩9.*₩1/)
+    assert.notEqual(c.glance.aboveRange('₩1', '₩9'), c.glance.belowRange('₩1', '₩9'))
     assert.match(c.glance.cardTitle('₩3'), /₩3/)
     assert.match(c.glance.reading('₩4'), /₩4/)
-    assert.match(c.glance.basisSummary('₩6'), /₩6/)
     assert.match(c.glance.basisIntro(12), /12/)
     assert.match(c.glance.assumptions(2), /2/)
     assert.match(c.glance.ceilingPartial(7), /7/)
