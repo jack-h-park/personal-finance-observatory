@@ -22,13 +22,13 @@ function withEnv<T>(env: Record<string, string | undefined>, run: () => T): T {
 const disabled = { NODE_ENV: 'development', SPENDING_PILOT_DB: undefined }
 const enabled = { NODE_ENV: 'development', SPENDING_PILOT_DB: '/tmp/spending.sqlite' }
 
-test('the middleware runs only on the spending routes and the old tab, in the node runtime', () => {
-  assert.deepEqual(config.matcher, ['/spending', '/spending/:path*', '/cash-flow/spending'])
+test('the middleware runs only on the spending routes, the old tab and the intake tab, in the node runtime', () => {
+  assert.deepEqual(config.matcher, ['/spending', '/spending/:path*', '/cash-flow/spending', '/accounts/spending-intake'])
   assert.equal(config.runtime, 'nodejs')
 })
 
 test('a disabled spending pilot rewrites every spending route, old ones included, to an unmatched path', () => {
-  for (const path of ['/spending', '/spending/transactions?month=2026-03', '/spending/review', '/cash-flow/spending?view=review']) {
+  for (const path of ['/spending', '/spending/transactions?month=2026-03', '/spending/review', '/cash-flow/spending?view=review', '/accounts/spending-intake']) {
     const response = withEnv(disabled, () => middleware(request(path)))
     const rewrite = response.headers.get('x-middleware-rewrite')
     assert.ok(rewrite, `expected a rewrite for ${path}`)

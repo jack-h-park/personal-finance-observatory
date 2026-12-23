@@ -24,7 +24,7 @@ The seed refuses `.env.local`, configured private paths, unowned nonempty sample
 | Investments and cash flow | `/holdings`, `/cash-flow` (tabs `/cash-flow/inflow`, `/cash-flow/dividends-interest`), `/spending` (tabs `/spending/transactions`, `/spending/review`), `/transactions`, `/fx`, `/crypto-premium` | Institution-specific records and reconciliation |
 | Tax records | `/taxes`, `/taxes/history`, `/taxes/children`, `/taxes/records/[id]`, `/fbar` | Reviewed returns/assessments, allocated payments/refunds, revisions, evidence |
 | Tax scenarios | `/tax-planning`, `/tax-settings`, `/lots`, `/realized` | Bounded investment-incremental estimates; not a complete annual tax return calculator |
-| Review and data | `/rebalance`, `/review`, `/health`, `/data-ops` (tabs `/data-ops/reconciliation`), `/accounts` (tabs `/accounts/connections`, `/accounts/sources`) | Reviewable proposals, source coverage, freshness and breaks |
+| Review and data | `/rebalance`, `/review`, `/health`, `/data-ops` (tabs `/data-ops/reconciliation`), `/accounts` (tabs `/accounts/connections`, `/accounts/sources`, `/accounts/spending-intake`) | Reviewable proposals, source coverage, freshness and breaks |
 
 All assets is the default entry view; an explicit existing Stocks preference remains effective. Current asset totals use self-owned records, deduplicate account/asset observations, include supported cash/FX balances, and separate pension wrappers from underlying exposure. Missing prices and conflicting observations are excluded from a covered subtotal and reported. Historical series retain their existing source coverage, which can differ from current balances. Total assets are not complete net worth.
 

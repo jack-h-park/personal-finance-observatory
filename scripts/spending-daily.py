@@ -611,7 +611,113 @@ def tick(root, config):
         except Exception as error:
             report.update(status='attention_required', inbox={'status': 'failed', 'reason': safe_reason(error)})
         atomic(root / 'intake-status.json', encode(report['inbox']))
+    try:
+        summary = publish_automation_summary(root, config, results, report)
+    except Exception as error:
+        summary = dict(status='failed', reason=safe_reason(error))
+    if summary is not None:
+        report['automationSummary'] = summary
     return report
+
+
+# How each source's files reach the runner: a collector it does not run (SimpleFIN), a capture the
+# runner makes itself (the SnapTrade fallback), or a file someone enqueues by hand.
+MANUAL_KINDS = ('snaptrade-card', 'us-evidence', 'workbook', 'banksalad-evidence')
+ONE_TIME_SOURCE = re.compile(r'(owner-)?reviewed-')
+
+
+def received_at(path):
+    try:
+        return datetime.fromtimestamp(Path(path).stat().st_mtime, ZoneInfo('UTC')).isoformat()
+    except (OSError, TypeError):
+        return None
+
+
+def source_policies(source):
+    """Which approval rules are on, as names and counts only: merchants and descriptions stay private."""
+    policies = {}
+    card = source.get('autoCardPolicy')
+    if isinstance(card, dict):
+        policies['card'] = dict(mode='allDebits' if card.get('allDebits') is True else 'merchants',
+                                merchants=len(card.get('merchants') or []), since=card.get('from'))
+    bank = source.get('autoBankPolicy')
+    if isinstance(bank, dict):
+        policies['bank'] = dict(moneyIn=bank.get('moneyIn', True) is True,
+                                descriptions=len(bank.get('descriptions') or {}), since=bank.get('from'))
+    fallback = source.get('autoFallbackPolicy')
+    if isinstance(fallback, dict):
+        policies['fallback'] = dict(primary=fallback.get('primary'))
+    return policies
+
+
+def summary_account(binding):
+    try:
+        account = read(Path(binding))['accountId']
+        return [account] if isinstance(account, str) and account else []
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+
+
+def ledger_sources(root):
+    """Per account, which ledger sources its rows came from: one-time imports carry a reviewed- name."""
+    with closing(db_at(root / 'runs' / active_run(root) / STORAGE)) as db:
+        rows = db.execute('SELECT account_id, source, count(*), max(posted_date) FROM spending_transaction '
+                          'GROUP BY account_id, source ORDER BY account_id, source').fetchall()
+    return [dict(account=account, source=source, count=count, last=last,
+                 oneTime=bool(ONE_TIME_SOURCE.match(source))) for account, source, count, last in rows]
+
+
+def inbox_summary(root, config, report):
+    inbox = config['workbookInbox']
+    result = report.get('inbox') or {}
+    through = {}
+    index = root / 'intake' / 'index'
+    for marker in sorted(index.glob('*.json')) if index.is_dir() else []:
+        try:
+            item = read(marker)
+        except (OSError, ValueError):
+            continue
+        kind, end = item.get('kind'), item.get('end')
+        if item.get('status') == 'archived' and kind in ('banksalad', 'samsung') and isinstance(end, str):
+            through[kind] = max(through.get(kind, end), end)
+    cards = inbox.get('additionalCards') or []
+    documents = inbox.get('chaseDocuments') or {}
+    return dict(
+        accounts=summary_account(inbox['binding']) + [card['accountId'] for card in cards if isinstance(card.get('accountId'), str)],
+        documentAccounts=sorted(set(documents.values())) if isinstance(documents, dict) else [],
+        status='failed' if result.get('status') == 'failed' else 'checked',
+        reason=result.get('reason'),
+        waiting=sum(1 for pair in result.get('pairs', []) if pair.get('status') == 'awaiting_review'),
+        through=through)
+
+
+def publish_automation_summary(root, config, results, report):
+    """Write how each source arrives next to the batch queue, so the app never reads this config."""
+    folder = batch_review_folder(config)
+    if folder is None:
+        return None
+    sources = []
+    for key, source in config['sources'].items():
+        kind = source.get('kind') or ('simplefin' if 'simplefinConfig' in source else 'unknown')
+        result = results.get(key, {})
+        item = dict(key=key, kind=kind, accounts=summary_account(source.get('binding')),
+                    collection='manual' if kind in MANUAL_KINDS else (
+                        'automatic' if kind == 'simplefin' or 'fallbackCapture' in source else 'unknown'),
+                    policies=source_policies(source), status=result.get('status', 'unknown'),
+                    receivedAt=received_at(source.get('pointer')))
+        for field in ('reason', 'awaitingSince'):
+            if result.get(field):
+                item[field] = result[field]
+        sources.append(item)
+    try:
+        ledger = ledger_sources(root)
+    except Exception:
+        ledger = None
+    packet = dict(schemaVersion=1, checkedAt=datetime.now(ZoneInfo('UTC')).isoformat(),
+                  status=report['status'], sources=sources, ledger=ledger,
+                  inbox=inbox_summary(root, config, report) if 'workbookInbox' in config else None)
+    atomic(folder / 'automation-summary.json', encode(packet))
+    return dict(sources=len(sources), ledger=ledger is not None)
 
 
 def active_run(root):

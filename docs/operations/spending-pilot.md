@@ -714,6 +714,34 @@ approval references the exact preview. The next runner tick revalidates the
 approval against the current ledger before applying it. A transaction that still
 conflicts with the ledger stays in review. Leaving a row undecided retains its hold.
 
+### Intake paths page
+
+`/accounts/spending-intake` shows, per spending account, how its data arrives, what a
+person still does for it, and its coverage. The app does not read the runner config.
+On each tick the runner writes `automation-summary.json` beside `batch-queue.json` in the
+owner-review folder (`publish_automation_summary` in `scripts/spending-daily.py`), and
+the page joins it with the snapshot's coverage and the batch queue.
+
+The summary holds, per configured source: its kind, the accounts its binding names,
+whether its files arrive automatically or by hand, which approval rules are on, the last
+tick's status, and when its latest capture arrived. Rules appear as names and counts
+only; merchant and description lists stay in the config. The summary also lists the
+inbox's accounts, the last day each archived workbook kind reaches, and the ledger's
+source names per account.
+
+- **Path.** The most automated of an account's sources: automatic approval (an
+  `autoCardPolicy` or `autoBankPolicy`), automatic collection (SimpleFIN or the SnapTrade
+  fallback without a rule; the fallback rule approves nothing), inbox pairing, or manual
+  enqueue (`enqueue-workbook`, `enqueue-us`).
+- **Manual only.** An account no source feeds, whose ledger rows all come from
+  `reviewed-*` or `owner-reviewed-*` imports. Rows from a source no longer configured
+  read as no path. Without the ledger's source names such an account is unknown.
+- **States.** A summary older than 90 minutes is stale (warning), and no run reads as
+  finished then. A missing summary leaves every path unknown, never automated.
+
+In development, point `SPENDING_PILOT_AUTOMATION_SUMMARY` at a summary file; the page reads
+`batch-queue.json` from the same folder.
+
 ### Monthly export and approval reminder
 
 `ledger-monthly-inputs` (Hermes cron, `finance-ops` profile, Saturday 10:05) sends one

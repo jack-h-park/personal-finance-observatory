@@ -34,7 +34,7 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/spending', '/spending/:path*', '/cash-flow/spending'],
+  matcher: ['/spending', '/spending/:path*', '/cash-flow/spending', '/accounts/spending-intake'],
   // The gate reads the filesystem, which the default edge runtime cannot.
   runtime: 'nodejs',
 }
