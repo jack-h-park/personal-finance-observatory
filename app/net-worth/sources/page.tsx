@@ -1,5 +1,6 @@
 import { ChangeWaterfall, type WaterfallStep } from '@/components/ChangeWaterfall'
 import { DataTable } from '@/components/DataTable'
+import { Disclosure } from '@/components/Disclosure'
 import { ChipGroup, LinkChips } from '@/components/LinkChips'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
@@ -27,11 +28,13 @@ import {
   type BridgeReading,
   type BridgeSummary,
 } from '@/lib/domain/asset-sources'
-import { FUNDING_READINGS, resolveFundingReading, returnOn, type FundingReading, type TracedGroup } from '@/lib/domain/sale-trace'
+import { FUNDING_READINGS, resolveFundingReading, returnOn, shortAccountLabel, type FundingReading, type TracedGroup } from '@/lib/domain/sale-trace'
+import { compactAmount } from '@/lib/chart-format'
 import { fmtDate, fmtMonth, fmtPct, fmtPctRange, fmtSigned } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { ASSET_SOURCE_COLOR } from '@/lib/palette'
+import { signTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
 
 export const dynamic = 'force-dynamic'
@@ -46,7 +49,7 @@ const pageHref = (period: BridgePeriod, reading: BridgeReading, funding: Funding
   const query = new URLSearchParams()
   if (period !== 'all') query.set('period', period)
   if (reading !== 'bridge') query.set('reading', reading)
-  if (funding !== 'pooled') query.set('funding', funding)
+  if (funding !== 'investFirst') query.set('funding', funding)
   const text = query.toString()
   return `${text ? `${BASE}?${text}` : BASE}${anchor ? `#${anchor}` : ''}`
 }
@@ -65,6 +68,17 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
   // Every figure is won; the formatter shows it in the display currency.
   const money = createMoneyFormatter(preferences)
   const krw = (value: number) => money(value)
+  // A short amount (1.45억, ₩1.45B) for the sale money panel; the exact figure is its title.
+  const short = (value: number) => {
+    const shown = convertMoney(value, 'KRW', preferences.displayCurrency, preferences.usdKrwRate)
+    return compactAmount(shown.value, { kind: 'money', currency: shown.currency === 'USD' ? 'USD' : 'KRW' }, language)
+  }
+  const amount = (value: number) => <span title={krw(value)}>{short(value)}</span>
+  const signedAmount = (value: number) => (
+    <span title={fmtSigned(value, krw)}>
+      <Signed value={value} format={short} />
+    </span>
+  )
 
   const header = (
     <>
@@ -243,16 +257,28 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
       {read.saleFunding.map((sale) => {
         const investFirst = fundingReading === 'investFirst'
         const traced = investFirst ? sale.investFirst : sale.traced
+        const other = investFirst ? sale.traced : sale.investFirst
+        const otherReading = FUNDING_READINGS.find((key) => key !== fundingReading) ?? 'pooled'
         const pct = (fraction: number) => fmtPct(fraction * 100, { digits: 0 })
         const rate = (fraction: number | null) => (fraction == null ? copy.none : fmtPct(fraction * 100, { digits: 1, signed: true }))
         const [low, high] = [sale.cashUnspent.ofTotal, sale.allInvested.ofTotal].sort((a, b) => (a ?? 0) - (b ?? 0))
         const simple = low == null || high == null ? null : pct(low) === pct(high) ? pct(high) : fmtPctRange(low * 100, high * 100, 0)
+        const returnRate = returnOn(traced.gainKrw, traced.pricedStockKrw)
+        const valueKrw = traced.stockKrw + traced.gainKrw
+        const outside = traced.cashKrw + traced.cryptoKrw + traced.restKrw
         const columns = (label: string) => [
-          { key: 'label', label, render: (row: TracedGroup) => <span className="text-ink">{row.label}</span> },
-          { key: 'cost', label: copy.fundingColumns.cost, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => krw(row.costKrw) },
-          { key: 'saleCost', label: copy.fundingColumns.saleCost, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => krw(row.saleCostKrw) },
-          { key: 'share', label: copy.fundingColumns.share, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => pct(row.saleCostKrw / row.costKrw) },
-          { key: 'gain', label: copy.fundingColumns.gain, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => <Signed value={row.saleGainKrw} format={krw} /> },
+          {
+            key: 'label',
+            label,
+            render: (row: TracedGroup) => (
+              <>
+                <span className="text-ink">{shortAccountLabel(row.label)}</span>
+                <span className="block whitespace-nowrap text-caption text-ink-3">{copy.fundingRowShare(pct(row.saleCostKrw / row.costKrw))}</span>
+              </>
+            ),
+          },
+          { key: 'saleCost', label: copy.fundingColumns.saleCost, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => amount(row.saleCostKrw) },
+          { key: 'gain', label: copy.fundingColumns.gain, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => signedAmount(row.saleGainKrw) },
           { key: 'return', label: copy.fundingColumns.return, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => rate(returnOn(row.saleGainKrw, row.salePricedCostKrw)) },
         ]
         const stocks = traced.stocks.slice(0, FUNDING_STOCK_LIMIT)
@@ -260,45 +286,50 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
         return (
           <Card key={sale.id} id={FUNDING_ANCHOR} spacing="below" title={copy.fundingTitle}>
             <Note relaxed spacing="below-3">{copy.fundingNote(sale.label)}</Note>
-            <div className="space-y-4">
-              <ChipGroup label={copy.fundingReadingLabel}>
-                <LinkChips
-                  variant="ink"
-                  current={fundingReading}
-                  items={FUNDING_READINGS.map((key) => ({ key, href: pageHref(period, reading, key, FUNDING_ANCHOR), label: copy.fundingReadings[key] }))}
-                />
-              </ChipGroup>
-              <Note relaxed>{investFirst ? copy.fundingInvestFirstNote : copy.fundingPooledNote}</Note>
-              {traced.accounts.length ? (
+            <div className="space-y-5">
+              <Columns columns="1-sm-3" gap={4}>
+                <MetricField size="metric" label={copy.fundingReceived} value={amount(sale.proceedsKrw)} hint={copy.fundingReceivedHint(fmtDate(sale.from, language))} />
                 <MetricField
                   size="metric"
-                  label={copy.fundingShare}
-                  value={traced.ofTotal == null ? copy.none : pct(traced.ofTotal)}
-                  hint={copy.fundingShareHint(fmtSigned(traced.gainKrw, krw), fmtSigned(sale.totalGainKrw, krw))}
+                  label={copy.fundingInvested}
+                  value={amount(traced.stockKrw)}
+                  hint={investFirst && traced.realizedKrw > 0 ? copy.fundingInvestedReinvested(short(traced.realizedKrw)) : copy.fundingInvestedHint}
                 />
-              ) : null}
-              {traced.accounts.length ? (
-                <Columns columns="2-md-4" gap={4}>
-                  <MetricField label={copy.fundingInvested} value={krw(traced.stockKrw)} hint={copy.fundingInvestedHint} />
-                  <MetricField label={copy.fundingUnrealized} value={<Signed value={traced.gainKrw} format={krw} />} hint={copy.fundingUnrealizedHint} />
-                  <MetricField label={copy.fundingRealized} value={<Signed value={traced.realizedKrw} format={krw} />} hint={copy.fundingRealizedHint} />
-                  <MetricField label={copy.fundingReturn} value={rate(returnOn(traced.gainKrw, traced.pricedStockKrw))} hint={copy.fundingReturnHint} />
-                </Columns>
-              ) : null}
-              {traced.ofTotal != null && traced.ofTotal > 1 ? <Note relaxed>{copy.fundingOverWhole(fmtSigned(sale.totalGainKrw - traced.gainKrw, krw))}</Note> : null}
-              <Note relaxed>{copy.fundingProceeds(krw(sale.proceedsKrw), fmtDate(sale.from, language))}</Note>
-              <Columns columns="2-md-4" gap={4}>
-                <MetricField label={copy.fundingStocks} value={krw(traced.stockKrw)} hint={copy.fundingStocksHint} />
+                <MetricField
+                  size="metric"
+                  tone={signTone(traced.gainKrw)}
+                  label={copy.fundingValue}
+                  value={amount(valueKrw)}
+                  hint={copy.fundingValueHint(fmtSigned(traced.gainKrw, short), rate(returnRate))}
+                />
+              </Columns>
+              <Columns columns="2-sm-4" gap={4}>
+                <MetricField size="caption" label={copy.fundingUnrealized} value={signedAmount(traced.gainKrw)} />
+                <MetricField size="caption" label={copy.fundingRealized} value={signedAmount(traced.realizedKrw)} />
                 {investFirst ? (
-                  <MetricField label={copy.fundingWaiting} value={krw(traced.cashKrw)} hint={copy.fundingWaitingHint} />
+                  <MetricField size="caption" label={copy.fundingWaiting} value={amount(traced.cashKrw)} />
                 ) : (
-                  <>
-                    <MetricField label={copy.fundingCash} value={krw(traced.cashKrw)} hint={copy.fundingCashHint} />
-                    <MetricField label={copy.fundingCrypto} value={krw(traced.cryptoKrw)} hint={copy.fundingCryptoHint} />
-                    <MetricField label={copy.fundingRest} value={krw(traced.restKrw)} hint={copy.fundingRestHint} />
-                  </>
+                  <MetricField
+                    size="caption"
+                    label={copy.fundingOutside}
+                    value={amount(outside)}
+                    hint={copy.fundingOutsideHint(short(traced.cashKrw), short(traced.cryptoKrw), short(traced.restKrw))}
+                  />
                 )}
               </Columns>
+              <div className="space-y-2 border-t border-line-subtle pt-4">
+                <p className="text-body text-ink" id={`${FUNDING_ANCHOR}-question`}>{copy.fundingQuestion}</p>
+                <div role="group" aria-labelledby={`${FUNDING_ANCHOR}-question`} className="flex flex-wrap items-center gap-1.5">
+                  <LinkChips
+                    variant="ink"
+                    current={fundingReading}
+                    items={FUNDING_READINGS.map((key) => ({ key, href: pageHref(period, reading, key, FUNDING_ANCHOR), label: copy.fundingReadings[key] }))}
+                  />
+                </div>
+                <Note relaxed>
+                  {copy.fundingOther(copy.fundingReadingNames[otherReading], short(other.stockKrw), rate(returnOn(other.gainKrw, other.pricedStockKrw)))}
+                </Note>
+              </div>
               {traced.accounts.length ? (
                 <>
                   <div>
@@ -314,12 +345,21 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
               ) : (
                 <EmptyState>{copy.fundingEmpty}</EmptyState>
               )}
-              {investFirst ? (
-                <Note relaxed>{copy.fundingInvestFirstMethod(fmtSigned(traced.realizedKrw, krw))}</Note>
-              ) : (
-                <Note relaxed>{simple ? `${copy.fundingMethod} ${copy.fundingCheck(simple)}` : copy.fundingMethod}</Note>
-              )}
-              {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
+              <Disclosure variant="link" size="caption" summary={copy.fundingMethodToggle}>
+                <div className="mt-2 space-y-2">
+                  <Note relaxed>{investFirst ? copy.fundingInvestFirstNote : copy.fundingPooledNote}</Note>
+                  {traced.ofTotal != null ? (
+                    <Note relaxed>{copy.fundingShareLine(fmtSigned(sale.totalGainKrw, krw), fmtSigned(traced.gainKrw, krw), pct(traced.ofTotal))}</Note>
+                  ) : null}
+                  {traced.ofTotal != null && traced.ofTotal > 1 ? <Note relaxed>{copy.fundingOverWhole(fmtSigned(sale.totalGainKrw - traced.gainKrw, krw))}</Note> : null}
+                  {investFirst ? (
+                    <Note relaxed>{copy.fundingInvestFirstMethod(fmtSigned(traced.realizedKrw, krw))}</Note>
+                  ) : (
+                    <Note relaxed>{simple ? `${copy.fundingMethod} ${copy.fundingCheck(simple)}` : copy.fundingMethod}</Note>
+                  )}
+                  {sale.unpriced ? <Note relaxed>{copy.fundingUnpriced(sale.unpriced)}</Note> : null}
+                </div>
+              </Disclosure>
             </div>
           </Card>
         )
