@@ -532,6 +532,87 @@ OWNER_KINDS = dict(personal_expense='purchase', fee='fee', refund='refund', card
                    own_transfer='own_transfer', other='other')
 
 
+def published_capture(root, active, key):
+    """The source's capture that the active ledger last published, and its applied evidence, or None."""
+    runs = root / 'runs'
+    ancestor = active
+    while ancestor:
+        item = runs / ancestor
+        receipt = item / 'published.json'
+        if not receipt.is_file():
+            return None
+        published = read(receipt)
+        if published.get('evidenceSha256') and has_source(item, key):
+            return item, applied_evidence(item, published['evidenceSha256'])
+        ancestor = published['parentRun']
+    return None
+
+
+def replay_auto_card_policies(root, config):
+    """Apply each card's automatic policy to the holds its last published capture kept.
+
+    A policy reaches a capture only while that capture waits for review. A capture approved before the
+    policy was set, or before it was widened, keeps its qualifying debits held until a later capture
+    arrives, and none arrives while collection fails. This re-reviews the published capture with the
+    policy's choices added, the way an owner classification on Data Ops does, and posts only when the
+    preview inserts exactly those rows.
+    """
+    result = {}
+    for key, source in (config.get('sources') or {}).items():
+        if not isinstance(source, dict) or 'autoCardPolicy' not in source or not source.get('carryDecisions') \
+                or 'simplefinConfig' not in source:
+            continue
+        try:
+            outcome = replay_auto_card_policy(root, config, key, source)
+        except Exception as error:
+            outcome = dict(status='failed', reason=safe_reason(error))
+        if outcome:
+            result[key] = outcome
+    return result
+
+
+def replay_auto_card_policy(root, config, key, source):
+    policy = source['autoCardPolicy']
+    binding = read(Path(source['binding']))
+    active = active_run(root)
+    found = published_capture(root, active, key) if binding.get('accountKind') == 'credit_card' else None
+    if found is None:
+        return None
+    item, evidence = found
+    held = read(item / 'preview.json')['held']
+    run = read(item / 'pointer.json')['runId']
+    all_debits = policy.get('allDebits') is True
+    collector = read(Path(source['simplefinConfig']))
+    normalized = Path(collector['recordsDir']) / 'simplefin/live/runs' / run / 'normalized/transactions.json'
+    if not held or not normalized.is_file():
+        return None
+    with closing(db_at(root / 'runs' / active / STORAGE)) as db:
+        existing = set(db.execute("SELECT posted_date, amount_minor FROM spending_transaction WHERE account_id=? AND currency='USD'",
+                                  (binding['accountId'],)))
+    choices = auto_card_choices(read(normalized), held, policy.get('merchants', []), existing,
+                                date.fromisoformat(policy['from']), all_debits=all_debits)
+    if not choices:
+        return None
+    directory = root / 'runs' / ('review-' + run + '-' + digest(encode([policy, choices]))[:12])
+    if directory.exists():
+        # Tried once already: a refusal is recorded there and is not retried.
+        return None
+    directory.mkdir()
+    atomic(directory / 'pointer.json', (item / 'pointer.json').read_bytes())
+    decisions = {x['sourceId']: x for x in (*evidence['decisions'], *choices)}
+    atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=list(decisions.values()))))
+    scoped = {**config, **source, 'sourceKey': key, 'keepHeld': True}
+    result = preview(root, scoped, active, directory)
+    chosen = {x['sourceId'] for x in choices}
+    if result['issues'] or result['inserted'] != len(choices) or \
+            any(x.get('fingerprint', {}).get('sourceId') in chosen for x in result['held']):
+        atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='auto_policy_replay_mismatch')))
+        return dict(status='refused', run=directory.name, inserted=result['inserted'], chosen=len(choices))
+    approve(root, directory.name, result['reviewToken'], keep_holds=bool(result['held']))
+    apply(root, scoped, active, directory, result)
+    return dict(status='posted', run=directory.name, inserted=result['inserted'], held=len(result['held']))
+
+
 def apply_owner_classification(root, config, choice):
     hold = choice['hold']
     kind = OWNER_KINDS[choice['outcome']]
@@ -544,19 +625,10 @@ def apply_owner_classification(root, config, choice):
         return False
     runs = root / 'runs'
     active = active_run(root)
-    ancestor = active
-    while ancestor:
-        item = runs / ancestor
-        receipt = item / 'published.json'
-        if not receipt.is_file():
-            return False
-        published = read(receipt)
-        if published.get('evidenceSha256') and has_source(item, key):
-            break
-        ancestor = published['parentRun']
-    else:
+    found = published_capture(root, active, key)
+    if found is None:
         return False
-    evidence = applied_evidence(item, published['evidenceSha256'])
+    item, evidence = found
     rows = read(item / 'preview.json')['held']
     matches = [row['fingerprint'] for row in rows if row['row'] == hold['row'] and
                row['reason'] == 'unreviewed_transaction' and row.get('fingerprint', {}).get('postedDate') == hold['date'] and
@@ -633,6 +705,7 @@ def tick(root, config):
     if recovered:
         return recovered
     owner_result = apply_owner_decisions(root, config) if config.get('ownerReview') is True else None
+    replayed = replay_auto_card_policies(root, config)
     sources = config.get('sources')
     if sources is None:
         return tick_source(root, config, runs, active)
@@ -675,6 +748,10 @@ def tick(root, config):
         report['reviewQueue'] = queue
     if owner_result is not None:
         report['ownerReview'] = owner_result
+    if replayed:
+        report['autoCardReplay'] = replayed
+        if any(x['status'] == 'failed' for x in replayed.values()):
+            report['status'] = 'attention_required'
     if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
             not (item / 'published.json').is_file() for item in runs.iterdir()):
         try:
