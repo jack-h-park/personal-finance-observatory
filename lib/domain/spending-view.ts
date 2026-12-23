@@ -169,6 +169,8 @@ export type SpendingHold = {
   currency: Currency | null
   amountMinor: number | null
   reason: string
+  /** The provider's text, on rows published since the runner started sending it. */
+  description?: string
 }
 
 export type SpendingSnapshot = {

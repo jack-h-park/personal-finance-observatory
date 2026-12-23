@@ -7,7 +7,8 @@ export const spendingOwnerReviewCopy = {
     save: 'Save',
     row: 'Source row',
     outcome: 'Decision',
-    outcomes: { personal_expense: 'Personal expense', exclude: 'Exclude from spending', needs_evidence: 'Evidence needed' },
+    outcomes: { personal_expense: 'Personal expense', fee: 'Fee', refund: 'Refund or credit', card_payment: 'Card payment',
+      own_transfer: 'Own-account transfer', other: 'Other, outside spending', exclude: 'Exclude from spending', needs_evidence: 'Evidence needed' },
   },
   ko: {
     title: '지출 보류 판단',
@@ -17,6 +18,7 @@ export const spendingOwnerReviewCopy = {
     save: '저장',
     row: '원본 행',
     outcome: '판단',
-    outcomes: { personal_expense: '본인 지출', exclude: '지출 제외', needs_evidence: '증빙 필요' },
+    outcomes: { personal_expense: '본인 지출', fee: '수수료', refund: '환불·크레딧', card_payment: '카드 납부',
+      own_transfer: '본인 계좌 이체', other: '기타 지출 제외 거래', exclude: '지출 제외', needs_evidence: '증빙 필요' },
   },
 } as const

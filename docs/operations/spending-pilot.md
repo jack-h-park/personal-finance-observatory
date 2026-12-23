@@ -701,11 +701,16 @@ spend from an unmatched CSV row or a statement total.
 The Studio runner's `ownerReview` option enables processing of decisions
 saved from Data Ops. It reads the private owner-review folder next to the
 published snapshot. An exact current exclusion is recorded in the ledger
-and clears only the corresponding hold. An affirmative personal-spending
-decision can promote an exact archived SimpleFIN debit when it has a
-verified account, stable provider identity, and no competing same-amount
-ledger entry. Other sources and requests for more evidence remain held.
-Replay keeps the journal and the financial totals stable. The operating
+and clears only the corresponding hold. A held SimpleFIN row can also be
+classified: a debit as personal spending or a fee, a credit as a refund,
+and either as a card payment, an own transfer or other. This is how a card's
+refunds enter spending, because `allDebits` approves the purchases and leaves
+the credits held outside the batch queue. The runner posts the exact archived
+row when it has a verified account, stable provider identity, and no competing
+same-amount ledger entry, and later captures carry the decision. Published
+holds show the provider's description and keep one identity across captures,
+so an exclusion outlives the renumbering of the next one. Other sources and
+requests for more evidence remain held. Replay keeps the journal and the financial totals stable. The operating
 web release and the review runner can be installed independently.
 
 The Data Ops spending batch queue shows the latest unpublished provider previews.

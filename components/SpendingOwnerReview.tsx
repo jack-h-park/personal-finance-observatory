@@ -2,7 +2,7 @@ import { Card, EmptyState, Note } from '@/components/ui'
 import { Button } from '@/components/controls'
 import { LabeledControl, Select, Textarea } from '@/components/form'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
-import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomes } from '@/lib/adapters/spending-owner-review'
+import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomesFor } from '@/lib/adapters/spending-owner-review'
 import { spendingOwnerReviewCopy } from '@/lib/ui-copy/spending-owner-review'
 import type { Language } from '@/lib/i18n'
 import { EMPTY_VALUE } from '@/lib/format'
@@ -24,14 +24,15 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
           ? formatMoneyIn(hold.currency === 'USD' ? hold.amountMinor / 100 : hold.amountMinor, hold.currency)
           : EMPTY_VALUE
         const saved = reviewNote(directory, key)
+        const outcomes = reviewOutcomesFor(hold)
         return (
           <form key={key} action="/api/spending-review" method="post" className="mb-4 grid gap-2">
             <input type="hidden" name="key" value={key} />
-            <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {copy.row} {hold.row}</div>
+            <div>{label} · {hold.date ?? EMPTY_VALUE} · {value} · {hold.description ?? `${copy.row} ${hold.row}`}</div>
             <LabeledControl label={copy.outcome}>
               <Select size="md" className="w-full" id={key + '-outcome'} name="outcome"
-                defaultValue={saved?.outcome ?? 'needs_evidence'}>
-                {reviewOutcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
+                defaultValue={saved && outcomes.includes(saved.outcome) ? saved.outcome : 'needs_evidence'}>
+                {outcomes.map(value => <option key={value} value={value}>{copy.outcomes[value]}</option>)}
               </Select>
             </LabeledControl>
             <LabeledControl label={copy.note}>

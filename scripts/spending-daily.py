@@ -93,6 +93,8 @@ def projection(before, after, published, account, expected_inserts, labels=None,
                         currency=currency, ingestSource=source_key)
             if hold.get('observationKey'):
                 item['observationKey'] = hold['observationKey']
+            if hold.get('description'):
+                item['description'] = hold['description']
             # Older reviewed snapshots may already surface this exact archived observation.
             identity = ('accountId', 'source', 'row', 'date', 'amountMinor', 'currency')
             existing = next((old for old in view['holds'] if item['date'] is not None and isinstance(old, dict) and
@@ -463,12 +465,19 @@ def reviewed_capture_name(name, run):
     return name in (run, f'review-{run}') or bool(re.fullmatch(r'review-' + re.escape(run) + r'-[0-9a-f]{12}', name))
 
 
-def apply_owner_purchase(root, config, choice):
+# What each decision saved on Data Ops records for a held row. The page offers only those that fit its direction.
+OWNER_KINDS = dict(personal_expense='purchase', fee='fee', refund='refund', card_payment='card_payment',
+                   own_transfer='own_transfer', other='other')
+
+
+def apply_owner_classification(root, config, choice):
     hold = choice['hold']
+    kind = OWNER_KINDS[choice['outcome']]
     key = hold.get('ingestSource')
     source = config.get('sources', {}).get(key, {})
     if (hold.get('source') != 'simplefin' or hold.get('currency') != 'USD' or
-            type(hold.get('amountMinor')) is not int or hold['amountMinor'] >= 0 or not hold.get('date') or
+            type(hold.get('amountMinor')) is not int or not hold.get('date') or
+            kind not in (OUTFLOW_KINDS if hold['amountMinor'] < 0 else INFLOW_KINDS) or
             'simplefinConfig' not in source or not source.get('carryDecisions')):
         return False
     runs = root / 'runs'
@@ -503,8 +512,8 @@ def apply_owner_purchase(root, config, choice):
     atomic(directory / 'pointer.json', encode(pointer))
     atomic(directory / 'owner-decision.json', encode(choice))
     atomic(directory / 'decisions.json', encode(dict(schemaVersion=1, decisions=[
-        *evidence['decisions'], {**matches[0], 'kind': 'purchase',
-                                'basis': 'Owner confirmed personal spending for this exact posted observation.'}
+        *evidence['decisions'], {**matches[0], 'kind': kind,
+                                'basis': 'Owner classified this exact posted observation on Data Ops.'}
     ])))
     scoped = {**config, **source, 'sourceKey': key, 'keepHeld': True}
     result = preview(root, scoped, active, directory)
@@ -526,7 +535,7 @@ def apply_owner_decisions(root, config):
     for hold in json.loads(before)['snapshot']['holds']:
         if isinstance(hold, dict):
             current.setdefault(owner_hold_key(hold), []).append(hold)
-    exclusions, purchases = [], []
+    exclusions, classified = [], []
     for received in sorted(folder.glob('*.json')):
         if not HEX.fullmatch(received.stem) or received.is_symlink() or received.stat().st_size > 8192:
             continue
@@ -537,8 +546,8 @@ def apply_owner_decisions(root, config):
                 continue
             if choice['outcome'] == 'exclude':
                 exclusions.append(choice)
-            elif choice['outcome'] == 'personal_expense':
-                purchases.append(choice)
+            elif choice['outcome'] in OWNER_KINDS:
+                classified.append(choice)
             else:
                 result['awaiting_evidence'] += 1
         except (ValueError, KeyError, TypeError):
@@ -546,8 +555,8 @@ def apply_owner_decisions(root, config):
     if exclusions:
         apply_owner_exclusions(root, config, active, before, exclusions)
         result['excluded'] = len(exclusions)
-    for choice in purchases:
-        if apply_owner_purchase(root, config, choice):
+    for choice in classified:
+        if apply_owner_classification(root, config, choice):
             result['posted'] += 1
         else:
             result['awaiting_evidence'] += 1
@@ -1056,6 +1065,18 @@ def batch_review_rows(config, directory, result):
     return rows
 
 
+def describe_holds(config, directory, held):
+    """Held provider rows with their description and an identity that survives the next capture.
+
+    A capture numbers its rows afresh, so a decision keyed by row alone would not outlive the day.
+    """
+    rows = {row['row']: row for row in batch_review_rows(config, directory, dict(held=held)) if row.get('sourceId')}
+    return [{**item, 'description': rows[item['row']]['description'],
+             'observationKey': item.get('observationKey') or
+             digest(encode([config['sourceKey'], rows[item['row']]['sourceId']]))}
+            if item['row'] in rows else item for item in held]
+
+
 def batch_review_folder(config):
     if config.get('ownerReview') is True and config.get('publishCommand'):
         folder = Path(config['publishCommand'][-2]).parent / 'owner-review'
@@ -1344,6 +1365,8 @@ def apply(root, config, active, directory, preview_result):
                      if config.get('issuerWindow') is True else (before, set()))
     holds = [hold for hold in result['held']
              if hold.get('workbook') != 'banksalad' or hold['row'] not in linked]
+    if config.get('sourceKey'):
+        holds = describe_holds(config, directory, holds)
     after = projection(parent / STORAGE, directory / STORAGE, prior, account, result['inserted'],
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
                        holds if preview_result.get('keepHoldsAllowed') else None,
