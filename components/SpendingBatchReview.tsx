@@ -25,6 +25,8 @@ export function SpendingBatchReview({ language }: { language: Language }) {
           const account = spending.status === 'available' ? spending.accounts[language].get(batch.account)?.label : undefined
           const currency = batch.currency ?? 'USD'
           const korean = currency === 'KRW'
+          // Won has no minor unit; US amounts arrive in cents.
+          const money = (amount: number) => formatMoneyIn(korean ? amount : amount / 100, currency)
           const submitted = batchApprovalExists(directory, batch.key) && !batch.conflict
           const enabled = queue.fresh && !submitted && !batch.issueCount &&
             (batch.canApprove || batch.rows.some(row => row.kinds.length))
@@ -40,14 +42,14 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                 {korean && batch.held > 0 ? <Note size="caption" spacing="below-3">{copy.koreanHolds}</Note> : null}
                 {batch.ready.length > 0 ? <ul>
                   {batch.ready.map((row, index) => (
-                    <li key={index}>{row.date} · {formatMoneyIn(row.amount / 100, 'USD')} · {row.description} · {copy.kinds[row.kind as keyof typeof copy.kinds] ?? row.kind}</li>
+                    <li key={index}>{row.date} · {money(row.amount)} · {row.description} · {copy.kinds[row.kind as keyof typeof copy.kinds] ?? row.kind}</li>
                   ))}
                 </ul> : null}
                 {batch.rows.map(row => {
                   const id = `${batch.key}-${row.row}`
                   return (
                     <div className="my-3" key={row.row}>
-                      <p id={id + '-evidence'}>{row.day ?? (row.workbook === 'banksalad' ? copy.bankSaladRow(row.row) : copy.row(row.row))}{row.amount !== undefined ? ` · ${formatMoneyIn(row.amount / 100, currency)}` : ''}
+                      <p id={id + '-evidence'}>{row.day ?? (row.workbook === 'banksalad' ? copy.bankSaladRow(row.row) : copy.row(row.row))}{row.amount !== undefined ? ` · ${money(row.amount)}` : ''}
                         {row.description ? ` · ${row.description}` : ''}</p>
                       {row.kinds.length ? <>
                         <Label as="label" htmlFor={id}>{copy.decision}</Label>{' '}
