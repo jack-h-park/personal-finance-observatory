@@ -43,6 +43,8 @@ type Copy = {
   }
   sourcesLabel: string
   kinds: Record<string, string>
+  /** A BankSalad evidence source that also turns BankSalad rows into spending. */
+  spendingKind: (since: string | null) => string
   policies: { card: string; cardMerchants: (count: string) => string; bank: string; bankDescriptions: (count: string) => string; fallback: string; none: string }
   importLine: (count: string, day: string) => string
   inboxSource: string
@@ -78,7 +80,7 @@ const en: Copy = {
   modes: {
     autoApproval: 'Automatic approval',
     autoCollection: 'Automatic collection',
-    inbox: 'Inbox pairing',
+    inbox: 'Inbox',
     manualEnqueue: 'Manual enqueue',
     importOnly: 'Manual only',
     none: 'No path',
@@ -87,7 +89,7 @@ const en: Copy = {
   modeDetail: {
     autoApproval: 'Collected every 30 minutes; a rule approves the rows it knows.',
     autoCollection: 'Collected every 30 minutes; each batch waits for approval.',
-    inbox: 'Exports dropped in the inbox are paired and imported automatically.',
+    inbox: 'Exports dropped in the inbox are read automatically; a batch that needs a person waits for approval.',
     manualEnqueue: 'A file is enqueued by hand with the runner command.',
     importOnly: 'Only one-time imports; nothing arrives on its own.',
     none: 'No configured source, and its rows did not come from an import.',
@@ -132,6 +134,7 @@ const en: Copy = {
     'banksalad-evidence': 'BankSalad evidence',
     unknown: 'Unknown kind',
   },
+  spendingKind: (since) => since ? `BankSalad spending, from ${since}` : 'BankSalad spending',
   policies: {
     card: 'All card debits approved',
     cardMerchants: (count) => `${count} listed merchant(s) approved`,
@@ -174,7 +177,7 @@ const ko: Copy = {
   modes: {
     autoApproval: '자동 승인',
     autoCollection: '자동 수집',
-    inbox: '수신함 짝 맞춤',
+    inbox: '수신함',
     manualEnqueue: '수동 등록',
     importOnly: '수동 전용',
     none: '경로 없음',
@@ -183,7 +186,7 @@ const ko: Copy = {
   modeDetail: {
     autoApproval: '30분마다 수집하고, 규칙이 아는 행은 자동 승인합니다.',
     autoCollection: '30분마다 수집하고, 묶음마다 승인을 기다립니다.',
-    inbox: '수신함에 넣은 내보내기 파일을 자동으로 짝지어 가져옵니다.',
+    inbox: '수신함에 넣은 내보내기 파일을 자동으로 읽고, 사람이 볼 묶음은 승인을 기다립니다.',
     manualEnqueue: '러너 명령으로 파일을 직접 등록합니다.',
     importOnly: '일회성 가져오기만 있고, 저절로 들어오는 자료는 없습니다.',
     none: '설정된 수집 경로가 없고, 가져오기로 들어온 행도 아닙니다.',
@@ -228,6 +231,7 @@ const ko: Copy = {
     'banksalad-evidence': '뱅크샐러드 증빙',
     unknown: '알 수 없는 종류',
   },
+  spendingKind: (since) => since ? `뱅크샐러드 지출 (${since}부터)` : '뱅크샐러드 지출',
   policies: {
     card: '카드 출금 전체 자동 승인',
     cardMerchants: (count) => `지정 가맹점 ${count}곳 자동 승인`,

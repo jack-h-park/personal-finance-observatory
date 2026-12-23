@@ -225,7 +225,8 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
     pairs: intake.pairs as Pair[],
     snapshot: view as unknown as LedgerInputs['snapshot'],
     queue,
-    evidence: automation.summary.sources.filter(source => source.kind === 'banksalad-evidence')
+    // A BankSalad spending source is fed by the inbox export, which the BankSalad check above already asks for.
+    evidence: automation.summary.sources.filter(source => source.kind === 'banksalad-evidence' && !source.spending)
       .map(source => ({ status: source.status, receivedAt: source.receivedAt })),
   }
 }

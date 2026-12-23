@@ -24,8 +24,11 @@ export type AutomationSource = {
   key: string
   kind: AutomationSourceKind
   accounts: string[]
-  collection: 'automatic' | 'manual' | 'unknown'
+  /** inbox: a BankSalad spending source, fed by the BankSalad export dropped in the inbox. */
+  collection: 'automatic' | 'inbox' | 'manual' | 'unknown'
   policies: AutomationPolicies
+  /** Set when the source turns the account's BankSalad rows into spending, from `since` on. */
+  spending?: { since: string | null }
   /** The runner's last result for the source: already_published, awaiting_review, failed, … */
   status: string
   reason?: string
@@ -120,6 +123,7 @@ const IDLE = new Set(['awaiting_source'])
 
 export function sourceMode(source: AutomationSource): IntakeMode {
   if (source.collection === 'manual') return 'manualEnqueue'
+  if (source.collection === 'inbox') return 'inbox'
   if (source.collection !== 'automatic') return 'unknown'
   // The fallback rule only drops captures the primary already delivered; it approves nothing.
   return source.policies.card || source.policies.bank ? 'autoApproval' : 'autoCollection'
@@ -134,11 +138,12 @@ function sourceRun(source: AutomationSource): IntakeRunState {
 
 const rank = <T extends string>(order: readonly T[], value: T) => order.indexOf(value)
 
-function duty(mode: IntakeMode, sources: AutomationSource[], inbox: AutomationInbox | null): IntakeDuty {
+function duty(mode: IntakeMode, sources: AutomationSource[], inbox: AutomationInbox | null, paired: boolean): IntakeDuty {
   // Every rule leaves something: credits under all-debits, unlisted merchants, unlisted descriptions.
   if (mode === 'autoApproval') return { kind: 'reviewLeftovers' }
   if (mode === 'autoCollection') return { kind: 'approveBatches' }
-  if (mode === 'inbox') return { kind: 'dropInbox', files: ['banksalad', 'samsung'], through: inbox?.through ?? {} }
+  // A BankSalad spending account needs only the BankSalad export; a paired card needs both files.
+  if (mode === 'inbox') return { kind: 'dropInbox', files: paired ? ['banksalad', 'samsung'] : ['banksalad'], through: inbox?.through ?? {} }
   if (mode === 'manualEnqueue') {
     const workbook = sources.some(source => source.kind === 'workbook' || source.kind === 'banksalad-evidence')
     return workbook ? { kind: 'enqueueWorkbook' } : { kind: 'enqueueStatement' }
@@ -197,7 +202,7 @@ export function buildSpendingIntake(input: {
     const account = coverage.get(accountId)
     return {
       accountId, mode, sources, inbox, imports, waiting, run,
-      duty: duty(mode, sources, summary?.inbox ?? null),
+      duty: duty(mode, sources, summary?.inbox ?? null, inbox),
       coverage: account?.status ?? 'noData',
       through: account?.through ?? null,
       idleDays: account?.idleDays ?? null,

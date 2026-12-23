@@ -144,7 +144,9 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
   const queue = (minutesAgo: number) => ({ checkedAt: checkedAt(minutesAgo), batches: [], unreadable: [] })
   // A synthetic evidence source enqueued just now, so nothing is owed.
   const summary = (minutesAgo: number) => ({ schemaVersion: 1, checkedAt: checkedAt(minutesAgo), status: 'checked', ledger: [], inbox: null,
-    sources: [{ key: 'example-evidence', kind: 'banksalad-evidence', accounts: ['example'], collection: 'manual', policies: {}, status: 'already_published', receivedAt: checkedAt(0) }] })
+    sources: [{ key: 'example-evidence', kind: 'banksalad-evidence', accounts: ['example'], collection: 'manual', policies: {}, status: 'already_published', receivedAt: checkedAt(0) },
+      // A BankSalad spending source never enqueued by hand: the inbox export feeds it, so it is not owed here.
+      { key: 'example-spending', kind: 'banksalad-evidence', accounts: ['other'], collection: 'inbox', policies: {}, spending: { since: '2026-10-01' }, status: 'awaiting_export', receivedAt: null }] })
   try {
     const missing = run()
     assert.equal(missing.status, 1)

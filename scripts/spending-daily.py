@@ -418,6 +418,68 @@ def tick_workbook_inbox(root, config):
     return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
 
 
+def banksalad_spending_sources(config):
+    """The BankSalad evidence sources whose BankSalad rows become spending, checked for a shared label.
+
+    BankSalad names an account only by its payment label. When two sources share one, a row could
+    belong to either, so a source may take the label only when its config says it owns it, and two
+    spending sources never share one.
+    """
+    sources = {key: source for key, source in (config.get('sources') or {}).items()
+               if isinstance(source, dict) and 'banksaladSpending' in source}
+    if not sources:
+        return {}
+    labels = {}
+    for key, source in (config.get('sources') or {}).items():
+        if isinstance(source, dict) and source.get('kind') == 'banksalad-evidence':
+            labels.setdefault(read(Path(source['binding']))['bankSaladPaymentMethod'], []).append(key)
+    for key, source in sources.items():
+        spending = source['banksaladSpending']
+        require(source.get('kind') == 'banksalad-evidence' and isinstance(spending, dict) and
+                spending.keys() <= {'from', 'sharedLabel'} and isinstance(spending.get('from'), str) and
+                date.fromisoformat(spending['from']).isoformat() == spending['from'] and
+                spending.get('sharedLabel', False) in (True, False), 'invalid_banksalad_spending')
+        # The first month goes through the Data Ops queue; no approval rule applies to these rows.
+        require(not {'autoCardPolicy', 'autoBankPolicy', 'autoFallbackPolicy'} & source.keys(), 'invalid_banksalad_spending')
+        owners = labels[read(Path(source['binding']))['bankSaladPaymentMethod']]
+        require(len(owners) == 1 or (spending.get('sharedLabel') is True and
+                                     sum(1 for other in owners if other in sources) == 1), 'shared_banksalad_label')
+    return sources
+
+
+def tick_banksalad_spending(root, config):
+    """Queue the newest BankSalad export the inbox archived for each BankSalad spending source."""
+    stage = root / 'intake'
+    exports = []
+    for marker in sorted((stage / 'index').glob('*.json')) if (stage / 'index').is_dir() else []:
+        item = read(marker)
+        if item.get('status') == 'archived' and item.get('kind') == 'banksalad' and HEX.fullmatch(marker.stem):
+            exports.append((item['end'], item['start'], marker.stem))
+    results = {}
+    for key, source in banksalad_spending_sources(config).items():
+        since = source['banksaladSpending']['from']
+        usable = [item for item in exports if item[0] >= since]
+        if not usable:
+            results[key] = dict(status='awaiting_export')
+            continue
+        end, start, bank = max(usable)
+        pointer = Path(source['pointer'])
+        if pointer.is_file() and read(pointer).get('bankSaladSha256') == bank:
+            results[key] = dict(status='queued', run=read(pointer)['runId'], end=end)
+            continue
+        try:
+            queued = enqueue_workbook(root, config, key,
+                                      stage / 'originals' / (bank + '.xlsx'), None, start, end)
+            results[key] = dict(status='queued', run=queued['run'], end=end)
+        except ValueError as error:
+            # A batch still waiting for a decision keeps its place; the export waits for the next tick.
+            reason = str(error)
+            if reason not in ('workbook_review_pending', 'workbook_rejected'):
+                raise
+            results[key] = dict(status='review_pending' if reason == 'workbook_review_pending' else 'rejected', end=end)
+    return results
+
+
 def owner_hold_key(hold):
     fields = ('accountId', 'source', 'row', 'date', 'currency', 'amountMinor', 'reason')
     return digest(json.dumps([hold.get(k) for k in fields], ensure_ascii=False, separators=(',', ':')).encode())
@@ -581,7 +643,7 @@ def tick(root, config):
     for key, source in sources.items():
         require(RUN_ID.fullmatch(key) and isinstance(source, dict) and
                 source.keys() <= {'pointer', 'binding', 'simplefinConfig', 'accountLabels', 'carryDecisions', 'kind', 'keepHeld', 'fallbackCapture', 'autoCardPolicy',
-                                 'autoBankPolicy', 'autoFallbackPolicy'},
+                                 'autoBankPolicy', 'autoFallbackPolicy', 'banksaladSpending'},
                 'invalid_review_source')
         try:
             scoped = {**config, **source, 'sourceKey': key}
@@ -619,6 +681,12 @@ def tick(root, config):
             report['inbox'] = tick_workbook_inbox(root, config)
         except Exception as error:
             report.update(status='attention_required', inbox={'status': 'failed', 'reason': safe_reason(error)})
+        if any('banksaladSpending' in source for source in sources.values()) and report['inbox'].get('status') != 'failed':
+            try:
+                report['inbox']['spending'] = tick_banksalad_spending(root, config)
+            except Exception as error:
+                report['status'] = 'attention_required'
+                report['inbox']['spending'] = {'status': 'failed', 'reason': safe_reason(error)}
         atomic(root / 'intake-status.json', encode(report['inbox']))
     try:
         summary = publish_automation_summary(root, config, results, report)
@@ -709,11 +777,15 @@ def publish_automation_summary(root, config, results, report):
     for key, source in config['sources'].items():
         kind = source.get('kind') or ('simplefin' if 'simplefinConfig' in source else 'unknown')
         result = results.get(key, {})
+        spending = source.get('banksaladSpending') if kind == 'banksalad-evidence' else None
         item = dict(key=key, kind=kind, accounts=summary_account(source.get('binding')),
-                    collection='manual' if kind in MANUAL_KINDS else (
+                    # A BankSalad spending source is fed by the export dropped in the inbox.
+                    collection='inbox' if isinstance(spending, dict) else 'manual' if kind in MANUAL_KINDS else (
                         'automatic' if kind == 'simplefin' or 'fallbackCapture' in source else 'unknown'),
                     policies=source_policies(source), status=result.get('status', 'unknown'),
                     receivedAt=received_at(source.get('pointer')))
+        if isinstance(spending, dict):
+            item['spending'] = dict(since=spending.get('from'))
         for field in ('reason', 'awaitingSince'):
             if result.get(field):
                 item[field] = result[field]
@@ -795,12 +867,19 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False)
         input_name, issuer_name, field, prefix = 'provider.json', 'issuer.csv', 'providerSha256', 'us-'
     else:
         bank = load(banksalad, ('.xlsx',))
-        card = load(issuer, ('.xlsx', '.xls', '.pdf') if source['kind'] == 'banksalad-evidence' else ('.xlsx',))
-        input_name, issuer_name, field, prefix = 'banksalad.xlsx', 'issuer' + issuer.suffix.lower(), 'bankSaladSha256', 'workbook-'
-    metadata = {'connectionKey': key, 'issuerSha256': digest(card), field: digest(bank),
+        spending = banksalad_spending_sources(config).get(key) if source['kind'] == 'banksalad-evidence' else None
+        # Only a BankSalad spending source may come without an issuer original.
+        require(issuer is not None or spending is not None, 'invalid_workbook_file')
+        card = None if issuer is None else load(issuer, ('.xlsx', '.xls', '.pdf') if source['kind'] == 'banksalad-evidence' else ('.xlsx',))
+        input_name, issuer_name, field, prefix = 'banksalad.xlsx', None if issuer is None else 'issuer' + issuer.suffix.lower(), 'bankSaladSha256', 'workbook-'
+    metadata = {'connectionKey': key, field: digest(bank),
                 'from': start, 'to': end, 'bindingSha256': digest(Path(source['binding']).read_bytes())}
+    if card is not None:
+        metadata['issuerSha256'] = digest(card)
     if source['kind'] == 'banksalad-evidence':
         metadata['issuerFile'] = issuer_name
+        if spending is not None:
+            metadata['spendingFrom'] = spending['banksaladSpending']['from']
     if source.get('issuerWindow') is True and source['kind'] == 'workbook':
         metadata['issuerWindow'] = True
     metadata['runId'] = prefix + digest(encode(metadata))
@@ -816,6 +895,8 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False)
     require(not (directory / 'rejected.json').is_file(), 'workbook_rejected')
     directory.mkdir(parents=True, exist_ok=True)
     for name, body in ((input_name, bank), (issuer_name, card), ('pointer.json', encode(metadata))):
+        if body is None:
+            continue
         target = directory / name
         if target.is_file():
             require(target.read_bytes() == body, 'workbook_input_changed')
