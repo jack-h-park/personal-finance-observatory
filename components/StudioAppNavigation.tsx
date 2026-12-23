@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { StudioAppBar } from '@/components/studio-ui/studio-app-bar'
+import { useViewRefresh } from '@/components/view-navigation'
 import type { Language } from '@/lib/i18n'
 import directory from '@/lib/studio-service-directory.json'
 
@@ -12,7 +12,7 @@ import directory from '@/lib/studio-service-directory.json'
  * the document, so it changes there too.
  */
 export function StudioAppNavigation({ language: locale }: { language: Language }) {
-  const router = useRouter()
+  const refreshView = useViewRefresh()
   return (
     <StudioAppBar
       directory={directory}
@@ -22,7 +22,7 @@ export function StudioAppNavigation({ language: locale }: { language: Language }
       languages={['en', 'ko']}
       onLanguageChange={next => {
         document.documentElement.lang = next
-        router.refresh()
+        refreshView()
       }}
     />
   )

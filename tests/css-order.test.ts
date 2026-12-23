@@ -11,7 +11,7 @@ import { STYLESHEET_ENTRY, stylesheetOrder } from './helpers/stylesheets'
 // placement utility still wins over a kit class. S5 ruling R5.
 //
 // The order lives in one entry, styles/app.css, because Next.js orders the
-// chunks of separately imported global stylesheets by its own rules: with six
+// chunks of separately imported global stylesheets by its own rules: with separate
 // imports in the layout, a production build served the utilities before the kit.
 const ROOT = path.resolve(import.meta.dirname, '..')
 const read = (file: string) => readFileSync(path.join(ROOT, file), 'utf8')
@@ -20,6 +20,7 @@ const R5_ORDER = [
   'styles/jhp-app-theme.css',
   'styles/tw-base.css',
   'styles/jhp-ui.css',
+  'styles/jhp-loading.css',
   'styles/jp-theme.css',
   'styles/globals.css',
   'styles/jhp-nav.css',

@@ -57,17 +57,20 @@ export function PlanSwitch({ plans, initial, selectedLabel, foldTitle, between }
       ))}
       <Disclosure variant="card" spacing="mb-5" size="body" tone="ink" summary={foldTitle}>
         <div className="border-t border-line-subtle p-4">
-          <CardRow columns={plans.length === 4 ? 2 : 3} spacing="none" className="mb-3">
-            {plans.map((plan) => (
-              <Panel key={plan.kind} as="a" pad="sm" href={plan.href} current={plan.kind === current} onClick={choose(plan)}>
-                <span className="flex flex-wrap items-center gap-1">
-                  {plan.heading}
-                  {plan.kind === current && <Badge tone="info">{selectedLabel}</Badge>}
-                </span>
-                {plan.figures}
-              </Panel>
-            ))}
-          </CardRow>
+          {/* Choosing a plan loads nothing, so there is nothing to show as loading. */}
+          <div data-jhp-loading="off">
+            <CardRow columns={plans.length === 4 ? 2 : 3} spacing="none" className="mb-3">
+              {plans.map((plan) => (
+                <Panel key={plan.kind} as="a" pad="sm" href={plan.href} current={plan.kind === current} onClick={choose(plan)}>
+                  <span className="flex flex-wrap items-center gap-1">
+                    {plan.heading}
+                    {plan.kind === current && <Badge tone="info">{selectedLabel}</Badge>}
+                  </span>
+                  {plan.figures}
+                </Panel>
+              ))}
+            </CardRow>
+          </div>
           {between}
         </div>
       </Disclosure>

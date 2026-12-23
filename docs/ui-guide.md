@@ -118,7 +118,7 @@ a leading substring instead.
 | a share or progress bar | `<ShareBar>` for segments, `<ProgressBar>` for one percentage (clamped to 0–100) |
 | a broker and account in a table cell | `<AccountCell>` (`components/PositionCell.tsx`) — broker over `maskAccountLabel(account)`, each line truncated |
 | a help note beside a label or figure | `<HelpPopover>`; `<Stat info>` renders one for you (`Stat renders an info popover when given info`) |
-| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>`, the kit's `Skeleton` |
+| a route's loading state | `app/loading.tsx` renders `<PageSkeleton>`; a route's own `loading.tsx` wraps its shape in the kit's `RouteSkeleton` |
 | an icon-only button | `<IconButton label>` — the kit's, 44px; `variant` ghost (default) or default; `className` is placement only |
 | a position in a table cell | `<PositionCell>` — market badge and ticker link, with the name under them or alone |
 | a main column and a fixed side column inside a card | `<Split>` — `side`, `at`, `gap`, `sideFirst` |
@@ -264,11 +264,26 @@ summaries and links…`).
 
 ### Loading
 
-`app/loading.tsx` renders `PageSkeleton`, which is the kit's `Skeleton`: one
-`role="status"` region named by `common.loading` (its `aria-label`), holding
-four shimmer lines, each `aria-hidden`, the last one shorter. The theme's
-reduced-motion rule stops the shimmer. `PageSkeleton is one kit skeleton` in
-`tests/ui-primitives.test.ts` pins it.
+Every click that loads something shows the shared Studio feedback (guidelines D28):
+a line under the app bar and a mark on the clicked item after 150 ms, with the
+current page kept. `RouteLoading`, mounted once in the root layout, starts it, and
+the kit's `jhp-loading.js` watches links and forms, so a new link needs nothing.
+Four cases do:
+
+- **Code that navigates** (a chart click) uses `useViewPush`, and a switch that
+  changes what every page shows without changing the address uses
+  `useViewRefresh`, both in `components/view-navigation.ts`. `TableSearch` and
+  `AutoRefresh` call the router themselves: neither should show the line.
+- **A link to a file** takes `download`, or sits in `data-jhp-loading="off"` when a
+  failure answers with a page worth reading.
+- **A link that only changes what is on screen** (`PlanSwitch`) sits in
+  `data-jhp-loading="off"`.
+- **A route's `loading.tsx`** wraps its content in the kit's `RouteSkeleton`, which
+  delays it and takes over from the line, and carries no `role="status"`: the
+  navigation is announced once already. `app/loading.tsx` renders `PageSkeleton`,
+  four shimmer lines in that wrapper.
+
+`tests/loading-feedback.test.ts` checks all but the third.
 
 A slow section of a page that is already visible goes in its own `Suspense`
 boundary with `SectionSkeleton` as the fallback, inside the cards that will hold

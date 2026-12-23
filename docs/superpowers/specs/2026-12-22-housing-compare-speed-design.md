@@ -1,8 +1,9 @@
 # Housing compare: a page that answers at once
 
-Status: approved, built and deployed on 2026-12-22. The first deploy sent the page late; the fix is under
-"Measured after the deploy" and is not deployed yet. Loading feedback across the Studio apps is a separate
-design and a separate change.
+Status: approved, built and deployed on 2026-12-22. The first deploy sent the page late; the fix was
+deployed the same day, and both are under "Measured after the deploy". Loading feedback across the Studio
+apps is a separate design and a separate change:
+[2026-12-22-loading-feedback-design.md](2026-12-22-loading-feedback-design.md).
 
 ## Why
 
@@ -201,3 +202,7 @@ Local production builds with that block and a 0.5 s data read added, at the serv
 
 Figures on a repeat view still wait for the data read, about 0.5 s, so that target stays out of reach
 without reusing the read itself. What holds the server for 138 ms has not been identified.
+
+With the fix live: a tab press shows the page in 0.3 s and the first byte arrives in 0.16-0.22 s (target
+met). Figures on a repeat view take 0.83 s (target missed) and a new calculation 5.5 s (target missed).
+`/taxes` takes up to 1.0 s meanwhile, and `/rebalance` 0.6 s (both met). Speed work stopped there.
