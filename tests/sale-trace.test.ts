@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { investFirstFunding, pairRemittances, purchaseDates, resolveFundingReading, returnOn, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
+import { investFirstFunding, pairRemittances, purchaseDates, resolveFundingReading, returnOn, shortAccountLabel, tracedFunding, traceSaleMoney, type PoolBalance, type SaleTraceInput, type TraceLot } from '../lib/domain/sale-trace'
 
 // Every figure, ticker and account below is invented.
 
@@ -154,5 +154,15 @@ test('investment first: the sale money buys stocks before anything else, and a s
   near(funding.stockKrw + funding.cashKrw, 150 * M + funding.realizedKrw)
   assert.deepEqual(funding.stocks.map((row) => row.label), ['Invented D', 'Invented A', 'Invented US'])
   assert.equal(resolveFundingReading('investFirst'), 'investFirst')
-  assert.equal(resolveFundingReading('anything'), 'pooled')
+  assert.equal(resolveFundingReading('pooled'), 'pooled')
+  assert.equal(resolveFundingReading('anything'), 'investFirst')
+  assert.equal(resolveFundingReading(undefined), 'investFirst')
+})
+
+test('an account label drops an institution its own name repeats', () => {
+  assert.equal(shortAccountLabel('Broker · Broker 1234'), 'Broker 1234')
+  assert.equal(shortAccountLabel('브로커 · 브로커(ISA)'), '브로커(ISA)')
+  assert.equal(shortAccountLabel('브로커 · 브로커'), '브로커')
+  assert.equal(shortAccountLabel('Bank · Self-Directed 9999'), 'Bank · Self-Directed 9999')
+  assert.equal(shortAccountLabel('Plain account'), 'Plain account')
 })

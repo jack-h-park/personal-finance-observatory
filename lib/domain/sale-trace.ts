@@ -259,11 +259,25 @@ export function tracedFunding(input: FundingInput & { trace: SaleTrace }): Trace
 }
 
 /** How the sale money is shared out: in proportion to the pooled cash, or into stocks before anything else. */
-export const FUNDING_READINGS = ['pooled', 'investFirst'] as const
+/** The panel's two readings, the default first: stocks first answers "what did the sale money buy". */
+export const FUNDING_READINGS = ['investFirst', 'pooled'] as const
 export type FundingReading = (typeof FUNDING_READINGS)[number]
 
 export function resolveFundingReading(value: string | undefined): FundingReading {
-  return (FUNDING_READINGS as readonly string[]).includes(value ?? '') ? (value as FundingReading) : 'pooled'
+  return (FUNDING_READINGS as readonly string[]).includes(value ?? '') ? (value as FundingReading) : 'investFirst'
+}
+
+/**
+ * An account label without its institution when the account's own name repeats it:
+ * "Robinhood · Robinhood 1234" reads "Robinhood 1234", "Broker · Broker(ISA)" reads
+ * "Broker(ISA)". Any other label is kept as it is.
+ */
+export function shortAccountLabel(label: string): string {
+  const at = label.indexOf(' · ')
+  if (at < 0) return label
+  const institution = label.slice(0, at).trim()
+  const account = label.slice(at + 3).trim()
+  return institution && account.toLowerCase().startsWith(institution.toLowerCase()) ? account : label
 }
 
 /**
