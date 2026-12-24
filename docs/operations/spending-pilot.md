@@ -734,14 +734,18 @@ same policy and choices. The tick report names each replay under
 ### Kind corrections
 
 The ledger is append-only, so a posted row's kind is corrected beside it rather
-than in it. `kind-corrections.json` sits in the ledger workspace beside
-`category-hints.json`:
+than in it. `kind-corrections.json` sits beside the published `snapshot.json`
+(`spending-readonly/` under the state folder; in development, beside
+`category-hints.json` in the ledger workspace):
 `{"version": 1, "rows": {ROW_ID: {"kind": KIND, "note": TEXT}}}`, with the
-snapshot's row ids. The snapshot (and so the publication) applies them before
-category labels. A missing file corrects nothing. An entry that names no ledger
-row, an unknown kind, a field other than `kind` and `note`, or a kind the
-amount's sign does not allow (a credit as a purchase or fee, a debit as a
-refund) fails the snapshot, so a typo never publishes half a correction. Use it
+snapshot's row ids. The page applies them when it reads the publication, and
+the publication itself keeps the ledger's kinds, because the runner refuses to
+extend a publication whose row kinds differ from the ledger
+(`ledger_snapshot_diverged`). A missing file corrects nothing. An entry that
+names no row, an unknown kind, a field other than `kind` and `note`, or a kind
+the amount's sign does not allow (a credit as a purchase or fee, a debit as a
+refund) makes the spending view unavailable, so a typo never shows half a
+correction. Use it
 for rows posted before a rule existed, such as statement credits recorded as
 `other` or tax payments recorded as purchases.
 
