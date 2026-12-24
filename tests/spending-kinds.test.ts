@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { applyKindCorrections } from '../lib/adapters/spending-view'
+import { applyKindCorrections, loadSpendingPilot } from '../lib/adapters/spending-view'
 import { countsAsSpending, SPENDING_KINDS } from '../lib/domain/spending-import'
 import { analyzeSpending, compareSpendingPeriods, projectSpending, type SpendingViewRow } from '../lib/domain/spending-view'
 import { sumSpendingWindow } from '../lib/domain/spending-window'
@@ -67,5 +67,34 @@ test('every review list offers tax and every catalog names it', () => {
     assert.ok(spendingOwnerReviewCopy[language].outcomes.tax)
     const copy = getPageCopy('spending', language)
     assert.ok(copy.kinds.tax && copy.taxesApart('$75.00').includes('$75.00'))
+  }
+})
+
+test('the page applies corrections beside the publication and leaves the published kinds alone', () => {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'kind-published-'))
+  const published = path.join(folder, 'spending-readonly')
+  fs.mkdirSync(published)
+  const snapshot = path.join(published, 'snapshot.json')
+  const bytes = JSON.stringify({ version: 1, asOf: '2026-08-10', accounts: {}, snapshot: {
+    rows: [{ ...row('2026-07-02', 1317, 'other'), id: 'credit' }, { ...row('2026-07-03', -6100, 'purchase'), id: 'irs' }],
+    coverage: [], holds: [], reviewIncomplete: false } })
+  fs.writeFileSync(snapshot, bytes)
+  const saved = { ...process.env }
+  Object.assign(process.env, { NODE_ENV: 'production', FINANCE_MODE: 'private', FINANCE_RECORDS_DIR: folder, FINANCE_STATE_DIR: folder })
+  try {
+    const kinds = () => {
+      const pilot = loadSpendingPilot()
+      return pilot.status === 'available' ? pilot.snapshot.rows.map(item => item.kind) : pilot.status
+    }
+    assert.deepEqual(kinds(), ['other', 'purchase'], 'no file corrects nothing')
+    fs.writeFileSync(path.join(published, 'kind-corrections.json'), JSON.stringify({ version: 1, rows: { credit: { kind: 'refund' }, irs: { kind: 'tax' } } }))
+    assert.deepEqual(kinds(), ['refund', 'tax'])
+    assert.equal(fs.readFileSync(snapshot, 'utf8'), bytes, 'the publication keeps the ledger kinds')
+    fs.writeFileSync(path.join(published, 'kind-corrections.json'), JSON.stringify({ version: 1, rows: { gone: { kind: 'tax' } } }))
+    assert.equal(kinds(), 'unavailable', 'a doubtful correction shows nothing rather than half of it')
+  } finally {
+    for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key]
+    Object.assign(process.env, saved)
+    fs.rmSync(folder, { recursive: true, force: true })
   }
 })

@@ -22,11 +22,15 @@ export function loadSpendingPilot() {
           || !Array.isArray(packet.snapshot.rows) || !Array.isArray(packet.snapshot.coverage)
           || !Array.isArray(packet.snapshot.holds) || typeof packet.snapshot.reviewIncomplete !== 'boolean'
           || !strictIsoDate(packet.asOf)) throw new Error('invalid_spending_publication')
+      // Corrections apply when the page reads the publication, never inside it: the runner
+      // requires each published row's kind to equal its ledger event's.
+      applyKindCorrections(packet.snapshot.rows as SpendingViewRow[], path.join(path.dirname(published), 'kind-corrections.json'))
       return { status: 'available', snapshot: packet.snapshot as SpendingSnapshot,
         accounts: accountLabels(packet.accounts), publicationDate: packet.asOf as string } as const
     }
     const ledger = process.env.SPENDING_PILOT_DB!
     const snapshot = readSpendingSnapshot(ledger, process.env.SPENDING_PILOT_BANKSALAD_OBSERVATIONS)
+    applyKindCorrections(snapshot.rows, path.join(path.dirname(path.dirname(ledger)), 'kind-corrections.json'))
     const accounts = readAccountLabels(path.join(path.dirname(path.dirname(ledger)), 'account-labels.json'))
     return { status: 'available', snapshot, accounts, publicationDate: undefined } as const
   } catch {
@@ -114,9 +118,11 @@ const correctable = new Set<string>(SPENDING_KINDS)
 
 /**
  * Owner corrections to the kind of rows already in the ledger, which is append-only:
- * `kind-corrections.json` beside `category-hints.json`, `{ version: 1, rows: { <row id>: { kind, note? } } }`.
- * A missing file corrects nothing. Any entry that names no ledger row, an unknown kind, or a kind the
- * amount's sign does not allow fails the whole snapshot, so a typo never publishes half a correction.
+ * `kind-corrections.json` beside the published `snapshot.json` (in development, beside `category-hints.json`),
+ * `{ version: 1, rows: { <row id>: { kind, note? } } }`. Applied when the page reads the snapshot, so the
+ * publication keeps the ledger's kinds. A missing file corrects nothing. Any entry that names no row, an
+ * unknown kind, or a kind the amount's sign does not allow makes the spending view unavailable, so a typo
+ * never shows half a correction.
  */
 export function applyKindCorrections(rows: SpendingViewRow[], file: string) {
   let bytes: string
@@ -167,7 +173,6 @@ export function readSpendingSnapshot(ledger: string, bankSaladObservation?: stri
     const hasTable = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
     const workspace = path.dirname(path.dirname(ledger))
     const records = path.join(workspace, 'records')
-    applyKindCorrections(rows, path.join(workspace, 'kind-corrections.json'))
     applySpendingLabels(rows, path.join(workspace, 'category-hints.json'))
     const readArchive = (file: string, checksum: string) => {
       if (!/^[a-f0-9]{64}\.json$/.test(file)) throw new Error('invalid_archive_name')
