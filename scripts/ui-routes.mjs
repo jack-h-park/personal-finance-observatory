@@ -46,6 +46,7 @@ export const UI_ROUTES = [
   '/cash-flow/inflow',
   // A 404 where no spending ledger or snapshot is configured; captured as that page then.
   '/spending',
+  '/spending/budget',
   '/spending/transactions',
   '/spending/review',
   '/accounts/spending-intake',

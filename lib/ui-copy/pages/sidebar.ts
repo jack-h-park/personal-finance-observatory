@@ -62,6 +62,7 @@ export const sidebar = defineCopy({
             localPilot: true,
             tabs: [
               { href: '/spending', label: spending.en.views.summary },
+              { href: '/spending/budget', label: spending.en.views.budget },
               { href: '/spending/transactions', label: spending.en.views.transactions },
               { href: '/spending/review', label: spending.en.views.review },
             ],
@@ -208,6 +209,7 @@ export const sidebar = defineCopy({
             localPilot: true,
             tabs: [
               { href: '/spending', label: spending.ko.views.summary },
+              { href: '/spending/budget', label: spending.ko.views.budget },
               { href: '/spending/transactions', label: spending.ko.views.transactions },
               { href: '/spending/review', label: spending.ko.views.review },
             ],

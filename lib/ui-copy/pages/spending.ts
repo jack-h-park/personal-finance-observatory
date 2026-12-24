@@ -26,9 +26,10 @@ export const spending = defineCopy({
     monthsRecorded: 'Months recorded',
     taxesApart: (amounts: string) => `Taxes paid in this period, not counted in spending: ${amounts}`,
     notAvailable: 'n/a',
-    views: { summary: 'Summary', transactions: 'Transactions', review: 'Data review' },
+    views: { summary: 'Summary', budget: 'Budget', transactions: 'Transactions', review: 'Data review' },
     viewDescriptions: {
       summary: 'Net spending for the period, by month and category.',
+      budget: 'This month\'s spending against a limit per currency, with fixed costs apart.',
       transactions: 'Each spending transaction, filterable by month and category.',
       review: 'Holds and uncategorized rows that need a decision.',
     },
@@ -185,9 +186,10 @@ export const spending = defineCopy({
     monthsRecorded: '기록된 달',
     taxesApart: (amounts: string) => `이 기간 낸 세금 (지출에서 제외): ${amounts}`,
     notAvailable: '해당 없음',
-    views: { summary: '요약', transactions: '거래', review: '데이터 검토' },
+    views: { summary: '요약', budget: '예산', transactions: '거래', review: '데이터 검토' },
     viewDescriptions: {
       summary: '기간 순지출을 월별·카테고리별로 봅니다.',
+      budget: '이번 달 지출을 통화별 한도와 비교합니다. 고정비는 따로 셉니다.',
       transactions: '지출 거래를 하나씩, 월·카테고리로 걸러 봅니다.',
       review: '확인이 필요한 보류·미분류 거래입니다.',
     },
