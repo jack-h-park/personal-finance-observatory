@@ -32,6 +32,12 @@ language, chosen in the Studio app bar's display settings, which writes
 `stock-observatory-language` cookie is still read when `jhp_lang` is absent.
 `resolveLanguage` in `lib/i18n.ts` is the one place that decides.
 
+**App list.** The app bar's list of apps is not in this repository, which is
+public. The browser reads `/service-directory.json` from the gateway at run time
+(`lib/studio-directory.ts`). Until it arrives the bar knows this app alone, and
+if it cannot be read, as in a local copy without the gateway, the Apps panel says
+so and links to the Launcher. Do not add a copy of the list.
+
 Two rules that are not obvious:
 
 - **Read `tax_term` through `copy.terms`, and `cost_note` from its

@@ -42,6 +42,12 @@ export const UI_COPY_BY_LANG = {
       /** A count that is a lower bound: the source list stopped at its cap. */
       countAtLeast: (count: string) => `${count}+`,
       appDescription: 'Assets, cash flow and KR/US tax history with private local evidence.',
+      /** The Apps panel of the Studio app bar (lib/studio-directory.ts). */
+      appList: {
+        externalTools: 'External tools',
+        unavailable: 'The app list could not be loaded.',
+        openLauncher: 'See all apps',
+      },
       privateAccess: {
         title: 'Approved owner devices only',
         description:
@@ -199,6 +205,11 @@ export const UI_COPY_BY_LANG = {
       issueCount: (count: string) => `확인 ${count}건`,
       countAtLeast: (count: string) => `${count}+`,
       appDescription: '자산, 현금 흐름, 한·미 세금 이력을 비공개 로컬 증빙과 함께 봅니다.',
+      appList: {
+        externalTools: '외부 도구',
+        unavailable: '앱 목록을 불러오지 못했습니다.',
+        openLauncher: '전체 앱 보기',
+      },
       privateAccess: {
         title: '승인된 본인 기기만 접근 가능',
         description:
