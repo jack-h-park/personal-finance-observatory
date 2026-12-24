@@ -10,6 +10,7 @@ loopback=http://127.0.0.1:3101
 repository=https://api.github.com/repos/jack-h-park/personal-finance-observatory
 routes=(/health /holdings /cash-flow /data-ops /taxes /tax-planning/annual)
 bundle_parts=(.next node_modules)
+keep_rollbacks=3
 
 fail() {
   printf '%s\n' "$*" >&2
@@ -113,6 +114,30 @@ restore_previous() {
   verify_serving "$previous_build"
 }
 
+prune_releases() {
+  # Each receipt links to the release its rollback returns to. Follow those links
+  # from the live release: after a rollback, dates do not show what is needed.
+  local release=$receipt keep=' ' next i failed=0
+  for ((i=0; i<=keep_rollbacks; i++)); do
+    keep+="${release##*/} "
+    next=$(readlink "$release/previous/node_modules") || break
+    case "$next" in
+      "$releases"/release.*/candidate/node_modules) release=${next%/candidate/node_modules} ;;
+      *) break ;;
+    esac
+  done
+  for release in "$releases"/release.*; do
+    [ -d "$release" ] && [ ! -L "$release" ] || continue
+    case "$keep" in *" ${release##*/} "*) continue ;; esac
+    # An interrupted release can hold the only copy of a bundle. Keep any receipt
+    # that did not reach a final status.
+    case "$(cat "$release/status" 2>/dev/null)" in
+      verified|restored|rejected|already-serving) rm -rf -- "$release" || failed=1 ;;
+    esac
+  done
+  return "$failed"
+}
+
 finish() {
   local result=$?
   trap - EXIT
@@ -129,6 +154,10 @@ finish() {
     fi
   elif [ "$result" -ne 0 ] && [ -n "${receipt:-}" ]; then
     printf 'rejected\n' > "$receipt/status"
+  elif [ "$prune_after" = yes ]; then
+    # The release is verified and signals are ignored here, so cleanup can
+    # neither fail it nor trigger a restore.
+    prune_releases || printf 'Release verified, but some older releases could not be removed from %s.\n' "$releases" >&2
   fi
   rmdir "$lock"
   exit "$result"
@@ -165,6 +194,7 @@ lock="$releases/.lock"
 mkdir "$lock" 2>/dev/null || fail "Another release holds $lock. See the runbook for recovery."
 switch_started=no
 restart_requested=no
+prune_after=no
 trap finish EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -205,6 +235,8 @@ if [ "$action" = deploy ]; then
   # pnpm includes absolute paths in its bin shims. Keep its installation where
   # it was built, and make the web checkout point there for this release.
   mkdir "$receipt/staged"
+  # Every build starts in a new checkout, so its cache is never read again.
+  rm -rf "$incoming/.next/cache"
   mv "$incoming/.next" "$receipt/staged/.next"
   ln -s "$incoming/node_modules" "$receipt/staged/node_modules"
   incoming="$receipt/staged"
@@ -256,3 +288,4 @@ test "$(git rev-parse HEAD)" = "$target_commit"
 test -z "$(git status --porcelain)"
 printf 'verified\n' > "$receipt/status"
 printf 'Verified web source %s and build %s on %s.\n' "$target_commit" "$target_build" "$owner"
+if [ "$action" = deploy ]; then prune_after=yes; fi
