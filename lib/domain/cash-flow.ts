@@ -1,4 +1,5 @@
 import type { HouseholdMonth } from './household-pool'
+import { countsAsSpending } from './spending-import'
 import type { SpendingFxRate, SpendingViewRow } from './spending-view'
 import { spendingRowInDisplay } from './spending-window'
 
@@ -211,7 +212,7 @@ export function cashFlow(input: {
 
   if (input.spending) {
     const rows = input.spending.rows.filter((row) =>
-      (row.kind === 'purchase' || row.kind === 'refund') && row.activityDate <= input.today)
+      countsAsSpending(row.kind) && row.activityDate <= input.today)
     const dropped = overlappingPurchases(rows, input.outflows)
     for (const row of rows) {
       const parts = raw.get(row.activityDate.slice(0, 7))

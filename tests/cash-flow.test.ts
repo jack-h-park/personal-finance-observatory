@@ -105,12 +105,13 @@ test('living counts as consumption; purchase, transfer and household outflows ad
   assert.equal(result.totals.expenses, 80)
 })
 
-test('refunds net against purchases by activity month, and later rows are ignored', () => {
+test('refunds net against purchases and fees by activity month, and later rows are ignored', () => {
   const result = run({
     today: '2026-03-20',
     spending: spending([ledger('2026-03-10', -1000), ledger('2026-03-11', 250, 'refund'), ledger('2026-03-12', -50, 'fee'), ledger('2026-03-21', -999)]),
   })
-  assert.equal(result.totals.expenseParts.consumption, 750)
+  // A card fee is spending; the row after today is not.
+  assert.equal(result.totals.expenseParts.consumption, 800)
 })
 
 test('reimbursement reduces consumption', () => {

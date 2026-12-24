@@ -528,7 +528,7 @@ def reviewed_capture_name(name, run):
 
 
 # What each decision saved on Data Ops records for a held row. The page offers only those that fit its direction.
-OWNER_KINDS = dict(personal_expense='purchase', fee='fee', refund='refund', card_payment='card_payment',
+OWNER_KINDS = dict(personal_expense='purchase', fee='fee', refund='refund', tax='tax', card_payment='card_payment',
                    own_transfer='own_transfer', other='other')
 
 
@@ -1151,17 +1151,20 @@ def apply_auto_card_policy(root, config, active, directory, result):
 
 
 
-OUTFLOW_KINDS = ('purchase', 'fee', 'card_payment', 'own_transfer', 'other')
-INFLOW_KINDS = ('refund', 'card_payment', 'own_transfer', 'other')
+OUTFLOW_KINDS = ('purchase', 'fee', 'tax', 'card_payment', 'own_transfer', 'other')
+INFLOW_KINDS = ('refund', 'tax', 'card_payment', 'own_transfer', 'other')
 
 
 def auto_bank_choices(rows, held, policy):
     """Decisions the bank policy makes: money in is outside spending, and listed exact descriptions get their kind.
 
+    Money in whose description starts with a `reviewMoneyIn` prefix stays for review: a deposit from an
+    employer can repay spending (a refund) or be income (other), and only the owner knows which.
     Nothing else is decided, so a row the policy does not know stays in the review queue.
     """
     indexed = {row['providerTransactionId']: row for row in rows}
     named = policy.get('descriptions', {})
+    review = tuple(policy.get('reviewMoneyIn', []))
     choices = []
     for item in held:
         fp = item.get('fingerprint')
@@ -1178,7 +1181,7 @@ def auto_bank_choices(rows, held, policy):
             if kind not in (OUTFLOW_KINDS if amount < 0 else INFLOW_KINDS):
                 continue
             basis = 'Exact description listed in the account-specific bank auto-review policy.'
-        elif amount > 0 and policy.get('moneyIn') is True:
+        elif amount > 0 and policy.get('moneyIn') is True and not row['description'].startswith(review):
             kind, basis = 'other', 'Money into a bank account is outside spending under the bank auto-review policy.'
         else:
             continue
@@ -1188,7 +1191,9 @@ def auto_bank_choices(rows, held, policy):
 
 def apply_auto_bank_policy(root, config, active, directory, result):
     policy = config['autoBankPolicy']
-    require(isinstance(policy, dict) and policy.keys() <= {'from', 'moneyIn', 'descriptions'} and
+    require(isinstance(policy, dict) and policy.keys() <= {'from', 'moneyIn', 'descriptions', 'reviewMoneyIn'} and
+            isinstance(policy.get('reviewMoneyIn', []), list) and
+            all(isinstance(item, str) and item.strip() for item in policy.get('reviewMoneyIn', [])) and
             isinstance(policy.get('from'), str) and date.fromisoformat(policy['from']).isoformat() == policy['from'] and
             policy.get('moneyIn', True) in (True, False) and isinstance(policy.get('descriptions', {}), dict) and
             all(isinstance(k, str) and k and v in OUTFLOW_KINDS + INFLOW_KINDS
@@ -1260,7 +1265,7 @@ def batch_review_rows(config, directory, result):
             row = item['row']
             value = raw[row - 1]
             amount = int(Decimal(str(value['amount'])) * 100)
-            kinds = ['purchase', 'fee'] if amount < 0 else ['refund', 'card_payment', 'other']
+            kinds = ['purchase', 'fee', 'tax'] if amount < 0 else ['refund', 'tax', 'card_payment', 'other']
             rows.append(dict(row=row, sourceId=value['id'], day=value['settlement_date'][:10],
                              amount=amount, description=value['description'][:240], reason=item['reason'],
                              kinds=kinds if item['reason'] == 'unreviewed_transaction' else []))
@@ -1279,8 +1284,7 @@ def batch_review_rows(config, directory, result):
         value = indexed[fp['sourceId']]
         require(digest(value['description'].encode()) == fp['descriptionSha256'], 'provider_description_changed')
         amount = fp['amountMinor']
-        kinds = ['purchase', 'fee', 'card_payment', 'own_transfer', 'other'] if amount < 0 else [
-            'refund', 'card_payment', 'own_transfer', 'other']
+        kinds = list(OUTFLOW_KINDS if amount < 0 else INFLOW_KINDS)
         rows.append(dict(row=item['row'], sourceId=fp['sourceId'], day=fp['postedDate'],
                          amount=amount, description=value['description'][:240], reason=item['reason'],
                          kinds=kinds if item['reason'] == 'unreviewed_transaction' else []))

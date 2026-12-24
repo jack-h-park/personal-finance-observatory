@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { strictIsoDate } from '../domain/assets/query-coverage'
 import { instant, object, text } from '../domain/assets/account-inventory/validation'
-import { normalizeSimplefinBatch, type SpendingRow } from '../domain/spending-import'
+import { normalizeSimplefinBatch, SPENDING_KINDS, type SpendingRow } from '../domain/spending-import'
 import type { SavedBankFingerprint } from './spending-store'
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -13,7 +13,7 @@ const runKey = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/
 const newYorkDate = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
 })
-const kinds: SpendingRow['kind'][] = ['purchase', 'refund', 'card_payment', 'own_transfer', 'fee', 'other']
+const kinds: readonly SpendingRow['kind'][] = SPENDING_KINDS
 type Decision = SavedBankFingerprint & {
   kind: SpendingRow['kind']
   basis: string

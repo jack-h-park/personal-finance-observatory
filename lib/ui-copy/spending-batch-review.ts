@@ -20,7 +20,7 @@ export const spendingBatchReviewCopy = defineCopy({
     leave: 'Keep on hold',
     approve: 'Approve verified transactions',
     reason: 'This row needs additional evidence.',
-    kinds: { purchase: 'Purchase', fee: 'Fee', refund: 'Refund or credit', card_payment: 'Card payment', own_transfer: 'Own-account transfer', other: 'Other, outside spending' },
+    kinds: { purchase: 'Purchase', fee: 'Fee', refund: 'Refund or credit', tax: 'Tax, outside spending', card_payment: 'Card payment', own_transfer: 'Own-account transfer', other: 'Other, outside spending' },
   },
   ko: {
     title: '지출 배치 검토',
@@ -41,6 +41,6 @@ export const spendingBatchReviewCopy = defineCopy({
     leave: '보류 유지',
     approve: '확인된 거래 승인',
     reason: '이 거래에는 추가 증빙이 필요합니다.',
-    kinds: { purchase: '구매', fee: '수수료', refund: '환불·크레딧', card_payment: '카드 납부', own_transfer: '본인 계좌 이체', other: '기타 지출 제외 거래' },
+    kinds: { purchase: '구매', fee: '수수료', refund: '환불·크레딧', tax: '세금 (지출 제외)', card_payment: '카드 납부', own_transfer: '본인 계좌 이체', other: '기타 지출 제외 거래' },
   },
 })

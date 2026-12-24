@@ -297,6 +297,26 @@ class DailySpendingTest(unittest.TestCase):
         self.assertEqual(daily.auto_bank_choices(rows, holds, policy)[0]['kind'], 'other')
         self.assertEqual(daily.auto_bank_choices(rows, holds, {'from': '2026-12-01'}), [])
 
+    def test_bank_policy_leaves_listed_deposits_for_review_and_names_tax_payments(self):
+        rows = [
+            dict(providerTransactionId=key, description=text, state='posted', currency='USD',
+                 amount=amount, postedAt='2026-12-05T12:00:00Z')
+            for key, text, amount in [
+                ('pay', 'EXAMPLE EMPLOYER DES:PAYROLL ID:1', '5000.00'),
+                ('expense', 'EXAMPLE EMPLOYER DES:X1234 ID:X1234', '211.48'),
+                ('interest', 'Interest Payment', '1.71'),
+                ('tax', 'EXAMPLE TREASURY DES:PAYMENT', '-61.00')]
+        ]
+        holds = [dict(reason='unreviewed_transaction', fingerprint=dict(
+            sourceId=row['providerTransactionId'], postedDate='2026-12-05',
+            amountMinor=int(round(float(row['amount']) * 100)), descriptionSha256=daily.digest(row['description'].encode())))
+            for row in rows]
+        policy = {'from': '2026-12-01', 'moneyIn': True, 'reviewMoneyIn': ['EXAMPLE EMPLOYER'],
+                  'descriptions': {'EXAMPLE EMPLOYER DES:PAYROLL ID:1': 'other', 'EXAMPLE TREASURY DES:PAYMENT': 'tax'}}
+        chosen = {r['sourceId']: r['kind'] for r in daily.auto_bank_choices(rows, holds, policy)}
+        # The listed payroll line is decided; the employer's other deposit could repay spending, so it waits.
+        self.assertEqual(chosen, {'pay': 'other', 'interest': 'other', 'tax': 'tax'})
+
     def test_bank_policy_approves_only_a_fully_resolved_batch(self):
         from unittest import mock
         with tempfile.TemporaryDirectory() as temp:

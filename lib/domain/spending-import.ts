@@ -1,8 +1,20 @@
 import { strictIsoDate } from './assets/query-coverage'
 import { object, validateInventoryMap } from './assets/account-inventory/validation'
 
-const kinds = ['purchase', 'refund', 'card_payment', 'own_transfer', 'fee', 'other'] as const
+/**
+ * A row's kind. purchase, fee and refund make up spending: purchases and fees (annual card fees
+ * included) add, refunds and statement credits subtract. tax is money paid to or refunded by a tax
+ * authority: kept out of spending and shown on its own. card_payment, own_transfer and other are
+ * outside spending.
+ */
+export const SPENDING_KINDS = ['purchase', 'refund', 'card_payment', 'own_transfer', 'fee', 'tax', 'other'] as const
+const kinds = SPENDING_KINDS
 type Kind = typeof kinds[number]
+
+/** Kinds that count toward spending. */
+export const countsAsSpending = (kind: Kind) => kind === 'purchase' || kind === 'fee' || kind === 'refund'
+/** Kinds that add to spending, and so feed the category and merchant lists. */
+export const isSpendingCharge = (kind: Kind) => kind === 'purchase' || kind === 'fee'
 export type Currency = 'USD' | 'KRW'
 export type SpendingRow = {
   accountId: string

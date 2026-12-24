@@ -1,4 +1,4 @@
-import type { Currency } from './spending-import'
+import { countsAsSpending, type Currency } from './spending-import'
 import { spendingInKrw, spendingRateOn, type SpendingFxRate, type SpendingViewRow } from './spending-view'
 
 /**
@@ -54,7 +54,7 @@ export function sumSpendingWindow(input: {
   let converted: number | null = null
   let missingFx = 0
   for (const row of input.rows) {
-    if (row.kind !== 'purchase' && row.kind !== 'refund') continue
+    if (!countsAsSpending(row.kind)) continue
     if (row.activityDate > input.today) continue
     const month = row.activityDate.slice(0, 7)
     if (!inWindow.has(month)) continue

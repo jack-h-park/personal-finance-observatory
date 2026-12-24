@@ -1,4 +1,4 @@
-import type { Currency, SpendingRow } from './spending-import'
+import { countsAsSpending, isSpendingCharge, type Currency, type SpendingRow } from './spending-import'
 
 export type SpendingCategorySource = 'issuer' | 'notion' | 'banksalad'
 
@@ -106,6 +106,7 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
   }))
   const byMonth = new Map(months.map(item => [item.month, item]))
   const purchases: Record<Currency, SpendingViewRow[]> = { USD: [], KRW: [] }
+  const taxes: Record<Currency, number> = { USD: 0, KRW: 0 }
   // `amount` is the month's KRW net; `fromKrw` and `fromUsd` split it by settlement currency (USD converted).
   const combined = new Map(months.map(item => [item.month, { month: item.month, amount: null as number | null, fromKrw: null as number | null, fromUsd: null as number | null, missingFx: 0 }]))
   const purchaseKrw = new Map<string, number>()
@@ -113,11 +114,15 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
   const rates = options.rates ?? new Map()
   for (const row of rows) {
     if ((options.account && options.account !== row.accountId) || row.activityDate > options.today) continue
-    if (row.kind !== 'purchase' && row.kind !== 'refund') continue
+    if (row.kind === 'tax') {
+      if (byMonth.has(row.activityDate.slice(0, 7))) taxes[row.currency] -= row.amountMinor
+      continue
+    }
+    if (!countsAsSpending(row.kind)) continue
     const bucket = byMonth.get(row.activityDate.slice(0, 7))
     if (!bucket) continue
     bucket[row.currency] = (bucket[row.currency] ?? 0) - row.amountMinor
-    if (row.kind === 'purchase') purchases[row.currency].push(row)
+    if (isSpendingCharge(row.kind)) purchases[row.currency].push(row)
     const combinedMonth = combined.get(bucket.month)!
     const { amount } = spendingInKrw(row, rates)
     if (amount === null) {
@@ -127,7 +132,7 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
     combinedMonth.amount = (combinedMonth.amount ?? 0) - amount
     if (row.currency === 'KRW') combinedMonth.fromKrw = (combinedMonth.fromKrw ?? 0) - amount
     else combinedMonth.fromUsd = (combinedMonth.fromUsd ?? 0) - amount
-    if (row.kind === 'purchase') {
+    if (isSpendingCharge(row.kind)) {
       purchaseKrw.set(row.id, amount)
       convertedPurchases.push(row)
     }
@@ -141,6 +146,8 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
   return {
     months, firstDay: months[months.length - 1].month + '-01', lastDay: span.lastDay,
     totals: { USD: totals('USD'), KRW: totals('KRW') },
+    /** Tax paid less tax refunded in the period, per currency; outside spending. */
+    taxes,
     USD: summarizePurchases(purchases.USD), KRW: summarizePurchases(purchases.KRW),
     combined: {
       months: combinedMonths,
@@ -199,7 +206,7 @@ export function projectSpending(snapshot: SpendingSnapshot, filters: { month?: s
   const totals = { USD: { purchase: 0, refund: 0, net: 0 }, KRW: { purchase: 0, refund: 0, net: 0 } }
   for (const row of rows) {
     const total = totals[row.currency]
-    if (row.kind === 'purchase') total.purchase -= row.amountMinor
+    if (isSpendingCharge(row.kind)) total.purchase -= row.amountMinor
     if (row.kind === 'refund') total.refund += row.amountMinor
     total.net = total.purchase - total.refund
   }
@@ -217,7 +224,7 @@ function combinedNetOver(rows: SpendingViewRow[], months: ReadonlySet<string>, o
   let net: number | null = null
   for (const row of rows) {
     if ((options.account && options.account !== row.accountId) || row.activityDate > options.today) continue
-    if (row.kind !== 'purchase' && row.kind !== 'refund') continue
+    if (!countsAsSpending(row.kind)) continue
     if (!months.has(row.activityDate.slice(0, 7))) continue
     const { amount } = spendingInKrw(row, options.rates)
     if (amount !== null) net = (net ?? 0) - amount

@@ -20,9 +20,9 @@ test('owner review requires the owner gateway origin', () => {
 test('a held US row offers only the decisions that fit its direction', () => {
   const held = { accountId: 'test-card', source: 'simplefin' as const, row: 3, date: '2026-12-04',
     currency: 'USD' as const, amountMinor: 3190, reason: 'unreviewed_transaction' }
-  assert.deepEqual(reviewOutcomesFor(held), ['refund', 'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence'])
+  assert.deepEqual(reviewOutcomesFor(held), ['refund', 'tax', 'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence'])
   assert.deepEqual(reviewOutcomesFor({ ...held, amountMinor: -3190 }),
-    ['personal_expense', 'fee', 'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence'])
+    ['personal_expense', 'fee', 'tax', 'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence'])
 })
 
 test('a held row the runner cannot classify keeps the original decisions', () => {

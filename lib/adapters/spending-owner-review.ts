@@ -25,7 +25,7 @@ export function ownerReviewDirectory() {
   if (fs.existsSync(path.join(folder, '.enabled'))) return folder
 }
 
-export const reviewOutcomes = ['personal_expense', 'fee', 'refund', 'card_payment', 'own_transfer', 'other',
+export const reviewOutcomes = ['personal_expense', 'fee', 'refund', 'tax', 'card_payment', 'own_transfer', 'other',
   'exclude', 'needs_evidence'] as const
 export type ReviewOutcome = typeof reviewOutcomes[number]
 
@@ -35,7 +35,7 @@ export function reviewOutcomesFor(hold: SpendingHold): ReviewOutcome[] {
     hold.amountMinor !== null && hold.reason === 'unreviewed_transaction'
   if (!classifiable) return ['personal_expense', 'exclude', 'needs_evidence']
   return [...(hold.amountMinor! < 0 ? ['personal_expense', 'fee'] as const : ['refund'] as const),
-    'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence']
+    'tax', 'card_payment', 'own_transfer', 'other', 'exclude', 'needs_evidence']
 }
 
 export function reviewNote(directory: string, key: string): { note: string; outcome: ReviewOutcome } | undefined {

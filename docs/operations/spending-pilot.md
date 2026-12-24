@@ -455,15 +455,19 @@ illustrates the Observatory side of a producer adapter.
 - A row requires `accountId`, `postedDate`, `description`, `amountMinor`,
   `currency` and `kind`. Dates are YYYY-MM-DD. Amounts are signed integers in USD
   cents or KRW won; money flowing out is negative. Kinds are `purchase`, `refund`,
-  `card_payment`, `own_transfer`, `fee` and `other`. Only reviewed, posted rows
+  `card_payment`, `own_transfer`, `fee`, `tax` and `other`. Only reviewed, posted rows
   belong in this contract. The input contract selects types explicitly.
 - Optional columns are `transactionDate`, `sourceId`, the paired
   `originalAmountMinor` and `originalCurrency`, `relatedSourceId` for refunds,
   and a shared `transferRef` for reviewed payment/transfer legs within a source.
   An unresolved refund target stays queryable in `spending_refund_link`. Purchases
-  use the transaction month when supplied; refunds use the posted month. Only
-  purchases and refunds affect net spending. Original amounts and fees remain
-  queryable in the ledger.
+  use the transaction month when supplied; refunds use the posted month. In the
+  app's spending views, purchases and fees (annual card fees included) add to
+  spending and refunds and statement credits subtract. `tax` (payments to or
+  refunds from a tax authority, either sign) stays out of spending; `/spending`
+  shows the period's net tax on its own line. The import preview's totals still
+  count purchases and refunds only. Original amounts remain queryable in the
+  ledger.
 - The same source/account/stable ID matches exactly. Without an ID, identical
   rows in one batch receive distinct occurrence ordinals. Overlapping exports
   from the same stream match those ordinals, retaining the largest observed
@@ -727,12 +731,30 @@ exactly those rows. A refused replay is recorded in its review directory
 same policy and choices. The tick report names each replay under
 `autoCardReplay`.
 
+### Kind corrections
+
+The ledger is append-only, so a posted row's kind is corrected beside it rather
+than in it. `kind-corrections.json` sits in the ledger workspace beside
+`category-hints.json`:
+`{"version": 1, "rows": {ROW_ID: {"kind": KIND, "note": TEXT}}}`, with the
+snapshot's row ids. The snapshot (and so the publication) applies them before
+category labels. A missing file corrects nothing. An entry that names no ledger
+row, an unknown kind, a field other than `kind` and `note`, or a kind the
+amount's sign does not allow (a credit as a purchase or fee, a debit as a
+refund) fails the snapshot, so a typo never publishes half a correction. Use it
+for rows posted before a rule existed, such as statement credits recorded as
+`other` or tax payments recorded as purchases.
+
 US bank sources can opt in to `autoBankPolicy`:
-`{"from": DATE, "moneyIn": true, "descriptions": {EXACT: KIND}}`. From `from`
-on, money into the account is recorded as `other`, outside spending, and each
-exact description in `descriptions` gets its kind (`card_payment`,
-`own_transfer` and so on; a kind that does not fit the row's direction is
-ignored). Bank transfer descriptions repeat exactly, unlike card merchants,
+`{"from": DATE, "moneyIn": true, "descriptions": {EXACT: KIND}, "reviewMoneyIn": [PREFIX]}`.
+From `from` on, money into the account is recorded as `other`, outside
+spending, and each exact description in `descriptions` gets its kind
+(`card_payment`, `own_transfer`, `tax` and so on; a kind that does not fit the
+row's direction is ignored). Money in whose description starts with a
+`reviewMoneyIn` prefix stays for review even with `moneyIn`: an employer's
+deposit can repay spending (choose a refund) or be income (choose other), and
+only the owner knows which. An exact description still wins, so a payroll line
+can be listed as `other` while the same employer's expense repayments wait. Bank transfer descriptions repeat exactly, unlike card merchants,
 so a list is safe here. The runner approves the batch only when the policy
 resolves every held row. Otherwise the batch stays in the review queue with
 only the rows the policy did not know, so an unlisted debit is never dropped

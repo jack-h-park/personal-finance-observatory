@@ -24,6 +24,7 @@ export const spending = defineCopy({
     changeThrough: (month: string) => `Whole months, through ${month}`,
     changePrevious: (amount: string) => `previous period ${amount}`,
     monthsRecorded: 'Months recorded',
+    taxesApart: (amounts: string) => `Taxes paid in this period, not counted in spending: ${amounts}`,
     notAvailable: 'n/a',
     views: { summary: 'Summary', transactions: 'Transactions', review: 'Data review' },
     viewDescriptions: {
@@ -149,7 +150,7 @@ export const spending = defineCopy({
     heldCount: (count: string) => `${count} held`,
     kinds: {
       purchase: 'Purchase', refund: 'Refund', card_payment: 'Card payment',
-      own_transfer: 'Own-account transfer', fee: 'Fee', other: 'Other',
+      own_transfer: 'Own-account transfer', fee: 'Fee', tax: 'Tax', other: 'Other',
     },
     sources: { banksalad: 'BankSalad', samsung: 'Samsung Card', simplefin: 'SimpleFIN', snaptrade: 'SnapTrade', chase: 'Chase' },
     reasons: {
@@ -182,6 +183,7 @@ export const spending = defineCopy({
     changeThrough: (month: string) => `완료된 달 기준 · 마지막 달 ${month}`,
     changePrevious: (amount: string) => `이전 기간 ${amount}`,
     monthsRecorded: '기록된 달',
+    taxesApart: (amounts: string) => `이 기간 낸 세금 (지출에서 제외): ${amounts}`,
     notAvailable: '해당 없음',
     views: { summary: '요약', transactions: '거래', review: '데이터 검토' },
     viewDescriptions: {
@@ -303,7 +305,7 @@ export const spending = defineCopy({
     next: '다음 페이지',
     pageSummary: (shown: string, total: string) => `전체 ${total}건 중 ${shown}건 표시`,
     heldCount: (count: string) => `${count}건 보류`,
-    kinds: { purchase: '구매', refund: '취소·환불', card_payment: '카드 납부', own_transfer: '본인 이체', fee: '수수료', other: '기타' },
+    kinds: { purchase: '구매', refund: '취소·환불', card_payment: '카드 납부', own_transfer: '본인 이체', fee: '수수료', tax: '세금', other: '기타' },
     sources: { banksalad: '뱅크샐러드', samsung: '삼성카드', simplefin: 'SimpleFIN', snaptrade: 'SnapTrade', chase: 'Chase' },
     reasons: {
       ambiguous_match: '일치 후보가 여러 건',
