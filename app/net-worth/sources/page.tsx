@@ -278,8 +278,20 @@ export default async function AssetSourcesPage({ searchParams }: { searchParams:
             ),
           },
           { key: 'saleCost', label: copy.fundingColumns.saleCost, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => amount(row.saleCostKrw) },
-          { key: 'gain', label: copy.fundingColumns.gain, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => signedAmount(row.saleGainKrw) },
-          { key: 'return', label: copy.fundingColumns.return, align: 'right' as const, nowrap: true, render: (row: TracedGroup) => rate(returnOn(row.saleGainKrw, row.salePricedCostKrw)) },
+          // On a phone the return moves under the gain, so the name column keeps room for long account names.
+          {
+            key: 'gain',
+            label: copy.fundingColumns.gain,
+            align: 'right' as const,
+            nowrap: true,
+            render: (row: TracedGroup) => (
+              <>
+                {signedAmount(row.saleGainKrw)}
+                <span className="block text-caption text-ink-3 md:hidden">{rate(returnOn(row.saleGainKrw, row.salePricedCostKrw))}</span>
+              </>
+            ),
+          },
+          { key: 'return', label: copy.fundingColumns.return, align: 'right' as const, nowrap: true, priority: 'secondary' as const, render: (row: TracedGroup) => rate(returnOn(row.saleGainKrw, row.salePricedCostKrw)) },
         ]
         const stocks = traced.stocks.slice(0, FUNDING_STOCK_LIMIT)
         const more = traced.stocks.length - stocks.length
