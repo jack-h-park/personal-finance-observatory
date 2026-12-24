@@ -470,3 +470,45 @@ test('orders are grouped by the first day they can be placed, the earliest first
   ])
   assert.equal(year.rows.find((r) => r.positionId === 'LATE')!.waitsFor, 'long_term')
 })
+
+test('moving a loss to next year changes the tax only when this year stops being a net-loss year', () => {
+  // Korean-stock losses this year (a 10,000- and a 5,000-dollar loss), one large long-term gain next year.
+  const positions = [
+    position('LOSSA', [krwLot('LOSSA', 100, 300_000, 160_000, '2021-01-02')]),
+    position('LOSSB', [krwLot('LOSSB', 100, 200_000, 130_000, '2021-01-02')]),
+    position('BIG', [krwLot('BIG', 1000, 50_000, 300_000, '2020-01-02')]),
+  ]
+  const run = (ytd: Partial<CashRaiseInput['ytd']>) => {
+    const cashRaiseInput = input({ positions, ytd: { ...input().ytd, ...ytd, lotCount: 1 } })
+    const lossesFirst = plan(build(cashRaiseInput, { targetKrw: 400_000_000, neededBy: '2027-06-30', policy: withWages() }), 'losses_first')
+    assert.deepEqual(lossesFirst.years.map((y) => [y.year, y.picks.map((p) => p.positionId).sort()]), [[2026, ['LOSSA', 'LOSSB']], [2027, ['BIG']]])
+    const [year] = saleYears(lossesFirst, cashRaiseInput)
+    const of = (id: string) => {
+      const move = lossesFirst.moves.find((m) => m.positionId === id && m.fromYear === 2026)!
+      assert.ok(move.blocked === null)
+      return { move, reason: rowReason(lossesFirst, year.rows.find((r) => r.positionId === id)!, 2026, new Set()) }
+    }
+    return of
+  }
+
+  // 5,000 dollars of long-term gains to date: the losses leave this year at a net loss of 10,000.
+  const netLoss = run({ usLongUsd: 5_000, usSourceLongUsd: 5_000 })
+  // Without LOSSB the year is still a net loss: its loss reaches next year as carryover either way.
+  const b = netLoss('LOSSB')
+  assert.ok(Math.abs(b.move.taxKrw) < 1 && Math.abs(b.move.deductionSavingKrw) < 1)
+  assert.deepEqual(b.reason, { kind: 'same_either_year', year: 2027 })
+  // Without LOSSA this year nets to zero: next year's gain takes the whole loss, the year's ordinary
+  // income deduction is lost, and the tax change and the deduction saving move in opposite ways.
+  const a = netLoss('LOSSA')
+  assert.ok(a.move.taxKrw < -1 && a.move.deductionSavingKrw < -1)
+  assert.equal(a.reason.kind, 'cheaper_other')
+
+  // 40,000 dollars of short-term gains to date: each loss offsets gains taxed at ordinary rates, so
+  // moving it next to a long-term gain raises the plan's tax, with no deduction in either case.
+  const netGain = run({ usShortUsd: 40_000, usSourceShortUsd: 40_000 })
+  for (const id of ['LOSSA', 'LOSSB']) {
+    const { move, reason } = netGain(id)
+    assert.ok(move.taxKrw > 1 && Math.abs(move.deductionSavingKrw) < 1, id)
+    assert.equal(reason.kind, 'loss_offsets', id)
+  }
+})
