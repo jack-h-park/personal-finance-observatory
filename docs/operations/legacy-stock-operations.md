@@ -384,12 +384,22 @@ make rollback-web RECEIPT="$release_receipt"
 
 Rollback pins the prior source in a detached checkout. A subsequent verified
 deploy switches back to local `main`. Receipts and retained dependencies live
-under `observatory-web-releases/` inside the checkout's Git directory. Keep
-the active dependency directory and the retained rollback bundle. A runtime
-process killed before recovery can leave the release lock behind. Inspect the
-receipt, checkout, listener and build before clearing a stale lock, and
-recover the previous source and bundle from the receipt if they are mixed.
-Run one production maintenance procedure at a time.
+under `observatory-web-releases/` inside the checkout's Git directory.
+
+After a verified deploy the command keeps the live release and the three
+releases before it, which is enough for three rollbacks in a row, and removes
+older ones. It follows the dependency links between receipts, so the live
+dependency directory and the retained rollback bundles always stay. It also
+keeps every receipt that did not reach a final status (`preparing`,
+`switching`, `recovery-required` or none); inspect and remove those by hand. A
+rollback or failed release removes nothing. A cleanup failure prints a warning
+and leaves the verified release serving. The Next.js build cache is dropped
+before the switch because each build starts in a new checkout.
+
+A runtime process killed before recovery can leave the release lock behind.
+Inspect the receipt, checkout, listener and build before clearing a stale
+lock, and recover the previous source and bundle from the receipt if they are
+mixed. Run one production maintenance procedure at a time.
 
 ### Production web deploy with refresh
 
