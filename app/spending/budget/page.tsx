@@ -10,14 +10,14 @@ import { Badge, Callout, Card, FormError, MetricField, Note } from '@/components
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { readSpendingReceived } from '@/lib/adapters/spending-automation'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
-import { BUDGET_CURRENCIES, budgetMonth, budgetMonths, FIXED_GROUPS, type BudgetCurrency, type BudgetStatus } from '@/lib/domain/spending-budget'
+import { BUDGET_CURRENCIES, budgetMonth, budgetMonths, FIXED_GROUPS, type BudgetCurrency } from '@/lib/domain/spending-budget'
 import { assessSpendingCoverage } from '@/lib/domain/spending-coverage'
 import { fmtMonth, localeFor } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { withCanonicalCategories } from '@/lib/spending-categories'
 import { getBudgetSettings, type BudgetSettingsErrorCode } from '@/lib/spending/budget-settings'
-import type { Tone } from '@/lib/tone'
+import { SPENDING_BUDGET_LEFT_TONE, SPENDING_BUDGET_TONE } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
 import { saveSpendingBudgetAction } from './actions'
 
@@ -26,7 +26,6 @@ export const generateMetadata = routeMetadata('/spending/budget')
 
 type Params = { month?: string; saved?: string; error?: string; code?: string | string[] }
 
-const STATUS_TONE: Record<BudgetStatus, Tone> = { within: 'success', ahead: 'warning', over: 'danger', unset: 'neutral' }
 const BAR_TONE = { within: 'success', ahead: 'warning', over: 'warning', unset: 'info' } as const
 const CODES: readonly BudgetSettingsErrorCode[] = ['not_a_number', 'out_of_range', 'too_many', 'write_failed']
 const scale = (currency: BudgetCurrency) => currency === 'USD' ? 100 : 1
@@ -97,7 +96,7 @@ export default async function SpendingBudgetPage({ searchParams }: { searchParam
             return (
               <Card key={currency} id={`budget-${currency.toLowerCase()}`} className="min-w-0" title={copy.currencyTitle[currency]}
                 info={copy.statusInfo}
-                action={<Badge tone={STATUS_TONE[item.status]}>{copy.status[item.status]}</Badge>}>
+                action={<Badge tone={SPENDING_BUDGET_TONE[item.status]}>{copy.status[item.status]}</Badge>}>
                 <div className="flex flex-col gap-4">
                   <MetricField size="metric" label={copy.variable} value={amount(item.variableMinor, currency)}
                     hint={item.status === 'unset' ? copy.unsetHint
@@ -105,7 +104,7 @@ export default async function SpendingBudgetPage({ searchParams }: { searchParam
                   {item.status === 'unset' ? null : <>
                     <ProgressBar pct={item.limitMinor ? item.variableMinor / item.limitMinor * 100 : 0} tone={BAR_TONE[item.status]} />
                     <MetricField label={item.remainingMinor < 0 ? copy.overBy : copy.remaining}
-                      tone={item.remainingMinor < 0 ? 'danger' : 'neutral'}
+                      tone={SPENDING_BUDGET_LEFT_TONE[item.status]}
                       value={amount(Math.abs(item.remainingMinor), currency)}
                       hint={result.current ? <>
                         {copy.pace(amount(item.paceMinor, currency))}

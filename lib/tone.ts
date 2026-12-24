@@ -12,6 +12,7 @@
  */
 import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
 import type { SpendingCoverageStatus } from '@/lib/domain/spending-coverage'
+import type { BudgetStatus } from '@/lib/domain/spending-budget'
 import type { IntakeCoverage, IntakeMode, IntakeRunState } from '@/lib/domain/spending-automation'
 import type { ProposalStatus } from '@/lib/rebalance/proposal-store'
 import type { SavedInstructionStatus } from '@/lib/tax-plan-store'
@@ -280,6 +281,25 @@ export const SPENDING_COVERAGE_TONE: Record<SpendingCoverageStatus, Tone> = {
   current: 'success',
   unknown: 'neutral',
   dormant: 'neutral',
+}
+
+/**
+ * A budget month's verdict. Ahead of pace is a warning (the month can still end within the limit);
+ * only over the limit is danger, and no limit set is muted.
+ */
+export const SPENDING_BUDGET_TONE: Record<BudgetStatus, Tone> = {
+  within: 'success',
+  ahead: 'warning',
+  over: 'danger',
+  unset: 'neutral',
+}
+
+/** The amount left under a budget: plain while any is left, danger once it reads as the amount over. */
+export const SPENDING_BUDGET_LEFT_TONE: Record<BudgetStatus, Tone> = {
+  within: 'neutral',
+  ahead: 'neutral',
+  over: 'danger',
+  unset: 'neutral',
 }
 
 /**
