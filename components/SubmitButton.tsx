@@ -3,6 +3,7 @@
 import { useFormStatus } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui'
+import { useReadOnlyViewer } from '@/components/ReadOnlyViewer'
 import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
 
@@ -34,10 +35,12 @@ export function SubmitButton({
   className?: string
 }) {
   const { pending } = useFormStatus()
+  // Disabled, so Enter in a field does not submit the form either.
+  const readOnly = useReadOnlyViewer()
   const copy = getUiCopy(usePageLanguage()).form
 
   return (
-    <Button type="submit" variant={variant} size={size} loading={pending} className={className}>
+    <Button type="submit" variant={variant} size={size} loading={pending} disabled={readOnly} className={className}>
       {pending ? (pendingLabel ?? copy.saving) : children}
     </Button>
   )

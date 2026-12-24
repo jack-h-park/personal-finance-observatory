@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { useFormStatus } from 'react-dom'
 import { ConfirmButton } from '@/components/studio-ui/ui'
+import { useReadOnlyViewer } from '@/components/ReadOnlyViewer'
 import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
 
@@ -88,6 +89,7 @@ export function ConfirmSubmitButton({
   size?: 'sm' | 'md'
 }) {
   const { pending } = useFormStatus()
+  const readOnly = useReadOnlyViewer()
   const copy = getUiCopy(usePageLanguage()).form
   const ref = useRef<HTMLSpanElement>(null)
 
@@ -109,6 +111,7 @@ export function ConfirmSubmitButton({
       <ConfirmButton
         submit
         pending={pending}
+        disabled={readOnly}
         pendingLabel={pendingLabel ?? copy.saving}
         question={question}
         confirmLabel={copy.confirm}
