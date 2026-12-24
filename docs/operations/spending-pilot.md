@@ -799,6 +799,28 @@ source names per account.
   read as no path. Without the ledger's source names such an account is unknown.
 - **States.** A summary older than 90 minutes is stale (warning), and no run reads as
   finished then. A missing summary leaves every path unknown, never automated.
+- **How far data reaches.** A SimpleFIN source also carries `dataThrough`, the Los Angeles
+  day of the oldest balance as-of time in its last good capture (the fetch time when no
+  balance has one), and `lastAttempt` from the collector's `status/<key>.json`: success or
+  failed, when, and the error code. A BankSalad spending source carries `dataFrom` and
+  `dataThrough`, the period of the export it last queued. An inbox that did not run on the
+  tick reports `unknown`, not `checked`.
+- **Collection failures.** The pointer keeps the last good capture, so a failed collection
+  used to read as already published. The tick now lists such sources under
+  `collectionFailed` and reports `attention_required`. The intake page shows the source as
+  failed with the collector's error code.
+- **Coverage by received date.** `/accounts`, `/spending` and the intake page judge each
+  account by how far its data reaches when a fresh summary says so
+  (`receivedByAccount`). A bank feed whose capture is in the ledger is current while its
+  data is at most three days old, even with no transactions, and behind after that. A
+  BankSalad spending account counts only when its export reaches back to the source's
+  `from` date; a later start leaves a gap, and the account falls back to the transaction
+  rhythm. An inbox card counts through the last day both of its files reach, once no pair
+  waits. A file-fed account is current once its files reach the end of the last complete
+  month. Accounts with neither keep the rhythm rule, and so does every account while the
+  summary is missing or stale. The monthly reminder still uses the rhythm rule.
+- **Queue age.** The intake page counts waiting batches only from a fresh batch queue; an
+  old one shows a warning instead of reading as nothing waiting.
 
 In development, point `SPENDING_PILOT_AUTOMATION_SUMMARY` at a summary file; the page reads
 `batch-queue.json` from the same folder.

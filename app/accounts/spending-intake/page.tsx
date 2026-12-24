@@ -9,7 +9,7 @@ import { readBatchQueue } from '@/lib/adapters/spending-batch-review'
 import { automationSummaryPath, readAutomationSummary } from '@/lib/adapters/spending-automation'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { assessSpendingCoverage } from '@/lib/domain/spending-coverage'
-import { buildSpendingIntake, type AutomationSource, type IntakeDuty, type SpendingIntakeRow } from '@/lib/domain/spending-automation'
+import { buildSpendingIntake, receivedByAccount, type AutomationSource, type IntakeDuty, type SpendingIntakeRow } from '@/lib/domain/spending-automation'
 import { EMPTY_VALUE, fmtDateTime, localeFor } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
@@ -70,10 +70,12 @@ export default async function SpendingIntakePage() {
   const summaryFile = automationSummaryPath()
   const read = readAutomationSummary(summaryFile)
   const queue = summaryFile ? readBatchQueue(path.dirname(summaryFile)) : undefined
-  const coverage = pilot.status === 'available' ? assessSpendingCoverage(pilot.snapshot, { today: portfolioToday() }).accounts : []
   const summary = read.status === 'available' ? read.summary : null
   const fresh = read.status === 'available' && read.fresh
-  const report = buildSpendingIntake({ summary, fresh, coverage, batches: queue?.batches ?? [] })
+  const received = receivedByAccount(summary, fresh)
+  const coverage = pilot.status === 'available' ? assessSpendingCoverage(pilot.snapshot, { today: portfolioToday(), received }).accounts : []
+  // An old queue cannot say nothing waits: count its batches only while it is fresh.
+  const report = buildSpendingIntake({ summary, fresh, coverage, batches: queue?.fresh ? queue.batches : [] })
   const labels = pilot.status === 'available' ? pilot.accounts[language] : undefined
   const checkedAt = summary ? fmtDateTime(summary.checkedAt, language) : null
 
@@ -94,6 +96,7 @@ export default async function SpendingIntakePage() {
         {summary && summary.ledger === null ? <Callout tone="warning" role="status" spacing="mb-3">{copy.ledgerUnknown}</Callout> : null}
         {pilot.status === 'unavailable' ? <Callout tone="danger" role="alert" spacing="mb-3">{copy.snapshotUnavailable}</Callout> : null}
         {summary && !queue ? <Callout tone="warning" role="status" spacing="mb-3">{copy.queueUnknown}</Callout> : null}
+        {summary && queue && !queue.fresh ? <Callout tone="warning" role="status" spacing="mb-3">{copy.queueStale(fmtDateTime(queue.checkedAt, language))}</Callout> : null}
         {summary && fresh ? <Note size="caption" spacing="below-3">{copy.checked(checkedAt!)}</Note> : null}
         <KpiBand columns={4}>
           <MetricField label={copy.tiles.automatic} hint={copy.tiles.automaticHint}

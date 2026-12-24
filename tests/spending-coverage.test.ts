@@ -125,3 +125,41 @@ test('the header names behind accounts only when nothing else needs review, and 
   assert.match(en.behindLead(1, '1'), /^One account/)
   assert.match(en.behindLead(3, '3'), /^3 accounts/)
 })
+
+test('a received bank date decides: an unused card is current, a stalled feed is behind within days', () => {
+  const rows = snapshot([...account('quiet-card', '2026-12-08', 1, 40), ...account('stalled', '2026-12-15', 1, 40)])
+  const received = new Map([
+    ['quiet-card', { through: '2026-12-19', basis: 'provider' as const, failedAt: null }],
+    ['stalled', { through: '2026-12-16', basis: 'provider' as const, failedAt: '2026-12-20T18:05:06Z' }],
+  ])
+  const report = assessSpendingCoverage(rows, { today, received })
+  const byId = new Map(report.accounts.map(row => [row.accountId, row]))
+  // By rhythm alone the quiet card (12 idle days, 7 expected) would be behind and the stalled one current.
+  assert.equal(assessSpendingCoverage(rows, { today }).accounts.find(row => row.accountId === 'quiet-card')!.status, 'behind')
+  assert.equal(byId.get('quiet-card')!.status, 'current')
+  assert.equal(byId.get('quiet-card')!.expectedDays, null)
+  assert.equal(byId.get('stalled')!.status, 'behind', 'four days old is past the three-day allowance')
+  assert.equal(byId.get('quiet-card')!.cells.at(-1)!.status, 'covered')
+  assert.equal(byId.get('stalled')!.cells.at(-1)!.status, 'behind')
+})
+
+test('a received file date is current once it reaches the end of last month, and its months count as received', () => {
+  const rows = snapshot(account('wallet', '2026-10-20', 5, 20, 'KRW'))
+  const at = (through: string) => assessSpendingCoverage(rows, { today, received: new Map([['wallet', { through, basis: 'file' as const, failedAt: null }]]) }).accounts[0]
+  assert.equal(at('2026-11-30').status, 'current')
+  // November has no transactions but the file covers it.
+  assert.deepEqual(at('2026-11-30').cells.slice(-2).map(cell => cell.status), ['covered', 'unknown'])
+  assert.equal(at('2026-11-29').status, 'behind')
+  assert.deepEqual(at('2026-11-29').cells.slice(-2).map(cell => cell.status), ['behind', 'behind'])
+  assert.notEqual(at('2026-11-30').status, 'dormant')
+})
+
+test('the copy names the received detail in both languages', () => {
+  for (const language of ['en', 'ko'] as const) {
+    const detail = getPageCopy('spending', language).coverageDetail
+    assert.ok(detail.received.provider('2026-12-19').includes('2026-12-19'))
+    assert.ok(detail.received.file('2026-11-30').includes('2026-11-30'))
+    assert.ok(detail.quiet('2026-12-08').includes('2026-12-08'))
+    assert.ok(detail.collectionFailed && detail.fileDue)
+  }
+})

@@ -1,4 +1,4 @@
-import type { SpendingAccountCoverage, SpendingCoverageStatus } from './spending-coverage'
+import type { SpendingAccountCoverage, SpendingCoverageStatus, SpendingReceived } from './spending-coverage'
 
 /**
  * How each spending account's data reaches the ledger, and what a person still has to do for it.
@@ -35,6 +35,11 @@ export type AutomationSource = {
   awaitingSince?: string
   /** When the source's latest capture or file reached the runner. */
   receivedAt: string | null
+  /** The first and last day the source's latest data covers: the bank's as-of day, or an export's period. */
+  dataFrom?: string
+  dataThrough?: string
+  /** The collector's latest attempt for a bank feed. A failed one leaves the last good capture in place. */
+  lastAttempt?: { status: 'success' | 'failed'; at: string; code?: string }
 }
 
 export type AutomationLedgerSource = { account: string; source: string; count: number; last: string; oneTime: boolean }
@@ -43,7 +48,8 @@ export type AutomationInbox = {
   accounts: string[]
   /** Accounts whose statements the inbox reconciles against the ledger without importing them. */
   documentAccounts: string[]
-  status: 'checked' | 'failed'
+  /** unknown: the inbox did not run on the runner's last tick. */
+  status: 'checked' | 'failed' | 'unknown'
   reason?: string | null
   /** Workbook pairs the inbox could not approve on its own. */
   waiting: number
@@ -130,7 +136,7 @@ export function sourceMode(source: AutomationSource): IntakeMode {
 }
 
 function sourceRun(source: AutomationSource): IntakeRunState {
-  if (source.status === 'failed') return 'failed'
+  if (source.status === 'failed' || source.lastAttempt?.status === 'failed') return 'failed'
   if (source.status === 'awaiting_review') return 'waiting'
   if (IDLE.has(source.status)) return 'idle'
   return RAN.has(source.status) ? 'ran' : 'unknown'
@@ -188,10 +194,16 @@ export function buildSpendingIntake(input: {
       waiting.push({ kind: 'batches', count: batches.length, since })
     }
     if (inbox && summary?.inbox?.waiting) waiting.push({ kind: 'inboxPairs', count: summary.inbox.waiting })
-    for (const source of sources) if (source.status === 'failed') waiting.push({ kind: 'failed', source: source.key, reason: source.reason ?? null })
+    for (const source of sources) {
+      if (source.status === 'failed') waiting.push({ kind: 'failed', source: source.key, reason: source.reason ?? null })
+      // The pointer keeps the last good capture, so a failed collection reads as published unless said here.
+      else if (source.lastAttempt?.status === 'failed') waiting.push({ kind: 'failed', source: source.key, reason: source.lastAttempt.code ?? 'collection_failed' })
+    }
     if (inbox && summary?.inbox?.status === 'failed') waiting.push({ kind: 'failed', source: 'inbox', reason: summary.inbox.reason ?? null })
 
-    const states = [...sources.map(sourceRun), ...(inbox ? [summary?.inbox?.status === 'failed' ? 'failed' as const : summary?.inbox?.waiting ? 'waiting' as const : 'ran' as const] : [])]
+    const inboxState = summary?.inbox?.status === 'failed' ? 'failed' as const : summary?.inbox?.waiting ? 'waiting' as const
+      : summary?.inbox?.status === 'checked' ? 'ran' as const : 'unknown' as const
+    const states = [...sources.map(sourceRun), ...(inbox ? [inboxState] : [])]
     let run: IntakeRunState = !summary ? 'unknown'
       : states.length ? states.sort((a, b) => rank(INTAKE_RUN_STATES, a) - rank(INTAKE_RUN_STATES, b))[0] : 'idle'
     // An old summary cannot say a run went well; a failure it saw is still worth showing.
@@ -225,3 +237,44 @@ export function buildSpendingIntake(input: {
   }
 }
 
+
+/** Runner statuses after which the source's latest data is in the ledger. */
+const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary'])
+
+/**
+ * How far each account's data reaches, from a fresh summary; empty when the summary is missing or old,
+ * so coverage falls back to the transaction rhythm rather than trusting stale dates.
+ *
+ * A bank feed counts once its capture is in the ledger. A BankSalad spending source counts only when
+ * its export reaches back to the source's start date: a later start leaves a gap no file covers, and
+ * the account is then judged by its transactions. An inbox-paired card counts through the last day
+ * both of its files reach, once no pair waits for approval.
+ */
+export function receivedByAccount(summary: AutomationSummary | null, fresh: boolean): Map<string, SpendingReceived> {
+  const received = new Map<string, SpendingReceived>()
+  if (!summary || !fresh) return received
+  const add = (account: string, item: SpendingReceived) => {
+    const known = received.get(account)
+    received.set(account, !known ? item : {
+      through: item.through > known.through ? item.through : known.through,
+      basis: known.basis === 'provider' || item.basis === 'provider' ? 'provider' : 'file',
+      failedAt: known.failedAt ?? item.failedAt,
+    })
+  }
+  for (const source of summary.sources) {
+    if (!source.dataThrough || !IN_LEDGER.has(source.status)) continue
+    const failedAt = source.lastAttempt?.status === 'failed' ? source.lastAttempt.at : null
+    if (source.kind === 'simplefin') {
+      for (const account of source.accounts) add(account, { through: source.dataThrough, basis: 'provider', failedAt })
+    } else if (source.spending?.since && source.dataFrom && source.dataFrom <= source.spending.since) {
+      for (const account of source.accounts) add(account, { through: source.dataThrough, basis: 'file', failedAt: null })
+    }
+  }
+  const inbox = summary.inbox
+  const { banksalad, samsung } = inbox?.through ?? {}
+  if (inbox && inbox.status === 'checked' && !inbox.waiting && banksalad && samsung) {
+    const through = banksalad < samsung ? banksalad : samsung
+    for (const account of inbox.accounts) add(account, { through, basis: 'file', failedAt: null })
+  }
+  return received
+}

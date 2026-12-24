@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { ownerReviewDirectory } from './spending-owner-review'
-import { AUTOMATION_SOURCE_KINDS, type AutomationInbox, type AutomationLedgerSource, type AutomationSource, type AutomationSummary } from '../domain/spending-automation'
+import { AUTOMATION_SOURCE_KINDS, receivedByAccount, type AutomationInbox, type AutomationLedgerSource, type AutomationSource, type AutomationSummary } from '../domain/spending-automation'
 
 /** The runner writes the summary every 30 minutes; past this the page shows it as stale. */
 export const AUTOMATION_SUMMARY_WINDOW_MS = 5_400_000
@@ -27,6 +27,9 @@ function parseSource(value: unknown): AutomationSource | null {
   const kind = AUTOMATION_SOURCE_KINDS.includes(value.kind as never) ? value.kind as AutomationSource['kind'] : 'unknown'
   const collection = value.collection === 'automatic' || value.collection === 'inbox' || value.collection === 'manual' ? value.collection : 'unknown'
   const spending = isObject(value.spending) ? { since: textOrNull(value.spending.since) } : undefined
+  const tried = isObject(value.lastAttempt) ? value.lastAttempt : undefined
+  const attempt = tried && (tried.status === 'success' || tried.status === 'failed') && isText(tried.at) && Number.isFinite(Date.parse(tried.at))
+    ? { status: tried.status as 'success' | 'failed', at: tried.at, ...(isText(tried.code) ? { code: tried.code } : {}) } : undefined
   return {
     key: value.key,
     kind,
@@ -42,6 +45,9 @@ function parseSource(value: unknown): AutomationSource | null {
     ...(isText(value.reason) ? { reason: value.reason } : {}),
     ...(isText(value.awaitingSince) ? { awaitingSince: value.awaitingSince } : {}),
     receivedAt: isText(value.receivedAt) && Number.isFinite(Date.parse(value.receivedAt)) ? value.receivedAt : null,
+    ...(isDay(value.dataFrom) ? { dataFrom: value.dataFrom } : {}),
+    ...(isDay(value.dataThrough) ? { dataThrough: value.dataThrough } : {}),
+    ...(attempt ? { lastAttempt: attempt } : {}),
   }
 }
 
@@ -57,7 +63,7 @@ function parseInbox(value: unknown): AutomationInbox | null {
   return {
     accounts: value.accounts.filter(isText),
     documentAccounts: Array.isArray(value.documentAccounts) ? value.documentAccounts.filter(isText) : [],
-    status: value.status === 'failed' ? 'failed' : 'checked',
+    status: value.status === 'failed' ? 'failed' : value.status === 'checked' ? 'checked' : 'unknown',
     reason: textOrNull(value.reason),
     waiting: Number.isSafeInteger(value.waiting) ? value.waiting as number : 0,
     through: {
@@ -103,4 +109,10 @@ export function readAutomationSummary(file = automationSummaryPath(), now = Date
   if (!summary) return { status: 'unreadable' }
   const age = now - Date.parse(summary.checkedAt)
   return { status: 'available', summary, fresh: age >= -300_000 && age <= AUTOMATION_SUMMARY_WINDOW_MS }
+}
+
+/** How far each account's data reaches, for the coverage judgment; empty without a fresh summary. */
+export function readSpendingReceived(file = automationSummaryPath(), now = Date.now()) {
+  const read = readAutomationSummary(file, now)
+  return read.status === 'available' ? receivedByAccount(read.summary, read.fresh) : new Map()
 }

@@ -13,6 +13,7 @@ type Copy = {
   snapshotUnavailable: string
   empty: string
   queueUnknown: string
+  queueStale: (time: string) => string
   tiles: { automatic: string; automaticHint: string; needsPerson: string; needsPersonHint: string; manual: string; manualHint: string; behind: string; behindHint: string }
   tableTitle: string
   tableHint: string
@@ -64,6 +65,7 @@ const en: Copy = {
   snapshotUnavailable: 'The spending ledger could not be read, so coverage is not shown.',
   empty: 'No spending account has data or a configured source yet. Accounts appear here once the runner or an import feeds them.',
   queueUnknown: 'The batch queue could not be read, so waiting approvals are not counted.',
+  queueStale: (time) => `The batch queue was last written at ${time}, so waiting approvals are not counted.`,
   tiles: {
     automatic: 'Fully automatic',
     automaticHint: 'Collected and approved by rule',
@@ -161,6 +163,7 @@ const ko: Copy = {
   snapshotUnavailable: '지출 원장을 읽지 못해 자료 기간은 표시하지 않습니다.',
   empty: '자료나 수집 경로가 있는 지출 계좌가 아직 없습니다. 러너나 가져오기로 자료가 들어오면 여기에 나타납니다.',
   queueUnknown: '승인 대기 목록을 읽지 못해 승인 대기 건수는 세지 않았습니다.',
+  queueStale: (time) => `승인 대기 목록이 ${time}에 마지막으로 기록되어 승인 대기 건수는 세지 않았습니다.`,
   tiles: {
     automatic: '완전 자동',
     automaticHint: '규칙으로 수집·승인',
