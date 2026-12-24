@@ -1,5 +1,5 @@
 import { Card, EmptyState, Note } from '@/components/ui'
-import { Button } from '@/components/controls'
+import { SubmitButton } from '@/components/SubmitButton'
 import { LabeledControl, Select, Textarea } from '@/components/form'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { ownerReviewDirectory, ownerReviewKey, reviewNote, reviewOutcomesFor } from '@/lib/adapters/spending-owner-review'
@@ -39,7 +39,7 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
               <Textarea size="md" id={key} name="note"
                 defaultValue={saved?.note} maxLength={500} required rows={2} />
             </LabeledControl>
-            <Button type="submit" size="md" className="justify-self-start">{copy.save}</Button>
+            <SubmitButton size="md" className="justify-self-start">{copy.save}</SubmitButton>
           </form>
         )
       })}

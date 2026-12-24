@@ -17,20 +17,18 @@ test('does not claim deployment protection without a private operator opt-in', (
 
 test('explains the intended restriction and ordinary browser access in both languages', () => {
   const english = render('private', 'owner-devices')
-  assert.match(english, /Approved owner devices only/)
+  assert.match(english, /Private to approved accounts/)
   assert.match(english, /taxes and evidence/)
-  assert.match(english, /New or re-enrolled devices require review/)
-  assert.match(english, /No SSH tunnel is needed/)
+  assert.match(english, /Only the owner can change anything/)
   const korean = render('private', 'owner-devices', 'ko')
-  assert.match(korean, /승인된 본인 기기만 접근 가능/)
+  assert.match(korean, /승인된 계정만 접근 가능/)
   assert.match(korean, /세금·증빙/)
-  assert.match(korean, /새 기기나 재등록한 기기/)
-  assert.match(korean, /SSH 연결 없이/)
+  assert.match(korean, /변경은 소유자만/)
 })
 
 test('renders as the neutral soft Callout aside, on the type scale and the box radius', () => {
   const english = render('private', 'owner-devices')
-  const match = english.match(/^<aside aria-label="Approved owner devices only[^"]*" class="([^"]*)">/)
+  const match = english.match(/^<aside aria-label="Private to approved accounts[^"]*" class="([^"]*)">/)
   assert.ok(match, english)
   assert.equal(match[1], 'mb-5 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2')
   assert.match(english, /<p class="font-medium text-ink">/)

@@ -1,5 +1,6 @@
-import { Button, Callout, Card, Disclosure, Label, Note } from '@/components/ui'
+import { Callout, Card, Disclosure, Label, Note } from '@/components/ui'
 import { Select } from '@/components/form'
+import { SubmitButton } from '@/components/SubmitButton'
 import { batchApprovalExists, readBatchQueue } from '@/lib/adapters/spending-batch-review'
 import { ownerReviewDirectory } from '@/lib/adapters/spending-owner-review'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
@@ -61,7 +62,7 @@ export function SpendingBatchReview({ language }: { language: Language }) {
                     </div>
                   )
                 })}
-                {enabled ? <Button variant="solid" type="submit">{copy.approve}</Button> : null}
+                {enabled ? <SubmitButton variant="solid" size="md">{copy.approve}</SubmitButton> : null}
               </form>
             </Disclosure>
           )
