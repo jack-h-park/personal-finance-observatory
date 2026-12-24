@@ -2,6 +2,7 @@ import { squareClass } from '@/components/CoverageCalendar'
 import { DataTable } from '@/components/DataTable'
 import { Badge, Callout, Card, Note, TextLink } from '@/components/ui'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
+import { readSpendingReceived } from '@/lib/adapters/spending-automation'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
 import { assessSpendingCoverage, SPENDING_COVERAGE_CELLS, type SpendingAccountCoverage, type SpendingCoverageCellStatus } from '@/lib/domain/spending-coverage'
@@ -33,6 +34,16 @@ function MonthStrip({ account, copy, language, count }: {
 
 function coverageDetail(account: SpendingAccountCoverage, copy: Copy, count: (value: number) => string) {
   const detail = copy.coverageDetail
+  const received = account.received
+  if (received) {
+    const reach = detail.received[received.basis](received.through)
+    const parts = [reach]
+    if (received.failedAt) parts.push(detail.collectionFailed)
+    // A feed that is current while the card goes unused: say so, so a quiet month is not read as missing.
+    if (account.status === 'current' && account.idleDays > 7) parts.push(detail.quiet(account.through))
+    if (account.status === 'behind' && received.basis === 'file') parts.push(detail.fileDue)
+    return parts.join(' · ')
+  }
   if (account.status === 'behind') return detail.behind(count(account.idleDays), count(account.expectedDays!))
   if (account.status === 'current') return detail.current(count(account.expectedDays!))
   if (account.status === 'dormant') return detail.dormant(count(account.idleDays))
@@ -74,7 +85,7 @@ export function SpendingAccountPanel({ language, mode }: { language: Language; m
 
   if (!reviewMode) {
     const held = new Map(coverage.map(row => [row.accountId, row.heldCount]))
-    const report = assessSpendingCoverage(snapshot, { today: portfolioToday() })
+    const report = assessSpendingCoverage(snapshot, { today: portfolioToday(), received: readSpendingReceived() })
     return (
       <Card title={title} id={id} spacing="below" action={<TextLink href="/data-ops#spending-review">{copy.spendingReview}</TextLink>}>
         <Note size="caption" spacing="below-3">{copy.coverageHint} <TextLink href="/accounts/spending-intake">{copy.viewIntake}</TextLink></Note>

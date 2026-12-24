@@ -742,8 +742,12 @@ def tick(root, config):
         queue = publish_review_queue(root, config, results)
     except Exception as error:
         queue = dict(status='failed', reason=safe_reason(error))
+    failures = collection_failures(config)
     report = dict(status='attention_required' if any(item['status'] == 'failed' for item in results.values())
-                  or (queue or {}).get('status') == 'failed' or (queue or {}).get('unreadable') else 'checked', sources=results)
+                  or (queue or {}).get('status') == 'failed' or (queue or {}).get('unreadable') or failures else 'checked', sources=results)
+    if failures:
+        # The pointers keep the last good capture, so a failed collection otherwise reads as already published.
+        report['collectionFailed'] = failures
     if queue is not None:
         report['reviewQueue'] = queue
     if owner_result is not None:
@@ -821,6 +825,62 @@ def ledger_sources(root):
                  oneTime=bool(ONE_TIME_SOURCE.match(source))) for account, source, count, last in rows]
 
 
+def local_day(stamp):
+    """The Los Angeles day of an ISO timestamp, the day the ledger's postings use for US accounts."""
+    return datetime.fromisoformat(stamp.replace('Z', '+00:00')).astimezone(ZoneInfo('America/Los_Angeles')).date().isoformat()
+
+
+def collector_received(source):
+    """How far a SimpleFIN source's last good capture reaches, and how its last collection attempt went.
+
+    The collector keeps `latest-good/<key>.json` (the pointer) beside `status/<key>.json`. The capture's
+    balances carry the bank's own as-of time, the best date the data is known to be current through;
+    the fetch time stands in when no balance has one. Everything here is a date or a status code.
+    """
+    received = {}
+    pointer = Path(source['pointer'])
+    try:
+        attempt = read(pointer.parent.parent / 'status' / pointer.name)
+        if attempt.get('status') in ('success', 'failed') and isinstance(attempt.get('attemptedAt'), str):
+            received['lastAttempt'] = dict(status=attempt['status'], at=attempt['attemptedAt'],
+                                           **({'code': attempt['errorCode']} if isinstance(attempt.get('errorCode'), str) else {}))
+    except (OSError, ValueError, TypeError):
+        pass
+    try:
+        run = read(pointer)['runId']
+        require(RUN_ID.fullmatch(run), 'invalid_run_id')
+        capture = Path(read(Path(source['simplefinConfig']))['recordsDir']) / 'simplefin/live/runs' / run
+        stamps = [item['asOf'] for item in read(capture / 'normalized/balances.json')
+                  if isinstance(item, dict) and isinstance(item.get('asOf'), str)]
+        stamp = min(stamps) if stamps else read(capture / 'manifest.json')['fetchedAt']
+        received['dataThrough'] = local_day(stamp)
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return received
+
+
+def export_received(root, source):
+    """The period of the BankSalad export a BankSalad spending source last queued."""
+    try:
+        checksum = read(Path(source['pointer']))['bankSaladSha256']
+        require(HEX.fullmatch(checksum), 'invalid_checksum')
+        item = read(root / 'intake' / 'index' / (checksum + '.json'))
+    except (OSError, ValueError, TypeError, KeyError):
+        return {}
+    start, end = item.get('start'), item.get('end')
+    return dict(dataFrom=start, dataThrough=end) if isinstance(start, str) and isinstance(end, str) else {}
+
+
+def collection_failures(config):
+    """SimpleFIN sources whose last collection attempt failed: the runner cannot see this in its pointers."""
+    failed = []
+    for key, source in (config.get('sources') or {}).items():
+        if isinstance(source, dict) and 'simplefinConfig' in source and 'pointer' in source:
+            if collector_received(source).get('lastAttempt', {}).get('status') == 'failed':
+                failed.append(key)
+    return failed
+
+
 def inbox_summary(root, config, report):
     inbox = config['workbookInbox']
     result = report.get('inbox') or {}
@@ -839,7 +899,8 @@ def inbox_summary(root, config, report):
     return dict(
         accounts=summary_account(inbox['binding']) + [card['accountId'] for card in cards if isinstance(card.get('accountId'), str)],
         documentAccounts=sorted(set(documents.values())) if isinstance(documents, dict) else [],
-        status='failed' if result.get('status') == 'failed' else 'checked',
+        # No inbox result this tick (a publication was still pending) is unknown, not a clean check.
+        status='failed' if result.get('status') == 'failed' else 'checked' if result else 'unknown',
         reason=result.get('reason'),
         waiting=sum(1 for pair in result.get('pairs', []) if pair.get('status') == 'awaiting_review'),
         through=through)
@@ -863,6 +924,9 @@ def publish_automation_summary(root, config, results, report):
                     receivedAt=received_at(source.get('pointer')))
         if isinstance(spending, dict):
             item['spending'] = dict(since=spending.get('from'))
+            item.update(export_received(root, source))
+        elif 'simplefinConfig' in source and 'pointer' in source:
+            item.update(collector_received(source))
         for field in ('reason', 'awaitingSince'):
             if result.get(field):
                 item[field] = result[field]

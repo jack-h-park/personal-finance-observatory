@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { parseAutomationSummary, readAutomationSummary } from '../lib/adapters/spending-automation'
-import { buildSpendingIntake, INTAKE_MODES, INTAKE_RUN_STATES, type AutomationSource, type AutomationSummary } from '../lib/domain/spending-automation'
+import { buildSpendingIntake, INTAKE_MODES, INTAKE_RUN_STATES, receivedByAccount, type AutomationSource, type AutomationSummary } from '../lib/domain/spending-automation'
 import type { SpendingAccountCoverage } from '../lib/domain/spending-coverage'
 import { SPENDING_INTAKE_COVERAGE_TONE, SPENDING_INTAKE_MODE_TONE, SPENDING_INTAKE_RUN_TONE } from '../lib/tone'
 import { spendingIntake } from '../lib/ui-copy/pages/spendingIntake'
@@ -15,7 +15,7 @@ const source = (key: string, accounts: string[], extra: Partial<AutomationSource
 })
 
 const coverage = (accountId: string, status: SpendingAccountCoverage['status'], through = '2026-11-28'): SpendingAccountCoverage => ({
-  accountId, currencies: ['USD'], first: '2026-01-02', through, count: 40, status, expectedDays: 9, idleDays: 3, cells: [],
+  accountId, currencies: ['USD'], first: '2026-01-02', through, count: 40, status, expectedDays: 9, received: null, idleDays: 3, cells: [],
 })
 
 function summary(extra: Partial<AutomationSummary> = {}): AutomationSummary {
@@ -202,4 +202,49 @@ test('the adapter drops what it cannot read and marks an old summary stale', () 
   } finally {
     fs.rmSync(folder, { recursive: true, force: true })
   }
+})
+
+test('a failed collection marks the account failed and waiting, though its pointer still reads as published', () => {
+  const failed = summary({ sources: [source('card-a', ['card-a'], {
+    dataThrough: '2026-11-29', lastAttempt: { status: 'failed', at: '2026-12-01T18:05:06Z', code: 'simplefin_request_failed' } })] })
+  const row = byId(buildSpendingIntake({ summary: failed, fresh: true, coverage: ledgerCoverage, batches: [] })).get('card-a')!
+  assert.equal(row.run, 'failed')
+  assert.deepEqual(row.waiting, [{ kind: 'failed', source: 'card-a', reason: 'simplefin_request_failed' }])
+})
+
+test('an inbox that did not run is unknown, not ran', () => {
+  const quiet = summary({ inbox: { ...summary().inbox!, status: 'unknown', waiting: 0 } })
+  assert.equal(byId(buildSpendingIntake({ summary: quiet, fresh: true, coverage: ledgerCoverage, batches: [] })).get('issuer-d')!.run, 'unknown')
+})
+
+test('received dates: a published bank feed by its as-of day, a file only when it reaches its start, none when stale', () => {
+  const packet = summary({
+    sources: [
+      source('card-a', ['card-a'], { dataThrough: '2026-11-29', lastAttempt: { status: 'failed', at: '2026-12-01T18:05:06Z' } }),
+      source('waiting', ['card-w'], { dataThrough: '2026-11-30', status: 'awaiting_review' }),
+      source('file-ok', ['wallet-c'], { kind: 'banksalad-evidence', collection: 'inbox', spending: { since: '2026-11-04' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' }),
+      source('file-gap', ['wallet-g'], { kind: 'banksalad-evidence', collection: 'inbox', spending: { since: '2026-09-05' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' }),
+    ],
+    inbox: { accounts: ['issuer-d'], documentAccounts: [], status: 'checked', reason: null, waiting: 0, through: { banksalad: '2026-11-30', samsung: '2026-11-22' } },
+  })
+  const received = receivedByAccount(packet, true)
+  assert.deepEqual(received.get('card-a'), { through: '2026-11-29', basis: 'provider', failedAt: '2026-12-01T18:05:06Z' })
+  assert.equal(received.has('card-w'), false, 'a capture waiting for approval is not in the ledger yet')
+  assert.deepEqual(received.get('wallet-c'), { through: '2026-11-30', basis: 'file', failedAt: null })
+  assert.equal(received.has('wallet-g'), false, 'an export that starts after the source does leaves a gap')
+  assert.deepEqual(received.get('issuer-d'), { through: '2026-11-22', basis: 'file', failedAt: null }, 'both files must reach the day')
+  assert.equal(receivedByAccount(packet, false).size, 0)
+  assert.equal(receivedByAccount({ ...packet, inbox: { ...packet.inbox!, waiting: 1 } }, true).has('issuer-d'), false)
+})
+
+test('the adapter keeps data dates and the last attempt, and drops malformed ones', () => {
+  const parsed = parseAutomationSummary({ ...summary(), sources: [
+    { ...source('a', ['a']), dataThrough: '2026-11-29', dataFrom: 'soon', lastAttempt: { status: 'failed', at: '2026-12-01T18:05:06Z', code: 'x' } },
+    { ...source('b', ['b']), lastAttempt: { status: 'odd', at: 'now' } },
+  ], inbox: { ...summary().inbox, status: 'later' } })!
+  assert.equal(parsed.sources[0].dataThrough, '2026-11-29')
+  assert.equal(parsed.sources[0].dataFrom, undefined)
+  assert.deepEqual(parsed.sources[0].lastAttempt, { status: 'failed', at: '2026-12-01T18:05:06Z', code: 'x' })
+  assert.equal(parsed.sources[1].lastAttempt, undefined)
+  assert.equal(parsed.inbox!.status, 'unknown')
 })

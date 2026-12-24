@@ -14,6 +14,7 @@ import { portfolioToday } from '@/lib/adapters/portfolio-db'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 import { readSpendingFxRates } from '@/lib/adapters/spending-fx'
 import { assessSpendingCoverage } from '@/lib/domain/spending-coverage'
+import { readSpendingReceived } from '@/lib/adapters/spending-automation'
 import { analyzeSpending, compareSpendingPeriods, projectSpending, resolveSpendingPeriod, SPENDING_PERIODS, spendingInKrw, spendingMerchantKey, type SpendingHold } from '@/lib/domain/spending-view'
 import { EMPTY_VALUE, fmtDate, fmtMonth, fmtPct, localeFor } from '@/lib/format'
 import { fractionPct } from '@/lib/cash-inflow-format'
@@ -124,7 +125,7 @@ export async function SpendingScreen({ searchParams, view }: {
   }
 
   // Accounts whose transactions stopped arriving: their recent months are incomplete, not low.
-  const behind = assessSpendingCoverage(snapshot, { today }).behind.filter(row => !account || row.accountId === account)
+  const behind = assessSpendingCoverage(snapshot, { today, received: readSpendingReceived() }).behind.filter(row => !account || row.accountId === account)
   const linked = spendingLinkedIssues(copy, {
     holds: holds.length,
     reviewIncomplete: snapshot.reviewIncomplete,

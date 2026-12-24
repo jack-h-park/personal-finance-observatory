@@ -1184,6 +1184,53 @@ else:
         self.assertEqual(summary['inbox'], dict(accounts=['checking', 'family-card'], documentAccounts=['card'],
                                                 status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28')))
 
+    def collector_files(self, attempt, balances):
+        """A SimpleFIN pointer beside its status file, and the capture's balances."""
+        live = self.root / 'bank/live'
+        (live / 'latest-good').mkdir(parents=True)
+        (live / 'status').mkdir()
+        pointer = live / 'latest-good/card.json'
+        pointer.write_bytes(daily.encode(dict(runId='capture-1')))
+        (live / 'status/card.json').write_bytes(daily.encode(attempt))
+        capture = self.root / 'records/simplefin/live/runs/capture-1'
+        (capture / 'normalized').mkdir(parents=True)
+        (capture / 'normalized/balances.json').write_bytes(daily.encode(balances))
+        (capture / 'manifest.json').write_bytes(daily.encode(dict(fetchedAt='2026-12-23T21:05:08Z')))
+        collector = self.root / 'collector.json'
+        collector.write_bytes(daily.encode(dict(recordsDir=str(self.root / 'records'))))
+        return dict(pointer=str(pointer), simplefinConfig=str(collector))
+
+    def test_a_simplefin_source_reports_the_banks_as_of_day_and_its_last_attempt(self):
+        source = self.collector_files(
+            dict(status='failed', runId='later', errorCode='simplefin_request_failed', attemptedAt='2026-12-24T18:05:06Z'),
+            [dict(asOf='2026-12-23T18:03:03Z'), dict(asOf='2026-12-23T02:10:00Z'), dict(balance='1')])
+        # The oldest balance as-of, on the Los Angeles day: 02:10 UTC is the evening before.
+        self.assertEqual(daily.collector_received(source), dict(
+            dataThrough='2026-12-22',
+            lastAttempt=dict(status='failed', at='2026-12-24T18:05:06Z', code='simplefin_request_failed')))
+        self.assertEqual(daily.collection_failures({'sources': {'card': source, 'other': dict(kind='workbook')}}), ['card'])
+
+    def test_without_balance_dates_the_fetch_time_stands_in_and_a_missing_status_is_left_out(self):
+        source = self.collector_files(dict(status='success', runId='capture-1', attemptedAt='2026-12-23T21:05:08Z'), [])
+        (self.root / 'bank/live/status/card.json').unlink()
+        self.assertEqual(daily.collector_received(source), dict(dataThrough='2026-12-23'))
+        self.assertEqual(daily.collection_failures({'sources': {'card': source}}), [])
+
+    def test_a_banksalad_spending_source_reports_the_period_of_its_queued_export(self):
+        index = self.root / 'intake/index'
+        index.mkdir(parents=True)
+        (index / ('4' * 64 + '.json')).write_bytes(daily.encode(dict(status='archived', kind='banksalad', start='2026-10-01', end='2026-12-19')))
+        pointer = self.root / 'spending-pointer.json'
+        pointer.write_bytes(daily.encode(dict(bankSaladSha256='4' * 64, runId='x')))
+        self.assertEqual(daily.export_received(self.root, dict(pointer=str(pointer))), dict(dataFrom='2026-10-01', dataThrough='2026-12-19'))
+        self.assertEqual(daily.export_received(self.root, dict(pointer=str(self.root / 'none.json'))), {})
+
+    def test_an_inbox_that_did_not_run_this_tick_is_unknown_not_checked(self):
+        config = {'workbookInbox': {'binding': str(self.binding)}}
+        self.assertEqual(daily.inbox_summary(self.root, config, dict(status='checked'))['status'], 'unknown')
+        self.assertEqual(daily.inbox_summary(self.root, config, dict(inbox=dict(pairs=[])))['status'], 'checked')
+        self.assertEqual(daily.inbox_summary(self.root, config, dict(inbox=dict(status='failed')))['status'], 'failed')
+
     def test_a_refused_batch_choice_leaves_the_earlier_approval_in_place(self):
         folder = self.remote.parent / 'owner-review'
         folder.mkdir()
