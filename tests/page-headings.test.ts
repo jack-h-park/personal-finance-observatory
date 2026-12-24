@@ -40,6 +40,7 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/cash-flow': 'cashFlow',
   '/cash-flow/inflow': 'cashFlow',
   '/spending': 'spending',
+  '/spending/budget': 'spending',
   '/spending/transactions': 'spending',
   '/spending/review': 'spending',
   '/cash-flow/dividends-interest': 'cashFlow',

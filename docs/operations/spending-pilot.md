@@ -731,6 +731,26 @@ exactly those rows. A refused replay is recorded in its review directory
 same policy and choices. The tick report names each replay under
 `autoCardReplay`.
 
+### Budget
+
+`/spending/budget` compares each month's spending with a monthly limit, one
+budget per currency so exchange rates never move a verdict. Fixed costs are
+counted apart: a row whose description or merchant label contains a listed
+text (case- and width-insensitive) belongs to its group (housing, phone and
+utilities, education, subscriptions), and the limit covers the rest. Spending
+is purchases and fees less refunds, by the day they happened; taxes and
+transfers stay out, as everywhere else. In the month in progress the verdict
+also follows the pace: spending above the share of the limit the days so far
+allow reads "ahead of pace". Accounts whose data has not arrived through today
+are named on the card, since their month can read low.
+
+The owner edits the limits and the fixed-cost texts on the page itself. They
+are stored in `data/spending-budget.json` (`SPENDING_BUDGET_PATH`), a file the
+serving host owns like `housing-settings.json`: gitignored, never pushed, and
+empty by default, so the repository holds no personal values. A file that does
+not parse as `{"version": 1, "limits": {"USD": cents, "KRW": won},
+"fixed": {GROUP: [TEXT]}}` is reported on the page and no budget is used.
+
 ### Kind corrections
 
 The ledger is append-only, so a posted row's kind is corrected beside it rather

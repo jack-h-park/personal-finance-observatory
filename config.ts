@@ -51,6 +51,8 @@ export const config = {
   stockNetWorthSettingsPath: env('STOCK_NET_WORTH_SETTINGS_PATH', repoPath('data/net-worth-settings.json')),
   // Loan, tax and affordability defaults for /housing, edited on /housing/settings. Owned by the host that serves the app, never pushed.
   stockHousingSettingsPath: env('STOCK_HOUSING_SETTINGS_PATH', repoPath('data/housing-settings.json')),
+  // Monthly spending limits and fixed-cost patterns for /spending/budget. Owned by the host that serves the app, never pushed.
+  spendingBudgetPath: env('SPENDING_BUDGET_PATH', repoPath('data/spending-budget.json')),
   // What the 2023 basis on /housing knows beyond the bank debits: a card's use by month and one-off spending.
   // Private, entered by hand on the host that serves the app, never pushed.
   stockHousingSpendingPath: env('STOCK_HOUSING_SPENDING_PATH', repoPath('data/housing-spending.json')),

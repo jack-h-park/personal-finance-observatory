@@ -20,6 +20,7 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/cash-flow/inflow': 'app/cash-flow/inflow/page.tsx',
   '/cash-flow/dividends-interest': 'app/cash-flow/dividends-interest/page.tsx',
   '/spending': 'app/spending/page.tsx',
+  '/spending/budget': 'app/spending/budget/page.tsx',
   '/spending/transactions': 'app/spending/transactions/page.tsx',
   '/spending/review': 'app/spending/review/page.tsx',
   '/housing': 'app/housing/page.tsx',
