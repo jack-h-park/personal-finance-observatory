@@ -202,6 +202,11 @@ export async function SpendingScreen({ searchParams, view }: {
                 ))}
                 <MetricField label={copy.monthsRecorded} value={`${count(analytics.combined.observedMonths)} / ${count(analytics.months.length)}`} />
               </KpiBand>
+              {currencies.some(unit => analytics.taxes[unit]) ? (
+                <Note size="caption" spacing="above-2">
+                  {copy.taxesApart(currencies.filter(unit => analytics.taxes[unit]).map(unit => amount(analytics.taxes[unit], unit)).join(' · '))}
+                </Note>
+              ) : null}
               {analytics.combined.missingFx ? (
                 <Callout tone="warning" role="status">{copy.exchangeMissing(count(analytics.combined.missingFx))}</Callout>
               ) : null}

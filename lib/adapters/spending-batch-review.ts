@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 
 const keyPattern = /^[a-f0-9]{64}$/
 
-export const batchKinds = ['purchase', 'fee', 'refund', 'card_payment', 'own_transfer', 'other'] as const
+export const batchKinds = ['purchase', 'fee', 'refund', 'tax', 'card_payment', 'own_transfer', 'other'] as const
 type BatchKind = typeof batchKinds[number]
 
 type BatchRow = {

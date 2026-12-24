@@ -5,6 +5,7 @@ import Database from 'better-sqlite3'
 import { spendingPilotEnabled, spendingPublicationPath } from './spending-gate'
 import { strictIsoDate } from '../domain/assets/query-coverage'
 import { object } from '../domain/assets/account-inventory/validation'
+import { SPENDING_KINDS } from '../domain/spending-import'
 import { spendingMerchantKey, type SpendingCoverage, type SpendingHold, type SpendingSnapshot, type SpendingViewRow } from '../domain/spending-view'
 
 export { spendingPilotEnabled, spendingPublicationPath }
@@ -109,6 +110,41 @@ function applySpendingLabels(rows: SpendingViewRow[], file: string) {
   }
 }
 
+const correctable = new Set<string>(SPENDING_KINDS)
+
+/**
+ * Owner corrections to the kind of rows already in the ledger, which is append-only:
+ * `kind-corrections.json` beside `category-hints.json`, `{ version: 1, rows: { <row id>: { kind, note? } } }`.
+ * A missing file corrects nothing. Any entry that names no ledger row, an unknown kind, or a kind the
+ * amount's sign does not allow fails the whole snapshot, so a typo never publishes half a correction.
+ */
+export function applyKindCorrections(rows: SpendingViewRow[], file: string) {
+  let bytes: string
+  try {
+    bytes = fs.readFileSync(file, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 0
+    throw error
+  }
+  const value: unknown = JSON.parse(bytes)
+  if (!object(value) || value.version !== 1 || !object(value.rows)) throw new Error('invalid_kind_corrections')
+  const byId = new Map(rows.map(row => [row.id, row]))
+  let applied = 0
+  for (const [id, entry] of Object.entries(value.rows)) {
+    const row = byId.get(id)
+    if (!row || !object(entry) || typeof entry.kind !== 'string' || !correctable.has(entry.kind) ||
+        (entry.note !== undefined && typeof entry.note !== 'string') ||
+        Object.keys(entry).some(key => key !== 'kind' && key !== 'note')) throw new Error('invalid_kind_corrections')
+    const kind = entry.kind as SpendingViewRow['kind']
+    if ((kind === 'purchase' || kind === 'fee') && row.amountMinor > 0 || kind === 'refund' && row.amountMinor < 0) {
+      throw new Error('invalid_kind_corrections')
+    }
+    row.kind = kind
+    applied++
+  }
+  return applied
+}
+
 export function readSpendingSnapshot(ledger: string, bankSaladObservation?: string): SpendingSnapshot {
   if (!path.isAbsolute(ledger)) throw new Error('invalid_pilot_path')
   const db = new Database(ledger, { readonly: true, fileMustExist: true })
@@ -131,6 +167,7 @@ export function readSpendingSnapshot(ledger: string, bankSaladObservation?: stri
     const hasTable = (name: string) => !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
     const workspace = path.dirname(path.dirname(ledger))
     const records = path.join(workspace, 'records')
+    applyKindCorrections(rows, path.join(workspace, 'kind-corrections.json'))
     applySpendingLabels(rows, path.join(workspace, 'category-hints.json'))
     const readArchive = (file: string, checksum: string) => {
       if (!/^[a-f0-9]{64}\.json$/.test(file)) throw new Error('invalid_archive_name')
