@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -47,6 +47,34 @@ test('a control passes placement through and adds nothing the kit sizes', () => 
   const cls = attr(tagOf(html(h(Input, { size: 'sm', className: 'w-20 text-right' })), 'input'), 'class') ?? ''
   assert.equal(cls, 'jhp-input jhp-input--sm placeholder:text-ink-3 w-20 text-right')
   for (const token of cls.split(' ')) assert.doesNotMatch(token, /^(?:min-)?h-|^p[xytrbl]?-|^text-(?:label|caption|body)|^border|^rounded|^ring|^opacity/, token)
+})
+
+// The kit draws a select's chevron as a background image over its inline-end
+// padding (guidelines §11), and utilities load after the kit, so a background,
+// padding, height or appearance utility here would remove the chevron, run the
+// text under it or change the control's size.
+test('no Select call site passes a class that reaches the chevron or the size the kit draws', () => {
+  const sized = /^(?:[^\s\[\]]*:)?!?(?:bg-|p[xytrblse]?-|(?:min-|max-)?h-|size-|appearance-)/
+  let selects = 0
+  for (const root of ['app', 'components']) {
+    for (const entry of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+      if (!entry.endsWith('.tsx') || entry.startsWith('studio-ui')) continue
+      const file = `${root}/${entry}`
+      const source = ts.createSourceFile(file, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+      const visit = (node: ts.Node): void => {
+        if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'Select') {
+          selects += 1
+          const className = node.attributes.properties.find((p) => ts.isJsxAttribute(p) && p.name.getText() === 'className')
+          for (const token of className?.getText().replace(/^className=/, '').split(/[\s'"`{}(),]+/) ?? []) {
+            assert.doesNotMatch(token, sized, `${file}: ${token}`)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(source)
+    }
+  }
+  assert.ok(selects > 0, 'the scan found no Select')
 })
 
 const KIT_CSS = readFileSync('styles/jhp-ui.css', 'utf8')
