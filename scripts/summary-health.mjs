@@ -21,6 +21,9 @@ import { financeOperationalFile } from './finance-paths.mjs'
 //
 // Exit 0 always — this is an alerting path, and a checker that fails loudly about
 // itself in a Telegram channel is worse than one that says nothing.
+//
+// The messages are Korean (deploy/hermes/observatory-refresh-cron.sh says why). Labels, step names
+// and statuses come from the summary and are repeated as they are written there.
 
 import fs from 'node:fs'
 import path from 'node:path'
@@ -98,10 +101,9 @@ function ageBucket(ms) {
   return ms == null ? 'unknown' : `d${Math.floor(ms / 86_400_000)}`
 }
 
-/** "2.5h" under a day, "3d" beyond it — a reader needs the scale, not the precision. */
+/** "2.5시간" under a day, "3일" beyond it — a reader needs the scale, not the precision. */
 function ageLabel(ms) {
-  if (ms == null) return 'unknown age'
-  return ms >= 86_400_000 ? `${Math.floor(ms / 86_400_000)}d` : `${hours(ms)}h`
+  return ms >= 86_400_000 ? `${Math.floor(ms / 86_400_000)}일` : `${hours(ms)}시간`
 }
 
 /**
@@ -112,7 +114,7 @@ function ageLabel(ms) {
  * 08:00 and the trading review reads them at 13:30 — so two consecutive alerts
  * were accurate, and neither prompted anyone to look.
  */
-const CONSUMERS = 'The 08:00 briefing and 13:30 trading review publish these as current figures.'
+const CONSUMERS = '08:00 브리핑과 13:30 트레이딩 리뷰는 이 값을 현재 수치로 내보냅니다.'
 
 // ── Read the artifact ────────────────────────────────────────────────────────
 // Each branch produces both a `fingerprint` (what "the same problem" means, for
@@ -139,15 +141,15 @@ try {
   doc = JSON.parse(fs.readFileSync(summaryPath, 'utf8'))
 } catch {
   fingerprint = 'unavailable'
-  message = `⚠️ Observatory summary unavailable — ${summaryPath}\nThe refresh has not written it, or it cannot be read. Check: make refresh-status`
+  message = `⚠️ Observatory 요약 파일을 읽을 수 없습니다 — ${summaryPath}\n데이터 갱신이 파일을 만들지 않았거나, 파일을 읽지 못합니다. 확인: make refresh-status`
 }
 
 if (doc && (typeof doc.schemaVersion !== 'number' || doc.schemaVersion < 1)) {
   fingerprint = 'no-schema'
-  message = `⚠️ Observatory summary has no usable schemaVersion — ${summaryPath}`
+  message = `⚠️ Observatory 요약 파일에 쓸 수 있는 schemaVersion이 없습니다 — ${summaryPath}`
 } else if (doc && doc.schemaVersion > SCHEMA_VERSION) {
   fingerprint = `schema-${doc.schemaVersion}`
-  message = `⚠️ Observatory summary is schemaVersion ${doc.schemaVersion}; this checker understands ${SCHEMA_VERSION}. It is no longer being read — update the checker.`
+  message = `⚠️ Observatory 요약 파일의 schemaVersion은 ${doc.schemaVersion}인데 이 확인 스크립트는 ${SCHEMA_VERSION}까지만 읽습니다. 지금은 요약을 확인하지 못하니 스크립트를 업데이트해야 합니다.`
 } else if (doc) {
   const builtAt = Date.parse(doc.ingestedAt ?? doc.generatedAt ?? '')
   const ageMs = Number.isFinite(builtAt) ? Date.now() - builtAt : null
@@ -159,23 +161,24 @@ if (doc && (typeof doc.schemaVersion !== 'number' || doc.schemaVersion < 1)) {
 
   if (ageMs == null) {
     fingerprint = 'no-timestamp'
-    message = `⚠️ Observatory summary carries no usable timestamp — its age cannot be checked, so a stopped refresh would go unnoticed.`
+    message = `⚠️ Observatory 요약 파일에 쓸 수 있는 시각이 없습니다. 얼마나 오래됐는지 알 수 없어, 데이터 갱신이 멈춰도 알아차리지 못합니다.`
   } else if (stale) {
     // Checked before the contents on purpose. A stale document's "success, 0
     // issues" describes a run that happened long ago and says nothing about now.
     fingerprint = 'stale'
-    message = `⚠️ Observatory summary is ${hours(ageMs)}h old (limit ${maxAgeHours}h) — the refresh appears to have stopped.\nIt still reads "${refreshStatus}", but from ${doc.ingestedAt ?? doc.generatedAt}. Check: make refresh-status`
+    message = `⚠️ Observatory 요약 파일이 ${hours(ageMs)}시간째 그대로입니다 (한도 ${maxAgeHours}시간). 데이터 갱신이 멈춘 것 같습니다.\n파일에는 아직 "${refreshStatus}"라고 적혀 있지만 ${doc.ingestedAt ?? doc.generatedAt} 기준입니다. 확인: make refresh-status`
   } else if (refreshStatus !== 'success') {
     // The day bucket is what makes a second report possible. The fault string
     // alone never changes while the fault persists, so this used to speak once
     // and then hold its peace no matter how far the data drifted behind.
     const frozenFor = priceAgeMs(doc)
     fingerprint = `refresh-${refreshStatus}-${doc.refresh?.failedStep ?? 'unknown'}-${ageBucket(frozenFor)}`
-    const at = doc.refresh?.failedStep ? ` at ${doc.refresh.failedStep}` : ''
+    const at = doc.refresh?.failedStep ? `, 단계: ${doc.refresh.failedStep}` : ''
     message =
-      `⚠️ Observatory refresh ${refreshStatus}${at} — prices frozen for ${ageLabel(frozenFor)}` +
-      `${doc.pricesAsOf?.US ? ` (US last priced ${doc.pricesAsOf.US.slice(0, 16).replace('T', ' ')}Z)` : ''}.\n` +
-      `${CONSUMERS} Check: make refresh-status`
+      `⚠️ Observatory 데이터 갱신이 정상적으로 끝나지 않았습니다 (상태: ${refreshStatus}${at}). ` +
+      (frozenFor == null ? '가격이 언제부터 멈췄는지는 알 수 없습니다.' : `가격이 ${ageLabel(frozenFor)}째 그대로입니다.`) +
+      `${doc.pricesAsOf?.US ? ` 미국 가격의 마지막 시각: ${doc.pricesAsOf.US.slice(0, 16).replace('T', ' ')}Z.` : ''}\n` +
+      `${CONSUMERS} 확인: make refresh-status`
   } else if (pricesStale) {
     // Prices can be stale while the run says success: an OPTIONAL step is allowed
     // to fail without failing the run, and a price fetch that quietly returned
@@ -184,8 +187,8 @@ if (doc && (typeof doc.schemaVersion !== 'number' || doc.schemaVersion < 1)) {
     // reachable and reported by nothing.
     fingerprint = `prices-stale-${ageBucket(pricesAgeMs)}`
     message =
-      `⚠️ Observatory prices are ${ageLabel(pricesAgeMs)} old (limit ${maxAgeHours}h) though the last refresh reported success.\n` +
-      `${CONSUMERS} Check: make refresh-status`
+      `⚠️ 마지막 데이터 갱신은 성공으로 끝났지만 Observatory 가격이 ${ageLabel(pricesAgeMs)}째 그대로입니다 (한도 ${maxAgeHours}시간).\n` +
+      `${CONSUMERS} 확인: make refresh-status`
   } else if (issues.length) {
     // Keys, not details: a validation detail can carry a count that ticks with
     // every run, and re-alerting on "the same gap, slightly different" is exactly
@@ -193,7 +196,7 @@ if (doc && (typeof doc.schemaVersion !== 'number' || doc.schemaVersion < 1)) {
     const keys = issues.map((i) => i.key ?? i.label ?? 'unknown').sort()
     fingerprint = `issues:${keys.join(',')}`
     const named = issues.map((i) => `${i.label ?? i.key} (${i.status})`).join(', ')
-    message = `⚠️ Observatory: ${issues.length} issue${issues.length === 1 ? '' : 's'} — ${named}\nOpen /health.`
+    message = `⚠️ Observatory: 확인할 항목 ${issues.length}개 — ${named}\n자세한 내용: /health`
   } else {
     fingerprint = 'clean'
     message = null
@@ -211,7 +214,7 @@ const changed = fingerprint !== state.fingerprint
 if (changed && fingerprint === 'clean') {
   // Not on a first run: "back to clean" on a system that was never reported broken
   // is a message that says nothing, delivered at install time.
-  if (!firstRun) process.stdout.write('✅ Observatory back to clean — no validation or freshness issues.\n')
+  if (!firstRun) process.stdout.write('✅ Observatory가 다시 정상입니다. 검증과 최신성에 문제가 없습니다.\n')
 } else if (changed && message) {
   process.stdout.write(`${message}\n`)
 }

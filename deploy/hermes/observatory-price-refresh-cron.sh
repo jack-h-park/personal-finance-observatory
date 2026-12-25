@@ -13,6 +13,7 @@
 # and silence is the success state. A price run that fails once is usually one transient
 # error from a price provider, and the next run is thirty minutes away, so the wrapper speaks
 # only when two runs in a row failed, once, and once more when a run succeeds again.
+# The messages are Korean, as in observatory-refresh-cron.sh.
 
 set -uo pipefail
 
@@ -34,10 +35,10 @@ if [ -z "${STOCK_PYTHON_BIN:-}" ] && [ -x "$REPO/.venv/bin/python" ]; then
 fi
 
 if [ ! -f "$REPO/package.json" ]; then
-  echo "⚠️ Observatory price refresh: repo not found at $REPO"
+  echo "⚠️ Observatory 가격 갱신: ${REPO} 에 저장소가 없습니다"
   exit 1
 fi
-cd "$REPO" || { echo "⚠️ Observatory price refresh: cannot cd to $REPO"; exit 1; }
+cd "$REPO" || { echo "⚠️ Observatory 가격 갱신: ${REPO} 로 이동하지 못했습니다"; exit 1; }
 
 mkdir -p "$(dirname "$LOG")"
 
@@ -67,7 +68,7 @@ PREV="ok"
 NEXT="ok"
 if [ "$RC" -eq 0 ]; then
   case "$PREV" in
-    fail:*:1) echo "✅ Observatory price refresh recovered." ;;
+    fail:*:1) echo "✅ Observatory 가격 갱신이 다시 정상입니다." ;;
   esac
 else
   COUNT=1; ALERTED=0
@@ -76,9 +77,10 @@ else
   esac
   if [ "$COUNT" -ge 2 ] && [ "$ALERTED" -ne 1 ]; then
     STEP="$(printf '%s\n' "$OUT" | grep -oE '^== [a-z:-]+ ==' | tail -1 | tr -d '= ')"
-    ERR="$(printf '%s\n' "$OUT" | grep -iE 'error|failed|refusing' | tail -1)"
-    echo "⚠️ Observatory price refresh failed twice in a row${STEP:+ at $STEP} — ${ERR:-see logs/refresh-prices-cron.log}
-Prices keep the last good values; the six-hour full refresh still runs."
+    # pnpm closes every failed run with its own ELIFECYCLE line, which names no cause.
+    ERR="$(printf '%s\n' "$OUT" | grep -iE 'error|failed|refusing' | grep -v ELIFECYCLE | tail -1)"
+    echo "⚠️ Observatory 가격 갱신이 두 번 연속 실패했습니다${STEP:+ (단계: ${STEP})} — ${ERR:-logs/refresh-prices-cron.log 를 확인하세요}
+가격은 마지막으로 성공한 값을 유지합니다. 6시간마다 도는 전체 갱신은 그대로 실행됩니다."
     ALERTED=1
   fi
   NEXT="fail:$COUNT:$ALERTED"

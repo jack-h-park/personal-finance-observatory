@@ -41,11 +41,11 @@ test('a success is silent, one failure is silent, the second in a row speaks onc
     assert.equal(h.run('== fetch:kr-prices ==\nerror: HTTP 429', 1).stdout, '')
     assert.equal(h.state(), 'fail:1:0')
     const second = h.run('== fetch:kr-prices ==\nerror: HTTP 429', 1).stdout
-    assert.match(second, /failed twice in a row at fetch:kr-prices/)
+    assert.match(second, /두 번 연속 실패했습니다 \(단계: fetch:kr-prices\) — error: HTTP 429/)
     assert.equal(h.state(), 'fail:2:1')
     assert.equal(h.run('== fetch:kr-prices ==\nerror: HTTP 429', 1).stdout, '')
     assert.equal(h.state(), 'fail:3:1')
-    assert.match(h.run('== ingest ==\nok', 0).stdout, /recovered/)
+    assert.match(h.run('== ingest ==\nok', 0).stdout, /다시 정상입니다/)
     assert.equal(h.state(), 'ok')
     assert.equal(h.run('== ingest ==\nok', 0).stdout, '')
   } finally {

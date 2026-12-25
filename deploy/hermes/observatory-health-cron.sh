@@ -14,6 +14,8 @@
 # consumer keeps repeating figures from days ago. Only the document's age reveals
 # it, so age is checked first.
 #
+# The messages are Korean, as in observatory-refresh-cron.sh.
+#
 # Installed into ~/.hermes/profiles/trader/scripts/ by deploy/hermes/install-cron.sh.
 
 set -uo pipefail
@@ -42,18 +44,18 @@ unset _d
 # cannot start exiting 0 would look, to that watch, like a healthy day.
 CHECK="$REPO/scripts/summary-health.mjs"
 if [ ! -f "$CHECK" ]; then
-  echo "⚠️ Observatory health: checker not found at $CHECK"
+  echo "⚠️ Observatory 상태 확인: ${CHECK} 가 없습니다"
   exit 1
 fi
 
 # cd into the repo so the checker picks up .env.local — that is where
 # STOCK_BRIEFING_SUMMARY_PATH is set, and its default would otherwise be guessed.
-cd "$REPO" || { echo "⚠️ Observatory health: cannot cd to $REPO"; exit 1; }
+cd "$REPO" || { echo "⚠️ Observatory 상태 확인: ${REPO} 로 이동하지 못했습니다"; exit 1; }
 
 # Everything the checker wants to say goes to stdout; it prints nothing when the
 # state is unchanged. Its stderr is not forwarded — a transient read error should
 # not become a Telegram message.
 # A checker that crashes (rather than reporting) is the same "could not run" case.
-node "$CHECK" 2>/dev/null || { echo "⚠️ Observatory health: the checker itself failed (node exit $?) — run: node scripts/summary-health.mjs"; exit 1; }
+node "$CHECK" 2>/dev/null || { echo "⚠️ Observatory 상태 확인: 확인 스크립트가 실행되지 않았습니다 (node exit $?) — 직접 실행: node scripts/summary-health.mjs"; exit 1; }
 
 exit 0

@@ -15,6 +15,9 @@
 # FX missing) would exit 0 and pass unnoticed. That is precisely the silent
 # under-reporting this pipeline has been fixing, so the validation line is
 # parsed and any shortfall is reported.
+#
+# The messages are Korean, like the other observatory and rebalance wrappers: every unprompted
+# message from this profile is. Step names, check names, paths and error text stay as they are.
 
 set -uo pipefail
 
@@ -51,10 +54,10 @@ if [ -z "${STOCK_PYTHON_BIN:-}" ] && [ -x "$REPO/.venv/bin/python" ]; then
 fi
 
 if [ ! -f "$REPO/package.json" ]; then
-  echo "⚠️ Observatory refresh: repo not found at $REPO"
+  echo "⚠️ Observatory 데이터 갱신: ${REPO} 에 저장소가 없습니다"
   exit 1
 fi
-cd "$REPO" || { echo "⚠️ Observatory refresh: cannot cd to $REPO"; exit 1; }
+cd "$REPO" || { echo "⚠️ Observatory 데이터 갱신: ${REPO} 로 이동하지 못했습니다"; exit 1; }
 
 mkdir -p "$(dirname "$LOG")"
 
@@ -111,22 +114,23 @@ if [ "$RC" -ne 0 ] && printf '%s\n' "$OUT" | grep -qF '(ingest wrote the databas
   # broken fetch that did not exist.
   CHECKS="$(printf '%s\n' "$OUT" | grep -oE '"name": "[a-z0-9_]+"' | sed -E 's/"name": "([^"]+)"/\1/' | sort -u | paste -sd', ' -)"
   FINGERPRINT="validation-error:${CHECKS:-unknown}"
-  MESSAGE="⚠️ Observatory refresh: the ingest failed a validation check${CHECKS:+ ($CHECKS)}
-The database and prices are current; only the sheet publishes were held back. Details: /health"
+  MESSAGE="⚠️ Observatory 데이터 갱신: 수집은 끝났지만 검증에 실패한 항목이 있습니다${CHECKS:+ (${CHECKS})}
+데이터베이스와 가격은 최신이고, 시트 게시만 보류했습니다. 자세한 내용: /health"
 elif [ "$RC" -ne 0 ]; then
-  ERR="$(printf '%s\n' "$OUT" | grep -iE 'error|failed|refusing' | tail -1)"
+  # pnpm closes every failed run with its own ELIFECYCLE line, which names no cause.
+  ERR="$(printf '%s\n' "$OUT" | grep -iE 'error|failed|refusing' | grep -v ELIFECYCLE | tail -1)"
   # Keyed on the failing step, not the error text: the text carries paths and
   # temp-dir names that differ every run, which would re-alert forever.
   STEP="$(printf '%s\n' "$OUT" | grep -oE '^== [a-z:-]+ ==' | tail -1 | tr -d '= ')"
   FINGERPRINT="failed:${RC}:${STEP:-unknown}"
-  MESSAGE="⚠️ Observatory refresh FAILED (rc=$RC)${STEP:+ at $STEP} — ${ERR:-see logs/refresh-cron.log}
-Prices stop updating here; the 08:00 briefing and 13:30 trading review publish whatever was last stored."
+  MESSAGE="⚠️ Observatory 데이터 갱신 실패 (rc=${RC}${STEP:+, 단계: ${STEP}}) — ${ERR:-logs/refresh-cron.log 를 확인하세요}
+가격 갱신이 여기서 멈췄습니다. 08:00 브리핑과 13:30 트레이딩 리뷰는 마지막으로 저장된 값을 씁니다."
 elif [ -n "$VALIDATION" ] && [ "$PASSED" != "$TOTAL" ]; then
   FINGERPRINT="validation:${PASSED}/${TOTAL}:${MISSING}"
-  MESSAGE="⚠️ Observatory refresh completed but ${PASSED}/${TOTAL} checks passing${MISSING:+ — missing source: $MISSING}"
+  MESSAGE="⚠️ Observatory 데이터 갱신은 끝났지만 검증 ${TOTAL}개 중 ${PASSED}개만 통과했습니다${MISSING:+ — 없는 자료: ${MISSING}}"
 elif [ -n "$MISSING" ]; then
   FINGERPRINT="missing:${MISSING}"
-  MESSAGE="⚠️ Observatory refresh: expected brokerage export missing — $MISSING"
+  MESSAGE="⚠️ Observatory 데이터 갱신: 있어야 할 증권사 내보내기 파일이 없습니다 — ${MISSING}"
 else
   FINGERPRINT="clean"
 fi
@@ -136,7 +140,7 @@ fi
 # that change from run to run, and would re-alert every six hours.
 if [ "$SNAP_RC" -ne 0 ]; then
   SNAP_WHY="$(printf '%s\n' "$SNAP_OUT" | head -4)"
-  SNAP_MSG="⚠️ Robinhood snapshot not updated (rc=$SNAP_RC); the refresh used the previous one.
+  SNAP_MSG="⚠️ Robinhood 스냅샷을 갱신하지 못해 이전 스냅샷을 썼습니다 (rc=${SNAP_RC}).
 $SNAP_WHY"
   if [ "$FINGERPRINT" = "clean" ]; then
     FINGERPRINT="snapshot:$SNAP_RC"
@@ -160,7 +164,7 @@ if [ "$FINGERPRINT" != "$PREV" ]; then
   if [ "$FINGERPRINT" = "clean" ]; then
     # Not on a first run: "back to clean" about a system nobody was told was broken
     # is a message that says nothing, delivered at install time.
-    [ "$FIRST_RUN" -eq 0 ] && echo "✅ Observatory refresh back to clean — all checks passing."
+    [ "$FIRST_RUN" -eq 0 ] && echo "✅ Observatory 데이터 갱신이 다시 정상입니다. 모든 검증을 통과했습니다."
   else
     printf '%s\n' "$MESSAGE"
   fi
