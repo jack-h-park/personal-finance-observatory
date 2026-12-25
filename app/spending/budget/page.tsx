@@ -155,7 +155,7 @@ export default async function SpendingBudgetPage({ searchParams }: { searchParam
                 </LabeledControl>
               ))}
             </Columns>
-            <SubmitButton>{copy.save}</SubmitButton>
+            <SubmitButton change="spending-budget">{copy.save}</SubmitButton>
           </form>
         </Card>
       </div>

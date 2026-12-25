@@ -39,7 +39,7 @@ export function SpendingOwnerReview({ language }: { language: Language }) {
               <Textarea size="md" id={key} name="note"
                 defaultValue={saved?.note} maxLength={500} required rows={2} />
             </LabeledControl>
-            <SubmitButton size="md" className="justify-self-start">{copy.save}</SubmitButton>
+            <SubmitButton change="spending-review" size="md" className="justify-self-start">{copy.save}</SubmitButton>
           </form>
         )
       })}

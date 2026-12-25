@@ -18,6 +18,7 @@ import {
   type ProposalErrorCode,
   type StepOutcome,
 } from '@/lib/rebalance/proposal-actions'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 type Tab = 'summary' | 'targets' | 'plan' | 'fills'
 
@@ -58,28 +59,33 @@ function finish(id: string, tab: Tab, outcome: StepOutcome, doneTab: Tab, code: 
 }
 
 export async function saveTargetEdits(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   finish(p.id, 'targets', saveProposalTargetEdits(p.id, formData, new Date()), 'targets', 'targets_saved')
 }
 
 /** Rebuilds the plan against the approved targets, writes them to the policy, then advances the proposal. */
 export async function approveTargets(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   finish(p.id, 'targets', approveProposalTargets(p.id, new Date()), 'plan', 'targets_approved')
 }
 
 /** Rebuilds the plan with the checked instructions left out. */
 export async function recomputePlan(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   finish(p.id, 'plan', recomputeProposalPlan(p.id, parseSkipForm(formData), new Date()), 'plan', 'recomputed')
 }
 
 export async function approvePlan(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   finish(p.id, 'plan', approveProposalPlan(p.id, new Date()), 'fills', 'plan_approved')
 }
 
 export async function rejectProposal(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   const tab = (String(formData.get('tab') ?? '') || 'summary') as Tab
   const safeTab: Tab = ['summary', 'targets', 'plan', 'fills'].includes(tab) ? tab : 'summary'
@@ -94,6 +100,7 @@ export async function rejectProposal(formData: FormData) {
 }
 
 export async function recordFillAction(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   if (p.status !== 'plan_approved' && p.status !== 'executing') fail(p.id, 'fills', 'wrong_status')
   const parsed = parseFillForm(formData, p.plan)
@@ -107,6 +114,7 @@ export async function recordFillAction(formData: FormData) {
 }
 
 export async function closeProposal(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   if (p.status !== 'reconciled') fail(p.id, 'fills', 'wrong_status')
   try {
@@ -119,12 +127,14 @@ export async function closeProposal(formData: FormData) {
 
 /** Ends a proposal whose plan has nothing to buy or sell; approving such a plan is refused as empty_plan. */
 export async function closeWithoutTrades(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   finish(p.id, 'plan', closeProposalWithoutTrades(p.id, new Date()), 'summary', 'closed_no_trades')
 }
 
 /** Puts one idea on its sleeve's buy list, in the account the maintainer picked. */
 export async function addIdeaAction(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   const outcome = addIdeaToBuyList(p.id, formData)
   if (outcome.ok) revalidatePath('/rebalance/settings')
@@ -133,6 +143,7 @@ export async function addIdeaAction(formData: FormData) {
 
 /** Saves (or, when empty, clears) the maintainer's answer to one of the LLM's questions; any status, closed included. */
 export async function answerQuestionAction(formData: FormData) {
+  await assertMayChange()
   const p = loadProposal(formData)
   const outcome = answerProposalQuestion(p.id, formData, new Date())
   finish(p.id, 'summary', outcome, 'summary', outcome.ok && outcome.cleared ? 'answer_cleared' : 'answer_saved')

@@ -4,8 +4,10 @@ import { redirect } from 'next/navigation'
 import { config } from '@/config'
 import { readTaxHistory, taxHistoryPath } from '@/lib/adapters/tax-history-store'
 import { applyTaxHistoryEdit, type TaxHistoryEdit } from '@/lib/application/tax-history-edit'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 export async function reviewTaxHistory(form: FormData) {
+  await assertMayChange()
   const value = (key: string) => String(form.get(key) ?? '')
   const recordId = value('recordId'),
     store = readTaxHistory()
