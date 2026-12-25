@@ -14,9 +14,9 @@ import { test } from 'node:test'
 // does nothing else. Never edit a copy to make a pin pass.
 const PINS: Record<string, string> = {
   'styles/jhp-app-theme.css': '510d95d36269f12164c0ac553456183493592c15629ffb68e0e13a0d32629e5d',
-  'styles/jhp-ui.css': '6400f15bf92acb08576d0a47468858b1527c2521a1b801f8463982be3c6b9a3e',
+  'styles/jhp-ui.css': '14a9d5a5aa051a9e610fec662649d6ca623f20f75ed962c8ab2f1415a1323e9f',
   'styles/jhp-nav.css': '37727e14e657f637fa3c9205c624f405db5177f846f5c36bee5d2861f8fdba2f',
-  'components/studio-ui/ui.tsx': 'f222ce93b67dd48da66b0e4e94510394532385ca6ca62e5fd1da989a117042c5',
+  'components/studio-ui/ui.tsx': '350dd8b7af4e87d215e745c3491138e391cfbefb2557cdbc086426386afc632e',
   'components/studio-ui/console.tsx': '99dd536b035799b22137d5a483a95203e4b4da208e2f822a8403d91d87c6aaa4',
   'components/studio-ui/display-settings.tsx': '7697a73b25dd5273e33cebfbc6b2e5468819f538da93b5382612d15281904e3b',
   'components/studio-ui/studio-app-bar.tsx': 'c7c2f65f6aba9454bffee5350514092d28926e77f49a239d54986b1189e0b181',
@@ -39,8 +39,8 @@ test('every kit copy matches its pinned hash', () => {
 })
 
 test('the kit copies carry the versions the pins were taken at', () => {
-  assert.match(read('components/studio-ui/ui.tsx').toString('utf8'), /^\/\/ ui-version: 3 \(/m)
-  assert.match(read('styles/jhp-ui.css').toString('utf8'), /^ \* ui-version: 3 \(/m)
+  assert.match(read('components/studio-ui/ui.tsx').toString('utf8'), /^\/\/ ui-version: 4 \(/m)
+  assert.match(read('styles/jhp-ui.css').toString('utf8'), /^ \* ui-version: 4 \(/m)
   assert.match(read('styles/jhp-app-theme.css').toString('utf8'), /^ \* kit-version: 4 \(/m)
   assert.match(read('styles/jhp-nav.css').toString('utf8'), /^\/\* nav-kit-version: 6\b/m)
   for (const file of ['styles/jhp-loading.css', 'components/studio-ui/loading.tsx', 'lib/studio-ui/jhp-loading.js', 'lib/studio-ui/jhp-loading.d.ts']) {
