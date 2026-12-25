@@ -16,9 +16,10 @@
  * and 44px targets for the default button (the compact modifier is 32px, D27).
  * Started from WiseFrame's src/app/jhp-ui.css.
  *
- * ui-version: 3 (2026-12-17)
+ * ui-version: 4 (2026-12-25)
  * Moves with react/ui.tsx: both carry the same version, and copies are
  * compared byte for byte. A copy with no version line is version 2.
+ *   4  A drop-down select draws its own chevron, so WebKit keeps its height and padding.
  *   3  Compact size, ghost icon button, link segments, disclosure variants, standalone controls (D27).
  */
 
@@ -209,6 +210,39 @@
 /* Text input, select or textarea outside .jhp-field: <input class="jhp-input">.
    It shares the field control's rules above; this is the compact size. */
 .jhp-input--sm { min-block-size: 32px; padding: var(--space-1) var(--space-2); font-size: var(--t-meta); }
+
+/* Drop-down select: WebKit ignores the height and padding above while the native
+   appearance is on, so the kit removes it and draws the chevron as two gradient
+   strokes (no mask, which would cut the control itself) in the text colour. List
+   boxes (multiple, or size above 1) stay native. To recolour one in an app, set
+   background-color: the background shorthand removes the chevron. */
+.jhp-field :where(select:not([multiple], [size]:not([size="1"]))),
+.jhp-input:where(select:not([multiple], [size]:not([size="1"]))) {
+  --jhp-select-inset: var(--space-3);
+  appearance: none;
+  padding-inline-end: var(--space-6);
+  background-image:
+    linear-gradient(45deg, transparent 42%, currentColor 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, currentColor 42% 58%, transparent 58%);
+  background-position:
+    right calc(var(--jhp-select-inset) + 5px) center,
+    right var(--jhp-select-inset) center;
+  background-repeat: no-repeat;
+  background-size: 5px 5px;
+}
+
+.jhp-input--sm:where(select:not([multiple], [size]:not([size="1"]))) {
+  --jhp-select-inset: var(--space-2);
+  padding-inline-end: var(--space-5);
+}
+
+/* background-position has no logical sides, so right-to-left swaps them here. */
+.jhp-field :where(select:not([multiple], [size]:not([size="1"])):dir(rtl)),
+.jhp-input:where(select:not([multiple], [size]:not([size="1"])):dir(rtl)) {
+  background-position:
+    left var(--jhp-select-inset) center,
+    left calc(var(--jhp-select-inset) + 5px) center;
+}
 
 /* Checkboxes and radios keep the native control, in the brand colour. */
 .jhp-field :where(input[type="checkbox"], input[type="radio"]),
@@ -556,5 +590,12 @@
   .jhp-segmented__option input:checked + span,
   .jhp-segmented__link[aria-current]:not([aria-current="false"]) {
     border-color: Highlight;
+  }
+
+  /* The native arrow follows the system colours. */
+  .jhp-field :where(select:not([multiple], [size]:not([size="1"]))),
+  .jhp-input:where(select:not([multiple], [size]:not([size="1"]))) {
+    appearance: auto;
+    background-image: none;
   }
 }
