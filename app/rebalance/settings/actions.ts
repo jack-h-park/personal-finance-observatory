@@ -12,6 +12,7 @@ import {
   summarizeErrors,
   type SettingsErrorCode,
 } from '@/lib/rebalance/settings-form'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 const PATH = '/rebalance/settings'
 
@@ -56,22 +57,27 @@ function savePolicySection(section: string, formData: FormData, recordTargets: b
 }
 
 export async function saveBoundsAndTargets(formData: FormData) {
+  await assertMayChange()
   savePolicySection('bounds', formData, true)
 }
 
 export async function saveLimits(formData: FormData) {
+  await assertMayChange()
   savePolicySection('limits', formData, false)
 }
 
 export async function saveAccountRules(formData: FormData) {
+  await assertMayChange()
   savePolicySection('accounts', formData, false)
 }
 
 export async function saveBuyLists(formData: FormData) {
+  await assertMayChange()
   savePolicySection('buyLists', formData, false)
 }
 
 export async function saveInstrumentClassesAction(formData: FormData) {
+  await assertMayChange()
   let current
   try {
     current = getInstrumentClasses()

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { housingSettingsFromFormData, resetHousingSettings, saveHousingSettings } from '@/lib/housing/settings'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 const PATH = '/housing/settings'
 
@@ -13,6 +14,7 @@ function refresh() {
 }
 
 export async function saveHousingSettingsAction(formData: FormData) {
+  await assertMayChange()
   const { settings, errors } = housingSettingsFromFormData(formData)
   if (errors.length) {
     const query = new URLSearchParams({ error: '1' })
@@ -30,6 +32,7 @@ export async function saveHousingSettingsAction(formData: FormData) {
 }
 
 export async function resetHousingSettingsAction() {
+  await assertMayChange()
   try {
     resetHousingSettings()
   } catch (error) {

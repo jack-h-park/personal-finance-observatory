@@ -3,9 +3,10 @@
 import { useFormStatus } from 'react-dom'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui'
-import { useReadOnlyViewer } from '@/components/ReadOnlyViewer'
+import { useMayChange } from '@/components/ViewerAccess'
 import { usePageLanguage } from '@/components/LanguageProvider'
 import { getUiCopy } from '@/lib/ui-copy'
+import type { TrustedChange } from '@/lib/viewer-role'
 
 /**
  * A submit button that says it is working.
@@ -26,6 +27,7 @@ export function SubmitButton({
   variant = 'outline',
   size = 'sm',
   className,
+  change,
 }: {
   children: ReactNode
   /** Overrides the shared "Saving…" wording where a form does something else. */
@@ -33,14 +35,16 @@ export function SubmitButton({
   variant?: 'solid' | 'outline' | 'ghost'
   size?: 'sm' | 'md'
   className?: string
+  /** Names a change a trusted viewer may make too. Without it the button is the owner's. */
+  change?: TrustedChange
 }) {
   const { pending } = useFormStatus()
   // Disabled, so Enter in a field does not submit the form either.
-  const readOnly = useReadOnlyViewer()
+  const allowed = useMayChange(change)
   const copy = getUiCopy(usePageLanguage()).form
 
   return (
-    <Button type="submit" variant={variant} size={size} loading={pending} disabled={readOnly} className={className}>
+    <Button type="submit" variant={variant} size={size} loading={pending} disabled={!allowed} className={className}>
       {pending ? (pendingLabel ?? copy.saving) : children}
     </Button>
   )

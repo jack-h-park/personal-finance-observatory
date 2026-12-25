@@ -11,8 +11,8 @@ import { ThemeColorSync } from '@/components/ThemeColorSync'
 import { RouteLoading } from '@/components/RouteLoading'
 import { DevCopyBadge } from '@/components/DevCopyBadge'
 import { PrivateAccessNotice } from '@/components/PrivateAccessNotice'
-import { ReadOnlyNotice, ReadOnlyViewer } from '@/components/ReadOnlyViewer'
-import { isReadOnlyViewer } from '@/lib/viewer-role'
+import { ViewerAccess, ViewerNotice } from '@/components/ViewerAccess'
+import { viewerFrom } from '@/lib/viewer-role'
 import { config } from '@/config'
 import { getLanguage, getThemeAttribute } from '@/lib/i18n-server'
 import { getAssetView } from '@/lib/asset-view-server'
@@ -53,7 +53,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const currencyPreferences = await getCurrencyPreferences()
   const assetView = await getAssetView()
   const gates = navGates()
-  const readOnly = isReadOnlyViewer(await headers())
+  const viewer = viewerFrom(await headers())
   const skipLabel = getUiCopy(language).common.skipToContent
 
   return (
@@ -94,10 +94,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <main id="main-content" tabIndex={-1} className="jp-stagger min-w-0 flex-1 px-4 py-5 max-md:overflow-x-clip lg:px-8 lg:py-6">
               <DevCopyBadge language={language} />
               <PrivateAccessNotice language={language} mode={config.finance.mode} notice={process.env.FINANCE_ACCESS_NOTICE} />
-              <ReadOnlyViewer readOnly={readOnly}>
-                <ReadOnlyNotice />
+              <ViewerAccess viewer={viewer}>
+                <ViewerNotice />
                 {children}
-              </ReadOnlyViewer>
+              </ViewerAccess>
             </main>
           </div>
         </LanguageProvider>

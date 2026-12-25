@@ -1,8 +1,11 @@
 import { saveBatchApproval } from '@/lib/adapters/spending-batch-review'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
+import { mayChange, viewerFrom } from '@/lib/viewer-role'
 import { ownerReviewDirectory, ownerReviewKey, ownerReviewOrigin, reviewOutcomesFor, saveReviewNote } from '@/lib/adapters/spending-owner-review'
 
 export async function POST(request: Request) {
+  const viewer = viewerFrom(request.headers)
+  if (!mayChange(viewer, 'spending-review')) return new Response(null, { status: 403 })
   const directory = ownerReviewDirectory()
   if (!directory || !ownerReviewOrigin(request.headers.get('origin'), request.headers.get('sec-fetch-site')))
     return new Response(null, { status: 403 })
@@ -30,6 +33,8 @@ export async function POST(request: Request) {
   }
   const form = new URLSearchParams(raw)
   if (form.get('action') === 'batch') {
+    // One approval covers a whole statement and cannot be taken back here, so it is the owner's.
+    if (!mayChange(viewer)) return new Response(null, { status: 403 })
     form.delete('action')
     if (!saveBatchApproval(directory, form)) return new Response(null, { status: 409 })
     return new Response(null, { status: 303, headers: { Location: '/data-ops#spending-batches' } })

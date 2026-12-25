@@ -12,6 +12,7 @@ import {
   type SavedTaxPlanStatus,
 } from '@/lib/tax-plan-store'
 import { getTaxPolicyState } from '@/lib/tax-policy'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 function strategy(value: FormDataEntryValue | null): MasterPlanStrategyKey {
   if (value === 'EARLIEST_LT' || value === 'STAGED' || value === 'WAIT_US_ONLY' || value === 'ACCELERATE_LOSSES') {
@@ -32,6 +33,7 @@ function optionalNumber(value: FormDataEntryValue | null) {
 }
 
 export async function createSavedTaxPlanAction(formData: FormData) {
+  await assertMayChange()
   const selectedStrategy = strategy(formData.get('strategy'))
   const executionMonths = boundedNumber(formData.get('executionMonths'), 24, 1, 60)
   const horizonYears = boundedNumber(formData.get('horizonYears'), 5, 1, 10)
@@ -62,6 +64,7 @@ export async function createSavedTaxPlanAction(formData: FormData) {
 }
 
 export async function updateSavedTaxPlanStatusAction(formData: FormData) {
+  await assertMayChange()
   const id = String(formData.get('planId') ?? '')
   const rawStatus = String(formData.get('status') ?? '')
   const allowed: SavedTaxPlanStatus[] = ['draft', 'reviewed', 'active', 'completed', 'archived']
@@ -72,6 +75,7 @@ export async function updateSavedTaxPlanStatusAction(formData: FormData) {
 }
 
 export async function updateSavedInstructionExecutionAction(formData: FormData) {
+  await assertMayChange()
   const planId = String(formData.get('planId') ?? '')
   const instructionId = String(formData.get('instructionId') ?? '')
   const rawStatus = String(formData.get('status') ?? '')

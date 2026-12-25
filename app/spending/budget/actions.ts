@@ -3,10 +3,12 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { parseBudgetForm, saveBudgetSettings } from '@/lib/spending/budget-settings'
+import { assertMayChange } from '@/lib/viewer-role-server'
 
 const PATH = '/spending/budget'
 
 export async function saveSpendingBudgetAction(formData: FormData) {
+  await assertMayChange('spending-budget')
   const month = formData.get('month')
   const back = (query: URLSearchParams) => {
     if (typeof month === 'string' && /^\d{4}-\d{2}$/.test(month)) query.set('month', month)

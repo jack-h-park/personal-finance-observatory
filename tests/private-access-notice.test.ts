@@ -19,11 +19,11 @@ test('explains the intended restriction and ordinary browser access in both lang
   const english = render('private', 'owner-devices')
   assert.match(english, /Private to approved accounts/)
   assert.match(english, /taxes and evidence/)
-  assert.match(english, /Only the owner can change anything/)
+  assert.match(english, /every other change is the owner/)
   const korean = render('private', 'owner-devices', 'ko')
   assert.match(korean, /승인된 계정만 접근 가능/)
   assert.match(korean, /세금·증빙/)
-  assert.match(korean, /변경은 소유자만/)
+  assert.match(korean, /그 외 변경은 소유자만/)
 })
 
 test('renders as the neutral soft Callout aside, on the type scale and the box radius', () => {
