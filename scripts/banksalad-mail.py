@@ -238,7 +238,7 @@ def mail_digest(message, received, size):
     return hashlib.sha256('\n'.join(identity).encode('utf-8', 'surrogateescape')).hexdigest()
 
 
-def examine(client, uid, zip_password, signing_domain):
+def examine(client, uid, zip_password, signing_domain, before_body):
     """The mail's record, its workbook when it holds a usable one, and who signed it.
 
     A mail is parsed only as far as it has earned: headers first, the body only from a verified sender.
@@ -257,6 +257,7 @@ def examine(client, uid, zip_password, signing_domain):
         outcome = 'invalid_attachment'
     if outcome is None:
         try:
+            before_body()
             _, body = fetch(client, uid, 'BODY.PEEK[]', b'BODY[]')
         except Unavailable as fault:
             fault.record = record
@@ -335,7 +336,7 @@ def in_folder(folder, book):
 def load_state(path, now):
     """The saved state, or an empty one: reading a mail again does no harm."""
     state = {'schemaVersion': 1, 'uidValidity': None, 'lastAttempt': None, 'lastSuccess': None, 'error': None,
-             'faults': {}, 'mails': {}}
+             'faults': {}, 'unfinished': [], 'mails': {}}
     try:
         saved = json.loads(path.read_bytes())
         if saved['schemaVersion'] != 1:
@@ -346,7 +347,8 @@ def load_state(path, now):
         faults = {uid: stamp for uid, stamp in faults.items()
                   if is_recent(stamp, now)} if isinstance(faults, dict) else {}
         return {**state, 'uidValidity': saved['uidValidity'], 'lastSuccess': saved['lastSuccess'],
-                'faults': faults, 'mails': mails}
+                'faults': faults, 'mails': mails,
+                'unfinished': [uid for uid in faults if uid in (saved.get('unfinished') or [])]}
     except Exception:
         return state
 
@@ -401,6 +403,16 @@ def run(config, root, connect=connect, now=time.time, dry=False):
         if not dry:
             write_file(state_file, json.dumps(state).encode())
 
+    def note(**changes):
+        """Save these changes, or keep none of them."""
+        before = dict(state)
+        state.update(changes)
+        try:
+            save()
+        except BaseException:
+            state.update(before)
+            raise
+
     client = None
     try:
         folder, signing_domain = Path(config['workbookInbox']['folder']), intake['signingDomain']
@@ -417,9 +429,10 @@ def run(config, root, connect=connect, now=time.time, dry=False):
             raise Unavailable from None
         validity, uids = open_inbox(client, utc(started - SEARCH_DAYS * DAY))
         if validity != state['uidValidity']:
-            state.update(uidValidity=validity, faults={}, mails={})
+            state.update(uidValidity=validity, faults={}, unfinished=[], mails={})
         found = {str(uid) for uid in uids}
         state['faults'] = {uid: stamp for uid, stamp in state['faults'].items() if uid in found}
+        state['unfinished'] = [uid for uid in state['unfinished'] if uid in found]
         failing = {uid: min(seconds(stamp), started) for uid, stamp in state['faults'].items()}
         if dry:  # Which looks again at the mails given up, too.
             failing.update({uid: seconds(item['failedAt']) for uid, item in state['mails'].items() if 'failedAt' in item})
@@ -434,12 +447,23 @@ def run(config, root, connect=connect, now=time.time, dry=False):
             if not dry and attempted and now() - started >= TIME_LIMIT:
                 break
             attempted, disconnected = True, False
+            first = failing.get(str(uid), started)
+            since = utc(first).isoformat(timespec='seconds')
+
+            def before_body():
+                if dry:
+                    return
+                # A run killed here can note nothing afterwards, so the attempt is noted first. A mail whose
+                # last attempt never ended is not tried again after the limit: that would only repeat it.
+                if str(uid) in state['unfinished'] and started - first >= GIVE_UP:
+                    raise Unreadable
+                note(faults={**state['faults'], str(uid): since},
+                     unfinished=sorted({*state['unfinished'], str(uid)}))
+
             try:
-                record, book, signed_by = examine(client, uid, zip_password, signing_domain)
+                record, book, signed_by = examine(client, uid, zip_password, signing_domain, before_body)
             except Unavailable as fault:
                 disconnected = not isinstance(fault, Unreadable)
-                first = failing.get(str(uid), started)
-                since = utc(first).isoformat(timespec='seconds')
                 if started - first < GIVE_UP:
                     state['faults'] = {**state['faults'], str(uid): since}
                     unreadable = True
@@ -449,6 +473,8 @@ def run(config, root, connect=connect, now=time.time, dry=False):
                 unknown = {'mail': hashlib.sha256(f'{validity}\n{uid}'.encode()).hexdigest(), 'receivedAt': None}
                 record = {**unknown, **fault.record, 'outcome': 'invalid_attachment', 'failedAt': since}
                 book, signed_by = None, []
+            finally:
+                state['unfinished'] = [key for key in state['unfinished'] if key != str(uid)]
             state['faults'] = {key: stamp for key, stamp in state['faults'].items() if key != str(uid)}
             if record['outcome'] == 'password_rejected':
                 record['credentials'] = changed
@@ -461,13 +487,7 @@ def run(config, root, connect=connect, now=time.time, dry=False):
                 elif not dry:
                     write_file(folder / f'banksalad-{checksum[:16]}.xlsx', book)
                 seen.add(checksum)
-            before = state['mails']
-            state['mails'] = {**before, str(uid): record}
-            try:
-                save()
-            except BaseException:
-                state['mails'] = before
-                raise
+            note(mails={**state['mails'], str(uid): record})
             result['outcomes'][record['outcome']] = result['outcomes'].get(record['outcome'], 0) + 1
             result['mails'].append({**{key: record[key] for key in ('outcome', 'start', 'end') if key in record},
                                     'signedBy': signed_by})

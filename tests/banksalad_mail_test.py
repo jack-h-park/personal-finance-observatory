@@ -481,7 +481,7 @@ class Server:
     def answer(self, line):
         for part, reply in self.special.items():
             if part in line:
-                if isinstance(reply, Exception):
+                if isinstance(reply, BaseException):
                     raise reply
                 return reply
         if line.startswith('EXAMINE'):
@@ -579,7 +579,7 @@ class RunTest(MailboxCase):
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(self.state(), {
             'schemaVersion': 1, 'uidValidity': '1', 'lastAttempt': '2026-12-26T12:00:00+00:00',
-            'lastSuccess': '2026-12-26T12:00:00+00:00', 'error': None, 'faults': {}, 'mails': {'12': {
+            'lastSuccess': '2026-12-26T12:00:00+00:00', 'error': None, 'faults': {}, 'unfinished': [], 'mails': {'12': {
                 'mail': hashlib.sha256(b'<one@sample.example>\nSat, 26 Dec 2026 10:00:00 +0000').hexdigest(),
                 'receivedAt': '2026-12-26T10:00:00+00:00', 'outcome': 'received',
                 'sha256': hashlib.sha256(self.books[0]).hexdigest(), 'start': '2026-11-04', 'end': '2026-12-03'}}})
@@ -881,22 +881,24 @@ class FaultTest(MailboxCase):
             else:
                 self.assertFalse((self.root / 'mail-intake.json').exists())
         self.assertEqual(set(written), {'.xlsx', '.json'})
+        self.assertEqual(list(self.folder.iterdir()), [])  # Without a state to write, no mail is opened.
         self.run_mail()
-        self.assertEqual(self.outcomes(), {'12': 'duplicate'})
+        self.assertEqual(self.outcomes(), {'12': 'received'})
 
     def test_a_record_that_could_not_be_saved_is_not_saved_later(self):
         replace, calls = os.replace, []
 
-        def refuse_first(source, target):
+        def refuse_second(source, target):
             if str(target).endswith('.json'):
                 calls.append(1)
-                if len(calls) == 1:
+                if len(calls) == 2:  # The first notes that the body is about to be fetched.
                     raise OSError('server says')
             return replace(source, target)
 
-        with patch.object(os, 'replace', refuse_first):
+        with patch.object(os, 'replace', refuse_second):
             result = self.run_mail()
         self.assertEqual((result['ok'], result['outcomes'], self.state()['mails']), (False, {}, {}))
+        self.assertEqual(self.run_mail()['outcomes'], {'duplicate': 1})
 
     def test_a_missing_folder_or_signing_domain_judges_nothing_for_good(self):
         self.folder.rmdir()
@@ -907,8 +909,8 @@ class FaultTest(MailboxCase):
             self.assertEqual((self.run_mail()['ok'], self.state()['mails']), (False, {}))
 
 
-class LastingFaultTest(MailboxCase):
-    """Mail 13 cannot be fetched; mail 12 is an older, good export."""
+class TwoExportsCase(MailboxCase):
+    """Mail 13 cannot be read; mail 12 is an older, good export."""
 
     ANSWERS = {'no': b'%TAG NO server says\r\n', 'bad': b'%TAG BAD server says\r\n',
                'bye': b'* BYE server says\r\n', 'drop': OSError('server says'),
@@ -922,6 +924,8 @@ class LastingFaultTest(MailboxCase):
         self.server.commands.clear()
         return self.run_mail(now=lambda: START + hours * 3600)
 
+
+class LastingFaultTest(TwoExportsCase):
     def test_a_mail_that_is_never_served_is_given_up_after_12_hours(self):
         for name, answer in self.ANSWERS.items():
             for part in ('RFC822', 'BODY'):
@@ -1020,6 +1024,112 @@ class LastingFaultTest(MailboxCase):
         result = self.run_mail(now=lambda: START + 13 * 3600, dry=True)
         self.assertEqual((result['ok'], [item['outcome'] for item in result['mails']]),
                          (True, ['duplicate', 'invalid_attachment']))
+        self.assertEqual((self.root / 'mail-intake.json').read_bytes(), before)
+
+
+class Killed(BaseException):
+    """Stands for the runner ending the process: nothing after it is handled."""
+
+
+class UnfinishedTest(TwoExportsCase):
+    def killed_at(self, hours):
+        with self.assertRaises(Killed):
+            self.at(hours)
+
+    def assert_given_up(self):
+        self.killed_at(0)
+        state = self.state()
+        self.assertEqual((state['faults'], state['unfinished'], state['mails'], state['lastSuccess']),
+                         ({'13': '2026-12-26T12:00:00+00:00'}, ['13'], {}, None))
+        self.killed_at(0.5)  # Now last, so the older export came first.
+        self.assertEqual(self.outcomes(), {'12': 'received'})
+        self.assertEqual([path.name for path in self.folder.iterdir()], [self.names[0]])
+        self.killed_at(11.99)
+        self.assertEqual(self.state()['faults'], {'13': '2026-12-26T12:00:00+00:00'})
+        result = self.at(12)
+        self.assertEqual((result['ok'], result['outcomes'], self.server.bodies()), (True, {'invalid_attachment': 1}, []))
+        state = self.state()
+        self.assertEqual((state['faults'], state['unfinished']), ({}, []))
+        self.assertEqual(state['mails']['13'], {
+            'mail': hashlib.sha256(b'<two@sample.example>\nSat, 26 Dec 2026 10:00:00 +0000').hexdigest(),
+            'receivedAt': '2026-12-26T10:00:00+00:00', 'outcome': 'invalid_attachment',
+            'failedAt': '2026-12-26T12:00:00+00:00'})
+        self.assertEqual(self.at(12.5)['outcomes'], {})
+
+    def test_a_run_killed_while_fetching_a_body(self):
+        self.server.special = {'FETCH 13 (BODY': Killed()}
+        self.assert_given_up()
+
+    def test_a_run_killed_while_opening_a_body(self):
+        real = mail.open_export
+
+        def hang(message, password):
+            if message['Message-ID'] == '<two@sample.example>':
+                raise Killed
+            return real(message, password)
+
+        with patch.object(mail, 'open_export', hang):
+            self.assert_given_up()
+
+    def test_a_killed_mail_that_later_opens_is_read_normally(self):
+        self.server.special = {'FETCH 13 (BODY': Killed()}
+        self.killed_at(0)
+        self.server.special = {}
+        self.assertEqual(self.at(11)['outcomes'], {'received': 2})
+        self.assertEqual((self.state()['faults'], self.state()['unfinished']), ({}, []))
+
+    def test_an_attempt_that_ended_in_a_failure_leaves_another_chance(self):
+        # Here the last attempt ended by itself, so a mail 12 hours old is fetched once more.
+        for answers in (['no'], ['drop'], ['killed', 'no'], ['killed', 'drop']):
+            with self.subTest(answers):
+                (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                for path in self.folder.iterdir():
+                    path.unlink()
+                for hours, answer in enumerate(answers):
+                    self.server.special = {'FETCH 13 (BODY': self.ANSWERS.get(answer) or Killed()}
+                    self.killed_at(hours) if answer == 'killed' else self.at(hours)
+                self.assertEqual((list(self.state()['faults']), self.state()['unfinished']), (['13'], []))
+                self.server.special = {}
+                self.at(13)
+                self.assertEqual(self.outcomes(), {'12': 'received', '13': 'received'})
+
+    def test_forgets_an_unfinished_attempt_with_its_failure(self):
+        self.server.special = {'FETCH 13 (BODY': Killed()}
+        self.killed_at(0)
+        saved = self.state()
+        self.server.special = {}
+        for change in ({'uidValidity': '7'}, {'faults': {}}, {'unfinished': None}, {'unfinished': [None, {}, 13]}):
+            (self.root / 'mail-intake.json').write_text(json.dumps({**saved, **change}))
+            self.assertTrue(self.at(13)['ok'])
+            self.assertNotIn('invalid_attachment', self.outcomes().values())
+
+    def test_a_failed_note_counts_as_no_attempt(self):
+        replace, calls = os.replace, []
+
+        def refuse_first(source, target):
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError('server says')
+            return replace(source, target)
+
+        with patch.object(os, 'replace', refuse_first):
+            self.assertFalse(self.at(0)['ok'])
+        self.assertEqual((self.state()['faults'], self.state()['unfinished'], self.server.bodies()), ({}, [], []))
+
+    def test_only_a_body_costs_another_write(self):
+        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (1, 2)}
+        for expected in (3, 3):  # One a mail and one for the run; then two for the export.
+            with patch.object(os, 'replace', side_effect=os.replace) as replace:
+                self.at(0)
+            self.assertEqual(sum(str(call.args[1]).endswith('.json') for call in replace.call_args_list), expected)
+            self.server.mails = {3: export_mail(self.zips[0])}
+
+    def test_check_tries_an_unfinished_mail_and_writes_nothing(self):
+        self.server.special = {'FETCH 13 (BODY': Killed()}
+        self.killed_at(0)
+        before = (self.root / 'mail-intake.json').read_bytes()
+        self.server.special = {}
+        self.assertEqual(self.run_mail(now=lambda: START + 13 * 3600, dry=True)['outcomes'], {'received': 2})
         self.assertEqual((self.root / 'mail-intake.json').read_bytes(), before)
 
 
