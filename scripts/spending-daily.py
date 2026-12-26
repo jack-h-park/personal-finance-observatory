@@ -1573,6 +1573,23 @@ def resolve_inbox_workbook_holds(root, directory, prior, account):
     return encode(packet), linked
 
 
+def drop_unidentified_holds(directory, prior, source):
+    """Drop the source's holds that have no row identity and are dated inside this export.
+
+    Nothing could match them to a row of a later export, which lists again whatever still waits.
+    """
+    pointer = read(directory / 'pointer.json')
+    packet = json.loads(prior)
+    holds = packet['snapshot']['holds']
+    remaining = [hold for hold in holds if not (
+        isinstance(hold, dict) and str(hold.get('ingestSource', '')).startswith(source + ':')
+        and not hold.get('observationKey') and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])]
+    if remaining == holds:
+        return prior
+    packet['snapshot']['holds'] = remaining
+    return encode(packet)
+
+
 def apply(root, config, active, directory, preview_result):
     result = cli(config, directory, preview_result['reviewToken'])
     require(result['status'] == 'applied' and not result['issues']
@@ -1589,6 +1606,8 @@ def apply(root, config, active, directory, preview_result):
         source_key = f'{source_key}:{directory.name}'
     prior, linked = (resolve_inbox_workbook_holds(root, directory, before, account)
                      if config.get('issuerWindow') is True else (before, set()))
+    if 'banksaladSpending' in config:
+        prior = drop_unidentified_holds(directory, prior, config['sourceKey'])
     holds = [hold for hold in result['held']
              if hold.get('workbook') != 'banksalad' or hold['row'] not in linked]
     if config.get('sourceKey'):

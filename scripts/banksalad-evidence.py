@@ -145,7 +145,8 @@ def row_keys(rows, account):
 def plan_spending(db, rows, binding, since, links, fees, window):
     """New ledger rows from BankSalad alone, from `since` and after the account's one-time imports.
 
-    Returns the rows to insert, the held rows and the transaction ids of holds now resolved.
+    Returns the rows to insert, the held rows and the ids of every other row in the file. A hold
+    carries its row's id, so a later export lists it once, or drops it once the row is decided.
     """
     account = binding['accountId']
     ledger = [{**json.loads(payload), 'id': key, 'source': source, 'sourceId': source_id, 'day': day, 'amount': amount}
@@ -164,6 +165,12 @@ def plan_spending(db, rows, binding, since, links, fees, window):
     purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
     refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
     spend, holds = {}, []
+
+    def hold(number, reason):
+        item = rows[number]
+        holds.append(held(number, item) | dict(reason=reason, observationKey=keys[number][1],
+                                               description=item['description'][:240]))
+
     # Money out first within a day, so an export listing newest first still links a cancellation.
     for number in sorted(rows, key=lambda number: (rows[number]['day'], rows[number]['amount'] > 0, number)):
         item = rows[number]
@@ -181,7 +188,7 @@ def plan_spending(db, rows, binding, since, links, fees, window):
             if (item['day'], item['amount']) == (posted['day'], posted['amount']):
                 links[number] = fee[2]
             else:
-                holds.append(held(number, item) | dict(reason='possible_changed_row'))
+                hold(number, 'possible_changed_row')
             continue
         kind, reason = classify(item)
         if kind == 'skip':
@@ -200,7 +207,7 @@ def plan_spending(db, rows, binding, since, links, fees, window):
         if kind != 'held' and possibly_changed(item, missing):
             kind, reason = 'held', 'possible_changed_row'
         if kind == 'held':
-            holds.append(held(number, item) | dict(reason=reason))
+            hold(number, reason)
             continue
         txn = dict(accountId=account, postedDate=item['day'], transactionDate=item['day'],
                    description=item['description'][:1000], amountMinor=item['amount'], currency='KRW', kind=kind,
@@ -211,7 +218,8 @@ def plan_spending(db, rows, binding, since, links, fees, window):
             refunded.add(related)
         if kind == 'purchase':
             purchases.append(dict(id=key, **txn, day=item['day'], amount=item['amount']))
-    return spend, holds, []
+    waiting = {item['observationKey'] for item in holds}
+    return spend, holds, [key for _, key in keys.values() if key not in waiting]
 
 
 def exact_key(row):
@@ -344,7 +352,7 @@ def run(ledger, directory, binding_path, apply_token):
                         ''', (binding['accountId'], pointer['from'], pointer['to']))}
         links, holds = plan(records, transactions, binding, review)
         fees = plan_fees(db, records, binding, review, links)
-        spend, spend_holds, _ = ({}, [], []) if since is None else plan_spending(
+        spend, spend_holds, resolved = ({}, [], []) if since is None else plan_spending(
             db, spending_rows(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to']),
             binding, since, links, fees, (pointer['from'], pointer['to']))
         # A row BankSalad spending inserted or held is no longer an unmatched observation.
@@ -359,6 +367,8 @@ def run(ledger, directory, binding_path, apply_token):
             -row['amountMinor'] for _, row in added.values() if row['kind'] in ('purchase', 'fee', 'refund'))))]
         result = dict(status='preview', reviewToken=token, inserted=len(added), matched=len(set(links.values())),
                       evidenceLinked=len(links), issues=[], held=holds, totals=totals)
+        if since is not None:
+            result['resolvedKeys'] = resolved
         if spend:
             result['reviewRows'] = [dict(date=row['postedDate'], amount=row['amountMinor'],
                                          description=row['description'][:240], kind=row['kind'])

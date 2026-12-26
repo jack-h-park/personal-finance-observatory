@@ -757,6 +757,7 @@ b.save(sys.argv[1])
         with patch.object(daily, 'publish', self.publish):
             preview = daily.tick(self.root, cfg)['sources']['korea']
             self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, 1))
+            self.assertNotIn('resolvedKeys', daily.read(run / 'preview.json'))
             daily.approve(self.root, q['run'], daily.read(run / 'preview.json')['reviewToken'], keep_holds=True)
             self.assertEqual(daily.tick(self.root, cfg)['sources']['korea']['status'], 'published')
             after = self.remote.read_bytes()
@@ -1059,6 +1060,59 @@ b.save(sys.argv[1])
         next_day = ('2026-10-08', *self.CAFE[1:])
         preview = self.second_export([self.CAFE], [next_day])
         self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    TRANSFER = ('2026-10-07', '이체', '이체', 'Someone', -30000, 'KRW', 'fixture')
+
+    def published_holds(self):
+        holds = json.loads(self.remote.read_bytes())['snapshot']['holds']
+        return [hold for hold in holds if isinstance(hold, dict)]
+
+    def test_a_held_row_is_listed_once_across_exports(self):
+        first = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        later = [self.CAFE, self.ANCHOR, ('2026-10-08', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'),
+                 self.TRANSFER]
+        _, preview = self.publish_export(cfg, later)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(5, 'unclassified_transfer')])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual(len(holds), 1)
+        self.assertEqual((holds[0]['description'], holds[0]['observationKey']),
+                         ('Someone', preview['held'][0]['observationKey']))
+        self.assertNotIn(holds[0]['observationKey'], preview['resolvedKeys'])
+        # Every other row has been decided, including the skipped income.
+        self.assertEqual(len(preview['resolvedKeys']), 3)
+
+    def test_a_hold_leaves_when_its_row_is_accepted(self):
+        refund = ('2026-10-09', '지출', '카페', 'Cafe A', 4500, 'KRW', 'fixture')
+        other = ('2026-10-09', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([refund, other], {'from': '2026-10-06'})
+        _, preview = self.publish_export(cfg, [refund, other])
+        self.assertEqual([item['reason'] for item in preview['held']], ['unlinked_cancellation'])
+        self.assertEqual([hold['amountMinor'] for hold in self.published_holds() if hold.get('observationKey')], [4500])
+        run, preview = self.publish_export(cfg, [self.CAFE, refund, other])
+        self.assertEqual(preview['held'], [])
+        self.assertIn(('2026-10-09', 'Cafe A', 4500), self.banksalad_ledger_rows(run))
+        self.assertEqual([hold for hold in self.published_holds() if hold.get('amountMinor') == 4500], [])
+
+    def test_holds_without_an_identity_are_replaced_by_the_next_export(self):
+        rows = [self.ANCHOR, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        old = dict(accountId='checking', source='banksalad', row=9, reason='unclassified_transfer',
+                   date='2026-10-07', amountMinor=-100, currency='KRW', ingestSource='korea:workbook-old')
+        kept = [dict(old, amountMinor=-200, date='2026-10-05'),
+                dict(old, amountMinor=-300, ingestSource='other:x'),
+                dict(old, amountMinor=-400, observationKey='f' * 64)]
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'] += [old, *kept]
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.publish_export(cfg, rows)
+        holds = self.published_holds()
+        self.assertNotIn(old, holds)
+        for hold in kept:
+            self.assertIn(hold, holds)
 
     def test_banksalad_row_ids_do_not_change(self):
         spec = importlib.util.spec_from_file_location(
