@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { PageHeader } from '@/components/PageHeader'
+import { QuietLine } from '@/components/QuietLine'
 import { Badge, Button, Card, Disclosure, EmptyState, Label, MetaItem, MetaRow, Note, SectionHeading, Signed, Table, Tbody, Td, Th, Thead, Tr, TextLink } from '@/components/ui'
 import {
   getArchiveStatus,
@@ -115,26 +116,6 @@ function NotedMovers({ review, notes, market, copy }: { review: MarketReview; no
         </li>
       ))}
     </ul>
-  )
-}
-
-/** Movers nobody wrote about: one line of ticker and change per list, no card each. */
-function QuietLine({ label, items, market }: { label: string; items: { ticker: string; name?: string | null; pct: number }[]; market: BriefingMarket }) {
-  if (items.length === 0) return null
-  return (
-    <p className="leading-relaxed">
-      <span className="font-medium text-ink-2">{label}</span>{' '}
-      {items.map((it, i) => (
-        <span key={it.ticker} className="whitespace-nowrap">
-          {/* Korean codes are opaque alone, so the company name stands in where the sheet has one. */}
-          <TextLink variant="inline" href={positionHref(market.id, it.ticker)}>
-            {it.name || it.ticker}
-          </TextLink>{' '}
-          <Signed value={it.pct} format={(v) => fmtPct(v)} className="tabular-nums" />
-          {i < items.length - 1 ? ', ' : ''}
-        </span>
-      ))}
-    </p>
   )
 }
 
