@@ -1122,21 +1122,30 @@ b.save(sys.argv[1])
         (folder / '.enabled').touch()
         return folder
 
-    def exclude_transfer_by_owner_key(self):
-        """Seed an exclusion of TRANSFER on row 2, stored the way it was before holds had an identity."""
-        legacy = dict(accountId='checking', source='banksalad', row=2, date='2026-10-07', currency='KRW',
-                      amountMinor=-30000, reason='unclassified_transfer')
+    def exclude_by_owner_key(self, row, reason):
+        """Seed an exclusion of `row` on row 2, stored the way it was before holds had an identity."""
+        legacy = dict(accountId='checking', source='banksalad', row=2, date=row[0], currency='KRW',
+                      amountMinor=row[4], reason=reason)
+        choice = dict(key=daily.owner_hold_key(legacy), hold=legacy, outcome='exclude', note='Not spending')
         with sqlite3.connect(self.root / 'runs/seed' / daily.STORAGE) as db:
             db.execute('CREATE TABLE spending_owner_exclusion (identity TEXT NOT NULL, account_id TEXT NOT NULL, '
                        'decision TEXT NOT NULL, PRIMARY KEY(identity, account_id))')
             db.execute('INSERT INTO spending_owner_exclusion VALUES (?,?,?)',
-                       (daily.owner_hold_key(legacy), 'checking', '{}'))
+                       (choice['key'], 'checking', json.dumps(choice)))
+
+    def exclude_hold(self, cfg, hold):
+        """Exclude a published hold the way the Data Ops page does."""
+        key = daily.owner_hold_key(hold)
+        (self.root / 'owner-review' / (key + '.json')).write_bytes(daily.encode(dict(
+            key=key, hold=hold, outcome='exclude', note='Not spending', reviewedAt='2026-11-25T00:00:00Z')))
+        self.tick_korea(cfg)
+        self.assertNotIn(hold, self.published_holds())
 
     def test_an_exclusion_made_before_holds_had_an_identity_still_applies(self):
         rows = [self.TRANSFER, self.CAFE]
         cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
         self.enable_owner_review(cfg)
-        self.exclude_transfer_by_owner_key()
+        self.exclude_by_owner_key(self.TRANSFER, 'unclassified_transfer')
         _, preview = self.publish_export(cfg, rows)
         self.assertTrue(preview['held'][0]['observationKey'])
         self.assertEqual([hold for hold in self.published_holds() if hold['amountMinor'] == -30000], [])
@@ -1231,12 +1240,9 @@ b.save(sys.argv[1])
 
     def test_a_hold_the_owner_excluded_does_not_wait_again(self):
         cfg = self.published_with_a_held_transfer()
-        folder = self.enable_owner_review(cfg)
+        self.enable_owner_review(cfg)
         [hold] = self.published_holds()
-        key = daily.owner_hold_key(hold)
-        (folder / (key + '.json')).write_bytes(daily.encode(dict(key=key, hold=hold, outcome='exclude',
-            note='Not spending', reviewedAt='2026-11-25T00:00:00Z')))
-        self.tick_korea(cfg)
+        self.exclude_hold(cfg, hold)
         self.assertEqual(self.published_holds(), [])
         _, status = self.tick_export(cfg, [self.CAFE, self.ANCHOR, self.TRANSFER])
         self.assertEqual(status['status'], 'nothing_new')
@@ -1245,11 +1251,58 @@ b.save(sys.argv[1])
         rows = [self.TRANSFER, self.CAFE]
         cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
         self.enable_owner_review(cfg)
-        self.exclude_transfer_by_owner_key()
+        self.exclude_by_owner_key(self.TRANSFER, 'unclassified_transfer')
         self.publish_export(cfg, rows)
         self.assertEqual(self.published_holds(), [])
         _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, self.ANCHOR])
         self.assertEqual(status['status'], 'nothing_new')
+
+    def test_a_row_excluded_before_holds_had_an_identity_is_held_visibly(self):
+        # The earlier code held a late row as on_or_before_ledger_end. It would be inserted now.
+        rows = [self.CAFE, self.LATER]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.CAFE, 'on_or_before_ledger_end')
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'owner_excluded')])
+        self.assertEqual(list(self.banksalad_ledger_rows(run)), [('2026-10-08', 'Cafe B', -900)])
+        [hold] = self.published_holds()
+        self.assertEqual((hold['description'], hold['reason']), ('Cafe A', 'owner_excluded'))
+        # Excluding it once more records its identity, and it is never offered or listed again.
+        self.exclude_hold(cfg, hold)
+        _, status = self.tick_export(cfg, [self.ANCHOR, *rows])
+        self.assertEqual(status['status'], 'nothing_new')
+        self.assertEqual(self.published_holds(), [])
+
+    def test_an_old_exclusion_holds_every_row_it_can_stand_for(self):
+        twin = (*self.CAFE[:3], 'Cafe C', *self.CAFE[4:])
+        rows = [self.ANCHOR, self.CAFE, twin, self.CAFE, self.LATER, ('2026-10-08', *twin[1:])]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.CAFE, 'on_or_before_ledger_end')
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(number, 'owner_excluded') for number in (3, 4, 5)])
+        self.assertEqual([hold['row'] for hold in self.published_holds()], [3, 4, 5])
+        self.assertEqual(set(self.banksalad_ledger_rows(run)),
+                         {('2026-10-08', 'Cafe B', -900), ('2026-10-08', 'Cafe C', -4500)})
+
+    def test_an_excluded_cancellation_stays_out_when_its_purchase_appears(self):
+        refund = ('2026-10-08', *self.CAFE[1:4], 4500, *self.CAFE[5:])
+        cfg = self.banksalad_spending_setup([refund, self.LATER], {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.publish_export(cfg, [refund, self.LATER])
+        [hold] = self.published_holds()
+        self.assertEqual(hold['reason'], 'unlinked_cancellation')
+        self.exclude_hold(cfg, hold)
+        # A purchase of the same day and amount is another row: the exclusion names one row now.
+        other = ('2026-10-08', *self.CAFE[1:3], 'Cafe D', 4500, *self.CAFE[5:])
+        bought = ('2026-10-07', *other[1:4], -4500, *other[5:])
+        run, preview = self.publish_export(cfg, [self.CAFE, refund, self.LATER, bought, other])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, 'owner_excluded')])
+        self.assertEqual(preview['inserted'], 3)
+        self.assertNotIn(('2026-10-08', 'Cafe A', 4500), self.banksalad_ledger_rows(run))
+        self.assertEqual(self.published_holds(), [])
 
     def test_the_later_of_two_exports_ending_the_same_day_is_queued(self):
         import os

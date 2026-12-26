@@ -142,6 +142,23 @@ def row_keys(rows, account):
     return keys
 
 
+def owner_exclusions(db, account):
+    """What the owner excluded for the account: row ids, and (day, amount) of exclusions without one.
+
+    An exclusion made before holds carried an observationKey names its row only by day and amount.
+    """
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='spending_owner_exclusion'").fetchone():
+        return set(), set()
+    ids, unnamed = set(), set()
+    for identity, decision in db.execute(
+            'SELECT identity,decision FROM spending_owner_exclusion WHERE account_id=?', (account,)):
+        ids.add(identity)
+        hold = json.loads(decision)['hold']
+        if hold.get('source') == 'banksalad' and not hold.get('observationKey'):
+            unnamed.add((hold.get('date'), hold.get('amountMinor')))
+    return ids, unnamed
+
+
 def plan_spending(db, rows, binding, since, links, fees, window):
     """New ledger rows from BankSalad alone, from `since` and after the account's one-time imports.
 
@@ -164,6 +181,7 @@ def plan_spending(db, rows, binding, since, links, fees, window):
                and window[0] <= row['day'] <= window[1]]
     purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
     refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
+    excluded, excluded_unnamed = owner_exclusions(db, account)
     spend, holds = {}, []
 
     def hold(number, reason):
@@ -206,6 +224,9 @@ def plan_spending(db, rows, binding, since, links, fees, window):
                 kind, reason = 'held', 'unlinked_cancellation'
         if kind != 'held' and possibly_changed(item, missing):
             kind, reason = 'held', 'possible_changed_row'
+        # Without a row id, every row of that day and amount may be the one the owner excluded.
+        if kind != 'held' and (key in excluded or (item['day'], item['amount']) in excluded_unnamed):
+            kind, reason = 'held', 'owner_excluded'
         if kind == 'held':
             hold(number, reason)
             continue
