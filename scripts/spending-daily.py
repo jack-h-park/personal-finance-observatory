@@ -1049,7 +1049,7 @@ def collection_failures(config):
 def inbox_summary(root, config, report):
     inbox = config['workbookInbox']
     result = report.get('inbox') or {}
-    through = {}
+    through, periods = {}, []
     index = root / 'intake' / 'index'
     for marker in sorted(index.glob('*.json')) if index.is_dir() else []:
         try:
@@ -1059,6 +1059,8 @@ def inbox_summary(root, config, report):
         kind, end = item.get('kind'), item.get('end')
         if item.get('status') == 'archived' and kind in ('banksalad', 'samsung') and isinstance(end, str):
             through[kind] = max(through.get(kind, end), end)
+            if kind == 'samsung' and isinstance(item.get('start'), str):
+                periods.append((item['start'], end))
     cards = inbox.get('additionalCards') or []
     documents = inbox.get('chaseDocuments') or {}
     return dict(
@@ -1068,7 +1070,9 @@ def inbox_summary(root, config, report):
         status='failed' if result.get('status') == 'failed' else 'checked' if result else 'unknown',
         reason=result.get('reason'),
         waiting=sum(1 for pair in result.get('pairs', []) if pair.get('status') == 'awaiting_review'),
-        through=through)
+        through=through,
+        # The latest end alone would hide a month no Samsung workbook covers.
+        samsungPeriods=[dict(start=start, end=end) for start, end in sorted(set(periods))])
 
 
 def publish_automation_summary(root, config, results, report):

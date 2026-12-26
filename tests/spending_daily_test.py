@@ -2014,7 +2014,13 @@ else:
             dict(account='old-card', source='reviewed-sample-statement', count=1, last='2026-08-01', oneTime=True),
             dict(account='wallet', source='owner-reviewed-sample-transfers', count=1, last='2026-07-01', oneTime=True)])
         self.assertEqual(summary['inbox'], dict(accounts=['checking', 'family-card'], documentAccounts=['card'],
-                                                status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28')))
+                                                status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28'),
+                                                samsungPeriods=[]))
+        for name, start, end in (('5', '2026-12-01', '2026-12-04'), ('6', '2026-10-01', '2026-10-31')):
+            (index / (name * 64 + '.json')).write_bytes(daily.encode(dict(status='archived', kind='samsung', start=start, end=end)))
+        inbox = daily.inbox_summary(self.root, config, report)
+        self.assertEqual(inbox['through']['samsung'], '2026-12-04')
+        self.assertEqual(inbox['samsungPeriods'], [dict(start='2026-10-01', end='2026-10-31'), dict(start='2026-12-01', end='2026-12-04')])
 
     def collector_files(self, attempt, balances):
         """A SimpleFIN pointer beside its status file, and the capture's balances."""
