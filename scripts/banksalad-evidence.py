@@ -2,8 +2,8 @@
 
 A source that opts in to BankSalad spending (its pointer carries `spendingFrom`) also turns the
 account's BankSalad rows from that day on into ledger rows: there is no issuer file for it, so
-BankSalad is the record. Rows on or before the account's latest ledger row are never inserted,
-so earlier imports are not repeated, and anything this cannot classify stays held.
+BankSalad is the record. Rows on or before the last day of the account's one-time imports are
+never inserted, so those are not repeated, and anything this cannot classify stays held.
 """
 import argparse
 from collections import defaultdict
@@ -103,27 +103,47 @@ def classify(item):
     return 'held', 'unsupported_banksalad_row'
 
 
-def plan_spending(db, rows, binding, since, links, fees):
-    """New ledger rows from BankSalad alone, from `since` and after the account's latest ledger row."""
-    account = binding['accountId']
-    ledger = [{**json.loads(payload), 'id': key, 'sourceId': source_id, 'day': day, 'amount': amount}
-              for key, source_id, day, amount, payload in db.execute(
-                  "SELECT id,source_id,posted_date,amount_minor,payload FROM spending_transaction "
-                  "WHERE account_id=? AND currency='KRW'", (account,))]
-    latest = max((row['day'] for row in ledger), default='')
-    existing = {row['id'] for row in ledger}
-    purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
-    refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
+def row_keys(rows, account):
+    """Each row's (source_id, transaction_id). Identical rows are told apart by their order in the file."""
     occurrence = defaultdict(int)
-    spend, holds = {}, []
+    keys = {}
     for number in sorted(rows):
         item = rows[number]
         signature = (account, item['day'], item['amount'], reader.merchant_name(item['description']))
         occurrence[signature] += 1
+        source_id = digest(encode([*signature, occurrence[signature]]))
+        keys[number] = source_id, digest(encode([SPENDING_SOURCE, account, source_id]))
+    return keys
+
+
+def plan_spending(db, rows, binding, since, links, fees):
+    """New ledger rows from BankSalad alone, from `since` and after the account's one-time imports.
+
+    Returns the rows to insert, the held rows and the transaction ids of holds now resolved.
+    """
+    account = binding['accountId']
+    ledger = [{**json.loads(payload), 'id': key, 'source': source, 'sourceId': source_id, 'day': day, 'amount': amount}
+              for key, source, source_id, day, amount, payload in db.execute(
+                  "SELECT id,source,source_id,posted_date,amount_minor,payload FROM spending_transaction "
+                  "WHERE account_id=? AND currency='KRW'", (account,))]
+    # BankSalad's own inserts do not move the cutoff: a later export may add rows dated before them.
+    latest = max((row['day'] for row in ledger
+                  if row['source'] not in (SPENDING_SOURCE, 'offline-banksalad-issuer-fee')), default='')
+    existing = {row['id'] for row in ledger}
+    keys = row_keys(rows, account)
+    # Inserted earlier but no longer in the export: a row with that day and amount may be the same one, edited.
+    present = {key for _, key in keys.values()} | set(links.values())
+    gone = {(row['day'], row['amount']) for row in ledger
+            if row['source'] == SPENDING_SOURCE and row['id'] not in present}
+    purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
+    refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
+    spend, holds = {}, []
+    # Money out first within a day, so an export listing newest first still links a cancellation.
+    for number in sorted(rows, key=lambda number: (rows[number]['day'], rows[number]['amount'] > 0, number)):
+        item = rows[number]
         if number in links or number in fees or item['day'] < since:
             continue
-        source_id = digest(encode([*signature, occurrence[signature]]))
-        key = digest(encode([SPENDING_SOURCE, account, source_id]))
+        source_id, key = keys[number]
         if key in existing:
             # An earlier export already inserted it.
             links[number] = key
@@ -140,9 +160,10 @@ def plan_spending(db, rows, binding, since, links, fees):
                           and reader.merchant_name(row['description']) == name and row['sourceId'] not in refunded]
             if len(candidates) == 1:
                 related = candidates[0]['sourceId']
-                refunded.add(related)
             else:
                 kind, reason = 'held', 'unlinked_cancellation'
+        if kind != 'held' and (item['day'], item['amount']) in gone:
+            kind, reason = 'held', 'possible_changed_row'
         if kind == 'held':
             holds.append(held(number, item) | dict(reason=reason))
             continue
@@ -151,9 +172,11 @@ def plan_spending(db, rows, binding, since, links, fees):
                    sourceId=source_id, originalCurrency=None, originalAmountMinor=None,
                    relatedSourceId=related, transferRef=None)
         spend[number] = key, txn
+        if related:
+            refunded.add(related)
         if kind == 'purchase':
             purchases.append(dict(id=key, **txn, day=item['day'], amount=item['amount']))
-    return spend, holds
+    return spend, holds, []
 
 
 def exact_key(row):
@@ -287,7 +310,7 @@ def run(ledger, directory, binding_path, apply_token):
                         ''', (binding['accountId'], pointer['from'], pointer['to']))}
         links, holds = plan(records, transactions, binding, review)
         fees = plan_fees(db, records, binding, review, links)
-        spend, spend_holds = ({}, []) if since is None else plan_spending(
+        spend, spend_holds, _ = ({}, [], []) if since is None else plan_spending(
             db, spending_rows(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to']),
             binding, since, links, fees)
         # A row BankSalad spending inserted or held is no longer an unmatched observation.
