@@ -1581,6 +1581,9 @@ b.save(sys.argv[1])
                 '0173d403628062e63f760d2f99fbe60bd931a4ee9c344a946f535010680ec2eb'),
             3: ('d1322c6076f219c4aee36be75648f3d4f133f8e6834058f9d0dad3c394db5b51',
                 '2f0992a582ba0cf425db81f493fa06a9b753aaaf27e59fbb58007e163363880f')})
+        self.assertEqual(evidence.issuer_fee_id('checking', self.FEE[3]), (
+            'AB12', '726a9efa66a0d5f44683c6a994126d587a995dc0bd37ae41fa450e0f14873ecb',
+            'bf1738dfa85a50b3c5707a374a9718b09a14d417c1b1f8d4d158f68a624b7282'))
 
     def test_banksalad_spending_starts_at_its_from_date_and_needs_an_export_that_reaches_it(self):
         rows = [('2026-10-07', '지출', '카페', 'Sample Cafe', -4500, 'KRW', 'fixture'),
