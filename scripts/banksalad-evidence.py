@@ -155,7 +155,7 @@ def plan_spending(db, rows, binding, since, links, fees, window):
     # BankSalad's own inserts do not move the cutoff: a later export may add rows dated before them.
     latest = max((row['day'] for row in ledger
                   if row['source'] not in (SPENDING_SOURCE, 'offline-banksalad-issuer-fee')), default='')
-    existing = {row['id'] for row in ledger}
+    existing = {row['id']: row for row in ledger}
     keys = row_keys(rows, account)
     # Inserted earlier, dated inside this export and no longer in it: the export may hold an edited copy.
     present = {key for _, key in keys.values()} | set(links.values())
@@ -175,9 +175,13 @@ def plan_spending(db, rows, binding, since, links, fees, window):
             links[number] = key
             continue
         fee = issuer_fee_id(account, item['description'])
-        if fee and fee[2] in existing:
-            # Posted through an earlier review, under the issuer's reference.
-            links[number] = fee[2]
+        posted = fee and existing.get(fee[2])
+        # A fee posted through an earlier review. Money the other way is a reversal, classified like any row.
+        if posted and (item['amount'] > 0) == (posted['amount'] > 0):
+            if (item['day'], item['amount']) == (posted['day'], posted['amount']):
+                links[number] = fee[2]
+            else:
+                holds.append(held(number, item) | dict(reason='possible_changed_row'))
             continue
         kind, reason = classify(item)
         if kind == 'skip':

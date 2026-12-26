@@ -984,21 +984,44 @@ b.save(sys.argv[1])
         self.assertEqual(ledger['2026-10-09', 'Cafe B', 4500]['relatedSourceId'],
                          ledger['2026-10-07', 'Cafe B', -4500]['sourceId'])
 
-    def test_a_posted_issuer_fee_is_linked_by_a_later_export_without_its_review(self):
-        fee = ('2026-10-07', '지출', '금융', '당발송금수수료(Ref No: AB12)', -500, 'KRW', 'fixture')
-        cfg = self.banksalad_spending_setup([fee], {'from': '2026-10-06'})
+    FEE = ('2026-10-07', '지출', '금융', '당발송금수수료(Ref No: AB12)', -500, 'KRW', 'fixture')
+
+    def publish_reviewed_fee(self):
+        """Publish FEE through a review. Returns the config and the run."""
+        cfg = self.banksalad_spending_setup([self.FEE], {'from': '2026-10-06'})
         review = dict(links=[], issuerFees=[dict(row=2, date='2026-10-07', amountMinor=-500, reference='AB12')])
-        first, preview = self.publish_export(cfg, [fee], review)
+        run, preview = self.publish_export(cfg, [self.FEE], review)
         self.assertEqual((preview['inserted'], preview['held']), (1, []))
-        total = 'SELECT count(*), sum(amount_minor) FROM spending_transaction'
-        with sqlite3.connect(self.root / 'runs' / first / daily.STORAGE) as db:
-            before = db.execute(total).fetchone()
+        return cfg, run
+
+    def ledger_total(self, run):
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            return db.execute('SELECT count(*), sum(amount_minor) FROM spending_transaction').fetchone()
+
+    def test_a_posted_issuer_fee_is_linked_by_a_later_export_without_its_review(self):
+        cfg, first = self.publish_reviewed_fee()
+        before = self.ledger_total(first)
         anchor = ('2026-10-08', '수입', '금융수입', 'Interest', 10, 'KRW', 'fixture')
-        run, preview = self.publish_export(cfg, [fee, anchor])
+        run, preview = self.publish_export(cfg, [self.FEE, anchor])
         self.assertNotEqual(run, first)
         self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (0, 1, []))
-        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
-            self.assertEqual(db.execute(total).fetchone(), before)
+        self.assertEqual(self.ledger_total(run), before)
+
+    def assert_later_fee_row_is_held(self, row, reason):
+        cfg, _ = self.publish_reviewed_fee()
+        _, preview = self.publish_export(cfg, [self.ANCHOR, row])
+        self.assertEqual((preview['inserted'], preview['matched']), (0, 0))
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, reason)])
+
+    def test_a_posted_fee_on_another_day_is_held(self):
+        self.assert_later_fee_row_is_held(('2026-10-08', *self.FEE[1:]), 'possible_changed_row')
+
+    def test_a_posted_fee_with_another_amount_is_held(self):
+        self.assert_later_fee_row_is_held((*self.FEE[:4], -600, *self.FEE[5:]), 'possible_changed_row')
+
+    def test_a_reversed_fee_is_not_taken_for_the_fee(self):
+        reversed_fee = (*self.FEE[:4], 500, *self.FEE[5:])
+        self.assert_later_fee_row_is_held(reversed_fee, 'unlinked_cancellation')
 
     def second_export(self, first, second):
         """The preview of `second` after `first` was published."""
