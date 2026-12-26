@@ -961,7 +961,9 @@ health check stops looking at the mailbox. Files already placed are processed as
   already mailed.
 - **Lost or damaged `mail-intake.json`.** The next successful tick writes a new one and judges
   the last 60 days again. Workbooks already archived come back as `duplicate`, and nothing is
-  posted twice. Until then the Saturday reminder fails if `everyDays` is set.
+  posted twice. Until then the Saturday reminder fails if `everyDays` is set, and the health
+  check reports `not read for 24 hours` at once if `config.json` is older than that, because
+  the time of the last read is lost.
 - **Lost `mail-notice.json`.** The notice job repeats a line for each mail still on record, up
   to 90 days back, and no longer knows which mails it announced as received.
 - **Damaged `mail-notice.json`.** The notice job writes a new one by itself. It announces only

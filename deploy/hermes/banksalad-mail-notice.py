@@ -8,8 +8,9 @@ What was said is kept in mail-notice.json beside the record.
 
 Exits 1 in the run that says the record is unreadable, and whenever that memory cannot be used.
 Later runs with the same unreadable record are silent: the mail step rewrites it. While that step
-is enabled, the spending health check reports a mailbox that was not read for 24 hours; it reports
-nothing sooner, and nothing at all while the step is off.
+is enabled, the spending health check reports a mailbox that was not read for 24 hours, and an
+unreadable record at once when config.json is older than that. It reports nothing while the step
+is off.
 
 Installed into ~/.hermes/profiles/finance-ops/scripts/ by deploy/hermes/install-cron.sh.
 """
