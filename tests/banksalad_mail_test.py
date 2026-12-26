@@ -1,16 +1,23 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from email import message_from_bytes, policy
 from email.message import EmailMessage
+import hashlib
+import imaplib
 import importlib.util
-from io import BytesIO
+from io import BytesIO, StringIO
+import json
 import os
 from pathlib import Path
+import ssl
+import stat
 import subprocess
+import sys
 import tempfile
 import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import warnings
 import zipfile
 import zlib
 
@@ -408,6 +415,570 @@ class HostileWorkbookTest(unittest.TestCase):
         wide = (1,) + (None,) * 9_999
         self.assertEqual(self.read_sheet([header, wide]), ([(2, wide)], 2))
         self.assertEqual(self.read_sheet([header] + [wide] * 1000), ('invalid_sheet', 22))
+
+
+ADDRESS = 'sample-mailbox@mail.example'
+APP_PASSWORD = 'inventedapppassw'
+MEMBER = 'sample-member-name.xlsx'
+START = datetime(2026, 12, 26, 12, tzinfo=timezone.utc).timestamp()
+GOOD = (('Authentication-Results', PASS), ('From', mail.EXPORT_ADDRESS), ('Message-ID', '<one@sample.example>'),
+        ('Date', 'Sat, 26 Dec 2026 10:00:00 +0000'), ('Subject', 'Sample subject'))
+
+
+def raw(*headers, body=None):
+    lines = ''.join(f'{name}: {value}\r\n' for name, value in headers).encode()
+    return lines + (body or EmailMessage()).as_bytes(policy=policy.SMTP)
+
+
+def export_mail(data, headers=GOOD):
+    body = EmailMessage()
+    body.set_content('Sample text')
+    body.add_attachment(data, maintype='application', subtype='zip', filename='sample-zip-name.zip')
+    return raw(*headers, body=body)
+
+
+class Wire(imaplib.IMAP4):
+    """The real client over an invented server, so that replies are parsed as they are in use."""
+
+    def __init__(self, server):
+        self.server, self.pending, self.closed = server, BytesIO(b'* PREAUTH ready\r\n'), False
+        super().__init__()
+
+    def open(self, host='', port=0, timeout=None):
+        pass
+
+    def shutdown(self):
+        self.closed = True
+
+    def read(self, size):
+        return self.pending.read(size)
+
+    def readline(self):
+        return self.pending.readline()
+
+    def send(self, data):
+        tag, line = data.decode().strip().split(' ', 1)
+        if line == 'CAPABILITY':
+            answer = b'* CAPABILITY IMAP4REV1\r\n'
+        else:
+            self.server.commands.append(line)
+            answer = self.server.answer(line)
+        status = b'' if b'%TAG' in answer else b'%TAG OK done\r\n'
+        self.pending = BytesIO((answer + status).replace(b'%TAG', tag.encode()))
+
+
+class Server:
+    def __init__(self, mails=None, validity=b'1'):
+        self.mails = mails or {}
+        self.validity, self.commands, self.special, self.date = validity, [], {}, b'26-Dec-2026 02:00:00 -0800'
+        self.connections, self.sizes = [], {}
+
+    def connect(self, address, password):
+        assert (address, password) == (ADDRESS, APP_PASSWORD)
+        self.connections.append(Wire(self))
+        return self.connections[-1]
+
+    def answer(self, line):
+        for part, reply in self.special.items():
+            if part in line:
+                if isinstance(reply, Exception):
+                    raise reply
+                return reply
+        if line.startswith('EXAMINE'):
+            return b'* 1 EXISTS\r\n* OK [UIDVALIDITY %s] valid\r\n' % self.validity
+        if line.startswith('UID SEARCH'):
+            return b'* SEARCH ' + b' '.join(b'%d' % uid for uid in self.mails) + b'\r\n'
+        uid = int(line.split()[2])
+        data = self.mails[uid]
+        if 'HEADER' in line:
+            head = data[:data.index(b'\r\n\r\n') + 4][:mail.MAX_HEADER]
+            return (b'* 1 FETCH (UID %d RFC822.SIZE %d INTERNALDATE "%s" BODY[HEADER]<0> {%d}\r\n%s)\r\n'
+                    % (uid, self.sizes.get(uid, len(data)), self.date, len(head), head))
+        # An item after the literal, and a flag change of another mail in between, are both allowed.
+        return b'* 2 FETCH (FLAGS (\\Seen))\r\n* 1 FETCH (BODY[] {%d}\r\n%s UID %d)\r\n' % (len(data), data, uid)
+
+    def bodies(self):
+        return [line for line in self.commands if 'BODY.PEEK[]' in line]
+
+
+class MailboxCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        header = mail.inbox['reader']['BANKSALAD_COLUMNS']
+        row = ('10:00', '지출', '식비', '미분류', 'Sample shop', -1000, 'KRW', 'Sample card', None)
+        cls.books = [workbook({'가계부 내역': [header, (datetime(2026, 12, day), *row), (datetime(2026, 11, 4), *row)]})
+                     for day in (3, 4)]
+        cls.zips = [encrypted(MEMBER, book) for book in cls.books]
+        cls.names = [f'banksalad-{hashlib.sha256(book).hexdigest()[:16]}.xlsx' for book in cls.books]
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name, 'state')
+        self.folder = Path(temporary.name, 'inbox')
+        self.root.mkdir()
+        self.folder.mkdir()
+        self.secrets = Path(temporary.name, 'secrets.json')
+        self.write_secrets()
+        self.config = {'workbookInbox': {'folder': str(self.folder)},
+                       'mailIntake': {'enabled': True, 'credentials': str(self.secrets), 'signingDomain': DOMAIN}}
+        self.config_file = self.root / 'config.json'
+        self.config_file.write_text(json.dumps(self.config))
+        self.server = Server({12: export_mail(self.zips[0])})
+        self.printed = [StringIO(), StringIO()]
+        for name, stream in zip(('stdout', 'stderr'), self.printed):
+            patcher = patch.object(sys, name, stream)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def tearDown(self):
+        state = self.root / 'mail-intake.json'
+        self.assert_silent(''.join(stream.getvalue() for stream in self.printed)
+                           + (state.read_text() if state.is_file() else ''))
+        self.assertEqual([path.name for folder in (self.root, self.folder) for path in folder.iterdir()
+                          if path.name.startswith('.')], [])
+        self.assertTrue(all(connection.closed for connection in self.server.connections))
+
+    def assert_silent(self, text):
+        for secret in (ADDRESS, APP_PASSWORD, PASSWORD.decode(), MEMBER, 'sample-zip-name', 'Sample s', 'one@',
+                       str(self.root.parent), 'Traceback', 'server says', 'Error'):
+            self.assertNotIn(secret, text)
+
+    def write_secrets(self, **changes):
+        fields = {'address': ADDRESS, 'appPassword': APP_PASSWORD, 'zipPassword': PASSWORD.decode(), **changes}
+        self.secrets.write_text(json.dumps({key: value for key, value in fields.items() if value is not None}))
+        self.secrets.chmod(0o600)
+
+    def run_mail(self, **options):
+        options = {'connect': self.server.connect, 'now': lambda: START, **options}
+        return mail.run(self.config, self.root, **options)
+
+    def command(self, *args):
+        """The exit code and what this one command printed."""
+        for stream in self.printed:
+            stream.seek(0, 2)
+        before = [stream.tell() for stream in self.printed]
+        with patch.object(mail, 'connect', self.server.connect):
+            code = mail.main([str(arg) for arg in args])
+        return code, *(stream.getvalue()[start:] for stream, start in zip(self.printed, before))
+
+    def state(self):
+        return json.loads((self.root / 'mail-intake.json').read_text())
+
+    def outcomes(self):
+        return {uid: item['outcome'] for uid, item in self.state()['mails'].items()}
+
+
+class RunTest(MailboxCase):
+    def test_places_a_good_mail_once(self):
+        result = self.run_mail()
+        self.assertEqual((result['ok'], result['error'], result['outcomes']), (True, None, {'received': 1}))
+        target, = self.folder.iterdir()
+        self.assertEqual((target.name, target.read_bytes()), (self.names[0], self.books[0]))
+        for path in (target, self.root / 'mail-intake.json'):
+            self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+        self.assertEqual(self.state(), {
+            'schemaVersion': 1, 'uidValidity': '1', 'lastAttempt': '2026-12-26T12:00:00+00:00',
+            'lastSuccess': '2026-12-26T12:00:00+00:00', 'error': None, 'mails': {'12': {
+                'mail': hashlib.sha256(b'<one@sample.example>\nSat, 26 Dec 2026 10:00:00 +0000').hexdigest(),
+                'receivedAt': '2026-12-26T10:00:00+00:00', 'outcome': 'received',
+                'sha256': hashlib.sha256(self.books[0]).hexdigest(), 'start': '2026-11-04', 'end': '2026-12-03'}}})
+        self.server.commands.clear()
+        self.assertEqual(self.run_mail()['outcomes'], {})
+        self.assertEqual(self.server.commands, ['EXAMINE INBOX', 'UID SEARCH SINCE 27-Oct-2026'])
+
+    def test_sends_only_reading_commands_and_headers_first(self):
+        self.run_mail()
+        self.assertEqual(self.server.commands, [
+            'EXAMINE INBOX', 'UID SEARCH SINCE 27-Oct-2026',
+            'UID FETCH 12 (RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER]<0.262144>)', 'UID FETCH 12 (BODY.PEEK[])'])
+
+    def test_fetches_no_body_it_will_not_open(self):
+        other = (('Authentication-Results', PASS), ('From', 'someone@other.example'))
+        self.server.mails = {1: export_mail(self.zips[0], other), 2: export_mail(self.zips[0], GOOD[1:]),
+                             3: export_mail(self.zips[0]), 4: export_mail(self.zips[0], other)}
+        self.server.sizes = {3: 24 * 1024 * 1024 + 1, 4: 24 * 1024 * 1024 + 1}
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'1': 'ignored', '2': 'unverified', '3': 'invalid_attachment', '4': 'ignored'})
+        self.assertEqual(self.server.bodies(), [])
+        self.assertEqual(set(self.state()['mails']['3']), {'mail', 'receivedAt', 'outcome'})
+        self.server.mails, self.server.sizes = {5: export_mail(self.zips[0])}, {5: 24 * 1024 * 1024}
+        self.run_mail()
+        self.assertEqual(self.outcomes()['5'], 'received')
+
+    def test_judges_the_sender_again_on_the_whole_mail(self):
+        # Headers longer than the partial fetch can hold a second sender behind it.
+        filler = tuple((f'X-Filler-{number}', 'a' * 900) for number in range(300))
+        self.server.mails = {1: export_mail(self.zips[0], GOOD + filler + (('From', 'someone@other.example'),))}
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'1': 'ignored'})
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_the_same_workbook_is_a_duplicate(self):
+        self.server.mails[13] = export_mail(self.zips[0])
+        self.assertEqual(self.run_mail()['outcomes'], {'received': 1, 'duplicate': 1})
+        self.assertEqual(self.outcomes(), {'13': 'received', '12': 'duplicate'})
+        self.assertEqual(self.state()['mails']['12']['end'], '2026-12-03')
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+
+    def test_a_workbook_copied_by_hand_is_a_duplicate(self):
+        for name in ('.hidden.xlsx', 'sample.bak'):  # The inbox reads neither.
+            (self.folder / name).write_bytes(self.books[0])
+        (self.folder / 'folder.xlsx').mkdir()
+        (self.folder / 'link.xlsx').symlink_to(self.folder / 'sample.bak')
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'12': 'received'})
+        (self.folder / '.hidden.xlsx').unlink()
+        (self.folder / self.names[0]).rename(self.folder / 'By hand.XLSX')
+        (self.root / 'mail-intake.json').unlink()
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'12': 'duplicate'})
+        self.assertFalse((self.folder / self.names[0]).exists())
+
+    def test_an_archived_workbook_is_a_duplicate(self):
+        index = self.root / 'intake/index'
+        index.mkdir(parents=True)
+        (index / (hashlib.sha256(self.books[0]).hexdigest() + '.json')).write_text('{}')
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'12': 'duplicate'})
+        self.assertEqual(list(self.folder.iterdir()), [])
+
+    def test_a_new_uid_validity_reads_everything_again(self):
+        self.run_mail()
+        before = self.state()['mails']['12']['mail']
+        self.server.validity, self.server.mails = b'2', {1: self.server.mails[12]}
+        self.run_mail()
+        state = self.state()
+        self.assertEqual((state['uidValidity'], self.outcomes()), ('2', {'1': 'duplicate'}))
+        self.assertEqual(state['mails']['1']['mail'], before)
+
+    def test_retries_a_rejected_password_when_the_credentials_change(self):
+        self.write_secrets(zipPassword='other-invented')
+        os.utime(self.secrets, ns=(1, 1_000))
+        self.assertEqual(self.run_mail()['outcomes'], {'password_rejected': 1})
+        self.assertEqual(self.state()['mails']['12']['credentials'], 1_000)
+        self.server.commands.clear()
+        self.run_mail()
+        self.assertEqual(self.server.bodies(), [])
+        os.utime(self.secrets, ns=(1, 1_001))
+        self.run_mail()
+        self.assertEqual(self.state()['mails']['12']['credentials'], 1_001)
+        self.write_secrets()
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'12': 'received'})
+        self.assertNotIn('credentials', self.state()['mails']['12'])
+
+    def test_one_failing_mail_does_not_stop_the_next(self):
+        self.server.mails[13] = export_mail(self.zips[1])
+        real = {name: getattr(mail, name) for name in ('judge_sender', 'open_export')}
+        for name in real:
+            calls = []
+
+            def fail_first(*args, name=name, calls=calls):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise RuntimeError('server says ' + MEMBER)
+                return real[name](*args)
+
+            with self.subTest(name), patch.object(mail, name, fail_first):
+                (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                result = self.run_mail()
+                self.assertEqual((result['ok'], self.outcomes()['13']), (True, 'invalid_attachment'))
+                self.assertIn(self.outcomes()['12'], ('received', 'duplicate'))
+
+    def test_a_mail_without_identifying_headers_has_a_stable_digest(self):
+        bare = (('From', 'someone@other.example'),)
+        self.server.mails = {1: raw(*bare), 2: raw(*bare, ('Subject', 'x'))}
+        self.run_mail()
+        first = {uid: item['mail'] for uid, item in self.state()['mails'].items()}
+        self.assertNotEqual(first['1'], first['2'])
+        self.server.validity = b'2'
+        self.run_mail()
+        self.assertEqual({uid: item['mail'] for uid, item in self.state()['mails'].items()}, first)
+
+    def test_takes_the_newest_first_and_stops_after_30_seconds(self):
+        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (9, 10, 11)}
+        clock = iter([START, START + 1, START + 29.9, START + 30, START + 30])
+        result = self.run_mail(now=lambda: next(clock))
+        self.assertTrue(result['ok'])
+        self.assertEqual(self.outcomes(), {'11': 'ignored', '10': 'ignored'})
+        self.assertEqual(self.state()['lastSuccess'], '2026-12-26T12:00:00+00:00')
+        self.run_mail()
+        self.assertEqual(len(self.outcomes()), 3)
+
+    def test_drops_records_older_than_90_days(self):
+        self.run_mail()
+        state = self.state()
+        good = state['mails']['12']
+        state['mails'].update({'1': {**good, 'receivedAt': '2026-09-27T11:00:00+00:00'},
+                               '2': {**good, 'receivedAt': '2026-09-27T13:00:00+00:00'},
+                               '3': {**good, 'receivedAt': 'x'}, '4': None})
+        (self.root / 'mail-intake.json').write_text(json.dumps(state))
+        self.run_mail()
+        self.assertEqual(sorted(self.outcomes()), ['12', '2'])
+
+    def test_an_unreadable_state_starts_empty(self):
+        for text in ('', '[]', '{"schemaVersion": 2}', '{"schemaVersion": 1, "mails": []}', '[' * 100_000):
+            (self.root / 'mail-intake.json').write_text(text)
+            self.assertTrue(self.run_mail()['ok'])
+            self.assertEqual(list(self.outcomes()), ['12'])
+        self.assertEqual(len(list(self.folder.iterdir())), 1)
+
+    def test_a_disabled_step_reads_nothing(self):
+        for enabled in (False, None, 1, 'true'):
+            self.config['mailIntake']['enabled'] = enabled
+            self.secrets.unlink(missing_ok=True)
+            self.assertFalse(self.run_mail()['ok'])
+        self.assertEqual(self.server.connections, [])
+        self.assertFalse((self.root / 'mail-intake.json').exists())
+
+
+class FaultTest(MailboxCase):
+    def unavailable(self, **options):
+        result = self.run_mail(now=lambda: START + 60, **options)
+        self.assertEqual((result['ok'], result['error']), (False, 'mail_unavailable'))
+        state = self.state()
+        self.assertEqual((state['error'], state['lastAttempt']), ('mail_unavailable', '2026-12-26T12:01:00+00:00'))
+        return state
+
+    def test_a_failed_login_keeps_what_is_known(self):
+        def refuse(address, password):
+            raise imaplib.IMAP4.error(f'server says {address} {password}')
+        self.assertIsNone(self.unavailable(connect=refuse)['lastSuccess'])
+        self.run_mail()
+        before = self.state()
+        state = self.unavailable(connect=refuse)
+        self.assertEqual((state['lastSuccess'], state['mails']), (before['lastSuccess'], before['mails']))
+        self.run_mail()
+        self.assertIsNone(self.state()['error'])
+
+    def test_a_fault_mid_run_keeps_earlier_records_and_retries_the_mail(self):
+        self.server.mails[13] = export_mail(self.zips[1])
+        for part, fault in (('FETCH 12 (RFC822', OSError('server says')), ('FETCH 12 (BODY', b'* BYE server says\r\n'),
+                            ('FETCH 12 (BODY', b'%TAG BAD server says\r\n'), ('FETCH 12 (BODY', b'nonsense\r\n'),
+                            ('FETCH 12 (BODY', b'* 1 FETCH (BODY[] {99}\r\nshort')):
+            with self.subTest(part, fault=fault):
+                (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                self.server.special = {part: fault}
+                self.assertEqual(list(self.unavailable()['mails']), ['13'])
+        self.server.special = {}
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'13': 'duplicate', '12': 'received'})
+
+    def test_an_unusable_answer_leaves_only_its_own_mail(self):
+        self.server.mails = {12: self.server.mails[12], 13: export_mail(self.zips[1])}
+        head = b'* 1 FETCH (UID 13 RFC822.SIZE 9 INTERNALDATE "26-Dec-2026 02:00:00 -0800" BODY[HEADER]<0> '
+        for part, answer in (
+                ('HEADER', b''), ('HEADER', b'%TAG NO server says\r\n'), ('HEADER', b'* 1 FETCH NIL\r\n'),
+                ('HEADER', head + b'NIL)\r\n'), ('HEADER', head.replace(b'UID 13', b'UID 14') + b'{1}\r\nx)\r\n'),
+                ('HEADER', head.replace(b'RFC822.SIZE 9', b'RFC822.SIZE NIL') + b'{1}\r\nx)\r\n'),
+                ('HEADER', head.replace(b'Dec', b'Foo') + b'{1}\r\nx)\r\n'),
+                ('HEADER', head.replace(b'26-Dec-2026 02', b'01-Jan-0001 00').replace(b'-0800', b'+0900') + b'{1}\r\nx)\r\n'),
+                ('HEADER', head.replace(b'INTERNALDATE', b'OTHER') + b'{1}\r\nx)\r\n'),
+                ('BODY.PEEK[]', b'* 1 FETCH (UID 13 BODY[] NIL)\r\n'),
+                ('BODY.PEEK[]', b'* 1 FETCH (UID 13 BODY[TEXT] {1}\r\nx)\r\n')):
+            with self.subTest(answer):
+                (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                self.server.special = {'FETCH 13 (RFC822' if part == 'HEADER' else 'FETCH 13 (BODY': answer}
+                self.assertEqual(list(self.unavailable()['mails']), ['12'])
+
+    def test_reads_unusual_mailbox_answers(self):
+        for part, answer in (('EXAMINE', b'%TAG NO server says\r\n'), ('EXAMINE', b'* 1 EXISTS\r\n'),
+                             ('EXAMINE', b'* OK [UIDVALIDITY x] server says\r\n'), ('SEARCH', b'%TAG NO server says\r\n')):
+            with self.subTest(answer):
+                self.server.special = {part: answer}
+                self.assertEqual(self.unavailable()['mails'], {})
+        for answer in (b'', b'* SEARCH\r\n', b'* SEARCH NIL -1 1.5 ' + b'9' * 5000 + b'\r\n'):
+            with self.subTest(answer[:20]):
+                self.server.special = {'SEARCH': answer}
+                self.assertEqual(self.run_mail()['outcomes'], {})
+        self.server.special = {'SEARCH': b'* SEARCH 12\r\n* SEARCH 12\r\n'}
+        self.assertEqual(self.run_mail()['outcomes'], {'received': 1})
+
+    def test_refuses_unsafe_credentials(self):
+        def link():
+            self.secrets.rename(self.secrets.with_name('real.json'))
+            self.secrets.symlink_to('real.json')
+        def folder():
+            self.secrets.unlink()
+            self.secrets.mkdir()
+        for change in (lambda: self.secrets.chmod(0o640), lambda: self.secrets.chmod(0o604), link, self.secrets.unlink,
+                       lambda: self.secrets.write_text('server says'), lambda: self.secrets.write_text('[]'),
+                       lambda: self.write_secrets(address=None), lambda: self.write_secrets(appPassword=''),
+                       lambda: self.write_secrets(zipPassword=None), lambda: self.write_secrets(zipPassword=7),
+                       lambda: self.write_secrets(zipPassword='\ud800'), lambda: self.write_secrets(address='é'), folder):
+            self.secrets.unlink(missing_ok=True)
+            self.write_secrets()
+            change()
+            result = self.run_mail()
+            self.assertEqual((result['ok'], result['error']), (False, 'invalid_credentials_file'))
+            self.assertEqual(self.state()['error'], 'invalid_credentials_file')
+        self.secrets.rmdir()
+        self.write_secrets()
+        with patch.object(os, 'geteuid', return_value=os.geteuid() + 1):
+            self.assertEqual(self.run_mail()['error'], 'invalid_credentials_file')
+        self.assertEqual(self.server.connections, [])
+
+    def test_a_failed_write_leaves_the_mail_for_the_next_run(self):
+        replace, written = os.replace, []
+        for broken in ('.xlsx', '.json'):
+            def refuse(source, target):
+                self.assertTrue(Path(source).name.startswith('.'))  # So the inbox does not read it half-written.
+                self.assertEqual((Path(source).parent, stat.S_IMODE(source.stat().st_mode)), (target.parent, 0o600))
+                written.append(target.suffix)
+                if str(target).endswith(broken):
+                    raise OSError('server says ' + str(target))
+                return replace(source, target)
+            with self.subTest(broken), patch.object(os, 'replace', refuse):
+                code, out, err = self.command('run', self.config_file)
+                self.assertEqual((code, json.loads(out), err), (1, {'error': None, 'outcomes': {}}, ''))
+            if broken == '.xlsx':
+                self.assertEqual((self.state()['mails'], self.state()['lastSuccess']), ({}, None))
+                (self.root / 'mail-intake.json').unlink()
+            else:
+                self.assertFalse((self.root / 'mail-intake.json').exists())
+        self.assertEqual(set(written), {'.xlsx', '.json'})
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'12': 'duplicate'})
+
+    def test_a_record_that_could_not_be_saved_is_not_saved_later(self):
+        replace, calls = os.replace, []
+
+        def refuse_first(source, target):
+            if str(target).endswith('.json'):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise OSError('server says')
+            return replace(source, target)
+
+        with patch.object(os, 'replace', refuse_first):
+            result = self.run_mail()
+        self.assertEqual((result['ok'], result['outcomes'], self.state()['mails']), (False, {}, {}))
+
+    def test_a_missing_folder_or_signing_domain_judges_nothing_for_good(self):
+        self.folder.rmdir()
+        self.assertEqual((self.run_mail()['ok'], self.state()['mails']), (False, {}))
+        self.folder.mkdir()
+        for domain in (None, '', 7):
+            self.config['mailIntake']['signingDomain'] = domain
+            self.assertEqual((self.run_mail()['ok'], self.state()['mails']), (False, {}))
+
+
+class CommandTest(MailboxCase):
+    def test_run_prints_one_line_for_the_runner(self):
+        self.server.mails[13] = raw(('From', 'someone@other.example'))
+        code, out, err = self.command('run', self.config_file)
+        self.assertEqual((code, err, out.count('\n')), (0, '', 1))
+        self.assertEqual(json.loads(out), {'error': None, 'outcomes': {'ignored': 1, 'received': 1}})
+        self.server.special = {'EXAMINE': b'%TAG NO server says\r\n'}
+        code, out, err = self.command('run', self.config_file)
+        self.assertEqual((code, json.loads(out), err), (1, {'error': 'mail_unavailable', 'outcomes': {}}, ''))
+
+    def test_run_without_a_usable_configuration(self):
+        for text in ('server says', '[]', '{}', '{"mailIntake": 1}', '{"mailIntake": {"enabled": true}}'):
+            self.config_file.write_text(text)
+            code, out, err = self.command('run', self.config_file)
+            self.assertEqual((code, json.loads(out)['outcomes'], err), (1, {}, ''))
+        (self.root / 'mail-intake.json').unlink()
+        self.assertEqual(self.command('run', self.root / 'missing.json')[0], 1)
+        code, out, err = self.command('check', self.root / 'missing.json')
+        self.assertEqual((code, json.loads(out)['error']), (1, None))
+        self.assertIn('could not be used', err)
+
+    def test_check_reports_each_mail_and_writes_nothing(self):
+        self.config['mailIntake']['enabled'] = False
+        self.config_file.write_text(json.dumps(self.config))
+        self.server.mails[11] = export_mail(self.zips[0])
+        self.server.mails[13] = raw(('Authentication-Results', 'mx.google.com; dkim=pass header.d=relay.example'),
+                                    ('From', mail.EXPORT_ADDRESS))
+        before = sorted(self.root.parent.rglob('*'))
+        code, out, err = self.command('check', self.config_file)
+        self.assertEqual((code, err), (0, ''))
+        period = {'start': '2026-11-04', 'end': '2026-12-03', 'signedBy': ['banksalad.com']}
+        self.assertEqual([json.loads(line) for line in out.splitlines()], [
+            {'outcome': 'unverified', 'signedBy': ['relay.example']}, {'outcome': 'received', **period},
+            {'outcome': 'duplicate', **period},
+            {'error': None, 'outcomes': {'unverified': 1, 'received': 1, 'duplicate': 1}}])
+        self.assertEqual(sorted(self.root.parent.rglob('*')), before)
+        self.run_mail()
+        self.secrets.chmod(0o640)
+        code, out, err = self.command('check', self.config_file)
+        self.assertEqual((code, json.loads(out)['error'], err), (1, 'invalid_credentials_file', ''))
+        self.assertEqual(sorted(self.root.parent.rglob('*')), before)
+
+    def test_check_looks_again_at_recorded_mails(self):
+        self.run_mail()
+        before = (self.root / 'mail-intake.json').read_bytes()
+        code, out, _ = self.command('check', self.config_file)
+        self.assertEqual((code, json.loads(out.splitlines()[0])['outcome']), (0, 'duplicate'))
+        self.assertEqual((self.root / 'mail-intake.json').read_bytes(), before)
+
+    def setup_with(self, *answers, path=None):
+        with patch.object(mail.getpass, 'getpass', side_effect=answers) as asked:
+            return *self.command('setup', path or self.secrets), asked.call_count
+
+    def test_setup_writes_a_private_file(self):
+        self.secrets.unlink()
+        for _ in range(2):  # The second run replaces the first file.
+            code, out, err, _ = self.setup_with(f' {ADDRESS} ', 'inve nted\xa0appp assw ', PASSWORD.decode())
+            self.assertEqual((code, err), (0, ''))
+            self.assertEqual(json.loads(self.secrets.read_text()), {
+                'address': ADDRESS, 'appPassword': APP_PASSWORD, 'zipPassword': PASSWORD.decode()})
+            self.assertEqual(stat.S_IMODE(self.secrets.stat().st_mode), 0o600)
+        self.assertEqual(self.run_mail()['outcomes'], {'received': 1})
+
+    def test_setup_refuses_a_link_or_an_unusable_answer(self):
+        before = self.secrets.read_bytes()
+        link = self.secrets.with_name('link.json')
+        for target in (self.secrets, self.secrets.with_name('nothing.json')):
+            link.symlink_to(target)
+            code, _, _, asked = self.setup_with(path=link)
+            self.assertEqual((code, asked, link.is_symlink()), (1, 0, True))
+            link.unlink()
+        self.assertEqual(self.setup_with(path=self.folder)[0], 1)
+        self.assertEqual(self.setup_with(ADDRESS, APP_PASSWORD, 'x', path=self.root / 'missing/a.json')[0], 1)
+        for answers in ((ADDRESS, APP_PASSWORD, ''), (ADDRESS, '  ', 'x'), ('nobody', APP_PASSWORD, 'x'),
+                        (ADDRESS, APP_PASSWORD, KeyboardInterrupt()), (EOFError('server says'),)):
+            self.assertEqual(self.setup_with(*answers)[0], 1)
+        self.assertEqual(self.secrets.read_bytes(), before)
+
+    def test_setup_refuses_a_prompt_that_would_show_the_secret(self):
+        def visible(prompt):
+            warnings.warn('Can not control echo on the terminal.', mail.getpass.GetPassWarning)
+            return ADDRESS
+        before = self.secrets.read_bytes()
+        with patch.object(mail.getpass, 'getpass', visible):
+            self.assertEqual(self.command('setup', self.secrets)[0], 1)
+        self.assertEqual(self.secrets.read_bytes(), before)
+
+    def test_unknown_arguments_are_not_repeated(self):
+        for args in ((), ('run',), ('server says', 'x'), ('setup', self.secrets, APP_PASSWORD)):
+            self.assertEqual(self.command(*args)[0], 1)
+
+    def test_the_script_itself(self):
+        self.secrets.chmod(0o640)
+        done = subprocess.run([sys.executable, mail.__file__, 'run', self.config_file], capture_output=True, text=True)
+        self.assertEqual((done.returncode, json.loads(done.stdout), done.stderr),
+                         (1, {'error': 'invalid_credentials_file', 'outcomes': {}}, ''))
+        self.assert_silent(done.stdout)
+
+    def test_a_python_without_the_workbook_reader_shows_no_traceback(self):
+        done = subprocess.run([sys.executable, '-I', '-S', mail.__file__, 'setup', self.secrets], capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout, done.stderr.count('\n')), (1, '', 1))
+        self.assert_silent(done.stderr)
+
+    def test_connects_with_a_verified_certificate_and_a_time_limit(self):
+        with patch.object(imaplib, 'IMAP4_SSL') as client:
+            self.assertIs(mail.connect(ADDRESS, APP_PASSWORD), client.return_value)
+            (host, port), options = client.call_args
+            self.assertEqual((host, port, options['timeout']), ('imap.gmail.com', 993, 20))
+            self.assertTrue(options['ssl_context'].check_hostname)
+            self.assertEqual(options['ssl_context'].verify_mode, ssl.CERT_REQUIRED)
+            client.return_value.login.assert_called_once_with(ADDRESS, APP_PASSWORD)
+            client.return_value.login.side_effect = imaplib.IMAP4.error('server says')
+            with self.assertRaises(imaplib.IMAP4.error):
+                mail.connect(ADDRESS, APP_PASSWORD)
+            client.return_value.shutdown.assert_called_once_with()
 
 
 if __name__ == '__main__':

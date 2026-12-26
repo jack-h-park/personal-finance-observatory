@@ -1,17 +1,44 @@
-"""Judge one mailed BankSalad export: who sent it, and whether it holds a usable workbook."""
+"""Place the workbooks that BankSalad mails to a dedicated mailbox in the spending inbox folder.
+
+The mailbox is only ever read. Nothing a mail, a server or a password holds is printed.
+"""
+from contextlib import suppress
+from datetime import datetime, timezone
+from email import message_from_bytes, policy
+from email.parser import BytesHeaderParser
+import getpass
+import hashlib
+import imaplib
 from io import BytesIO
+import json
+import os
 from pathlib import Path
 import re
 import runpy
+import ssl
+import stat
+import sys
+import tempfile
+import time
 import warnings
 import zipfile
 import zlib
 
-inbox = runpy.run_path(str(Path(__file__).with_name('spending-inbox.py')))
+try:
+    inbox = runpy.run_path(str(Path(__file__).with_name('spending-inbox.py')))
+except ModuleNotFoundError:
+    sys.exit('Run this with the Python that has the workbook reader installed.')
 EXPORT_ADDRESS = 'export-noreply@banksalad.com'
 MAX_FILE = 16 * 1024 * 1024
 MAX_FROM = 1_000
 MAX_RESULTS = 16_384
+MAX_HEADER = 256 * 1024
+MAX_MAIL = 24 * 1024 * 1024
+DAY = 24 * 60 * 60
+SEARCH_DAYS = 60
+KEEP_DAYS = 90  # Longer than the search, so that no mail found again has lost its record.
+TIME_LIMIT = 30  # Seconds in which a new mail may be started; the runner ends the step after 60.
+CREDENTIALS = ('address', 'appPassword', 'zipPassword')
 ZIP_TYPES = ('application/zip', 'application/x-zip-compressed')
 
 
@@ -134,3 +161,328 @@ def open_export(message, password):
         return ('ok', book, {'start': start, 'end': end}) if kind == 'banksalad' else invalid
     except Exception:  # Untrusted input: the mail, ZIP and workbook parsers raise many types.
         return invalid
+
+
+class Unavailable(Exception):
+    """The mailbox did not answer as it should; carries nothing of what it said."""
+
+
+class Unreadable(Unavailable):
+    """One mail could not be fetched, while the connection still works."""
+
+
+class BadCredentials(Exception):
+    pass
+
+
+def connect(address, password):
+    # Without a context of its own, imaplib accepts any certificate.
+    client = imaplib.IMAP4_SSL('imap.gmail.com', 993, ssl_context=ssl.create_default_context(), timeout=20)
+    try:
+        client.login(address, password)
+    except BaseException:
+        client.shutdown()
+        raise
+    return client
+
+
+def ask(call, *args, fault=Unavailable):
+    """The data of an OK answer. imaplib raises many types on an unexpected one."""
+    try:
+        status, data = call(*args)
+    except Exception:
+        raise Unavailable from None
+    if status != 'OK' or not isinstance(data, (list, tuple)):
+        raise fault
+    return data
+
+
+def fetch(client, uid, items, section):
+    """The attributes and the literal of this mail; the server may add answers about others."""
+    text, literals = b'', []
+    for item in ask(client.uid, 'FETCH', str(uid), f'({items})', fault=Unreadable):
+        if isinstance(item, tuple):
+            text += item[0]
+            if re.search(rb'\b' + re.escape(section) + rb'(?:<0>)? \{\d+\}$', item[0], re.IGNORECASE):
+                literals.append(item[1])
+        elif isinstance(item, bytes):  # The end of one answer.
+            text += item
+            found = re.search(rb'\bUID (\d{1,10})\b', text, re.IGNORECASE)
+            if literals and found and int(found[1]) == uid:
+                return text, literals[0]
+            text, literals = b'', []
+    raise Unreadable
+
+
+def fetch_headers(client, uid):
+    text, header = fetch(client, uid, f'RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER]<0.{MAX_HEADER}>', b'BODY[HEADER]')
+    size = re.search(rb'\bRFC822\.SIZE (\d{1,15})\b', text, re.IGNORECASE)
+    date = re.search(rb'\bINTERNALDATE "([^"]{1,40})"', text, re.IGNORECASE)
+    try:
+        received = datetime.strptime(date[1].decode().strip(), '%d-%b-%Y %H:%M:%S %z').astimezone(timezone.utc)
+        return int(size[1]), received.isoformat(), header
+    except (TypeError, ValueError, OverflowError):
+        raise Unreadable from None
+
+
+def mail_digest(message, received, size):
+    """The same for one mail after Gmail renumbers the mailbox."""
+    identity = [next(iter(raw_values(message, name)), '') for name in ('message-id', 'date')]
+    if not all(identity):  # Mails without these headers must not look like one another.
+        identity += [received, str(size)]
+    return hashlib.sha256('\n'.join(identity).encode('utf-8', 'surrogateescape')).hexdigest()
+
+
+def examine(client, uid, zip_password, signing_domain):
+    """The mail's record, its workbook when it holds a usable one, and who signed it.
+
+    A mail is parsed only as far as it has earned: headers first, the body only from a verified sender.
+    """
+    size, received, header = fetch_headers(client, uid)
+    record = {'mail': hashlib.sha256(header).hexdigest(), 'receivedAt': received}
+    book, period, signed_by = None, {}, []
+    try:
+        message = BytesHeaderParser(policy=policy.default).parsebytes(header)
+        record['mail'] = mail_digest(message, received, size)
+        signed_by = sorted(signing_domains(message))
+        outcome = judge_sender(message, signing_domain)
+    except Exception:  # Untrusted input: a fault in judging belongs to this mail alone.
+        outcome = 'invalid_attachment'
+    if outcome is None and size > MAX_MAIL:
+        outcome = 'invalid_attachment'
+    if outcome is None:
+        _, body = fetch(client, uid, 'BODY.PEEK[]', b'BODY[]')
+        try:
+            message = message_from_bytes(body, policy=policy.default)
+            # The headers fetched before may have been cut short.
+            outcome = judge_sender(message, signing_domain)
+            if outcome is None:
+                outcome, book, period = open_export(message, zip_password)
+        except Exception:
+            outcome = 'invalid_attachment'
+    return {**record, 'outcome': outcome, **period}, book, signed_by
+
+
+def read_credentials(path):
+    """Address, app password, ZIP password and the file's time, from a file only its owner can read."""
+    try:
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), 'rb') as stream:
+            status = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(status.st_mode) or status.st_uid != os.geteuid()
+                    or stat.S_IMODE(status.st_mode) & 0o177):
+                raise BadCredentials
+            fields = json.loads(stream.read(64 * 1024))
+        return (*check_credentials(*(fields[name] for name in CREDENTIALS)), status.st_mtime_ns)
+    except Exception:  # The parser's own message would quote the file.
+        raise BadCredentials from None
+
+
+def check_credentials(address, app_password, zip_password):
+    if not all(isinstance(value, str) and value for value in (address, app_password, zip_password)):
+        raise BadCredentials
+    if not (address.isascii() and app_password.isascii() and '@' in address):
+        raise BadCredentials
+    return address, app_password, zip_password.encode()
+
+
+def write_file(target, body):
+    """Complete or absent, private, and under a dot name the inbox ignores until then."""
+    with tempfile.NamedTemporaryFile(prefix='.banksalad-mail-', dir=target.parent, delete=False) as temp:
+        pending = Path(temp.name)
+        try:
+            temp.write(body)
+            temp.flush()
+            os.fsync(temp.fileno())
+            os.replace(pending, target)
+        finally:
+            pending.unlink(missing_ok=True)
+
+
+def in_folder(folder, book):
+    """Whether the inbox will find this workbook here already."""
+    for path in folder.iterdir():
+        if path.name.startswith('.') or path.suffix.lower() != '.xlsx':
+            continue
+        try:
+            status = path.lstat()
+            if stat.S_ISREG(status.st_mode) and status.st_size == len(book) and path.read_bytes() == book:
+                return True
+        except OSError:  # The inbox could not read it either.
+            continue
+    return False
+
+
+def load_state(path, now):
+    """The saved state, or an empty one: reading a mail again does no harm."""
+    state = {'schemaVersion': 1, 'uidValidity': None, 'lastAttempt': None, 'lastSuccess': None, 'error': None, 'mails': {}}
+    try:
+        saved = json.loads(path.read_bytes())
+        if saved['schemaVersion'] != 1:
+            return state
+        kept = {uid: item for uid, item in saved['mails'].items() if is_recent(item, now)}
+        return {**state, 'uidValidity': saved['uidValidity'], 'lastSuccess': saved['lastSuccess'], 'mails': kept}
+    except Exception:
+        return state
+
+
+def is_recent(item, now):
+    try:
+        return datetime.fromisoformat(item['receivedAt']).timestamp() >= now - KEEP_DAYS * DAY
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
+def utc(seconds):
+    return datetime.fromtimestamp(seconds, timezone.utc)
+
+
+def open_inbox(client, since):
+    """The mailbox's UIDVALIDITY and the UIDs of its mails since that day, newest first."""
+    ask(lambda: client.select('INBOX', readonly=True))
+    try:
+        _, (validity, *_) = client.response('UIDVALIDITY')
+        validity = re.fullmatch(rb'\d{1,20}', validity)[0].decode()
+    except Exception:
+        raise Unavailable from None
+    found = ask(client.uid, 'SEARCH', 'SINCE', since.strftime('%d-%b-%Y'))
+    uids = {int(word) for line in found if isinstance(line, bytes)
+            for word in line.split() if re.fullmatch(rb'\d{1,10}', word)}
+    return validity, sorted(uids, reverse=True)
+
+
+def run(config, root, connect=connect, now=time.time, dry=False):
+    """Judge the mails not seen before, place their workbooks and record the outcomes.
+
+    `ok` is whether the mailbox was read. When it is false and `error` is null, the step was off or
+    a file on this machine could not be read or written. A dry run looks at every mail and writes nothing.
+    """
+    result = {'ok': False, 'error': None, 'outcomes': {}, 'mails': []}
+    intake = config.get('mailIntake')
+    if not isinstance(intake, dict) or not dry and intake.get('enabled') is not True:
+        return result
+    started = now()
+    state_file = root / 'mail-intake.json'
+    state = load_state(state_file, started)
+    state['lastAttempt'] = utc(started).isoformat(timespec='seconds')
+
+    def save():
+        if not dry:
+            write_file(state_file, json.dumps(state).encode())
+
+    client = None
+    try:
+        folder, signing_domain = Path(config['workbookInbox']['folder']), intake['signingDomain']
+        # Checked first, because a mail judged against a wrong value would not be judged again.
+        if not isinstance(signing_domain, str) or not signing_domain:
+            raise ValueError
+        address, app_password, zip_password, changed = read_credentials(intake.get('credentials'))
+        try:
+            client = connect(address, app_password)
+        except Exception:
+            raise Unavailable from None
+        validity, uids = open_inbox(client, utc(started - SEARCH_DAYS * DAY))
+        if validity != state['uidValidity']:
+            state.update(uidValidity=validity, mails={})
+        seen, unreadable = set(), False
+        for uid in uids:
+            known = {} if dry else state['mails'].get(str(uid))
+            if known and (known.get('outcome') != 'password_rejected' or known.get('credentials') == changed):
+                continue
+            if not dry and now() - started >= TIME_LIMIT:
+                break
+            try:
+                record, book, signed_by = examine(client, uid, zip_password, signing_domain)
+            except Unreadable:
+                unreadable = True
+                continue
+            if record['outcome'] == 'password_rejected':
+                record['credentials'] = changed
+            if record['outcome'] == 'ok':
+                checksum = hashlib.sha256(book).hexdigest()
+                record.update(outcome='received', sha256=checksum)
+                if (checksum in seen or (root / 'intake/index' / (checksum + '.json')).is_file()
+                        or in_folder(folder, book)):
+                    record['outcome'] = 'duplicate'
+                elif not dry:
+                    write_file(folder / f'banksalad-{checksum[:16]}.xlsx', book)
+                seen.add(checksum)
+            before = state['mails']
+            state['mails'] = {**before, str(uid): record}
+            try:
+                save()
+            except BaseException:
+                state['mails'] = before
+                raise
+            result['outcomes'][record['outcome']] = result['outcomes'].get(record['outcome'], 0) + 1
+            result['mails'].append({**{key: record[key] for key in ('outcome', 'start', 'end') if key in record},
+                                    'signedBy': signed_by})
+        if unreadable:
+            raise Unavailable
+        state['lastSuccess'] = state['lastAttempt']
+        result['ok'] = True
+    except Unavailable:
+        result['error'] = 'mail_unavailable'
+    except BadCredentials:
+        result['error'] = 'invalid_credentials_file'
+    except Exception:  # A file here could not be read or written; its message would name the path.
+        pass
+    finally:
+        if client is not None:
+            with suppress(Exception):
+                client.shutdown()
+    state['error'] = result['error']
+    try:
+        save()
+    except Exception:
+        result['ok'] = False
+    return result
+
+
+def setup(path):
+    """Ask for the credentials without showing them, and save them for their owner alone."""
+    if path.is_symlink() or path.exists() and not path.is_file():
+        print('Not saved: the path is a link or not a file.', file=sys.stderr)
+        return False
+    with warnings.catch_warnings():
+        # getpass only warns when it cannot hide what is typed.
+        warnings.simplefilter('error', getpass.GetPassWarning)
+        address = getpass.getpass('Mailbox address (hidden): ').strip()
+        # Google shows the app password in groups of four.
+        app_password = ''.join(getpass.getpass('App password (hidden): ').split())
+        zip_password = getpass.getpass('ZIP password (hidden): ')
+    check_credentials(address, app_password, zip_password)
+    write_file(path, json.dumps(dict(zip(CREDENTIALS, (address, app_password, zip_password)))).encode())
+    print('Saved.')
+    return True
+
+
+def main(arguments):
+    """The exit code. No error's own text is shown: it can hold a secret, a path or part of a mail."""
+    if len(arguments) != 2 or arguments[0] not in ('run', 'check', 'setup'):
+        print('Usage: banksalad-mail.py run CONFIG | check CONFIG | setup PATH', file=sys.stderr)
+        return 1
+    action, path = arguments[0], Path(arguments[1])
+    if action == 'setup':
+        try:
+            return 0 if setup(path) else 1
+        except (Exception, KeyboardInterrupt):
+            print('Not saved: an answer was unusable, or the file could not be written.', file=sys.stderr)
+            return 1
+    result = {'ok': False, 'error': None, 'outcomes': {}, 'mails': []}
+    try:
+        result = run(json.loads(path.read_bytes()), path.resolve().parent, connect=connect, dry=action == 'check')
+    except (Exception, KeyboardInterrupt):
+        pass
+    if action == 'check':
+        for item in result['mails']:
+            print(json.dumps(item))
+        if not result['ok'] and not result['error']:
+            print('The configuration or a file on this machine could not be used.', file=sys.stderr)
+    print(json.dumps({key: result[key] for key in ('error', 'outcomes')}))
+    return 0 if result['ok'] else 1
+
+
+if __name__ == '__main__':
+    os.umask(0o077)
+    warnings.simplefilter('ignore')  # A warning would print this file's path.
+    sys.exit(main(sys.argv[1:]))
