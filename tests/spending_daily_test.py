@@ -167,6 +167,52 @@ class DailySpendingTest(unittest.TestCase):
         summary = daily.inbox_summary(self.root, config, report)
         self.assertEqual((summary['status'], summary['waiting']), ('checked', 1))
 
+    def tick_with_inbox(self, config):
+        """Tick once with one BankSalad spending source. Returns the report, the summary and whether its step ran."""
+        folder = self.root / 'owner-review'
+        folder.mkdir(exist_ok=True)
+        (folder / '.enabled').touch()
+        config = {**config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'korea': {**self.config, 'banksaladSpending': {'from': '2026-10-01'}}}}
+        with patch.object(daily, 'tick_source', lambda *_: dict(status='awaiting_source')), \
+                patch.object(daily, 'tick_banksalad_spending', return_value={}) as spending:
+            report = daily.tick(self.root, config)
+        return report, daily.read(folder / 'automation-summary.json'), spending.called
+
+    def test_a_failing_pair_stops_neither_the_next_pairs_nor_banksalad_spending(self):
+        config, previewed = self.inbox_pairs(dict(a=ValueError('spending_cli_failed'), b=OSError('private path'), c=dict(matched=1)))
+        report, summary, spending = self.tick_with_inbox(config)
+        inbox = report['inbox']
+        self.assertEqual([(pair['bank'][0], pair['status'], pair.get('reason')) for pair in inbox['pairs']],
+                         [('a', 'failed', 'spending_cli_failed'), ('b', 'failed', 'spending_pipeline_failed'),
+                          ('c', 'published', None)])
+        self.assertTrue(spending)
+        # Everything that shows a failed inbox reads these fields.
+        self.assertEqual((report['status'], inbox['status'], inbox['reason']),
+                         ('attention_required', 'failed', 'spending_cli_failed'))
+        self.assertEqual((summary['status'], summary['inbox']['status'], summary['inbox']['reason']),
+                         ('attention_required', 'failed', 'spending_cli_failed'))
+        self.assertEqual(daily.read(self.root / 'intake-status.json'), inbox)
+        self.assertNotIn('private', json.dumps([report, summary]))
+        self.tick_with_inbox(config)
+        self.assertEqual(previewed, ['a', 'b', 'c', 'a', 'b'])
+
+    def test_an_unfinished_publication_of_a_pair_stops_the_inbox_at_once(self):
+        config, previewed = self.inbox_pairs(dict(a=dict(matched=1), b=dict(matched=1)))
+        with patch.object(daily, 'publish', side_effect=ValueError('operating_publication_failed')):
+            report, summary, spending = self.tick_with_inbox(config)
+        self.assertEqual(previewed, ['a'])
+        self.assertFalse(spending)
+        self.assertEqual(report['inbox'], dict(status='failed', reason='operating_publication_failed'))
+        self.assertEqual((report['status'], summary['inbox']['status']), ('attention_required', 'failed'))
+
+    def test_a_failed_scan_fails_the_whole_inbox(self):
+        config, previewed = self.inbox_pairs(dict(a=dict(matched=1)))
+        with patch.object(daily.subprocess, 'run', return_value=SimpleNamespace(returncode=1, stdout=b'')):
+            report, _, spending = self.tick_with_inbox(config)
+        self.assertEqual((previewed, spending), ([], False))
+        self.assertEqual(report['inbox'], dict(status='failed', reason='spending_inbox_scan_failed'))
+
     def test_folder_intake_reviews_a_further_card_only_where_the_workbook_lists_it(self):
         from types import SimpleNamespace
 

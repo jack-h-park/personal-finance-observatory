@@ -210,6 +210,12 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
     write('spending-readonly/owner-review/batch-queue.json', queue(5))
     write('spending-pipeline/studio-v1/intake-status.json', { status: 'failed', reason: 'x' })
     assert.equal(run().status, 1)
+
+    // One pair failed: the lists are there, but the inbox is as failed as before.
+    write('spending-pipeline/studio-v1/intake-status.json', { files: [], pairs: [pair(), pair('failed')], documents: [], status: 'failed', reason: 'x' })
+    const failedPair = run()
+    assert.equal(failedPair.status, 1)
+    assert.match(failedPair.stdout, /intake-status\.json reports a failed inbox/)
   } finally {
     fs.rmSync(records, { recursive: true })
   }

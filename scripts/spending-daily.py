@@ -406,6 +406,12 @@ def tick_mail_intake(root, config):
     return dict(status='failed', outcomes=outcomes, reason=reason)
 
 
+def unfinished_publication(root):
+    """Whether a run was prepared but not published. Nothing else may be staged until it is recovered."""
+    return any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
+               for item in (root / 'runs').iterdir())
+
+
 def tick_workbook_inbox(root, config):
     inbox = config['workbookInbox']
     stage = root / 'intake'
@@ -424,50 +430,62 @@ def tick_workbook_inbox(root, config):
     work += [(pair, card) for card, issuers in zip(cards, packet.get('cardIssuers', []))
              for pair in packet['pairs'] if pair['issuer'] in issuers]
     for pair, card in work:
-        bank, issuer = pair['bank'], pair['issuer']
-        require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
-        key = 'inbox-' + digest(encode(pair if card is None else {**pair, 'card': card['accountId']}))
-        if card is not None:
-            pair = {**pair, 'accountId': card['accountId']}
-        scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
-                  'binding': str(binding if card is None else card['binding']), 'pointer': str(stage / 'pairs' / (key + '.json'))}
-        if card is not None:
-            scoped['accountLabels'] = card['accountLabels']
-        combined = {**config, 'sources': {key: scoped}}
-        existing = Path(scoped['pointer'])
-        if existing.is_file():
-            run = read(existing)['runId']
-            require(RUN_ID.fullmatch(run), 'invalid_run_id')
-            if (root / 'runs' / run / 'published.json').is_file():
-                reviews.append({**pair, 'run': run, 'status': 'already_published'})
-                continue
-            closed = root / 'runs' / run / 'rejected.json'
-            if closed.is_file() and read(closed).get('reason') == 'no_card_activity':
-                reviews.append({**pair, 'run': run, 'status': 'no_card_activity'})
-                continue
-        queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
-                                  stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
-        run = queued['run']
-        directory = root / 'runs' / run
-        if (directory / 'published.json').is_file():
-            reviews.append({**pair, 'run': run, 'status': 'already_published'})
-            continue
-        active = active_run(root)
-        review = preview(root, scoped, active, directory)
-        info = {**pair, 'run': run, 'status': review['status'], 'inserted': review['inserted'],
-                'matched': review['matched'], 'held': len(review['held'])}
-        if review['status'] == 'preview':
-            if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
-                approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
-                info['status'] = apply(root, scoped, active, directory, review)['status']
-            elif not review['issues'] and not review['held']:
-                # Neither file has a row of the card on the days they share, and neither file changes.
-                atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
-                info['status'] = 'no_card_activity'
-            else:
-                info['status'] = 'awaiting_review'
-        reviews.append(info)
-    return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
+        named = pair if card is None else {**pair, 'accountId': card['accountId']}
+        try:
+            reviews.append({**named, **tick_workbook_pair(root, config, stage, pair, card)})
+        except Exception as error:
+            if unfinished_publication(root):
+                raise
+            reviews.append({**named, 'status': 'failed', 'reason': safe_reason(error)})
+    report = {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
+    failed = next((review for review in reviews if review['status'] == 'failed'), None)
+    if failed:
+        # Readers of a failed inbox look at these two, not at the pairs.
+        report.update(status='failed', reason=failed['reason'])
+    return report
+
+
+def tick_workbook_pair(root, config, stage, pair, card):
+    """Review one card's rows of one pair, and publish them when nothing needs a person."""
+    bank, issuer = pair['bank'], pair['issuer']
+    require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
+    key = 'inbox-' + digest(encode(pair if card is None else {**pair, 'card': card['accountId']}))
+    scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
+              'binding': str(config['workbookInbox']['binding'] if card is None else card['binding']),
+              'pointer': str(stage / 'pairs' / (key + '.json'))}
+    if card is not None:
+        scoped['accountLabels'] = card['accountLabels']
+    combined = {**config, 'sources': {key: scoped}}
+    existing = Path(scoped['pointer'])
+    if existing.is_file():
+        run = read(existing)['runId']
+        require(RUN_ID.fullmatch(run), 'invalid_run_id')
+        if (root / 'runs' / run / 'published.json').is_file():
+            return dict(run=run, status='already_published')
+        closed = root / 'runs' / run / 'rejected.json'
+        if closed.is_file() and read(closed).get('reason') == 'no_card_activity':
+            return dict(run=run, status='no_card_activity')
+    queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
+                              stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
+    run = queued['run']
+    directory = root / 'runs' / run
+    if (directory / 'published.json').is_file():
+        return dict(run=run, status='already_published')
+    active = active_run(root)
+    review = preview(root, scoped, active, directory)
+    info = dict(run=run, status=review['status'], inserted=review['inserted'],
+                matched=review['matched'], held=len(review['held']))
+    if review['status'] == 'preview':
+        if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
+            approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
+            info['status'] = apply(root, scoped, active, directory, review)['status']
+        elif not review['issues'] and not review['held']:
+            # Neither file has a row of the card on the days they share, and neither file changes.
+            atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
+            info['status'] = 'no_card_activity'
+        else:
+            info['status'] = 'awaiting_review'
+    return info
 
 
 def banksalad_spending_sources(config):
@@ -861,8 +879,7 @@ def tick(root, config):
         except Exception as error:
             results[key] = dict(status='failed', reason=safe_reason(error))
             # Finish an interrupted publication before any later source stages changes.
-            if any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
-                   for item in runs.iterdir()):
+            if unfinished_publication(root):
                 break
     for key, result in results.items():
         if result['status'] == 'awaiting_review':
@@ -889,18 +906,21 @@ def tick(root, config):
     # Runs even while an unfinished publication holds the inbox: it only places files.
     if isinstance(mail, dict) and mail.get('enabled') is True:
         report['mail'] = tick_mail_intake(root, config)
-    if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
-            not (item / 'published.json').is_file() for item in runs.iterdir()):
+    if 'workbookInbox' in config and not unfinished_publication(root):
         try:
             report['inbox'] = tick_workbook_inbox(root, config)
         except Exception as error:
-            report.update(status='attention_required', inbox={'status': 'failed', 'reason': safe_reason(error)})
-        if any('banksaladSpending' in source for source in sources.values()) and report['inbox'].get('status') != 'failed':
-            try:
-                report['inbox']['spending'] = tick_banksalad_spending(root, config)
-            except Exception as error:
-                report['status'] = 'attention_required'
-                report['inbox']['spending'] = {'status': 'failed', 'reason': safe_reason(error)}
+            report['inbox'] = {'status': 'failed', 'reason': safe_reason(error)}
+        else:
+            # Runs also after a failed pair: the workbooks are archived all the same.
+            if any('banksaladSpending' in source for source in sources.values()):
+                try:
+                    report['inbox']['spending'] = tick_banksalad_spending(root, config)
+                except Exception as error:
+                    report['status'] = 'attention_required'
+                    report['inbox']['spending'] = {'status': 'failed', 'reason': safe_reason(error)}
+        if report['inbox'].get('status') == 'failed':
+            report['status'] = 'attention_required'
         atomic(root / 'intake-status.json', encode(report['inbox']))
     try:
         summary = publish_automation_summary(root, config, results, report)

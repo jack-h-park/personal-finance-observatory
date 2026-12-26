@@ -263,8 +263,8 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
   const published = path.join(stateDir, 'spending-readonly')
 
   const intake = readJson(path.join(pipeline, 'intake-status.json'))
-  // A failed scan writes { status: 'failed' } in place of the lists.
-  if (!isObject(intake) || !Array.isArray(intake.pairs)) throw new Error('intake-status.json reports a failed scan')
+  // A failed scan writes { status: 'failed' } in place of the lists, a failed pair the same beside them.
+  if (!isObject(intake) || !Array.isArray(intake.pairs) || intake.status === 'failed') throw new Error('intake-status.json reports a failed inbox')
 
   // The scanner's own index, not the file list in intake-status.json: that list holds only
   // what is still in the drop folder, so a tidied folder would look like missing exports.
