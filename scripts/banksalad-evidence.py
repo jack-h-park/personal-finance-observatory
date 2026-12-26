@@ -145,8 +145,8 @@ def row_keys(rows, account):
 def plan_spending(db, rows, binding, since, links, fees, window):
     """New ledger rows from BankSalad alone, from `since` and after the account's one-time imports.
 
-    Returns the rows to insert, the held rows and the ids of every other row in the file. A hold
-    carries its row's id, so a later export lists it once, or drops it once the row is decided.
+    Returns the rows to insert and the held rows. A hold carries its row's id, so a later export
+    lists it once, or drops it once the row is decided.
     """
     account = binding['accountId']
     ledger = [{**json.loads(payload), 'id': key, 'source': source, 'sourceId': source_id, 'day': day, 'amount': amount}
@@ -218,8 +218,7 @@ def plan_spending(db, rows, binding, since, links, fees, window):
             refunded.add(related)
         if kind == 'purchase':
             purchases.append(dict(id=key, **txn, day=item['day'], amount=item['amount']))
-    waiting = {item['observationKey'] for item in holds}
-    return spend, holds, [key for _, key in keys.values() if key not in waiting]
+    return spend, holds
 
 
 def exact_key(row):
@@ -352,9 +351,10 @@ def run(ledger, directory, binding_path, apply_token):
                         ''', (binding['accountId'], pointer['from'], pointer['to']))}
         links, holds = plan(records, transactions, binding, review)
         fees = plan_fees(db, records, binding, review, links)
-        spend, spend_holds, resolved = ({}, [], []) if since is None else plan_spending(
-            db, spending_rows(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to']),
-            binding, since, links, fees, (pointer['from'], pointer['to']))
+        rows = {} if since is None else spending_rows(directory / 'banksalad.xlsx', binding,
+                                                      pointer['from'], pointer['to'])
+        spend, spend_holds = ({}, []) if since is None else plan_spending(
+            db, rows, binding, since, links, fees, (pointer['from'], pointer['to']))
         # A row BankSalad spending inserted or held is no longer an unmatched observation.
         decided = set(fees) | set(links) | set(spend) | {item['row'] for item in spend_holds}
         holds = [item for item in holds if item['row'] not in decided] + spend_holds
@@ -368,7 +368,10 @@ def run(ledger, directory, binding_path, apply_token):
         result = dict(status='preview', reviewToken=token, inserted=len(added), matched=len(set(links.values())),
                       evidenceLinked=len(links), issues=[], held=holds, totals=totals)
         if since is not None:
-            result['resolvedKeys'] = resolved
+            # Every row that nothing holds is decided, so an earlier hold on it no longer waits.
+            waiting = {item['row'] for item in holds}
+            result['resolvedKeys'] = [key for number, (_, key) in row_keys(rows, binding['accountId']).items()
+                                      if number not in waiting]
         if spend:
             result['reviewRows'] = [dict(date=row['postedDate'], amount=row['amountMinor'],
                                          description=row['description'][:240], kind=row['kind'])

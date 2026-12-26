@@ -1114,6 +1114,50 @@ b.save(sys.argv[1])
         for hold in kept:
             self.assertIn(hold, holds)
 
+    def test_an_exclusion_made_before_holds_had_an_identity_still_applies(self):
+        rows = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        cfg.update(ownerReview=True, publishCommand=['receiver', str(self.remote), 'url'])
+        legacy = dict(accountId='checking', source='banksalad', row=2, date='2026-10-07', currency='KRW',
+                      amountMinor=-30000, reason='unclassified_transfer')
+        with sqlite3.connect(self.root / 'runs/seed' / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_owner_exclusion (identity TEXT NOT NULL, account_id TEXT NOT NULL, '
+                       'decision TEXT NOT NULL, PRIMARY KEY(identity, account_id))')
+            db.execute('INSERT INTO spending_owner_exclusion VALUES (?,?,?)',
+                       (daily.owner_hold_key(legacy), 'checking', '{}'))
+        _, preview = self.publish_export(cfg, rows)
+        self.assertTrue(preview['held'][0]['observationKey'])
+        self.assertEqual([hold for hold in self.published_holds() if hold['amountMinor'] == -30000], [])
+
+    def test_identical_held_rows_keep_separate_owner_keys_across_exports(self):
+        first = [self.ANCHOR, self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        self.publish_export(cfg, [self.TRANSFER, self.TRANSFER, self.CAFE])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual(sorted(hold['row'] for hold in holds), [2, 3])
+        self.assertEqual(len({daily.owner_hold_key(hold) for hold in holds}), 2)
+
+    def test_a_row_held_again_shows_its_new_reason_and_row(self):
+        first = [self.ANCHOR, self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        abroad = (*self.TRANSFER[:5], 'USD', self.TRANSFER[6])
+        self.publish_export(cfg, [abroad, self.CAFE, ('2026-10-08', *self.CAFE[1:])])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual([(hold['row'], hold['reason']) for hold in holds], [(2, 'unsupported_currency')])
+
+    def test_a_row_held_as_unmatched_evidence_is_not_resolved(self):
+        rows = [('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'), self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'unconfirmed_match')])
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            inserted = [key for key, in db.execute(
+                "SELECT id FROM spending_transaction WHERE source='offline-banksalad-spending'")]
+        self.assertEqual(preview['resolvedKeys'], inserted)
+
     def test_banksalad_row_ids_do_not_change(self):
         spec = importlib.util.spec_from_file_location(
             'banksalad_evidence', Path(__file__).parents[1] / 'scripts/banksalad-evidence.py')

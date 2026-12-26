@@ -492,8 +492,10 @@ def keep_unresolved_owner_holds(ledger, packet):
         exclusions = {(key, account) for key, account in db.execute(
             'SELECT identity, account_id FROM spending_owner_exclusion')}
     holds = packet['snapshot']['holds']
+    # Exclusions made before a hold had an observationKey are stored under its owner key.
     holds[:] = [h for h in holds if not isinstance(h, dict) or
-                (h.get('observationKey') or owner_hold_key(h), h.get('accountId')) not in exclusions]
+                not any((key, h.get('accountId')) in exclusions
+                        for key in (h.get('observationKey'), owner_hold_key(h)))]
 
 
 def apply_owner_exclusions(root, config, active, before, exclusions):
@@ -1573,17 +1575,24 @@ def resolve_inbox_workbook_holds(root, directory, prior, account):
     return encode(packet), linked
 
 
-def drop_unidentified_holds(directory, prior, source):
-    """Drop the source's holds that have no row identity and are dated inside this export.
+def drop_replaced_holds(directory, prior, source, held):
+    """Drop earlier holds that this BankSalad export replaces.
 
-    Nothing could match them to a row of a later export, which lists again whatever still waits.
+    A row held again is listed afresh, with its current row number and reason. A hold of this
+    source without a row identity, dated inside the export, could never be matched to a row.
     """
     pointer = read(directory / 'pointer.json')
+    again = {hold['observationKey'] for hold in held if hold.get('observationKey')}
+
+    def replaced(hold):
+        if hold.get('observationKey'):
+            return hold['observationKey'] in again
+        return (str(hold.get('ingestSource', '')).startswith(source + ':')
+                and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])
+
     packet = json.loads(prior)
     holds = packet['snapshot']['holds']
-    remaining = [hold for hold in holds if not (
-        isinstance(hold, dict) and str(hold.get('ingestSource', '')).startswith(source + ':')
-        and not hold.get('observationKey') and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])]
+    remaining = [hold for hold in holds if not (isinstance(hold, dict) and replaced(hold))]
     if remaining == holds:
         return prior
     packet['snapshot']['holds'] = remaining
@@ -1606,12 +1615,12 @@ def apply(root, config, active, directory, preview_result):
         source_key = f'{source_key}:{directory.name}'
     prior, linked = (resolve_inbox_workbook_holds(root, directory, before, account)
                      if config.get('issuerWindow') is True else (before, set()))
-    if 'banksaladSpending' in config:
-        prior = drop_unidentified_holds(directory, prior, config['sourceKey'])
     holds = [hold for hold in result['held']
              if hold.get('workbook') != 'banksalad' or hold['row'] not in linked]
     if config.get('sourceKey'):
         holds = describe_holds(config, directory, holds)
+    if 'banksaladSpending' in config:
+        prior = drop_replaced_holds(directory, prior, config['sourceKey'], holds)
     after = projection(parent / STORAGE, directory / STORAGE, prior, account, result['inserted'],
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
                        holds if preview_result.get('keepHoldsAllowed') else None,
