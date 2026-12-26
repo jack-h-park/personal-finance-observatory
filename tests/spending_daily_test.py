@@ -246,6 +246,36 @@ class DailySpendingTest(unittest.TestCase):
         results['a'] = dict(matched=1)
         self.assertEqual(tick()['status'], 'published')
 
+    def test_a_pair_that_was_never_prepared_is_queued_again_under_a_corrected_binding(self):
+        held = dict(workbook='banksalad', row=2, reason='unconfirmed_match')
+        results = dict(a=ValueError('spending_cli_failed'), b=dict(held=[held]))
+        config, previewed = self.inbox_pairs(results)
+        statuses = lambda: [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+        first = self.binding.read_bytes()
+        self.assertEqual(statuses(), ['failed', 'awaiting_review'])
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='still wrong')))
+        self.assertEqual(statuses(), ['failed', 'awaiting_review'])
+        self.assertEqual(daily.tick_workbook_inbox(self.root, config)['reason'], 'spending_cli_failed')
+        # Back to a run queued before, which was neither closed nor published.
+        self.binding.write_bytes(first)
+        results.update(a=dict(matched=1), b=dict(matched=1))
+        self.assertEqual(statuses(), ['published', 'published'])
+
+    def test_a_prepared_pair_and_every_other_source_keep_their_open_run(self):
+        config, _ = self.inbox_pairs(dict(a={}))
+        config['sources'] = {'inbox-x': {**config, 'kind': 'workbook', 'pointer': str(self.root / 'pointer.json')}}
+        files = [self.root / 'intake/originals' / (letter * 64 + '.xlsx') for letter in 'af']
+        queue = lambda **options: daily.enqueue_workbook(self.root, config, 'inbox-x', *files, '2026-10-01', '2026-10-31', **options)
+        run = self.root / 'runs' / queue(inbox=True)['run']
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='corrected')))
+        with self.assertRaisesRegex(ValueError, 'workbook_review_pending'):
+            queue()
+        (run / 'prepared.json').write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'workbook_review_pending'):
+            queue(inbox=True)
+        (run / 'prepared.json').unlink()
+        self.assertNotEqual(queue(inbox=True)['run'], run.name)
+
     def test_only_a_run_closed_for_lack_of_activity_is_found_again(self):
         config, _ = self.inbox_pairs(dict(a={}))
         run = daily.tick_workbook_inbox(self.root, config)['pairs'][0]['run']

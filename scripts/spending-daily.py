@@ -1235,7 +1235,9 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False,
         require(RUN_ID.fullmatch(previous), 'invalid_run_id')
         open_run = root / 'runs' / previous
         open_preview = open_run / 'preview.json'
+        # The key of an inbox pair names its files, so only the binding can differ here.
         require(previous == metadata['runId'] or (open_run / 'published.json').is_file() or
+                (inbox and not (open_run / 'prepared.json').is_file()) or
                 (open_run / 'rejected.json').is_file() or (open_preview.is_file() and read(open_preview)['status'] == 'already_applied'), 'workbook_review_pending')
     directory = root / 'runs' / metadata['runId']
     # The binding may be one the pair was already closed under: its run is found again, not refused.
