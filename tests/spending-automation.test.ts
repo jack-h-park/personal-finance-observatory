@@ -237,6 +237,17 @@ test('received dates: a published bank feed by its as-of day, a file only when i
   assert.equal(receivedByAccount({ ...packet, inbox: { ...packet.inbox!, waiting: 1 } }, true).has('issuer-d'), false)
 })
 
+test('a source whose newest export changed nothing is judged like a published one', () => {
+  const judge = (status: string) => {
+    const packet = summary({ sources: [source('spending-c', ['wallet-c'], { kind: 'banksalad-evidence', collection: 'inbox', status,
+      spending: { since: '2026-11-04' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' })] })
+    const { run, waiting } = byId(buildSpendingIntake({ summary: packet, fresh: true, coverage: ledgerCoverage, batches: [] })).get('wallet-c')!
+    return { run, waiting, received: receivedByAccount(packet, true).get('wallet-c') }
+  }
+  assert.equal(judge('already_published').run, 'ran')
+  assert.deepEqual(judge('nothing_new'), judge('already_published'))
+})
+
 test('the adapter keeps data dates and the last attempt, and drops malformed ones', () => {
   const parsed = parseAutomationSummary({ ...summary(), sources: [
     { ...source('a', ['a']), dataThrough: '2026-11-29', dataFrom: 'soon', lastAttempt: { status: 'failed', at: '2026-12-01T18:05:06Z', code: 'x' } },

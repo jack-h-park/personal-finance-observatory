@@ -29,7 +29,7 @@ export type AutomationSource = {
   policies: AutomationPolicies
   /** Set when the source turns the account's BankSalad rows into spending, from `since` on. */
   spending?: { since: string | null }
-  /** The runner's last result for the source: already_published, awaiting_review, failed, … */
+  /** The runner's last result for the source: already_published, awaiting_review, nothing_new, failed, … */
   status: string
   reason?: string
   awaitingSince?: string
@@ -124,7 +124,7 @@ export type SpendingIntakeReport = {
 }
 
 /** Runner statuses that end a run normally. Anything else is unknown, never success. */
-const RAN = new Set(['already_published', 'published', 'already_applied', 'no_posted_activity', 'covered_by_primary', 'checked', 'applied'])
+const RAN = new Set(['already_published', 'published', 'already_applied', 'no_posted_activity', 'covered_by_primary', 'nothing_new', 'checked', 'applied'])
 const IDLE = new Set(['awaiting_source'])
 
 export function sourceMode(source: AutomationSource): IntakeMode {
@@ -239,7 +239,7 @@ export function buildSpendingIntake(input: {
 
 
 /** Runner statuses after which the source's latest data is in the ledger. */
-const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary'])
+const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary', 'nothing_new'])
 
 /**
  * How far each account's data reaches, from a fresh summary; empty when the summary is missing or old,

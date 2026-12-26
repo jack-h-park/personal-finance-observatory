@@ -76,6 +76,19 @@ def clone(source, target):
         os.replace(staged, target)
 
 
+def published_hold(hold, account, currency, ingest_source):
+    """A held row of a preview in the form the operating snapshot lists it."""
+    fingerprint = hold.get('fingerprint', {})
+    source = {'issuer': 'samsung', 'banksalad': 'banksalad'}.get(hold.get('workbook'), hold.get('source', 'simplefin'))
+    item = dict(accountId=account, source=source, row=hold['row'], reason=hold['reason'],
+                date=fingerprint.get('postedDate'), amountMinor=fingerprint.get('amountMinor'),
+                currency=currency, ingestSource=ingest_source)
+    for field in ('observationKey', 'description'):
+        if hold.get(field):
+            item[field] = hold[field]
+    return item
+
+
 def projection(before, after, published, account, expected_inserts, labels=None, currency='USD',
                source_key=None, reviewed_holds=None, resolved_keys=()):
     packet = json.loads(published)
@@ -86,15 +99,7 @@ def projection(before, after, published, account, expected_inserts, labels=None,
                          if not isinstance(hold, dict) or
                          (hold.get('ingestSource') != source_key and hold.get('observationKey') not in resolved_keys)]
         for hold in reviewed_holds:
-            fingerprint = hold.get('fingerprint', {})
-            source = {'issuer': 'samsung', 'banksalad': 'banksalad'}.get(hold.get('workbook'), hold.get('source', 'simplefin'))
-            item = dict(accountId=account, source=source, row=hold['row'], reason=hold['reason'],
-                        date=fingerprint.get('postedDate'), amountMinor=fingerprint.get('amountMinor'),
-                        currency=currency, ingestSource=source_key)
-            if hold.get('observationKey'):
-                item['observationKey'] = hold['observationKey']
-            if hold.get('description'):
-                item['description'] = hold['description']
+            item = published_hold(hold, account, currency, source_key)
             # Older reviewed snapshots may already surface this exact archived observation.
             identity = ('accountId', 'source', 'row', 'date', 'amountMinor', 'currency')
             existing = next((old for old in view['holds'] if item['date'] is not None and isinstance(old, dict) and
@@ -141,6 +146,17 @@ def no_posted_activity(result):
             not result['held'] and result['inserted'] == result['matched'] == 0)
 
 
+def can_keep_holds(result):
+    """Whether a batch may be approved with its held rows kept out of spending.
+
+    A batch must add or link something, unless its source closes the exports that change nothing.
+    There a waiting batch always changes the published holds, and refusing it would block the
+    account's later exports for good.
+    """
+    return bool(result['inserted'] or result['matched'] or result.get('evidenceLinked') or
+                result.get('approvableWithoutRows'))
+
+
 def approve(root, run, token, keep_holds=False):
     require(RUN_ID.fullmatch(run) and HEX.fullmatch(token), 'invalid_approval')
     directory = root / 'runs' / run
@@ -149,8 +165,7 @@ def approve(root, run, token, keep_holds=False):
     require(result['status'] == 'preview' and result['reviewToken'] == token, 'stale_review_token')
     require(not no_posted_activity(result), 'no_posted_activity')
     require(not result['issues'] and (not result['held'] or (
-        keep_holds and result.get('keepHoldsAllowed') and
-        (result['inserted'] or result['matched'] or result.get('evidenceLinked')))), 'unresolved_review')
+        keep_holds and result.get('keepHoldsAllowed') and can_keep_holds(result))), 'unresolved_review')
     receipt = dict(reviewToken=token)
     if result['held']:
         receipt['keptHolds'] = result['held']
@@ -454,7 +469,8 @@ def tick_banksalad_spending(root, config):
     for marker in sorted((stage / 'index').glob('*.json')) if (stage / 'index').is_dir() else []:
         item = read(marker)
         if item.get('status') == 'archived' and item.get('kind') == 'banksalad' and HEX.fullmatch(marker.stem):
-            exports.append((item['end'], item['start'], marker.stem))
+            # Of the exports that end on the same day, the one that arrived last is the newest.
+            exports.append((item['end'], marker.stat().st_mtime_ns, item['start'], marker.stem))
     results = {}
     for key, source in banksalad_spending_sources(config).items():
         since = source['banksaladSpending']['from']
@@ -462,7 +478,7 @@ def tick_banksalad_spending(root, config):
         if not usable:
             results[key] = dict(status='awaiting_export')
             continue
-        end, start, bank = max(usable)
+        end, _, start, bank = max(usable)
         pointer = Path(source['pointer'])
         if pointer.is_file() and read(pointer).get('bankSaladSha256') == bank:
             results[key] = dict(status='queued', run=read(pointer)['runId'], end=end)
@@ -485,17 +501,38 @@ def owner_hold_key(hold):
     return digest(json.dumps([hold.get(k) for k in fields], ensure_ascii=False, separators=(',', ':')).encode())
 
 
-def keep_unresolved_owner_holds(ledger, packet):
+def owner_exclusions(ledger):
+    """The (identity, account) pairs the owner excluded from spending."""
     with closing(db_at(ledger)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='spending_owner_exclusion'").fetchone():
-            return
-        exclusions = {(key, account) for key, account in db.execute(
-            'SELECT identity, account_id FROM spending_owner_exclusion')}
-    holds = packet['snapshot']['holds']
+            return set()
+        return set(db.execute('SELECT identity, account_id FROM spending_owner_exclusion'))
+
+
+def owner_excluded(hold, exclusions):
     # Exclusions made before a hold had an observationKey are stored under its owner key.
-    holds[:] = [h for h in holds if not isinstance(h, dict) or
-                not any((key, h.get('accountId')) in exclusions
-                        for key in (h.get('observationKey'), owner_hold_key(h)))]
+    return any((key, hold.get('accountId')) in exclusions
+               for key in (hold.get('observationKey'), owner_hold_key(hold)))
+
+
+def keep_unresolved_owner_holds(ledger, packet):
+    exclusions = owner_exclusions(ledger)
+    holds = packet['snapshot']['holds']
+    holds[:] = [h for h in holds if not isinstance(h, dict) or not owner_excluded(h, exclusions)]
+
+
+def changes_nothing(root, active, account, result):
+    """Whether a BankSalad spending export adds no row, holds nothing new and releases no hold."""
+    if result['issues'] or result['inserted']:
+        return False
+    parent = root / 'runs' / active
+    listed = {hold['observationKey'] for hold in read(parent / 'snapshot.json')['snapshot']['holds']
+              if isinstance(hold, dict) and hold.get('observationKey')}
+    if listed & set(result['resolvedKeys']):
+        return False
+    exclusions = owner_exclusions(parent / STORAGE)
+    return all(hold.get('observationKey') in listed or
+               owner_excluded(published_hold(hold, account, 'KRW', None), exclusions) for hold in result['held'])
 
 
 def apply_owner_exclusions(root, config, active, before, exclusions):
@@ -1334,7 +1371,7 @@ def apply_batch_review(root, config, active, directory, result):
     request_data = read(request)
     picked = request_data['choices']
     require(request_data['key'] == key and isinstance(picked, dict), 'invalid_batch_approval')
-    if not picked and not (result['inserted'] or result['matched'] or result.get('evidenceLinked')):
+    if not picked and not can_keep_holds(result):
         return result
     # Validate the choices before anything is moved, so a refused request leaves the run as it was.
     rows = {str(row['row']): row for row in batch_review_rows(config, directory, result)} if picked else {}
@@ -1431,8 +1468,7 @@ def review_queue_batch(root, scoped, source, status):
                 ready=result.get('reviewRows', []),
                 conflict=status.get('batchReviewConflict', False), rows=[
                     {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
-                canApprove=scoped.get('kind') in QUEUE_KINDS and not result['issues'] and bool(
-                    result['inserted'] or result['matched'] or result.get('evidenceLinked')))
+                canApprove=scoped.get('kind') in QUEUE_KINDS and not result['issues'] and can_keep_holds(result))
 
 
 def tick_source(root, config, runs, active, key=None):
@@ -1446,8 +1482,9 @@ def tick_source(root, config, runs, active, key=None):
     require(RUN_ID.fullmatch(run), 'invalid_run_id')
     directory = runs / run
     if (directory / 'rejected.json').is_file():
-        if read(directory / 'rejected.json').get('reason') == 'covered_by_primary':
-            return dict(status='covered_by_primary', run=run)
+        reason = read(directory / 'rejected.json').get('reason')
+        if reason in ('covered_by_primary', 'nothing_new'):
+            return dict(status=reason, run=run)
         return dict(status='awaiting_source')
     published = directory == runs / active or (directory / 'published.json').is_file()
     if not published:
@@ -1488,6 +1525,11 @@ def tick_source(root, config, runs, active, key=None):
             # The primary capture already holds every row: importing this one would only add duplicates.
             atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='covered_by_primary')))
             return dict(status='covered_by_primary', run=run)
+        elif 'banksaladSpending' in config and changes_nothing(
+                root, active, read(Path(config['binding']))['accountId'], result):
+            # Overlapping exports repeat known rows: closing this one lets the next be queued.
+            atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='nothing_new')))
+            return dict(status='nothing_new', run=run)
     if key is not None and not accepted(directory, result):
         result = apply_batch_review(root, config, active, directory, result)
     if accepted(directory, result):
@@ -1511,6 +1553,8 @@ def preview(root, config, active, directory):
             result['status'] == 'already_applied'), 'unexpected_preview_status')
     if config.get('kind') in ('workbook', 'banksalad-evidence') or config.get('keepHeld') is True:
         result['keepHoldsAllowed'] = True
+    if 'banksaladSpending' in config:
+        result['approvableWithoutRows'] = True
     atomic(directory / 'preview.json', encode(result))
     return result
 
