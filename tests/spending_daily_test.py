@@ -1056,10 +1056,29 @@ b.save(sys.argv[1])
         preview = self.second_export([self.CAFE], [self.CAFE, repeat])
         self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, []))
 
-    def test_a_ledger_row_before_the_export_window_is_not_missing(self):
-        next_day = ('2026-10-08', *self.CAFE[1:])
-        preview = self.second_export([self.CAFE], [next_day])
+    def test_a_ledger_row_just_before_the_export_window_may_be_the_original(self):
+        self.assert_held_as_changed(self.second_export([self.CAFE], [('2026-10-10', *self.CAFE[1:])]))
+
+    def test_a_ledger_row_four_days_before_the_export_window_is_not_missing(self):
+        preview = self.second_export([self.CAFE], [('2026-10-11', *self.CAFE[1:])])
         self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    def test_other_rows_just_after_a_ledger_row_before_the_window_are_inserted(self):
+        # Only the same merchant and amount make a row outside the window a possible original.
+        preview = self.second_export([self.CAFE], [('2026-10-08', *self.CAFE[1:4], -4600, *self.CAFE[5:]),
+                                                   ('2026-10-08', *self.CAFE[1:3], 'Cafe B', *self.CAFE[4:])])
+        self.assertEqual((preview['inserted'], preview['held']), (2, []))
+
+    def test_a_row_moved_across_a_month_boundary_is_not_offered_by_the_next_months_export(self):
+        original, moved = ('2026-10-31', *self.CAFE[1:]), ('2026-11-01', *self.CAFE[1:])
+        cfg = self.banksalad_spending_setup([original], {'from': '2026-10-06'})
+        self.publish_export(cfg, [self.ANCHOR, original])
+        run, preview = self.publish_export(cfg, [self.ANCHOR, moved, ('2026-11-08', *self.LATER[1:])])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, 'possible_changed_row')])
+        run, preview = self.publish_export(cfg, [moved, ('2026-12-02', *self.LATER[1:])])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'possible_changed_row')])
+        self.assertEqual(sorted(self.banksalad_ledger_rows(run)), [
+            ('2026-10-31', 'Cafe A', -4500), ('2026-11-08', 'Cafe B', -900), ('2026-12-02', 'Cafe B', -900)])
 
     TRANSFER = ('2026-10-07', '이체', '이체', 'Someone', -30000, 'KRW', 'fixture')
 

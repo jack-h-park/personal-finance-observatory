@@ -8,7 +8,7 @@ never inserted, so those are not repeated, and anything this cannot classify sta
 import argparse
 from collections import defaultdict
 from contextlib import closing
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from hashlib import sha256
 import importlib.util
 import json
@@ -59,6 +59,8 @@ def observations(workbook, binding, start, end):
 
 
 SPENDING_SOURCE = 'offline-banksalad-spending'
+# How far BankSalad may move a row's date and still leave the same merchant and amount recognisable.
+MOVED_DAYS = 3
 
 
 def spending_rows(workbook, binding, start, end):
@@ -122,7 +124,7 @@ def possibly_changed(item, missing):
         if reader.merchant_name(row['description']) != name:
             continue
         apart = abs((date.fromisoformat(row['day']) - date.fromisoformat(item['day'])).days)
-        if row['amount'] == item['amount'] and apart <= 3:
+        if row['amount'] == item['amount'] and apart <= MOVED_DAYS:
             return True
         if same_day and (row['amount'] > 0) == (item['amount'] > 0):
             return True
@@ -176,9 +178,11 @@ def plan_spending(db, rows, binding, since, links, fees, window):
     existing = {row['id']: row for row in ledger}
     keys = row_keys(rows, account)
     # Inserted earlier, dated inside this export and no longer in it: the export may hold an edited copy.
+    # A row dated just before the export may have been moved into it.
+    earliest = (date.fromisoformat(window[0]) - timedelta(days=MOVED_DAYS)).isoformat()
     present = {key for _, key in keys.values()} | set(links.values())
     missing = [row for row in ledger if row['source'] == SPENDING_SOURCE and row['id'] not in present
-               and window[0] <= row['day'] <= window[1]]
+               and earliest <= row['day'] <= window[1]]
     purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
     refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
     excluded, excluded_unnamed = owner_exclusions(db, account)
