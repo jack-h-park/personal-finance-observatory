@@ -17,7 +17,7 @@ function run({ collector = {}, fallback = {}, primary = { status: 'already_publi
   const root = path.join(home, 'workspace/data/financial-records/outputs/personal-finance-observatory/state/spending-pipeline/studio-v1')
   const write = (name, value) => {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
-    fs.writeFileSync(path.join(root, name), JSON.stringify(value))
+    fs.writeFileSync(path.join(root, name), Buffer.isBuffer(value) ? value : JSON.stringify(value))
   }
   write('config.json', { sources: { card: { simplefinConfig: 'x' }, backup: { kind: 'snaptrade-fallback' } }, ...config })
   const written = new Date(Date.now() - configAge * 3_600_000)
@@ -78,15 +78,23 @@ const quiet = { status: 0, stderr: '' }
 
 test('mail read within 24 hours passes, and older or future reads are reported', () => {
   assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(23) }, configAge: 48 }), quiet)
-  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(25) } }), unread)
-  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(-1) } }), unread)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(25) }, configAge: 48 }), unread)
+  // A clock may be ahead by 300 seconds; the second time leaves the check half a minute to start.
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(-290 / 3600) }, configAge: 48 }), quiet)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(-330 / 3600) }, configAge: 48 }), unread)
   assert.deepEqual(run({ config: on, mail: { lastSuccess: 'soon' } }), unread)
   assert.deepEqual(run({ config: on, mail: { lastSuccess: 7 } }), unread)
 })
 
+test('a step turned on again gets 24 hours from the change to the configuration', () => {
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(24 * 9) }, configAge: 23 }), quiet)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(24 * 9) }, configAge: 25 }), unread)
+})
+
 test('mail never read is reported only once the configuration is older than 24 hours', () => {
   // No state file, one that cannot be read as state, and one with no success yet.
-  for (const mail of [undefined, [], 'text', {}, { lastSuccess: null }]) {
+  const malformed = [Buffer.from([0xff, 0xfe, 0x00]), Buffer.from('{"lastSuccess"'), Buffer.from('['.repeat(100_000))]
+  for (const mail of [undefined, [], 'text', {}, { lastSuccess: null }, ...malformed]) {
     assert.deepEqual(run({ config: on, mail, configAge: 23 }), quiet)
     assert.deepEqual(run({ config: on, mail, configAge: 25 }), unread)
   }

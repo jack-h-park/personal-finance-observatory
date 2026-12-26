@@ -27,18 +27,23 @@ STUDIO_ROOT = (Path.home() / "workspace/data/financial-records/outputs"
 
 
 def mail_unread(root, now):
-    """Whether the mailbox was not read for 24 hours; a mailbox never read gets that long first."""
+    """Whether the mailbox was not read for 24 hours.
+
+    They count from the last change to the configuration when that is later than the last read, so
+    a step that was just turned on, for the first time or again, gets that long first.
+    """
+    changed = (root / "config.json").stat().st_mtime
     try:
         last = json.loads((root / "mail-intake.json").read_text())["lastSuccess"]
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
         last = None
     if last is None:
-        return now - (root / "config.json").stat().st_mtime > 24 * 3600
+        return now - changed > 24 * 3600
     try:
-        age = now - datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp()
+        read = datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp()
     except (ValueError, TypeError, AttributeError, OverflowError):
         return True
-    return not -300 <= age <= 24 * 3600
+    return read - now > 300 or now - max(read, changed) > 24 * 3600
 
 
 def evaluate(root, now):
