@@ -560,7 +560,9 @@ account before recording the reviewed references. The issuer fee option
 accepts explicit outbound remittance references confirmed in bank
 activity. It preserves the original workbook, issuer file and decision
 hashes and holds competing ledger candidates. Re-run preview after
-changing decisions and approve the exact token. The normal publisher
+changing decisions and approve the exact token. Recorded decisions belong
+to their run: a row link applies to its own export only and is not carried
+to the next one. The normal publisher
 preserves existing amounts and shows approved unresolved holds. The
 same-file replay never changes monthly totals.
 
@@ -584,13 +586,22 @@ to BankSalad spending, and BankSalad becomes the record from a start date on:
 
 - **Trigger.** The newest BankSalad export the inbox archived (whose last day is
   on or after `from`) is queued for the source on its own, with no issuer file
-  and no `enqueue-workbook`. A batch still waiting for a decision keeps its
-  place; the next export waits for it.
+  and no `enqueue-workbook`. Of the exports that end on the same day, the file
+  modified last is used. A batch still waiting for a decision keeps its place;
+  the next export waits for it.
+- **Catch-up order.** After a long wait the newest export may start after the last
+  day of the export queued before it, and the days between may be listed only by an
+  export in between. Then the export with the latest last day among those that start
+  on or before that day and end after it is queued first, and the following ones once
+  it is decided. If no export reaches back that far, the newest is queued. An export
+  that was already closed or rejected is passed over.
 - **Scope.** Only the source's payment label is read. Rows before `from` are
-  left to the evidence rules above. A row on or before the account's latest
-  ledger row is never inserted (it is held as `on_or_before_ledger_end`), so
-  the earlier one-time imports are not repeated. Set `from` to the day after
-  that row.
+  left to the evidence rules above. A row on or before the last day of the
+  account's one-time imports is never inserted (it is held as
+  `on_or_before_ledger_end`), so those imports are not repeated. Rows that
+  BankSalad spending inserted do not move that day: a later export may still add
+  an earlier row that BankSalad listed late. Set `from` to the day after the
+  last one-time import.
 - **Classification.** A merchant payment (`지출`, money out) is a `purchase`. An
   approval cancellation (`지출`, money in) is a `refund` linked to the one
   purchase with the same merchant and amount; with none or several it is held.
@@ -601,10 +612,45 @@ to BankSalad spending, and BankSalad becomes the record from a start date on:
 - **Replays.** Each row gets a stable id from its day, amount, merchant and
   occurrence, so an overlapping later export links the rows already inserted
   instead of adding them again.
+- **Edited rows.** When a row inserted earlier is missing from an export that
+  covers its day, a new row that resembles it (the same day and amount, the same
+  merchant and amount within three days, or the same merchant and day in the
+  same direction) may be an edited copy. It is held as `possible_changed_row`
+  instead of being counted twice. A row inserted up to three days before the
+  export's first day counts as a possible original too, for the same merchant and
+  amount within three days, so a copy moved across the start of the window stays
+  held. A genuine repeat purchase there is held as well. A row link recorded in
+  `decisions.json` settles the copy in its own export only: a later export that lists
+  the copy without the original holds it again.
+- **Excluded rows.** A held row that the owner excluded is never inserted, also when
+  a later export could classify it. It is held as `owner_excluded` and not listed.
+  The exclusion follows the row's day, amount, merchant and occurrence. An exclusion
+  made before held rows had an identity names its row only by day and amount, so every
+  row of the account with that day and amount that would be inserted is held, and
+  stays listed. Exclude the right one once more to record its identity.
+- **Nothing new.** An export that adds no row, holds only rows that are already
+  held or that the owner excluded, and releases no hold closes itself with the
+  status `nothing_new`. It needs no approval and publishes nothing, and the next
+  export is queued as usual. A run that contains `decisions.json` never closes by
+  itself: it waits for approval so the recorded links are applied.
+- **Account missing.** An export with no row at all for the payment label, although
+  the ledger has BankSalad spending rows of the account on the days it covers,
+  closes itself with the status `account_missing`. The label was probably renamed in
+  BankSalad, or the account's connection dropped. The intake page shows the source as
+  failed with that code, and coverage by transaction rhythm reads unknown instead of
+  current. The state stays while later exports still have no row for the label, even
+  when they cover no day of the account's ledger rows, and `observatory-spending-health`
+  reports it as `<source>: account missing from the BankSalad export`. It clears when an
+  export has a row for the account again. Reconnect the account, or correct
+  `bankSaladPaymentMethod` in the binding; the next export is then processed as usual.
+  Exports that already closed are not read again, so check that the next one reaches
+  back to the account's last ledger row.
 - **Review.** No approval rule applies: the source refuses `autoCardPolicy`,
   `autoBankPolicy` and `autoFallbackPolicy`, and every batch waits in the Data
-  Ops queue, which lists the rows it would insert. The inserted rows carry the
-  source `offline-banksalad-spending`.
+  Ops queue, which lists the rows it would insert, unless it changes nothing. A
+  batch with new held rows and nothing to insert can be approved too: its rows
+  stay out of spending and are listed as held. The inserted rows carry the source
+  `offline-banksalad-spending`.
 - **Shared labels.** BankSalad names an account only by its payment label. When
   two sources share a label, a row could belong to either, so the tick fails
   (`shared_banksalad_label`) unless the one spending source says
@@ -916,5 +962,7 @@ BankSalad and Samsung Card are asked for by default. A host replaces that list w
 ### Spending collector health check
 
 `observatory-spending-health` (every 30 minutes, `finance-ops` profile, delivered
-nowhere) exits 1 when the SimpleFIN collector or the review runner is broken or late. A
+nowhere) exits 1 when the SimpleFIN collector or the review runner is broken or late, or
+when BankSalad no longer lists an account it feeds (`account missing from the BankSalad
+export`; see BankSalad spending above). A
 batch that waits for a person is not a fault: the weekly reminder above reports it.

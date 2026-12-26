@@ -29,7 +29,7 @@ export type AutomationSource = {
   policies: AutomationPolicies
   /** Set when the source turns the account's BankSalad rows into spending, from `since` on. */
   spending?: { since: string | null }
-  /** The runner's last result for the source: already_published, awaiting_review, failed, … */
+  /** The runner's last result for the source: already_published, awaiting_review, nothing_new, account_missing, failed, … */
   status: string
   reason?: string
   awaitingSince?: string
@@ -90,8 +90,8 @@ export type IntakeWaiting =
 
 export const INTAKE_RUN_STATES = ['failed', 'waiting', 'stale', 'unknown', 'idle', 'ran'] as const
 /**
- * failed: a source's last run failed. waiting: a batch waits for approval. stale: the summary is
- * older than its window. unknown: no summary, or a status this page does not know. idle: the
+ * failed: a source's last run failed, or its newest export has no row of the account. waiting: a
+ * batch waits for approval. stale: the summary is older than its window. unknown: no summary, or a status this page does not know. idle: the
  * source has nothing to run on yet (no capture, no file). ran: the last run finished.
  */
 export type IntakeRunState = (typeof INTAKE_RUN_STATES)[number]
@@ -124,8 +124,10 @@ export type SpendingIntakeReport = {
 }
 
 /** Runner statuses that end a run normally. Anything else is unknown, never success. */
-const RAN = new Set(['already_published', 'published', 'already_applied', 'no_posted_activity', 'covered_by_primary', 'checked', 'applied'])
+const RAN = new Set(['already_published', 'published', 'already_applied', 'no_posted_activity', 'covered_by_primary', 'nothing_new', 'checked', 'applied'])
 const IDLE = new Set(['awaiting_source'])
+/** The newest BankSalad export has no row of an account that the ledger has rows of on those days. */
+const ACCOUNT_MISSING = 'account_missing'
 
 export function sourceMode(source: AutomationSource): IntakeMode {
   if (source.collection === 'manual') return 'manualEnqueue'
@@ -136,7 +138,7 @@ export function sourceMode(source: AutomationSource): IntakeMode {
 }
 
 function sourceRun(source: AutomationSource): IntakeRunState {
-  if (source.status === 'failed' || source.lastAttempt?.status === 'failed') return 'failed'
+  if (source.status === 'failed' || source.status === ACCOUNT_MISSING || source.lastAttempt?.status === 'failed') return 'failed'
   if (source.status === 'awaiting_review') return 'waiting'
   if (IDLE.has(source.status)) return 'idle'
   return RAN.has(source.status) ? 'ran' : 'unknown'
@@ -196,6 +198,7 @@ export function buildSpendingIntake(input: {
     if (inbox && summary?.inbox?.waiting) waiting.push({ kind: 'inboxPairs', count: summary.inbox.waiting })
     for (const source of sources) {
       if (source.status === 'failed') waiting.push({ kind: 'failed', source: source.key, reason: source.reason ?? null })
+      else if (source.status === ACCOUNT_MISSING) waiting.push({ kind: 'failed', source: source.key, reason: ACCOUNT_MISSING })
       // The pointer keeps the last good capture, so a failed collection reads as published unless said here.
       else if (source.lastAttempt?.status === 'failed') waiting.push({ kind: 'failed', source: source.key, reason: source.lastAttempt.code ?? 'collection_failed' })
     }
@@ -239,7 +242,7 @@ export function buildSpendingIntake(input: {
 
 
 /** Runner statuses after which the source's latest data is in the ledger. */
-const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary'])
+const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary', 'nothing_new'])
 
 /**
  * How far each account's data reaches, from a fresh summary; empty when the summary is missing or old,
@@ -249,9 +252,12 @@ const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 
  * its export reaches back to the source's start date: a later start leaves a gap no file covers, and
  * the account is then judged by its transactions. An inbox-paired card counts through the last day
  * both of its files reach, once no pair waits for approval.
+ *
+ * An account its newest export no longer lists is null, unless another source reached it: the
+ * transaction rhythm must not call it current.
  */
-export function receivedByAccount(summary: AutomationSummary | null, fresh: boolean): Map<string, SpendingReceived> {
-  const received = new Map<string, SpendingReceived>()
+export function receivedByAccount(summary: AutomationSummary | null, fresh: boolean): Map<string, SpendingReceived | null> {
+  const received = new Map<string, SpendingReceived | null>()
   if (!summary || !fresh) return received
   const add = (account: string, item: SpendingReceived) => {
     const known = received.get(account)
@@ -262,6 +268,9 @@ export function receivedByAccount(summary: AutomationSummary | null, fresh: bool
     })
   }
   for (const source of summary.sources) {
+    if (source.status === ACCOUNT_MISSING) {
+      for (const account of source.accounts) if (!received.has(account)) received.set(account, null)
+    }
     if (!source.dataThrough || !IN_LEDGER.has(source.status)) continue
     const failedAt = source.lastAttempt?.status === 'failed' ? source.lastAttempt.at : null
     if (source.kind === 'simplefin') {

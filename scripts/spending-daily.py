@@ -76,6 +76,19 @@ def clone(source, target):
         os.replace(staged, target)
 
 
+def published_hold(hold, account, currency, ingest_source):
+    """A held row of a preview in the form the operating snapshot lists it."""
+    fingerprint = hold.get('fingerprint', {})
+    source = {'issuer': 'samsung', 'banksalad': 'banksalad'}.get(hold.get('workbook'), hold.get('source', 'simplefin'))
+    item = dict(accountId=account, source=source, row=hold['row'], reason=hold['reason'],
+                date=fingerprint.get('postedDate'), amountMinor=fingerprint.get('amountMinor'),
+                currency=currency, ingestSource=ingest_source)
+    for field in ('observationKey', 'description'):
+        if hold.get(field):
+            item[field] = hold[field]
+    return item
+
+
 def projection(before, after, published, account, expected_inserts, labels=None, currency='USD',
                source_key=None, reviewed_holds=None, resolved_keys=()):
     packet = json.loads(published)
@@ -86,15 +99,7 @@ def projection(before, after, published, account, expected_inserts, labels=None,
                          if not isinstance(hold, dict) or
                          (hold.get('ingestSource') != source_key and hold.get('observationKey') not in resolved_keys)]
         for hold in reviewed_holds:
-            fingerprint = hold.get('fingerprint', {})
-            source = {'issuer': 'samsung', 'banksalad': 'banksalad'}.get(hold.get('workbook'), hold.get('source', 'simplefin'))
-            item = dict(accountId=account, source=source, row=hold['row'], reason=hold['reason'],
-                        date=fingerprint.get('postedDate'), amountMinor=fingerprint.get('amountMinor'),
-                        currency=currency, ingestSource=source_key)
-            if hold.get('observationKey'):
-                item['observationKey'] = hold['observationKey']
-            if hold.get('description'):
-                item['description'] = hold['description']
+            item = published_hold(hold, account, currency, source_key)
             # Older reviewed snapshots may already surface this exact archived observation.
             identity = ('accountId', 'source', 'row', 'date', 'amountMinor', 'currency')
             existing = next((old for old in view['holds'] if item['date'] is not None and isinstance(old, dict) and
@@ -141,6 +146,17 @@ def no_posted_activity(result):
             not result['held'] and result['inserted'] == result['matched'] == 0)
 
 
+def can_keep_holds(result):
+    """Whether a batch may be approved with its held rows kept out of spending.
+
+    A batch must add or link something, unless its source closes the exports that change nothing.
+    There a waiting batch always changes the published holds, and refusing it would block the
+    account's later exports for good.
+    """
+    return bool(result['inserted'] or result['matched'] or result.get('evidenceLinked') or
+                result.get('approvableWithoutRows'))
+
+
 def approve(root, run, token, keep_holds=False):
     require(RUN_ID.fullmatch(run) and HEX.fullmatch(token), 'invalid_approval')
     directory = root / 'runs' / run
@@ -149,8 +165,7 @@ def approve(root, run, token, keep_holds=False):
     require(result['status'] == 'preview' and result['reviewToken'] == token, 'stale_review_token')
     require(not no_posted_activity(result), 'no_posted_activity')
     require(not result['issues'] and (not result['held'] or (
-        keep_holds and result.get('keepHoldsAllowed') and
-        (result['inserted'] or result['matched'] or result.get('evidenceLinked')))), 'unresolved_review')
+        keep_holds and result.get('keepHoldsAllowed') and can_keep_holds(result))), 'unresolved_review')
     receipt = dict(reviewToken=token)
     if result['held']:
         receipt['keptHolds'] = result['held']
@@ -447,14 +462,28 @@ def banksalad_spending_sources(config):
     return sources
 
 
+def next_banksalad_export(exports, through):
+    """The export to queue after one that ended on `through`, or after none.
+
+    That is the newest, unless it starts after `through`: a batch that waited for weeks may leave
+    days that only an export between the two lists, so the one reaching furthest from there is first.
+    """
+    newest = max(exports)
+    if through is None or newest[2] <= through:
+        return newest
+    return max((item for item in exports if item[2] <= through < item[0]), default=newest)
+
+
 def tick_banksalad_spending(root, config):
-    """Queue the newest BankSalad export the inbox archived for each BankSalad spending source."""
+    """Queue the next BankSalad export the inbox archived for each BankSalad spending source."""
     stage = root / 'intake'
     exports = []
     for marker in sorted((stage / 'index').glob('*.json')) if (stage / 'index').is_dir() else []:
         item = read(marker)
         if item.get('status') == 'archived' and item.get('kind') == 'banksalad' and HEX.fullmatch(marker.stem):
-            exports.append((item['end'], item['start'], marker.stem))
+            # Of the exports that end on the same day, the file modified last is the newest. Markers
+            # written before the scan kept that time have only their own.
+            exports.append((item['end'], item.get('modifiedNs') or marker.stat().st_mtime_ns, item['start'], marker.stem))
     results = {}
     for key, source in banksalad_spending_sources(config).items():
         since = source['banksaladSpending']['from']
@@ -462,21 +491,30 @@ def tick_banksalad_spending(root, config):
         if not usable:
             results[key] = dict(status='awaiting_export')
             continue
-        end, start, bank = max(usable)
         pointer = Path(source['pointer'])
-        if pointer.is_file() and read(pointer).get('bankSaladSha256') == bank:
-            results[key] = dict(status='queued', run=read(pointer)['runId'], end=end)
-            continue
-        try:
-            queued = enqueue_workbook(root, config, key,
-                                      stage / 'originals' / (bank + '.xlsx'), None, start, end)
-            results[key] = dict(status='queued', run=queued['run'], end=end)
-        except ValueError as error:
-            # A batch still waiting for a decision keeps its place; the export waits for the next tick.
-            reason = str(error)
-            if reason not in ('workbook_review_pending', 'workbook_rejected'):
-                raise
-            results[key] = dict(status='review_pending' if reason == 'workbook_review_pending' else 'rejected', end=end)
+        last = read(pointer) if pointer.is_file() else {}
+        # The pointer keeps the end its export's index marker gave.
+        through = last.get('to')
+        while key not in results:
+            export = next_banksalad_export(usable, through)
+            end, _, start, bank = export
+            if last.get('bankSaladSha256') == bank:
+                results[key] = dict(status='queued', run=last['runId'], end=end)
+                break
+            try:
+                queued = enqueue_workbook(root, config, key,
+                                          stage / 'originals' / (bank + '.xlsx'), None, start, end)
+                results[key] = dict(status='queued', run=queued['run'], end=end)
+            except ValueError as error:
+                # A batch still waiting for a decision keeps its place; the export waits for the next tick.
+                reason = str(error)
+                if reason not in ('workbook_review_pending', 'workbook_rejected'):
+                    raise
+                if reason == 'workbook_rejected' and export != max(usable):
+                    # Closed before: go on from its end, so it never blocks a later export.
+                    through = end
+                    continue
+                results[key] = dict(status='review_pending' if reason == 'workbook_review_pending' else 'rejected', end=end)
     return results
 
 
@@ -485,15 +523,69 @@ def owner_hold_key(hold):
     return digest(json.dumps([hold.get(k) for k in fields], ensure_ascii=False, separators=(',', ':')).encode())
 
 
-def keep_unresolved_owner_holds(ledger, packet):
+def owner_exclusions(ledger):
+    """The (identity, account) pairs the owner excluded from spending."""
     with closing(db_at(ledger)) as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE name='spending_owner_exclusion'").fetchone():
-            return
-        exclusions = {(key, account) for key, account in db.execute(
-            'SELECT identity, account_id FROM spending_owner_exclusion')}
+            return set()
+        return set(db.execute('SELECT identity, account_id FROM spending_owner_exclusion'))
+
+
+def owner_excluded(hold, exclusions):
+    # Exclusions made before a hold had an observationKey are stored under its owner key.
+    return any((key, hold.get('accountId')) in exclusions
+               for key in (hold.get('observationKey'), owner_hold_key(hold)))
+
+
+def keep_unresolved_owner_holds(ledger, packet):
+    exclusions = owner_exclusions(ledger)
     holds = packet['snapshot']['holds']
-    holds[:] = [h for h in holds if not isinstance(h, dict) or
-                (h.get('observationKey') or owner_hold_key(h), h.get('accountId')) not in exclusions]
+    holds[:] = [h for h in holds if not isinstance(h, dict) or not owner_excluded(h, exclusions)]
+
+
+def closing_reason(root, config, active, directory, result):
+    """Why a BankSalad spending export closes without an approval, or None when it waits for one.
+
+    Closing is permanent, so a run with recorded decisions always waits: a row link in them may
+    settle a published hold that no preview field names. So does an evidence batch queued before
+    the source opted in to BankSalad spending: its preview says nothing about either reason.
+    """
+    if (directory / 'decisions.json').is_file() or 'accountMissing' not in result:
+        return None
+    # A missing account stays missing until an export lists it again: a later export may cover no
+    # day of the account's ledger rows, and would read as an account without activity.
+    if result['accountMissing'] or (
+            not result['accountListed'] and last_closing_reason(root, config['sourceKey']) == 'account_missing'):
+        return 'account_missing'
+    if changes_nothing(root, active, read(Path(config['binding']))['accountId'], result):
+        return 'nothing_new'
+    return None
+
+
+def last_closing_reason(root, key):
+    """Why the source's most recently closed run closed, or None when it was published or rejected by hand."""
+    closed = []
+    for directory in (root / 'runs').iterdir():
+        if not has_source(directory, key) or read(directory / 'pointer.json')['runId'] != directory.name:
+            continue
+        for receipt in (directory / 'published.json', directory / 'rejected.json'):
+            if receipt.is_file():
+                closed.append((receipt.stat().st_mtime_ns, read(receipt).get('reason')))
+    return max(closed, key=lambda item: item[0])[1] if closed else None
+
+
+def changes_nothing(root, active, account, result):
+    """Whether a BankSalad spending export adds no row, holds nothing new and releases no hold."""
+    if result['issues'] or result['inserted']:
+        return False
+    parent = root / 'runs' / active
+    listed = {hold['observationKey'] for hold in read(parent / 'snapshot.json')['snapshot']['holds']
+              if isinstance(hold, dict) and hold.get('observationKey')}
+    if listed & set(result['resolvedKeys']):
+        return False
+    exclusions = owner_exclusions(parent / STORAGE)
+    return all(hold.get('observationKey') in listed or
+               owner_excluded(published_hold(hold, account, 'KRW', None), exclusions) for hold in result['held'])
 
 
 def apply_owner_exclusions(root, config, active, before, exclusions):
@@ -1332,7 +1424,7 @@ def apply_batch_review(root, config, active, directory, result):
     request_data = read(request)
     picked = request_data['choices']
     require(request_data['key'] == key and isinstance(picked, dict), 'invalid_batch_approval')
-    if not picked and not (result['inserted'] or result['matched'] or result.get('evidenceLinked')):
+    if not picked and not can_keep_holds(result):
         return result
     # Validate the choices before anything is moved, so a refused request leaves the run as it was.
     rows = {str(row['row']): row for row in batch_review_rows(config, directory, result)} if picked else {}
@@ -1429,8 +1521,7 @@ def review_queue_batch(root, scoped, source, status):
                 ready=result.get('reviewRows', []),
                 conflict=status.get('batchReviewConflict', False), rows=[
                     {k: v for k, v in row.items() if k != 'sourceId'} for row in rows],
-                canApprove=scoped.get('kind') in QUEUE_KINDS and not result['issues'] and bool(
-                    result['inserted'] or result['matched'] or result.get('evidenceLinked')))
+                canApprove=scoped.get('kind') in QUEUE_KINDS and not result['issues'] and can_keep_holds(result))
 
 
 def tick_source(root, config, runs, active, key=None):
@@ -1444,8 +1535,9 @@ def tick_source(root, config, runs, active, key=None):
     require(RUN_ID.fullmatch(run), 'invalid_run_id')
     directory = runs / run
     if (directory / 'rejected.json').is_file():
-        if read(directory / 'rejected.json').get('reason') == 'covered_by_primary':
-            return dict(status='covered_by_primary', run=run)
+        reason = read(directory / 'rejected.json').get('reason')
+        if reason in ('covered_by_primary', 'nothing_new', 'account_missing'):
+            return dict(status=reason, run=run)
         return dict(status='awaiting_source')
     published = directory == runs / active or (directory / 'published.json').is_file()
     if not published:
@@ -1486,6 +1578,12 @@ def tick_source(root, config, runs, active, key=None):
             # The primary capture already holds every row: importing this one would only add duplicates.
             atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='covered_by_primary')))
             return dict(status='covered_by_primary', run=run)
+        elif 'banksaladSpending' in config:
+            reason = closing_reason(root, config, active, directory, result)
+            if reason:
+                # Closing this export lets the next one be queued.
+                atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason=reason)))
+                return dict(status=reason, run=run)
     if key is not None and not accepted(directory, result):
         result = apply_batch_review(root, config, active, directory, result)
     if accepted(directory, result):
@@ -1509,6 +1607,8 @@ def preview(root, config, active, directory):
             result['status'] == 'already_applied'), 'unexpected_preview_status')
     if config.get('kind') in ('workbook', 'banksalad-evidence') or config.get('keepHeld') is True:
         result['keepHoldsAllowed'] = True
+    if 'banksaladSpending' in config:
+        result['approvableWithoutRows'] = True
     atomic(directory / 'preview.json', encode(result))
     return result
 
@@ -1573,6 +1673,35 @@ def resolve_inbox_workbook_holds(root, directory, prior, account):
     return encode(packet), linked
 
 
+def drop_replaced_holds(directory, prior, source, account, held):
+    """Drop earlier holds that this BankSalad export replaces.
+
+    A row held again is listed afresh, with its current row number and reason. A hold of this
+    source with the owner key of a new one is the same row under an earlier description, and two
+    entries with one key could never be decided. A hold of this source without a row identity,
+    dated inside the export, could never be matched to a row.
+    """
+    pointer = read(directory / 'pointer.json')
+    again = {hold['observationKey'] for hold in held if hold.get('observationKey')}
+    owner_keys = {owner_hold_key(published_hold(hold, account, 'KRW', None)) for hold in held}
+
+    def replaced(hold):
+        if hold.get('observationKey') in again:
+            return True
+        if not str(hold.get('ingestSource', '')).startswith(source + ':'):
+            return False
+        return owner_hold_key(hold) in owner_keys or (
+                not hold.get('observationKey') and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])
+
+    packet = json.loads(prior)
+    holds = packet['snapshot']['holds']
+    remaining = [hold for hold in holds if not (isinstance(hold, dict) and replaced(hold))]
+    if remaining == holds:
+        return prior
+    packet['snapshot']['holds'] = remaining
+    return encode(packet)
+
+
 def apply(root, config, active, directory, preview_result):
     result = cli(config, directory, preview_result['reviewToken'])
     require(result['status'] == 'applied' and not result['issues']
@@ -1593,6 +1722,8 @@ def apply(root, config, active, directory, preview_result):
              if hold.get('workbook') != 'banksalad' or hold['row'] not in linked]
     if config.get('sourceKey'):
         holds = describe_holds(config, directory, holds)
+    if 'banksaladSpending' in config:
+        prior = drop_replaced_holds(directory, prior, config['sourceKey'], account, holds)
     after = projection(parent / STORAGE, directory / STORAGE, prior, account, result['inserted'],
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
                        holds if preview_result.get('keepHoldsAllowed') else None,
