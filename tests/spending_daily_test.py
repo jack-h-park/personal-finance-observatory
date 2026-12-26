@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import tempfile
 from datetime import datetime
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -115,6 +116,218 @@ class DailySpendingTest(unittest.TestCase):
             self.assertEqual(report['pairs'][0]['status'], 'already_published')
             enqueue.assert_called_once()
             self.assertEqual(enqueue.call_args.args[3], stage / 'originals' / ('a' * 64 + '.xlsx'))
+
+    def inbox_pairs(self, results):
+        """An inbox whose scan finds one pair per result of its preview, in that order.
+
+        `results` maps the first letter of each pair's BankSalad checksum to the preview, or to an
+        exception to raise. Returns the config, the packet of the scan, and the previews made so far.
+        """
+        with sqlite3.connect(self.root / 'runs/seed' / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_workbook (batch_id,record_sha256)')
+            db.execute('CREATE TABLE spending_workbook_review (batch_id,workbook,row_number,transaction_id)')
+        originals = self.root / 'intake/originals'
+        originals.mkdir(parents=True)
+        for letter in (*results, 'f'):
+            (originals / (letter * 64 + '.xlsx')).write_bytes(letter.encode())
+        config = {**self.config, 'workbookInbox': {'folder': str(self.root / 'drop'), 'binding': str(self.binding)},
+                  'workbookPython': 'python', 'checkout': str(self.root)}
+        packet = dict(files=[], pairs=[dict(bank=letter * 64, issuer='f' * 64, start='2026-10-01', end='2026-10-31')
+                                       for letter in results])
+        previewed = []
+
+        def cli(_, directory, apply_token=None):
+            letter = (directory / 'banksalad.xlsx').read_text()
+            if not apply_token:
+                previewed.append(letter)
+            if isinstance(results[letter], Exception):
+                raise results[letter]
+            return dict(dict(status='applied' if apply_token else 'preview', reviewToken=TOKEN, inserted=0, matched=0,
+                             evidenceLinked=0, held=[], issues=[], totals=[]), **results[letter])
+
+        scan = SimpleNamespace(returncode=0, stdout=daily.encode(packet))
+        for replaced in (patch.object(daily.subprocess, 'run', lambda *_, **__: scan), patch.object(daily, 'cli', cli),
+                         patch.object(daily, 'publish', self.publish)):
+            replaced.start()
+            self.addCleanup(replaced.stop)
+        return config, previewed
+
+    def test_a_pair_without_activity_of_the_card_closes_and_is_not_previewed_again(self):
+        held = dict(workbook='banksalad', row=2, reason='unconfirmed_match')
+        config, previewed = self.inbox_pairs(dict(a={}, b=dict(held=[held]), c=dict(matched=1)))
+        statuses = lambda: [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+        self.assertEqual(statuses(), ['no_card_activity', 'awaiting_review', 'published'])
+        self.assertEqual(previewed, ['a', 'b', 'c'])
+        self.assertEqual(statuses(), ['no_card_activity', 'awaiting_review', 'already_published'])
+        self.assertEqual(previewed, ['a', 'b', 'c', 'b'])
+        [closed] = (self.root / 'runs').glob('*/rejected.json')
+        self.assertEqual(daily.read(closed)['reason'], 'no_card_activity')
+        self.assertFalse((closed.parent / 'approval.json').exists())
+        report = dict(inbox=daily.tick_workbook_inbox(self.root, config))
+        summary = daily.inbox_summary(self.root, config, report)
+        self.assertEqual((summary['status'], summary['waiting']), ('checked', 1))
+
+    def test_held_rows_outside_the_shared_days_do_not_keep_a_pair_open(self):
+        # The BankSalad files cover October, the Samsung file only its days from the 10th to the 20th.
+        def hold(day=None):
+            return dict(workbook='banksalad', row=2, reason='unconfirmed_match',
+                        **(dict(fingerprint=dict(postedDate=day, amountMinor=-100)) if day else {}))
+        outside = [hold('2026-10-09'), hold('2026-10-21')]
+        config, previewed = self.inbox_pairs(dict(
+            a=dict(held=outside), b=dict(held=[*outside, hold('2026-10-10')]), c=dict(held=[hold('2026-10-20')]),
+            d=dict(held=[*outside, hold()]), e=dict(held=outside, matched=1),
+            **{'0': dict(held=outside, issues=[dict(row=2)])}))
+        index = self.root / 'intake/index'
+        index.mkdir()
+        marker = index / ('f' * 64 + '.json')
+        # Without the days of the Samsung file, no row is known to lie outside them.
+        self.assertEqual(daily.tick_workbook_inbox(self.root, config)['pairs'][0]['status'], 'awaiting_review')
+        marker.write_bytes(daily.encode(dict(kind='samsung', status='archived', start='2026-10-10', end='2026-10-20')))
+        previewed.clear()
+        waiting = 'awaiting_review'
+        for again in ('abcd0', 'bcd0'):
+            statuses = [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+            self.assertEqual(statuses, ['no_card_activity', waiting, waiting, waiting, 'already_published', waiting])
+            self.assertEqual(''.join(previewed), again)
+            previewed.clear()
+        # The pair that matched something published its holds, as before.
+        [receipt] = [daily.read(path) for path in (self.root / 'runs').glob('*/approval.json')]
+        self.assertEqual(receipt['keptHolds'], outside)
+
+    def test_a_pair_closes_when_the_ledger_already_lists_or_excludes_its_shared_holds(self):
+        def hold(key, day='2026-10-15'):
+            return dict(workbook='banksalad', row=2, reason='unconfirmed_match',
+                        **(dict(fingerprint=dict(postedDate=day, amountMinor=100), observationKey=key * 64) if key else {}))
+        seed = self.root / 'runs/seed'
+        packet = json.loads(self.original)
+        # Listed under another row number by the file that published it; the other account's row is not this card's.
+        packet['snapshot']['holds'] += [dict(daily.published_hold({**hold('1'), 'row': 9}, 'checking', 'KRW', 'inbox-x:run')),
+                                        daily.published_hold(hold('2'), 'family-card', 'KRW', 'inbox-y:run')]
+        (seed / 'snapshot.json').write_bytes(daily.encode(packet))
+        with sqlite3.connect(seed / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_owner_exclusion (identity,account_id,decision)')
+            db.executemany('INSERT INTO spending_owner_exclusion VALUES (?,?,?)',
+                           [('3' * 64, 'checking', '{}'), ('4' * 64, 'family-card', '{}'),
+                            (daily.owner_hold_key(daily.published_hold(hold(''), 'checking', 'KRW', None)), 'checking', '{}')])
+        config, _ = self.inbox_pairs({
+            '1': dict(held=[hold('1'), hold('3')]),
+            '2': dict(held=[hold('2')]), '4': dict(held=[hold('4')]),  # Known only for another account.
+            '5': dict(held=[hold('1'), hold('5')]),  # One of them is listed nowhere.
+            '6': dict(held=[hold('')]),  # A row without a day names no row of another file, whatever its number.
+            '7': dict(held=[hold('1')], issues=[dict(row=2)]),
+        })
+        index = self.root / 'intake/index'
+        index.mkdir()
+        (index / ('f' * 64 + '.json')).write_bytes(daily.encode(dict(start='2026-10-01', end='2026-10-31')))
+        pairs = daily.tick_workbook_inbox(self.root, config)['pairs']
+        self.assertEqual([pair['status'] for pair in pairs], ['no_card_activity', *['awaiting_review'] * 5])
+
+    def test_a_closed_pair_opens_again_for_a_corrected_binding_only(self):
+        results = dict(a={})
+        config, previewed = self.inbox_pairs(results)
+        tick = lambda: daily.tick_workbook_inbox(self.root, config)['pairs'][0]
+        first = self.binding.read_bytes()
+        corrected = daily.encode(dict(accountId='checking', note='corrected'))
+        closed = tick()
+        self.assertEqual(closed['status'], 'no_card_activity')
+        # Away: the pair is read again, and here it has nothing under the other binding either.
+        self.binding.write_bytes(corrected)
+        other = tick()
+        self.assertEqual((other['status'], previewed), ('no_card_activity', ['a', 'a']))
+        self.assertNotEqual(other['run'], closed['run'])
+        # And back: each binding keeps its own closed run, without another preview.
+        for binding, run in ((first, closed['run']), (first, closed['run']), (corrected, other['run']), (first, closed['run'])):
+            self.binding.write_bytes(binding)
+            again = tick()
+            self.assertEqual((again['status'], again['run']), ('no_card_activity', run))
+        self.assertEqual(previewed, ['a', 'a'])
+        # A correction that finds the card's rows posts them.
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='right')))
+        results['a'] = dict(matched=1)
+        self.assertEqual(tick()['status'], 'published')
+
+    def test_a_pair_that_was_never_prepared_is_queued_again_under_a_corrected_binding(self):
+        held = dict(workbook='banksalad', row=2, reason='unconfirmed_match')
+        results = dict(a=ValueError('spending_cli_failed'), b=dict(held=[held]))
+        config, previewed = self.inbox_pairs(results)
+        statuses = lambda: [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+        first = self.binding.read_bytes()
+        self.assertEqual(statuses(), ['failed', 'awaiting_review'])
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='still wrong')))
+        self.assertEqual(statuses(), ['failed', 'awaiting_review'])
+        self.assertEqual(daily.tick_workbook_inbox(self.root, config)['reason'], 'spending_cli_failed')
+        # Back to a run queued before, which was neither closed nor published.
+        self.binding.write_bytes(first)
+        results.update(a=dict(matched=1), b=dict(matched=1))
+        self.assertEqual(statuses(), ['published', 'published'])
+
+    def test_a_prepared_pair_and_every_other_source_keep_their_open_run(self):
+        config, _ = self.inbox_pairs(dict(a={}))
+        config['sources'] = {'inbox-x': {**config, 'kind': 'workbook', 'pointer': str(self.root / 'pointer.json')}}
+        files = [self.root / 'intake/originals' / (letter * 64 + '.xlsx') for letter in 'af']
+        queue = lambda **options: daily.enqueue_workbook(self.root, config, 'inbox-x', *files, '2026-10-01', '2026-10-31', **options)
+        run = self.root / 'runs' / queue(inbox=True)['run']
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='corrected')))
+        with self.assertRaisesRegex(ValueError, 'workbook_review_pending'):
+            queue()
+        (run / 'prepared.json').write_bytes(b'{}')
+        with self.assertRaisesRegex(ValueError, 'workbook_review_pending'):
+            queue(inbox=True)
+        (run / 'prepared.json').unlink()
+        self.assertNotEqual(queue(inbox=True)['run'], run.name)
+
+    def test_only_a_run_closed_for_lack_of_activity_is_found_again(self):
+        config, _ = self.inbox_pairs(dict(a={}))
+        run = daily.tick_workbook_inbox(self.root, config)['pairs'][0]['run']
+        (self.root / 'runs' / run / 'rejected.json').write_bytes(daily.encode(dict(run=run)))
+        pair = daily.tick_workbook_inbox(self.root, config)['pairs'][0]
+        self.assertEqual((pair['status'], pair['reason']), ('failed', 'workbook_rejected'))
+
+    def tick_with_inbox(self, config):
+        """Tick once with one BankSalad spending source. Returns the report, the summary and whether its step ran."""
+        folder = self.root / 'owner-review'
+        folder.mkdir(exist_ok=True)
+        (folder / '.enabled').touch()
+        config = {**config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'korea': {**self.config, 'banksaladSpending': {'from': '2026-10-01'}}}}
+        with patch.object(daily, 'tick_source', lambda *_: dict(status='awaiting_source')), \
+                patch.object(daily, 'tick_banksalad_spending', return_value={}) as spending:
+            report = daily.tick(self.root, config)
+        return report, daily.read(folder / 'automation-summary.json'), spending.called
+
+    def test_a_failing_pair_stops_neither_the_next_pairs_nor_banksalad_spending(self):
+        config, previewed = self.inbox_pairs(dict(a=ValueError('spending_cli_failed'), b=OSError('private path'), c=dict(matched=1)))
+        report, summary, spending = self.tick_with_inbox(config)
+        inbox = report['inbox']
+        self.assertEqual([(pair['bank'][0], pair['status'], pair.get('reason')) for pair in inbox['pairs']],
+                         [('a', 'failed', 'spending_cli_failed'), ('b', 'failed', 'spending_pipeline_failed'),
+                          ('c', 'published', None)])
+        self.assertTrue(spending)
+        # Everything that shows a failed inbox reads these fields.
+        self.assertEqual((report['status'], inbox['status'], inbox['reason']),
+                         ('attention_required', 'failed', 'spending_cli_failed'))
+        self.assertEqual((summary['status'], summary['inbox']['status'], summary['inbox']['reason']),
+                         ('attention_required', 'failed', 'spending_cli_failed'))
+        self.assertEqual(daily.read(self.root / 'intake-status.json'), inbox)
+        self.assertNotIn('private', json.dumps([report, summary]))
+        self.tick_with_inbox(config)
+        self.assertEqual(previewed, ['a', 'b', 'c', 'a', 'b'])
+
+    def test_an_unfinished_publication_of_a_pair_stops_the_inbox_at_once(self):
+        config, previewed = self.inbox_pairs(dict(a=dict(matched=1), b=dict(matched=1)))
+        with patch.object(daily, 'publish', side_effect=ValueError('operating_publication_failed')):
+            report, summary, spending = self.tick_with_inbox(config)
+        self.assertEqual(previewed, ['a'])
+        self.assertFalse(spending)
+        self.assertEqual(report['inbox'], dict(status='failed', reason='operating_publication_failed'))
+        self.assertEqual((report['status'], summary['inbox']['status']), ('attention_required', 'failed'))
+
+    def test_a_failed_scan_fails_the_whole_inbox(self):
+        config, previewed = self.inbox_pairs(dict(a=dict(matched=1)))
+        with patch.object(daily.subprocess, 'run', return_value=SimpleNamespace(returncode=1, stdout=b'')):
+            report, _, spending = self.tick_with_inbox(config)
+        self.assertEqual((previewed, spending), ([], False))
+        self.assertEqual(report['inbox'], dict(status='failed', reason='spending_inbox_scan_failed'))
 
     def test_folder_intake_reviews_a_further_card_only_where_the_workbook_lists_it(self):
         from types import SimpleNamespace
@@ -1890,7 +2103,13 @@ else:
             dict(account='old-card', source='reviewed-sample-statement', count=1, last='2026-08-01', oneTime=True),
             dict(account='wallet', source='owner-reviewed-sample-transfers', count=1, last='2026-07-01', oneTime=True)])
         self.assertEqual(summary['inbox'], dict(accounts=['checking', 'family-card'], documentAccounts=['card'],
-                                                status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28')))
+                                                status='checked', reason=None, waiting=1, through=dict(banksalad='2026-11-28'),
+                                                samsungPeriods=[]))
+        for name, start, end in (('5', '2026-12-01', '2026-12-04'), ('6', '2026-10-01', '2026-10-31')):
+            (index / (name * 64 + '.json')).write_bytes(daily.encode(dict(status='archived', kind='samsung', start=start, end=end)))
+        inbox = daily.inbox_summary(self.root, config, report)
+        self.assertEqual(inbox['through']['samsung'], '2026-12-04')
+        self.assertEqual(inbox['samsungPeriods'], [dict(start='2026-10-01', end='2026-10-31'), dict(start='2026-12-01', end='2026-12-04')])
 
     def collector_files(self, attempt, balances):
         """A SimpleFIN pointer beside its status file, and the capture's balances."""
@@ -1959,6 +2178,101 @@ else:
         self.assertEqual(list(run.glob('previous-approval-*.json')), [])
         self.assertEqual(self.remote.read_bytes(), self.original)
 
+    def mail_tick(self, intake, run, source_tick=None):
+        """One tick with an inbox and a summary folder; `run` stands in for the mail step's process."""
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir(exist_ok=True)
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}, 'workbookPython': 'sample-python', 'checkout': str(self.root),
+                  'workbookInbox': {'folder': str(self.root / 'drop'), 'binding': str(self.binding)}}
+        if intake is not None:
+            config['mailIntake'] = intake
+        calls = []
+        def process(command, **options):
+            calls.append(('mail', command, options))
+            return run()
+        def inbox(*_):
+            calls.append(('inbox',))
+            return dict(files=[], pairs=[], documents=[])
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish), \
+                patch.object(daily.subprocess, 'run', process), patch.object(daily, 'tick_workbook_inbox', inbox), \
+                patch.object(daily, 'tick_source', source_tick or daily.tick_source):
+            report = daily.tick(self.root, config)
+        return report, calls, daily.read(folder / 'automation-summary.json')
+
+    @staticmethod
+    def mail_process(stdout, returncode=0):
+        return lambda: SimpleNamespace(returncode=returncode, stdout=stdout, stderr=b'private stderr text')
+
+    def test_the_tick_fetches_no_mail_unless_the_step_is_turned_on(self):
+        for intake in (None, {}, {'enabled': False}, {'enabled': 'true'}, {'enabled': 1}, 'on', True):
+            report, calls, summary = self.mail_tick(intake, self.mail_process(b''))
+            self.assertEqual(calls, [('inbox',)], intake)
+            self.assertNotIn('mail', report)
+            self.assertNotIn('mail', summary)
+
+    def test_the_tick_fetches_mail_before_the_inbox_scan(self):
+        stdout = b'{"error": null, "outcomes": {"received": 1, "ignored": 2}}\n'
+        report, calls, summary = self.mail_tick({'enabled': True}, self.mail_process(stdout))
+        self.assertEqual([call[0] for call in calls], ['mail', 'inbox'])
+        _, command, options = calls[0]
+        self.assertEqual(command, ['sample-python', str(self.root / 'scripts/banksalad-mail.py'), 'run',
+                                   str(self.root / 'config.json')])
+        self.assertEqual(options, dict(capture_output=True, timeout=60))
+        self.assertEqual(report['mail'], dict(status='checked', outcomes=dict(received=1, ignored=2)))
+        self.assertEqual(summary['mail'], report['mail'])
+        self.assertEqual((report['status'], summary['status']), ('checked', 'checked'))
+
+    def test_a_failed_mail_step_is_reported_and_stops_nothing(self):
+        def timeout():
+            raise daily.subprocess.TimeoutExpired('private command', 60)
+        def missing():
+            raise FileNotFoundError('private path')
+        def failed(reason, outcomes=None):
+            return dict(status='failed', reason=reason, outcomes=outcomes or {})
+        unreadable = failed('mail_step_failed')
+        cases = [
+            (self.mail_process(b'{"error": "mail_unavailable", "outcomes": {"duplicate": 1}}', 1),
+             failed('mail_unavailable', dict(duplicate=1))),
+            (self.mail_process(b'{"error": "invalid_credentials_file", "outcomes": {}}', 1),
+             failed('invalid_credentials_file')),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": 1}}', 1),
+             failed('mail_step_failed', dict(received=1))),
+            (self.mail_process(b'', 1), unreadable),
+            (self.mail_process(b'private text'), unreadable),
+            (self.mail_process(b'[]'), unreadable),
+            (self.mail_process(b'{"outcomes": {}}'), unreadable),
+            (self.mail_process(b'{"error": "private text", "outcomes": {}}', 1), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"private text": 1}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": -1}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": true}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": "private"}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": []}'), unreadable),
+            (timeout, failed('mail_step_timeout')),
+            (missing, unreadable),
+        ]
+        for run, expected in cases:
+            report, calls, summary = self.mail_tick({'enabled': True}, run)
+            self.assertEqual(report['mail'], expected)
+            self.assertEqual(summary['mail'], expected)
+            self.assertEqual(report['status'], 'checked')
+            self.assertEqual([call[0] for call in calls], ['mail', 'inbox'])
+            self.assertEqual(report['inbox']['pairs'], [])
+            self.assertNotIn('private', json.dumps([report, summary]))
+
+    def test_mail_is_fetched_while_an_unfinished_publication_holds_the_inbox(self):
+        def interrupted(*_):
+            (self.root / 'runs/stuck').mkdir()
+            (self.root / 'runs/stuck/prepared.json').touch()
+            raise ValueError('publication_failed')
+        report, calls, summary = self.mail_tick(
+            {'enabled': True}, self.mail_process(b'{"error": null, "outcomes": {}}'), interrupted)
+        self.assertEqual([call[0] for call in calls], ['mail'])
+        self.assertNotIn('inbox', report)
+        self.assertEqual(summary['mail'], dict(status='checked', outcomes={}))
+
     def test_review_gate_then_exact_replay(self):
         with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):
             self.assertEqual(daily.tick(self.root, self.config)['status'], 'awaiting_review')
@@ -2003,6 +2317,44 @@ else:
         with self.assertRaises(OSError):
             daily.receive(self.remote, daily.digest(self.original), candidate, unavailable)
         self.assertEqual(self.remote.read_bytes(), self.original)
+
+    def test_the_receive_command_exits_zero_only_when_the_live_page_shows_the_snapshot(self):
+        import subprocess
+        import sys
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        class Page(BaseHTTPRequestHandler):
+            body = b'id="spending-lead" Selected transaction'
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(self.body)
+
+            def log_message(self, *_):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), Page)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def receive(candidate):
+            return subprocess.run([sys.executable, daily.__file__, 'receive', str(self.remote),
+                                   f'http://127.0.0.1:{server.server_port}/spending', daily.digest(self.remote.read_bytes())],
+                                  input=candidate, capture_output=True)
+
+        candidate = daily.encode(dict(version=1, snapshot=dict(rows=[dict(ROW, id='one')])))
+        done = receive(candidate)
+        self.assertEqual((done.returncode, done.stderr), (0, b''))
+        self.assertEqual(json.loads(done.stdout), dict(snapshotSha256=daily.digest(candidate), unchanged=False))
+        self.assertEqual(self.remote.read_bytes(), candidate)
+        Page.body = b'something else'
+        refused = receive(daily.encode(dict(version=1, snapshot=dict(rows=[dict(ROW, id='two')]))))
+        self.assertEqual((refused.returncode, refused.stdout, refused.stderr), (1, b'', b'live_spending_data_missing\n'))
+        self.assertEqual(self.remote.read_bytes(), candidate)
 
     def test_receiver_restores_prior_state_if_process_dies_before_check(self):
         candidate = daily.encode(dict(version=1, snapshot=dict(rows=[ROW])))

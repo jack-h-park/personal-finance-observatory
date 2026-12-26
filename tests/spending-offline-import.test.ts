@@ -213,6 +213,45 @@ test('a family card joins the same ledger under its own account, from the issuer
   rejected('own-holder', { accountId: 'sample-family-card', samsungCardNumber: familyCard, bankSaladPaymentMethod: null }, /issuer_card_not_found/)
 })
 
+test('a card the workbook lists only outside the overlap reads as unused there, and its BankSalad rows are held', (t) => {
+  const p = testWorkspace(t)
+  const family: Item[] = [['2026-07-20', 'Family Store', 4000, '9002']]
+  const familyBinding = { accountId: 'sample-family-card', samsungCardNumber: familyCard, samsungHolder: '가족', bankSaladPaymentMethod: label }
+  const binding = p.bind('family', familyBinding)
+  const read = (name: string, salad: [string, string, number][], bindingFile = binding, members = family) =>
+    p.files(name, [['2026-07-02', 'Store A', 1000, '1001']], salad, '2026-07-01', '2026-07-31', members, bindingFile)
+      .run('--issuer-window', '--to', '2026-07-05')
+
+  const quiet = output(read('quiet', []))
+  assert.deepEqual([quiet.status, quiet.inserted, quiet.matched, quiet.evidenceLinked, quiet.held, quiet.issues], ['preview', 0, 0, 0, [], []])
+  const listed = output(read('listed', [['2026-07-03', 'Family Store', -500]]))
+  assert.equal(listed.inserted, 0)
+  assert.deepEqual(listed.held.map((item: { row: number; reason: string }) => [item.row, item.reason]), [[2, 'unconfirmed_match']])
+
+  // A row before the issuer period is held with its day, by which the runner tells it lies outside.
+  const before = output(p.files('before', [['2026-07-02', 'Store A', 1000, '1001']], [['2026-06-28', 'Family Store', -500]],
+    '2026-07-01', '2026-07-31', family, binding).run('--issuer-window', '--from', '2026-06-01', '--to', '2026-07-05'))
+  assert.deepEqual([before.inserted, before.matched, before.evidenceLinked, before.issues], [0, 0, 0, []])
+  assert.deepEqual(before.held.map((item: { fingerprint: object }) => item.fingerprint), [{ postedDate: '2026-06-28', amountMinor: -500 }])
+
+  // Its key names the row whatever else the two files hold, so another pair's hold of it is recognised.
+  const elsewhere = output(p.files('elsewhere', [['2026-06-02', 'Store A', 1000, '1001']],
+    [['2026-06-30', 'Other Store', -700], ['2026-06-28', 'Family Store', -500]], '2026-06-01', '2026-06-30',
+    [['2026-06-05', 'Family Store', 4000, '9002']], binding).run('--issuer-window', '--from', '2026-06-20', '--to', '2026-06-30'))
+  const keys = (read: typeof before) => read.held.map((item: { row: number; observationKey: string }) => [item.row, item.observationKey])
+  assert.equal(keys(before)[0][1].length, 64)
+  assert.deepEqual(keys(elsewhere)[1], [3, keys(before)[0][1]])
+
+  // A workbook without the card, or with another holder of it, is still the wrong workbook.
+  for (const [name, bindingFile, members] of [
+    ['absent', binding, []], ['holder', p.bind('own', { ...familyBinding, samsungHolder: '본인' }), family],
+  ] as [string, string, Item[]][]) {
+    const refused = read(name, [], bindingFile, members)
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stderr.toString(), /issuer_card_not_found/)
+  }
+})
+
 test('one approval cannot be recorded under a second account', (t) => {
   const p = testWorkspace(t)
   const first = p.files('first', [other1], [])

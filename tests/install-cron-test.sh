@@ -13,7 +13,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$HERE/../deploy/hermes/install-cron.sh"
 JOBS=(observatory-health observatory-refresh observatory-close-refresh rebalance-monthly rebalance-triggers rebalance-notify)
-FINANCE_JOBS=(observatory-coverage ledger-monthly-inputs observatory-spending-health)
+FINANCE_JOBS=(observatory-coverage ledger-monthly-inputs observatory-spending-health banksalad-mail-notice)
 FAIL=0
 ACCOUNT="$(id -un)"   # expanded up front: a substitution inside a check's arguments would clobber $?
 
@@ -141,6 +141,10 @@ grep -- '--name ledger-monthly-inputs ' "$FAKE_LOG" | grep -F -- '5 10 * * 6' | 
 check "ledger-monthly-inputs is weekly and uses the finance-ops target" $?
 grep -- '--name observatory-spending-health ' "$FAKE_LOG" | grep -q -- '--deliver local '
 check "observatory-spending-health delivers locally" $?
+grep -- '--name banksalad-mail-notice ' "$FAKE_LOG" | grep -F -- '*/30 * * * *' | grep -q -- '--deliver telegram:3:4 '
+check "banksalad-mail-notice runs every 30 minutes and uses the finance-ops target" $?
+[[ -f "$TEST_HOME/.hermes/profiles/finance-ops/scripts/banksalad-mail-notice.py" ]]
+check "banksalad-mail-notice.py is installed in the finance-ops scripts" $?
 grep -- '--name observatory-refresh ' "$FAKE_LOG" | grep -q -- '--deliver telegram:1:2 '
 check "trader jobs keep the trader target" $?
 

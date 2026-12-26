@@ -6,6 +6,9 @@
 // "already reminded" state; the inputs say whether the work is done, so the same line
 // comes back every week until it is.
 //
+// A BankSalad export with `everyDays` is also owed by age: it is asked for when no export
+// mail arrived recently, as recorded by scripts/banksalad-mail.py in mail-intake.json.
+//
 // It only ever reads. Counts, dates and institution names go into the message; merchants,
 // amounts, account ids, account labels and runner source names do not.
 //
@@ -27,13 +30,18 @@ export const DUE_DAY = 3
 const DATA_OPS_URL = 'https://finance.jackpark.me/data-ops#spending-batches'
 const TIME_ZONE = 'America/Los_Angeles'
 const DAY = 86_400_000
+/** Refused mails are counted over today and the six days before it. */
+const REFUSED_DAYS = 7
 
 type WorkbookKind = 'banksalad' | 'samsung'
 /** One file marker the inbox scanner keeps for every original it has archived. */
 type Marker = { sha256: string; status: string; kind?: string; start?: string; end?: string }
 type Pair = { bank: string; issuer: string; status: string }
 /** An export is recognised either by the inbox workbook it arrives as or by the accounts it feeds. */
-export type ExpectedExport = { label: string; kind: WorkbookKind } | { label: string; accounts: string[] }
+export type ExpectedExport =
+  | { label: string; kind: 'banksalad'; everyDays?: number }
+  | { label: string; kind: 'samsung' }
+  | { label: string; accounts: string[] }
 
 export type LedgerInputs = {
   today: string
@@ -47,7 +55,15 @@ export type LedgerInputs = {
    * by hand with enqueue-workbook, so the inbox never sees it.
    */
   evidence: EvidenceSource[]
+  /** The mail record, read only when an export has `everyDays`. */
+  mail: MailSummary | null
 }
+
+/**
+ * The Los Angeles days an export arrived by mail, how many mails of the last week were refused, and
+ * whether the last read failed: an export may then be in the mailbox without being in `received`.
+ */
+export type MailSummary = { received: string[]; refused: number; unread: boolean }
 
 /** A runner source fed by hand: its last tick status and when its latest file was enqueued. */
 export type EvidenceSource = { status: string; receivedAt: string | null }
@@ -64,11 +80,19 @@ const dayNumber = (iso: string) => Date.parse(iso + 'T00:00:00Z') / DAY
 const isDay = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(dayNumber(value))
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 
+function previousMonthFirst(today: string) {
+  const [year, month] = today.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
+}
+
+/** Whether a day falls on today or the `days - 1` days before it; a later day counts as today. */
+const isWithin = (day: string, days: number, today: string) => dayNumber(today) - dayNumber(day) < days
+
 /** The month that is due on this day, or null before DUE_DAY. */
 export function dueMonth(today: string): { month: string; first: string; last: string } | null {
   const [year, month, day] = today.split('-').map(Number)
   if (day < DUE_DAY) return null
-  const first = new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
+  const first = previousMonthFirst(today)
   const last = new Date(Date.UTC(year, month - 1, 0)).toISOString().slice(0, 10)
   return { month: first.slice(0, 7), first, last }
 }
@@ -84,6 +108,24 @@ function coversMonth(files: Marker[], first: string, last: string, slack: number
 }
 
 type ExportState = { state: 'needed' | 'processing' | 'done'; through: string | null }
+/** One line of the message; `weekly` marks a request made with the weekly line. */
+type ExportLine = ExportState & { label: string; weekly: { refused: number; unread: boolean } | null }
+
+/**
+ * The days two files share on which no card of theirs has anything left to post. Unlike a published
+ * pair, such a pair says nothing about the rest of either file.
+ */
+function quietOverlaps(inputs: LedgerInputs, isPublished: (pair: Pair) => boolean): Marker[] {
+  const markers = new Map(inputs.markers.map(marker => [marker.sha256, marker]))
+  const isQuiet = (pair: Pair) => pair.status === 'no_card_activity'
+  return inputs.pairs.filter(isQuiet).flatMap(pair => {
+    const bank = markers.get(pair.bank), issuer = markers.get(pair.issuer)
+    const cards = inputs.pairs.filter(other => other.bank === pair.bank && other.issuer === pair.issuer)
+    if (!isDay(bank?.start) || !isDay(bank.end) || !isDay(issuer?.start) || !isDay(issuer.end)
+      || !cards.every(other => isQuiet(other) || isPublished(other))) return []
+    return [{ ...bank, start: bank.start > issuer.start ? bank.start : issuer.start, end: bank.end < issuer.end ? bank.end : issuer.end }]
+  })
+}
 
 function workbookState(kind: WorkbookKind, inputs: LedgerInputs, due: { first: string; last: string }): ExportState {
   const files = inputs.markers.filter(marker => marker.kind === kind && marker.status === 'archived' && isDay(marker.start) && isDay(marker.end))
@@ -92,9 +134,12 @@ function workbookState(kind: WorkbookKind, inputs: LedgerInputs, due: { first: s
   const slack = kind === 'banksalad' ? GRACE_DAYS : 0
   const through = files.map(file => file.end!).sort().at(-1) ?? null
   if (!coversMonth(files, due.first, due.last, slack)) return { state: 'needed', through }
-  const published = new Set(inputs.pairs.filter(pair => pair.status === 'already_published' || pair.status === 'published')
-    .map(pair => kind === 'banksalad' ? pair.bank : pair.issuer))
-  const done = coversMonth(files.filter(file => published.has(file.sha256)), due.first, due.last, slack)
+  const isPublished = (pair: Pair) => pair.status === 'already_published' || pair.status === 'published'
+  const published = new Set(inputs.pairs.filter(isPublished).map(pair => kind === 'banksalad' ? pair.bank : pair.issuer))
+  const inLedger = files.filter(file => published.has(file.sha256))
+  // A month without any published file is not done, however many overlaps had nothing to post.
+  const done = inLedger.some(file => file.start! <= due.last && file.end! >= due.first)
+    && coversMonth([...inLedger, ...quietOverlaps(inputs, isPublished)], due.first, due.last, slack)
   return { state: done ? 'done' : 'processing', through }
 }
 
@@ -126,9 +171,16 @@ function evidenceState(sources: EvidenceSource[], due: { last: string }) {
 /** The message, or null when nothing is owed. */
 export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
   const due = dueMonth(inputs.today)
-  const states = due
-    ? inputs.expected.map(item => ({ label: item.label, ...('kind' in item ? workbookState(item.kind, inputs, due) : accountState(item.accounts, inputs, due)) }))
-    : []
+  const states = inputs.expected.flatMap((item): ExportLine[] => {
+    const monthly = due ? ('kind' in item ? workbookState(item.kind, inputs, due) : accountState(item.accounts, inputs, due)) : null
+    const everyDays = 'everyDays' in item ? item.everyDays : undefined
+    const { mail, today } = inputs
+    // One entry per export: the weekly request also stands for what the month still needs.
+    if (everyDays && mail && (monthly?.state === 'needed' || !mail.received.some(day => isWithin(day, everyDays, today)))) {
+      return [{ label: item.label, state: 'needed', through: null, weekly: { refused: mail.refused, unread: mail.unread } }]
+    }
+    return monthly ? [{ label: item.label, weekly: null, ...monthly }] : []
+  })
   const evidence = due && inputs.evidence.length ? evidenceState(inputs.evidence, due) : null
   const needed = states.filter(item => item.state === 'needed')
   const processing = states.filter(item => item.state === 'processing')
@@ -140,7 +192,15 @@ export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
   const lines = [`🧾 가계부 월간 자료${due ? ` — ${Number(due.month.slice(5))}월분` : ''}`]
   if (neededCount) {
     lines.push('', `내보내기 필요 ${neededCount}건`)
-    for (const item of needed) lines.push(`• ${item.label} — ${item.through ? `${item.through}까지 받음` : '받은 자료 없음'}`)
+    for (const item of needed) {
+      if (!item.weekly) {
+        lines.push(`• ${item.label} — ${item.through ? `${item.through}까지 받음` : '받은 자료 없음'}`)
+        continue
+      }
+      lines.push(`• ${item.label} — ${previousMonthFirst(inputs.today)}~${inputs.today} 기간으로 내보내기`)
+      if (item.weekly.unread) lines.push('  (메일함을 읽지 못해 이미 보낸 자료가 빠졌을 수 있습니다)')
+      if (item.weekly.refused) lines.push(`  (처리하지 않은 메일 ${item.weekly.refused}건)`)
+    }
     if (evidence?.owed) {
       lines.push(`• ${EVIDENCE_LABEL} — ${evidence.total}개 중 ${evidence.owed}개 등록 필요 (enqueue-workbook)${evidence.last ? `, 마지막 등록 ${evidence.last}` : ''}`)
     }
@@ -175,6 +235,21 @@ function readJson(file: string): unknown {
   }
 }
 
+function readMail(file: string, today: string): MailSummary {
+  const doc = readJson(file)
+  if (!isObject(doc) || !isObject(doc.mails)) throw new Error(`${path.basename(file)} has an unexpected shape`)
+  const mails = Object.values(doc.mails).flatMap(mail => {
+    if (!isObject(mail) || typeof mail.receivedAt !== 'string') return []
+    const received = new Date(mail.receivedAt)
+    return Number.isNaN(received.getTime()) ? [] : [{ outcome: mail.outcome, day: localDay(received) }]
+  })
+  return {
+    received: mails.filter(mail => mail.outcome === 'received' || mail.outcome === 'duplicate').map(mail => mail.day),
+    refused: mails.filter(mail => (mail.outcome === 'ignored' || mail.outcome === 'unverified') && isWithin(mail.day, REFUSED_DAYS, today)).length,
+    unread: doc.error !== null && doc.error !== undefined,
+  }
+}
+
 export function readExpectedExports(file: string): ExpectedExport[] {
   if (!fs.existsSync(file)) return DEFAULT_EXPORTS
   const doc = readJson(file)
@@ -182,7 +257,8 @@ export function readExpectedExports(file: string): ExpectedExport[] {
   const valid = items.filter((item): item is ExpectedExport => isObject(item) && typeof item.label === 'string' && !!item.label.trim() &&
     (item.kind === 'banksalad' || item.kind === 'samsung'
       ? item.accounts === undefined
-      : item.kind === undefined && Array.isArray(item.accounts) && item.accounts.length > 0 && item.accounts.every(id => typeof id === 'string')))
+      : item.kind === undefined && Array.isArray(item.accounts) && item.accounts.length > 0 && item.accounts.every(id => typeof id === 'string')) &&
+    (item.everyDays === undefined || (item.kind === 'banksalad' && Number.isInteger(item.everyDays) && (item.everyDays as number) > 0)))
   if (!items.length || valid.length !== items.length) throw new Error(`${path.basename(file)} is not a valid export list`)
   return valid
 }
@@ -192,8 +268,8 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
   const published = path.join(stateDir, 'spending-readonly')
 
   const intake = readJson(path.join(pipeline, 'intake-status.json'))
-  // A failed scan writes { status: 'failed' } in place of the lists.
-  if (!isObject(intake) || !Array.isArray(intake.pairs)) throw new Error('intake-status.json reports a failed scan')
+  // A failed scan writes { status: 'failed' } in place of the lists, a failed pair the same beside them.
+  if (!isObject(intake) || !Array.isArray(intake.pairs) || intake.status === 'failed') throw new Error('intake-status.json reports a failed inbox')
 
   // The scanner's own index, not the file list in intake-status.json: that list holds only
   // what is still in the drop folder, so a tidied folder would look like missing exports.
@@ -218,9 +294,12 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
   if (automation.status !== 'available') throw new Error(`automation-summary.json is ${automation.status}`)
   if (!automation.fresh) throw new Error(`automation-summary.json is stale (checked ${automation.summary.checkedAt})`)
 
+  const expected = readExpectedExports(path.join(stateDir, 'ledger-monthly-inputs.json'))
+  const weekly = expected.some(item => 'everyDays' in item && item.everyDays !== undefined)
+
   return {
     today,
-    expected: readExpectedExports(path.join(stateDir, 'ledger-monthly-inputs.json')),
+    expected,
     markers,
     pairs: intake.pairs as Pair[],
     snapshot: view as unknown as LedgerInputs['snapshot'],
@@ -228,6 +307,7 @@ export function readLedgerInputs(stateDir: string, today: string): LedgerInputs 
     // A BankSalad spending source is fed by the inbox export, which the BankSalad check above already asks for.
     evidence: automation.summary.sources.filter(source => source.kind === 'banksalad-evidence' && !source.spending)
       .map(source => ({ status: source.status, receivedAt: source.receivedAt })),
+    mail: weekly ? readMail(path.join(pipeline, 'mail-intake.json'), today) : null,
   }
 }
 

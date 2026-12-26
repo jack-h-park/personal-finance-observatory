@@ -15,14 +15,23 @@ from openpyxl import load_workbook
 SAMSUNG_SUMMARY = ('조회기간', '이용지역', '이용구분', '금액합계(원)', '건수합계(건)')
 SAMSUNG_COLUMNS = ('카드번호', '본인가족구분', '승인일자', '승인시각', '가맹점명', '승인금액(원)',
                    '일시불할부구분', '할부개월', '승인번호', '취소여부', '사용포인트', '결제일')
+MAX_ROWS = 100_000
 BANKSALAD_COLUMNS = ('날짜', '시간', '타입', '대분류', '소분류', '내용', '금액', '화폐', '결제수단', '메모')
 
 
 def sheet(book, name, header):
-    first, *rows = list(book[name].values)
-    if first != header or len(rows) > 100_000:
+    values = book[name].values
+    if next(values, None) != header:
         raise ValueError('invalid_sheet')
-    return [(i, row) for i, row in enumerate(rows, 2) if any(value is not None for value in row)]
+    rows, cells = [], 0
+    # One far cell makes openpyxl yield every row or column before it, so stop at the limit.
+    for count, row in enumerate(values, 1):
+        cells += len(row)
+        if count > MAX_ROWS or cells > MAX_ROWS * len(header):
+            raise ValueError('invalid_sheet')
+        if any(value is not None for value in row):
+            rows.append((count + 1, row))
+    return rows
 
 
 def integer(value):
@@ -71,21 +80,22 @@ def samsung(book, card, account, restrict=None, card_holder='본인'):
     approvals, refunds, candidates = defaultdict(list), defaultdict(list), defaultdict(list)
     economic_candidates = defaultdict(list)
     held = []
-    selected = 0
+    listed = False
     for row, values in rows:
         number, holder, approval_day, approval_time, merchant, gross, plan, months, code, status, _, _ = values
         day = date.fromisoformat(approval_day.replace('.', '-')).isoformat()
         if not start <= day <= end:
             raise ValueError('invalid_issuer_period')
+        own = number == card and holder == card_holder
+        listed = listed or own
         if restrict and not restrict[0] <= day <= restrict[1]:
             continue
         amount = -integer(gross)
         if isinstance(merchant, str):
             candidates[(day, amount, merchant_name(merchant))].append(row)
             economic_candidates[(day, amount)].append((row, legal_merchant_name(merchant)))
-        if number != card or holder != card_holder:
+        if not own:
             continue
-        selected += 1
         if (not isinstance(merchant, str) or not merchant_name(merchant) or not isinstance(code, str) or not code.strip()
                 or not isinstance(approval_time, str) or not re.fullmatch(r'\d{2}:\d{2}:\d{2}', approval_time)
                 or plan != '일시불' or integer(months) != 0 or not amount
@@ -101,7 +111,8 @@ def samsung(book, card, account, restrict=None, card_holder='본인'):
         else:
             refunds[approval].append((row, approval_time, status,
                 dict(event, kind='refund', sourceId=identifier(approval, amount), relatedSourceId=approval)))
-    if not selected:
+    # A card listed only on other days was not used in the overlap, which is no fault of the workbook.
+    if not listed:
         raise ValueError('issuer_card_not_found')
     accepted = {}
     for group in approvals.values():
