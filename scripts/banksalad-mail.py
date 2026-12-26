@@ -11,6 +11,7 @@ import hashlib
 import imaplib
 from io import BytesIO
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -37,6 +38,9 @@ MAX_MAIL = 24 * 1024 * 1024
 DAY = 24 * 60 * 60
 SEARCH_DAYS = 60
 KEEP_DAYS = 90  # Longer than the search, so that no mail found again has lost its record.
+GIVE_UP = 12 * 60 * 60  # Seconds one mail may keep failing; the health check reports the intake after 24 hours.
+STALE = 60 * 60
+PENDING = '.banksalad-mail-'
 TIME_LIMIT = 30  # Seconds in which a new mail may be started; the runner ends the step after 60.
 CREDENTIALS = ('address', 'appPassword', 'zipPassword')
 ZIP_TYPES = ('application/zip', 'application/x-zip-compressed')
@@ -165,6 +169,7 @@ def open_export(message, password):
 
 class Unavailable(Exception):
     """The mailbox did not answer as it should; carries nothing of what it said."""
+    record = {}  # What was known of the mail being fetched.
 
 
 class Unreadable(Unavailable):
@@ -251,7 +256,11 @@ def examine(client, uid, zip_password, signing_domain):
     if outcome is None and size > MAX_MAIL:
         outcome = 'invalid_attachment'
     if outcome is None:
-        _, body = fetch(client, uid, 'BODY.PEEK[]', b'BODY[]')
+        try:
+            _, body = fetch(client, uid, 'BODY.PEEK[]', b'BODY[]')
+        except Unavailable as fault:
+            fault.record = record
+            raise
         try:
             message = message_from_bytes(body, policy=policy.default)
             # The headers fetched before may have been cut short.
@@ -287,7 +296,7 @@ def check_credentials(address, app_password, zip_password):
 
 def write_file(target, body):
     """Complete or absent, private, and under a dot name the inbox ignores until then."""
-    with tempfile.NamedTemporaryFile(prefix='.banksalad-mail-', dir=target.parent, delete=False) as temp:
+    with tempfile.NamedTemporaryFile(prefix=PENDING, dir=target.parent, delete=False) as temp:
         pending = Path(temp.name)
         try:
             temp.write(body)
@@ -296,6 +305,17 @@ def write_file(target, body):
             os.replace(pending, target)
         finally:
             pending.unlink(missing_ok=True)
+
+
+def remove_unfinished(folder, now):
+    """Files left by a run that was killed while writing."""
+    with suppress(OSError):
+        for path in folder.iterdir():
+            if path.name.startswith(PENDING):
+                with suppress(OSError):
+                    status = path.lstat()
+                    if stat.S_ISREG(status.st_mode) and now - status.st_mtime > STALE:
+                        path.unlink()
 
 
 def in_folder(folder, book):
@@ -314,22 +334,32 @@ def in_folder(folder, book):
 
 def load_state(path, now):
     """The saved state, or an empty one: reading a mail again does no harm."""
-    state = {'schemaVersion': 1, 'uidValidity': None, 'lastAttempt': None, 'lastSuccess': None, 'error': None, 'mails': {}}
+    state = {'schemaVersion': 1, 'uidValidity': None, 'lastAttempt': None, 'lastSuccess': None, 'error': None,
+             'faults': {}, 'mails': {}}
     try:
         saved = json.loads(path.read_bytes())
         if saved['schemaVersion'] != 1:
             return state
-        kept = {uid: item for uid, item in saved['mails'].items() if is_recent(item, now)}
-        return {**state, 'uidValidity': saved['uidValidity'], 'lastSuccess': saved['lastSuccess'], 'mails': kept}
+        mails = {uid: item for uid, item in saved['mails'].items() if isinstance(item, dict)
+                 and is_recent(item.get('receivedAt') or item.get('failedAt'), now)}
+        faults = saved.get('faults')
+        faults = {uid: stamp for uid, stamp in faults.items()
+                  if is_recent(stamp, now)} if isinstance(faults, dict) else {}
+        return {**state, 'uidValidity': saved['uidValidity'], 'lastSuccess': saved['lastSuccess'],
+                'faults': faults, 'mails': mails}
     except Exception:
         return state
 
 
-def is_recent(item, now):
+def is_recent(stamp, now):
     try:
-        return datetime.fromisoformat(item['receivedAt']).timestamp() >= now - KEEP_DAYS * DAY
-    except (KeyError, TypeError, ValueError, OverflowError):
+        return seconds(stamp) >= now - KEEP_DAYS * DAY
+    except (TypeError, ValueError, OverflowError):
         return False
+
+
+def seconds(stamp):
+    return datetime.fromisoformat(stamp).timestamp()
 
 
 def utc(seconds):
@@ -345,6 +375,8 @@ def open_inbox(client, since):
     except Exception:
         raise Unavailable from None
     found = ask(client.uid, 'SEARCH', 'SINCE', since.strftime('%d-%b-%Y'))
+    if not any(isinstance(line, bytes) for line in found):  # imaplib gives None when no SEARCH line came.
+        raise Unavailable
     uids = {int(word) for line in found if isinstance(line, bytes)
             for word in line.split() if re.fullmatch(rb'\d{1,10}', word)}
     return validity, sorted(uids, reverse=True)
@@ -375,6 +407,9 @@ def run(config, root, connect=connect, now=time.time, dry=False):
         # Checked first, because a mail judged against a wrong value would not be judged again.
         if not isinstance(signing_domain, str) or not signing_domain:
             raise ValueError
+        if not dry:
+            remove_unfinished(folder, started)
+            remove_unfinished(root, started)
         address, app_password, zip_password, changed = read_credentials(intake.get('credentials'))
         try:
             client = connect(address, app_password)
@@ -382,19 +417,39 @@ def run(config, root, connect=connect, now=time.time, dry=False):
             raise Unavailable from None
         validity, uids = open_inbox(client, utc(started - SEARCH_DAYS * DAY))
         if validity != state['uidValidity']:
-            state.update(uidValidity=validity, mails={})
-        seen, unreadable = set(), False
+            state.update(uidValidity=validity, faults={}, mails={})
+        found = {str(uid) for uid in uids}
+        state['faults'] = {uid: stamp for uid, stamp in state['faults'].items() if uid in found}
+        failing = {uid: min(seconds(stamp), started) for uid, stamp in state['faults'].items()}
+        if dry:  # Which looks again at the mails given up, too.
+            failing.update({uid: seconds(item['failedAt']) for uid, item in state['mails'].items() if 'failedAt' in item})
+        # A failure can end the connection, so the mails that failed longest come last and block no other.
+        uids.sort(key=lambda uid: -failing.get(str(uid), math.inf))
+        seen, unreadable, attempted = set(), False, False
         for uid in uids:
             known = {} if dry else state['mails'].get(str(uid))
             if known and (known.get('outcome') != 'password_rejected' or known.get('credentials') == changed):
                 continue
-            if not dry and now() - started >= TIME_LIMIT:
+            # One mail is always started, or a slow connection would pass for success without reading any.
+            if not dry and attempted and now() - started >= TIME_LIMIT:
                 break
+            attempted, disconnected = True, False
             try:
                 record, book, signed_by = examine(client, uid, zip_password, signing_domain)
-            except Unreadable:
-                unreadable = True
-                continue
+            except Unavailable as fault:
+                disconnected = not isinstance(fault, Unreadable)
+                first = failing.get(str(uid), started)
+                since = utc(first).isoformat(timespec='seconds')
+                if started - first < GIVE_UP:
+                    state['faults'] = {**state['faults'], str(uid): since}
+                    unreadable = True
+                    if disconnected:
+                        break
+                    continue
+                unknown = {'mail': hashlib.sha256(f'{validity}\n{uid}'.encode()).hexdigest(), 'receivedAt': None}
+                record = {**unknown, **fault.record, 'outcome': 'invalid_attachment', 'failedAt': since}
+                book, signed_by = None, []
+            state['faults'] = {key: stamp for key, stamp in state['faults'].items() if key != str(uid)}
             if record['outcome'] == 'password_rejected':
                 record['credentials'] = changed
             if record['outcome'] == 'ok':
@@ -416,6 +471,8 @@ def run(config, root, connect=connect, now=time.time, dry=False):
             result['outcomes'][record['outcome']] = result['outcomes'].get(record['outcome'], 0) + 1
             result['mails'].append({**{key: record[key] for key in ('outcome', 'start', 'end') if key in record},
                                     'signedBy': signed_by})
+            if disconnected:
+                break
         if unreadable:
             raise Unavailable
         state['lastSuccess'] = state['lastAttempt']

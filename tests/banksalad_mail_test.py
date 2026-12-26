@@ -579,7 +579,7 @@ class RunTest(MailboxCase):
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
         self.assertEqual(self.state(), {
             'schemaVersion': 1, 'uidValidity': '1', 'lastAttempt': '2026-12-26T12:00:00+00:00',
-            'lastSuccess': '2026-12-26T12:00:00+00:00', 'error': None, 'mails': {'12': {
+            'lastSuccess': '2026-12-26T12:00:00+00:00', 'error': None, 'faults': {}, 'mails': {'12': {
                 'mail': hashlib.sha256(b'<one@sample.example>\nSat, 26 Dec 2026 10:00:00 +0000').hexdigest(),
                 'receivedAt': '2026-12-26T10:00:00+00:00', 'outcome': 'received',
                 'sha256': hashlib.sha256(self.books[0]).hexdigest(), 'start': '2026-11-04', 'end': '2026-12-03'}}})
@@ -698,13 +698,54 @@ class RunTest(MailboxCase):
 
     def test_takes_the_newest_first_and_stops_after_30_seconds(self):
         self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (9, 10, 11)}
-        clock = iter([START, START + 1, START + 29.9, START + 30, START + 30])
+        clock = iter([START, START + 29.9, START + 30])
         result = self.run_mail(now=lambda: next(clock))
         self.assertTrue(result['ok'])
         self.assertEqual(self.outcomes(), {'11': 'ignored', '10': 'ignored'})
         self.assertEqual(self.state()['lastSuccess'], '2026-12-26T12:00:00+00:00')
         self.run_mail()
         self.assertEqual(len(self.outcomes()), 3)
+
+    def test_starts_one_mail_however_long_connecting_took(self):
+        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (10, 11)}
+        for expected in (['11'], ['10', '11']):
+            clock = iter([START])
+            self.assertTrue(self.run_mail(now=lambda: next(clock, START + 50))['ok'])
+            self.assertEqual(sorted(self.outcomes()), expected)
+
+    def test_removes_its_own_old_unfinished_files(self):
+        def leave(folder, name, age):
+            path = folder / name
+            path.write_bytes(b'sample')
+            os.utime(path, (START - age, START - age))
+            return path
+        outside = leave(self.root.parent, 'outside', 9_999)
+        for folder in (self.folder, self.root):
+            gone = leave(folder, '.banksalad-mail-old', 3_601)
+            kept = [leave(folder, '.banksalad-mail-new', 3_599), leave(folder, '.other-old', 9_999),
+                    leave(folder, 'banksalad-mail-old', 9_999), folder / '.banksalad-mail-link', folder / '.banksalad-mail-dir']
+            kept[3].symlink_to(outside)
+            os.utime(kept[3], (1, 1), follow_symlinks=False)
+            kept[4].mkdir()
+            os.utime(kept[4], (1, 1))
+            self.run_mail(dry=True)
+            self.assertTrue(gone.exists())
+            unlink = Path.unlink
+
+            def refuse(path, missing_ok=False):
+                if path == gone:
+                    raise OSError('server says')
+                unlink(path, missing_ok=missing_ok)
+
+            with patch.object(Path, 'unlink', refuse):
+                self.assertTrue(self.run_mail()['ok'])
+            self.assertTrue(gone.exists())
+            self.assertTrue(self.run_mail()['ok'])
+            self.assertFalse(gone.exists())
+            for path in kept:
+                self.assertTrue(path.is_symlink() or path.exists())
+                path.rmdir() if path.name.endswith('dir') else path.unlink()
+        self.assertTrue(outside.exists())
 
     def test_drops_records_older_than_90_days(self):
         self.run_mail()
@@ -784,11 +825,13 @@ class FaultTest(MailboxCase):
 
     def test_reads_unusual_mailbox_answers(self):
         for part, answer in (('EXAMINE', b'%TAG NO server says\r\n'), ('EXAMINE', b'* 1 EXISTS\r\n'),
-                             ('EXAMINE', b'* OK [UIDVALIDITY x] server says\r\n'), ('SEARCH', b'%TAG NO server says\r\n')):
+                             ('EXAMINE', b'* OK [UIDVALIDITY x] server says\r\n'), ('SEARCH', b'%TAG NO server says\r\n'),
+                             ('SEARCH', b'')):  # No SEARCH line at all.
             with self.subTest(answer):
                 self.server.special = {part: answer}
-                self.assertEqual(self.unavailable()['mails'], {})
-        for answer in (b'', b'* SEARCH\r\n', b'* SEARCH NIL -1 1.5 ' + b'9' * 5000 + b'\r\n'):
+                state = self.unavailable()
+                self.assertEqual((state['mails'], state['faults']), ({}, {}))
+        for answer in (b'* SEARCH\r\n', b'* SEARCH NIL -1 1.5 ' + b'9' * 5000 + b'\r\n'):
             with self.subTest(answer[:20]):
                 self.server.special = {'SEARCH': answer}
                 self.assertEqual(self.run_mail()['outcomes'], {})
@@ -862,6 +905,122 @@ class FaultTest(MailboxCase):
         for domain in (None, '', 7):
             self.config['mailIntake']['signingDomain'] = domain
             self.assertEqual((self.run_mail()['ok'], self.state()['mails']), (False, {}))
+
+
+class LastingFaultTest(MailboxCase):
+    """Mail 13 cannot be fetched; mail 12 is an older, good export."""
+
+    ANSWERS = {'no': b'%TAG NO server says\r\n', 'bad': b'%TAG BAD server says\r\n',
+               'bye': b'* BYE server says\r\n', 'drop': OSError('server says'),
+               'cut': b'* 1 FETCH (UID 13 BODY[HEADER]<0> {99}\r\nshort'}
+
+    def setUp(self):
+        super().setUp()
+        self.server.mails[13] = export_mail(self.zips[1], GOOD[:2] + (('Message-ID', '<two@sample.example>'), GOOD[3]))
+
+    def at(self, hours):
+        self.server.commands.clear()
+        return self.run_mail(now=lambda: START + hours * 3600)
+
+    def test_a_mail_that_is_never_served_is_given_up_after_12_hours(self):
+        for name, answer in self.ANSWERS.items():
+            for part in ('RFC822', 'BODY'):
+                with self.subTest(name, part=part):
+                    (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                    for path in self.folder.iterdir():
+                        path.unlink()
+                    self.server.special = {f'FETCH 13 ({part}': answer}
+                    results = [self.at(0), self.at(0.5)]
+                    self.assertEqual([item['error'] for item in results], ['mail_unavailable'] * 2)
+                    self.assertEqual(sum(item['outcomes'].get('received', 0) for item in results), 1)
+                    self.assertIn('FETCH 13', self.server.commands[-1])
+                    self.assertEqual(self.state()['faults'], {'13': '2026-12-26T12:00:00+00:00'})
+                    self.assertEqual(self.at(11.99)['error'], 'mail_unavailable')
+                    result = self.at(12)
+                    self.assertEqual((result['ok'], result['error'], result['outcomes']),
+                                     (True, None, {'invalid_attachment': 1}))
+                    state = self.state()
+                    self.assertEqual((state['faults'], state['lastSuccess']), ({}, '2026-12-27T00:00:00+00:00'))
+                    record = state['mails']['13']
+                    if part == 'RFC822':
+                        known = (None, hashlib.sha256(b'1\n13').hexdigest())
+                    else:
+                        known = ('2026-12-26T10:00:00+00:00', hashlib.sha256(
+                            b'<two@sample.example>\nSat, 26 Dec 2026 10:00:00 +0000').hexdigest())
+                    self.assertEqual((record['receivedAt'], record['mail']), known)
+                    result = self.at(24 * 59)
+                    self.assertEqual((result['ok'], result['outcomes'], self.server.commands[2:]), (True, {}, []))
+                    self.assertEqual(set(self.outcomes()), {'12', '13'})
+
+    def test_a_mail_that_recovers_is_read_normally(self):
+        for answer in self.ANSWERS.values():
+            (self.root / 'mail-intake.json').unlink(missing_ok=True)
+            for path in self.folder.iterdir():
+                path.unlink()
+            self.server.special = {'FETCH 13 (': answer}
+            self.at(0)
+            self.at(11)
+            self.server.special = {}
+            result = self.at(11.5)
+            self.assertEqual((result['ok'], result['outcomes'], self.state()['faults']), (True, {'received': 1}, {}))
+            self.assertEqual(self.outcomes(), {'12': 'received', '13': 'received'})
+
+    def test_tries_the_oldest_failure_last(self):
+        self.run_mail()
+        (self.root / 'mail-intake.json').write_text(json.dumps({**self.state(), 'mails': {}, 'faults': {
+            '13': '2026-12-26T08:00:00+00:00', '14': '2026-12-26T07:00:00+00:00', '15': '2026-12-26T09:00:00+00:00',
+            '99': '2026-12-26T09:00:00+00:00'}}))
+        other = raw(('From', 'someone@other.example'))
+        self.server.mails.update({uid: other for uid in (11, 13, 14, 15, 16)})
+        self.server.special = {'FETCH 14 (': self.ANSWERS['drop']}
+        self.at(0)
+        tried = [int(line.split()[2]) for line in self.server.commands[2:] if 'HEADER' in line]
+        self.assertEqual(tried, [16, 12, 11, 15, 13, 14])
+        self.assertEqual(self.state()['faults'], {'14': '2026-12-26T07:00:00+00:00'})
+
+    def test_a_lost_connection_is_no_evidence_against_the_next_mail(self):
+        self.server.mails[14] = self.server.mails[13]
+        self.server.special = {f'FETCH {uid} (': self.ANSWERS['drop'] for uid in (13, 14)}
+        for hours in (0, 0.5):  # Mail 14 fails first and ends that run, so mail 13 fails in the next.
+            self.at(hours)
+        self.assertEqual(set(self.state()['faults']), {'13', '14'})
+        self.assertEqual(self.at(13)['outcomes'], {'received': 1, 'invalid_attachment': 1})
+        self.assertEqual((set(self.outcomes()), set(self.state()['faults'])), ({'12', '13'}, {'14'}))
+        self.server.special = {}
+        self.assertEqual(self.at(13.5)['ok'], True)
+        self.assertEqual(self.outcomes()['14'], 'received')
+
+    def test_drops_failures_that_no_longer_apply(self):
+        self.server.special = {'FETCH 13 (': self.ANSWERS['no']}
+        self.at(0)
+        self.server.validity = b'2'
+        self.at(13)
+        self.assertEqual(self.state()['faults'], {'13': '2026-12-27T01:00:00+00:00'})
+        for faults in ([], {'13': None}, {'13': 'x'}, {'13': '2020-01-01T00:00:00+00:00'}, {'13': '2030-01-01T00:00:00+00:00'}):
+            (self.root / 'mail-intake.json').write_text(json.dumps({**self.state(), 'faults': faults}))
+            self.at(13)
+            self.assertEqual(self.state()['faults'], {'13': '2026-12-27T01:00:00+00:00'})
+            self.assertIn('12', self.outcomes())
+
+    def test_a_fault_of_the_mailbox_starts_no_count(self):
+        def refuse(address, password):
+            raise OSError('server says')
+        self.run_mail(connect=refuse)
+        self.assertEqual(self.state()['faults'], {})
+        for part in ('EXAMINE', 'SEARCH'):
+            self.server.special = {part: self.ANSWERS['drop']}
+            self.at(0)
+            self.assertEqual(self.state()['faults'], {})
+
+    def test_check_passes_over_a_mail_that_was_given_up(self):
+        self.server.special = {'FETCH 13 (': self.ANSWERS['drop']}
+        for hours in (0, 1, 12):
+            self.at(hours)
+        before = (self.root / 'mail-intake.json').read_bytes()
+        result = self.run_mail(now=lambda: START + 13 * 3600, dry=True)
+        self.assertEqual((result['ok'], [item['outcome'] for item in result['mails']]),
+                         (True, ['duplicate', 'invalid_attachment']))
+        self.assertEqual((self.root / 'mail-intake.json').read_bytes(), before)
 
 
 class CommandTest(MailboxCase):
