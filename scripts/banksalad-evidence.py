@@ -401,6 +401,7 @@ def run(ledger, directory, binding_path, apply_token):
             # Every row that nothing holds is decided, so an earlier hold on it no longer waits.
             waiting = {item['row'] for item in holds}
             result['resolvedKeys'] = [key for number, (_, key) in keys.items() if number not in waiting]
+            result['accountListed'] = bool(rows)
             # No row carries the payment label although the ledger has BankSalad rows on these days:
             # the label was probably renamed, or the account is no longer connected.
             result['accountMissing'] = not rows and db.execute(

@@ -531,11 +531,26 @@ def closing_reason(root, config, active, directory, result):
     """
     if (directory / 'decisions.json').is_file() or 'accountMissing' not in result:
         return None
-    if result['accountMissing']:
+    # A missing account stays missing until an export lists it again: a later export may cover no
+    # day of the account's ledger rows, and would read as an account without activity.
+    if result['accountMissing'] or (
+            not result['accountListed'] and last_closing_reason(root, config['sourceKey']) == 'account_missing'):
         return 'account_missing'
     if changes_nothing(root, active, read(Path(config['binding']))['accountId'], result):
         return 'nothing_new'
     return None
+
+
+def last_closing_reason(root, key):
+    """Why the source's most recently closed run closed, or None when it was published or rejected by hand."""
+    closed = []
+    for directory in (root / 'runs').iterdir():
+        if not has_source(directory, key) or read(directory / 'pointer.json')['runId'] != directory.name:
+            continue
+        for receipt in (directory / 'published.json', directory / 'rejected.json'):
+            if receipt.is_file():
+                closed.append((receipt.stat().st_mtime_ns, read(receipt).get('reason')))
+    return max(closed, key=lambda item: item[0])[1] if closed else None
 
 
 def changes_nothing(root, active, account, result):

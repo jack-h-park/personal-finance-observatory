@@ -1349,6 +1349,34 @@ b.save(sys.argv[1])
         _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, self.LATER])
         self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
 
+    def test_a_missing_account_stays_missing_until_an_export_has_it_again(self):
+        cfg = self.published_with_a_held_transfer()
+        other = [(*self.ANCHOR[:6], 'renamed-label'), ('2026-11-20', *self.LATER[1:6], 'renamed-label')]
+        self.assertEqual(self.tick_export(cfg, other)[1]['status'], 'account_missing')
+        # The next window has slid past the account's last ledger row, and the last tick failed.
+        (self.root / 'status.json').write_bytes(daily.encode(dict(status='failed', sources={})))
+        for day in ('2026-12-05', '2026-12-12'):
+            other = [('2026-11-01', *self.LATER[1:6], 'renamed-label'), (day, *self.LATER[1:6], 'renamed-label')]
+            run, status = self.tick_export(cfg, other)
+            self.assertEqual(status, dict(status='account_missing', run=run.name))
+            self.assertEqual(self.tick_korea(cfg), status)
+        # The label is back.
+        _, status = self.tick_export(cfg, [('2026-11-10', *self.LATER[1:]), ('2026-12-19', *self.LATER[1:])])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 2))
+        self.approve_and_publish(cfg, status['run'])
+        # An export without a row after that is an account without activity again.
+        _, status = self.tick_export(cfg, [('2026-12-20', *self.LATER[1:6], 'other-label')])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def test_an_export_that_changes_nothing_also_ends_a_missing_account(self):
+        cfg = self.published_with_a_held_transfer()
+        renamed = [(*row[:6], 'renamed-label') for row in (self.TRANSFER, self.LATER)]
+        self.assertEqual(self.tick_export(cfg, renamed)[1]['status'], 'account_missing')
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, ('2026-10-09', *self.ANCHOR[1:])])
+        self.assertEqual(status['status'], 'nothing_new')
+        _, status = self.tick_export(cfg, [('2026-10-20', *self.LATER[1:6], 'other-label')])
+        self.assertEqual(status['status'], 'nothing_new')
+
     def test_a_run_with_recorded_decisions_is_not_closed(self):
         lunch = ('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
         cfg = self.banksalad_spending_setup([lunch], {'from': '2026-10-06'})
