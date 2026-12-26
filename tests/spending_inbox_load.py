@@ -309,7 +309,11 @@ def measure(weeks, seed, url, made):
                             json.dumps(listed(rows, start, export_day))], check=True)
             return path
 
+        refunded = []  # Cancellations a Samsung file lists; it lists only those made before it.
+
         def samsung(start, end, export_day):
+            refunded.extend(item for item in approvals if start <= item['day'] <= end
+                            and item['cancelled'] and item['cancelled'] < export_day)
             path = made / f'samsung-{start:%Y-%m}.xlsx'
             samsung_workbook(path, approvals, start, end, export_day)
             yearly.place(path)
@@ -357,7 +361,7 @@ def measure(weeks, seed, url, made):
             print(f"  {pair['status']} {pair['start']}..{pair['end']}, {pair.get('accountId', 'main card')}: "
                   f"{preview['inserted']} new, {preview['matched']} matched, {len(preview['held'])} held, on shared days "
                   f"{[(hold['reason'], hold.get('fingerprint', {}).get('postedDate')) for hold in shared]}")
-        # A pair whose preview fails is tried again on every tick, and those after it are never reached.
+        # A pair whose preview fails is tried again on every tick; those after it are still read.
         for run in sorted(path.parent for path in (weekly.root / 'runs').glob('*/pointer.json')):
             if not (run / 'preview.json').is_file():
                 pointer = daily.read(run / 'pointer.json')
@@ -365,13 +369,35 @@ def measure(weeks, seed, url, made):
 
         yearly.place(banksalad('banksalad-year.xlsx', previous_month(FIRST_EXPORT), last))
         yearly.settle()
-        return compare(weekly, yearly, rows, approvals, last) and max(idle) < IDLE_LIMIT and not any(home.failed for home in homes)
+        late = [item for item in approvals if item['cancelled'] and item['cancelled'] < last and item not in refunded]
+        print(f'Card refunds made after the only Samsung file of their purchase, which no file here can post: {len(late)}')
+        return compare(weekly, yearly, made_of(rows, approvals, refunded, last)) and max(idle) < IDLE_LIMIT and not any(home.failed for home in homes)
     finally:
         for home in homes:
             home.case.doCleanups()
 
 
-def compare(weekly, yearly, listed_rows, approvals, last):
+def made_of(rows, approvals, refunded, last):
+    """Amount and count per account and kind of what the files could show, from the household itself."""
+    seen = [row for row in rows if row['label'] == 'fixture' and (row['day'], row['hour']) < (last, 12)]
+    events = [('checking', 'purchase', -900)]  # The row the ledger began with.
+    events += [('checking', 'purchase' if row['amount'] < 0 else 'refund', row['amount']) for row in seen if row['kind'] == '지출']
+    transfers = {'카드대금': 'card_payment', '내계좌이체': 'own_transfer'}  # A plain transfer is held.
+    events += [('checking', transfers[row['category']], row['amount']) for row in seen if row['category'] in transfers]
+    events += [(item['account'], 'purchase', -item['amount']) for item in approvals if (item['day'], item['hour']) < (last, 12)]
+    events += [(item['account'], 'refund', item['amount']) for item in refunded]
+    return by_kind(events)
+
+
+def by_kind(events):
+    amount, count = Counter(), Counter()
+    for account, kind, value in events:
+        amount[account, kind] += value
+        count[account, kind] += 1
+    return {key: (amount[key], count[key]) for key in amount}
+
+
+def compare(weekly, yearly, made):
     """Print both ledgers' totals; true when they and the row ids are equal."""
     many, one = weekly.rows(), yearly.rows()
     by_many, by_one = totals(many), totals(one)
@@ -382,13 +408,14 @@ def compare(weekly, yearly, listed_rows, approvals, last):
         print(f'  {key[0]:19} {key[1]} {key[2]:13} {amount:>12,} {count:>4}{other}')
     held = [Counter(hold['reason'] for hold in home.case.published_holds()) for home in (weekly, yearly)]
     print(f'Held rows: weekly {dict(held[0])}, one export {dict(held[1])}')
-    seen = [row for row in listed_rows if (row['day'], row['hour']) < (last, 12)]
-    bought = Counter(item['account'] for item in approvals if (item['day'], item['hour']) < (last, 12))
-    bought['checking'] = 1 + sum(row['label'] == 'fixture' and row['kind'] == '지출' and row['amount'] < 0 for row in seen)
-    entered = Counter(row['accountId'] for row in many.values() if row['kind'] == 'purchase')
-    print(f'Purchases made: {dict(sorted(bought.items()))}; in the weekly ledger: {dict(sorted(entered.items()))}')
+    entered = by_kind((row['accountId'], row['kind'], row['amountMinor']) for row in many.values())
+    print('Account and kind: amount and rows the household made (and in the weekly ledger where it differs)')
+    for key in sorted(made.keys() | entered.keys()):
+        amount, count = made.get(key, (0, 0))
+        other = '' if made.get(key) == entered.get(key) else f'   DIFFERS: {entered.get(key, (0, 0))}'
+        print(f'  {key[0]:19} {key[1]:13} {amount:>12,} {count:>4}{other}')
     print(f'Rows: weekly {len(many)}, one export {len(one)}; ids only in one of them: {len(many.keys() ^ one.keys())}')
-    return by_many == by_one and many.keys() == one.keys() and bought == entered
+    return by_many == by_one and many.keys() == one.keys() and made == entered
 
 
 def main():
