@@ -2196,6 +2196,44 @@ else:
             daily.receive(self.remote, daily.digest(self.original), candidate, unavailable)
         self.assertEqual(self.remote.read_bytes(), self.original)
 
+    def test_the_receive_command_exits_zero_only_when_the_live_page_shows_the_snapshot(self):
+        import subprocess
+        import sys
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+
+        class Page(BaseHTTPRequestHandler):
+            body = b'id="spending-lead" Selected transaction'
+
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header('Cache-Control', 'no-store')
+                self.end_headers()
+                self.wfile.write(self.body)
+
+            def log_message(self, *_):
+                pass
+
+        server = HTTPServer(('127.0.0.1', 0), Page)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+
+        def receive(candidate):
+            return subprocess.run([sys.executable, daily.__file__, 'receive', str(self.remote),
+                                   f'http://127.0.0.1:{server.server_port}/spending', daily.digest(self.remote.read_bytes())],
+                                  input=candidate, capture_output=True)
+
+        candidate = daily.encode(dict(version=1, snapshot=dict(rows=[dict(ROW, id='one')])))
+        done = receive(candidate)
+        self.assertEqual((done.returncode, done.stderr), (0, b''))
+        self.assertEqual(json.loads(done.stdout), dict(snapshotSha256=daily.digest(candidate), unchanged=False))
+        self.assertEqual(self.remote.read_bytes(), candidate)
+        Page.body = b'something else'
+        refused = receive(daily.encode(dict(version=1, snapshot=dict(rows=[dict(ROW, id='two')]))))
+        self.assertEqual((refused.returncode, refused.stdout, refused.stderr), (1, b'', b'live_spending_data_missing\n'))
+        self.assertEqual(self.remote.read_bytes(), candidate)
+
     def test_receiver_restores_prior_state_if_process_dies_before_check(self):
         candidate = daily.encode(dict(version=1, snapshot=dict(rows=[ROW])))
         previous = daily.digest(self.original)

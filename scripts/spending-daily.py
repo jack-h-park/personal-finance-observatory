@@ -1863,7 +1863,7 @@ def main():
                     result['sources'] = last_sources(root)
                 atomic(root / 'status.json', encode(result))
     print(encode(result).decode().rstrip())
-    if result['status'] == 'attention_required':
+    if result.get('status') == 'attention_required':  # A publication receipt has no status.
         sys.exit(1)
 
 
