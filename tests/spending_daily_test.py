@@ -194,6 +194,37 @@ class DailySpendingTest(unittest.TestCase):
         [receipt] = [daily.read(path) for path in (self.root / 'runs').glob('*/approval.json')]
         self.assertEqual(receipt['keptHolds'], outside)
 
+    def test_a_closed_pair_opens_again_for_a_corrected_binding_only(self):
+        results = dict(a={})
+        config, previewed = self.inbox_pairs(results)
+        tick = lambda: daily.tick_workbook_inbox(self.root, config)['pairs'][0]
+        first = self.binding.read_bytes()
+        corrected = daily.encode(dict(accountId='checking', note='corrected'))
+        closed = tick()
+        self.assertEqual(closed['status'], 'no_card_activity')
+        # Away: the pair is read again, and here it has nothing under the other binding either.
+        self.binding.write_bytes(corrected)
+        other = tick()
+        self.assertEqual((other['status'], previewed), ('no_card_activity', ['a', 'a']))
+        self.assertNotEqual(other['run'], closed['run'])
+        # And back: each binding keeps its own closed run, without another preview.
+        for binding, run in ((first, closed['run']), (first, closed['run']), (corrected, other['run']), (first, closed['run'])):
+            self.binding.write_bytes(binding)
+            again = tick()
+            self.assertEqual((again['status'], again['run']), ('no_card_activity', run))
+        self.assertEqual(previewed, ['a', 'a'])
+        # A correction that finds the card's rows posts them.
+        self.binding.write_bytes(daily.encode(dict(accountId='checking', note='right')))
+        results['a'] = dict(matched=1)
+        self.assertEqual(tick()['status'], 'published')
+
+    def test_only_a_run_closed_for_lack_of_activity_is_found_again(self):
+        config, _ = self.inbox_pairs(dict(a={}))
+        run = daily.tick_workbook_inbox(self.root, config)['pairs'][0]['run']
+        (self.root / 'runs' / run / 'rejected.json').write_bytes(daily.encode(dict(run=run)))
+        pair = daily.tick_workbook_inbox(self.root, config)['pairs'][0]
+        self.assertEqual((pair['status'], pair['reason']), ('failed', 'workbook_rejected'))
+
     def tick_with_inbox(self, config):
         """Tick once with one BankSalad spending source. Returns the report, the summary and whether its step ran."""
         folder = self.root / 'owner-review'

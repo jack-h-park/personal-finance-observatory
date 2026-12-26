@@ -456,6 +456,11 @@ def holds_in_shared_days(stage, pair, held):
     return [hold for hold, day in zip(held, days) if day is None or start <= day <= end]
 
 
+def closed_without_activity(directory):
+    receipt = directory / 'rejected.json'
+    return receipt.is_file() and read(receipt).get('reason') == 'no_card_activity'
+
+
 def tick_workbook_pair(root, config, stage, pair, card):
     """Review one card's rows of one pair, and publish them when nothing needs a person."""
     bank, issuer = pair['bank'], pair['issuer']
@@ -469,17 +474,22 @@ def tick_workbook_pair(root, config, stage, pair, card):
     combined = {**config, 'sources': {key: scoped}}
     existing = Path(scoped['pointer'])
     if existing.is_file():
-        run = read(existing)['runId']
+        queued = read(existing)
+        run = queued['runId']
         require(RUN_ID.fullmatch(run), 'invalid_run_id')
         if (root / 'runs' / run / 'published.json').is_file():
             return dict(run=run, status='already_published')
-        closed = root / 'runs' / run / 'rejected.json'
-        if closed.is_file() and read(closed).get('reason') == 'no_card_activity':
+        # A corrected binding may name the card the rows belong to, so it reads the pair again.
+        if closed_without_activity(root / 'runs' / run) and \
+                queued['bindingSha256'] == digest(Path(scoped['binding']).read_bytes()):
             return dict(run=run, status='no_card_activity')
     queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
-                              stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
+                              stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'],
+                              inbox=True)
     run = queued['run']
     directory = root / 'runs' / run
+    if closed_without_activity(directory):
+        return dict(run=run, status='no_card_activity')
     if (directory / 'published.json').is_file():
         return dict(run=run, status='already_published')
     active = active_run(root)
@@ -1162,7 +1172,8 @@ def carry_decisions(runs, directory, key, active):
     carried.unlink(missing_ok=True)
 
 
-def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False):
+def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False, inbox=False):
+    """Queue the files as the source's next run. `inbox` marks a pair the scan found, which has a source of its own."""
     require(RUN_ID.fullmatch(key) and key in config.get('sources', {}), 'invalid_workbook_source')
     source = config['sources'][key]
     allowed = ('us-evidence', 'snaptrade-card') if us else ('workbook', 'banksalad-evidence')
@@ -1204,7 +1215,8 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False)
         require(previous == metadata['runId'] or (open_run / 'published.json').is_file() or
                 (open_run / 'rejected.json').is_file() or (open_preview.is_file() and read(open_preview)['status'] == 'already_applied'), 'workbook_review_pending')
     directory = root / 'runs' / metadata['runId']
-    require(not (directory / 'rejected.json').is_file(), 'workbook_rejected')
+    # The binding may be one the pair was already closed under: its run is found again, not refused.
+    require(not (directory / 'rejected.json').is_file() or inbox and closed_without_activity(directory), 'workbook_rejected')
     directory.mkdir(parents=True, exist_ok=True)
     for name, body in ((input_name, bank), (issuer_name, card), ('pointer.json', encode(metadata))):
         if body is None:
