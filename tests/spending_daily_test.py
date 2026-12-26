@@ -1159,6 +1159,23 @@ b.save(sys.argv[1])
         holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
         self.assertEqual([(hold['row'], hold['reason']) for hold in holds], [(2, 'unsupported_currency')])
 
+    def test_a_held_row_that_banksalad_renamed_is_replaced(self):
+        first = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        # Another source's entry for the same row is not this export's to replace.
+        other = dict(accountId='checking', source='banksalad', row=2, reason='unclassified_transfer', date='2026-10-07',
+                     amountMinor=-30000, currency='KRW', ingestSource='other:x', observationKey='f' * 64)
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'].append(other)
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.publish_export(cfg, first)
+        renamed = (*self.TRANSFER[:3], 'Someone else', *self.TRANSFER[4:])
+        self.publish_export(cfg, [renamed, self.CAFE, ('2026-10-08', *self.CAFE[1:])])
+        holds = self.published_holds()
+        self.assertEqual([hold.get('description') for hold in holds], [None, 'Someone else'])
+        self.assertEqual(holds[0], other)
+
     def test_a_row_held_as_unmatched_evidence_is_not_resolved(self):
         rows = [('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'), self.CAFE]
         cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})

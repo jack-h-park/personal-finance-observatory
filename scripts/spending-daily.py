@@ -1619,20 +1619,25 @@ def resolve_inbox_workbook_holds(root, directory, prior, account):
     return encode(packet), linked
 
 
-def drop_replaced_holds(directory, prior, source, held):
+def drop_replaced_holds(directory, prior, source, account, held):
     """Drop earlier holds that this BankSalad export replaces.
 
     A row held again is listed afresh, with its current row number and reason. A hold of this
-    source without a row identity, dated inside the export, could never be matched to a row.
+    source with the owner key of a new one is the same row under an earlier description, and two
+    entries with one key could never be decided. A hold of this source without a row identity,
+    dated inside the export, could never be matched to a row.
     """
     pointer = read(directory / 'pointer.json')
     again = {hold['observationKey'] for hold in held if hold.get('observationKey')}
+    owner_keys = {owner_hold_key(published_hold(hold, account, 'KRW', None)) for hold in held}
 
     def replaced(hold):
-        if hold.get('observationKey'):
-            return hold['observationKey'] in again
-        return (str(hold.get('ingestSource', '')).startswith(source + ':')
-                and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])
+        if hold.get('observationKey') in again:
+            return True
+        if not str(hold.get('ingestSource', '')).startswith(source + ':'):
+            return False
+        return owner_hold_key(hold) in owner_keys or (
+                not hold.get('observationKey') and pointer['from'] <= (hold.get('date') or '') <= pointer['to'])
 
     packet = json.loads(prior)
     holds = packet['snapshot']['holds']
@@ -1664,7 +1669,7 @@ def apply(root, config, active, directory, preview_result):
     if config.get('sourceKey'):
         holds = describe_holds(config, directory, holds)
     if 'banksaladSpending' in config:
-        prior = drop_replaced_holds(directory, prior, config['sourceKey'], holds)
+        prior = drop_replaced_holds(directory, prior, config['sourceKey'], account, holds)
     after = projection(parent / STORAGE, directory / STORAGE, prior, account, result['inserted'],
                        config.get('accountLabels'), 'KRW' if workbook else 'USD', source_key,
                        holds if preview_result.get('keepHoldsAllowed') else None,
