@@ -7,8 +7,9 @@ text: only the export's period varies, and nothing else of a mail or this machin
 What was said is kept in mail-notice.json beside the record.
 
 Exits 1 in the run that says the record is unreadable, and whenever that memory cannot be used.
-Later runs with the same unreadable record are silent: the mail step rewrites it, and the
-spending health check reports a lasting fault.
+Later runs with the same unreadable record are silent: the mail step rewrites it. While that step
+is enabled, the spending health check reports a mailbox that was not read for 24 hours; it reports
+nothing sooner, and nothing at all while the step is off.
 
 Installed into ~/.hermes/profiles/finance-ops/scripts/ by deploy/hermes/install-cron.sh.
 """
@@ -92,6 +93,12 @@ def read_records(path):
     return list(state["mails"].values())
 
 
+def notice_key(mail, outcome, record):
+    """What a line is remembered by. A wrong password counts once for each password that was stored."""
+    stored = record.get("credentials") if outcome == "password_rejected" else None
+    return f"{mail}:{outcome}" if stored is None else f"{mail}:{outcome}:{stored}"
+
+
 def announce(records, memory, now):
     """The lines to print, marking in `memory` what they and the silent cases cover."""
     announced = memory["announced"]
@@ -110,12 +117,29 @@ def announce(records, memory, now):
             continue
     usable.sort(key=lambda item: (item[0] is None, item[0] or 0))
 
+    # One mail can be found twice, or judged again under another password. Both are settled from what was
+    # said before this run and what this run found, so the order of the records does not matter.
+    before = {}
+    for key in announced:
+        mail, _, rest = key.partition(":")
+        before.setdefault(mail, set()).add(rest.split(":")[0])
+    found = {}
+    for _, mail, outcome, _ in usable:
+        found.setdefault(mail, set()).add(outcome)
+
     lines = []
     for received, mail, outcome, record in usable:
-        key = f"{mail}:{outcome}"
+        key = notice_key(mail, outcome, record)
         if key in announced:
             continue
-        known = outcome == "duplicate" and any(said.startswith(mail + ":") for said in announced)
+        said_before = before.get(mail, set())
+        if outcome == "duplicate":
+            known = bool(said_before or found[mail] - {"duplicate"})
+        elif outcome in ("password_rejected", "invalid_attachment"):
+            # Its workbook is here, so it must not be asked for again.
+            known = bool(said_before & {"received", "duplicate"}) or "received" in found[mail]
+        else:
+            known = False
         announced[key] = stamp
         if known or recent_only and (received is None or now - received > DAY):
             continue
@@ -132,7 +156,7 @@ def announce(records, memory, now):
             expired = now - seconds(said) > KEEP_DAYS * DAY
         except (AttributeError, TypeError, ValueError, OverflowError):
             expired = True
-        if expired and key.rsplit(":", 1)[0] not in held:
+        if expired and key.partition(":")[0] not in held:
             del announced[key]
     return lines
 

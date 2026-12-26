@@ -90,6 +90,59 @@ test('a duplicate of a mail already announced says nothing', (t) => {
   assert.deepEqual(box.run(), silent)
 })
 
+test('a mail already announced as received or there is never announced as refused', (t) => {
+  for (const [first, line] of [['received', RECEIVED], ['duplicate', DUPLICATE]]) {
+    const box = sandbox(t)
+    box.write('mail-intake.json', intake(mail('a', first, 2, period), mail('b', first, 1, period)))
+    assert.deepEqual(box.run(), said(line, line))
+    // Everything is judged again, under another ZIP password.
+    box.write('mail-intake.json', intake(
+      mail('a', 'password_rejected', 2, { credentials: 7 }), mail('b', 'invalid_attachment'), mail('c', 'password_rejected'),
+    ))
+    assert.deepEqual(box.run(), said(PASSWORD))
+    assert.deepEqual(box.run(), silent)
+  }
+})
+
+test('one mail found twice in a run is announced once, whatever the order', (t) => {
+  for (const [outcomes, line] of [
+    [['received', 'duplicate'], RECEIVED],
+    [['received', 'password_rejected'], RECEIVED],
+    [['received', 'invalid_attachment'], RECEIVED],
+    [['duplicate', 'password_rejected'], PASSWORD],
+    [['duplicate', 'invalid_attachment'], INVALID],
+  ]) {
+    for (const order of [outcomes, outcomes.toReversed()]) {
+      const box = sandbox(t)
+      box.write('mail-intake.json', intake(...order.map((outcome) =>
+        mail('a', outcome, 2, ['received', 'duplicate'].includes(outcome) ? period : {}))))
+      assert.deepEqual(box.run(), said(line), order.join())
+      assert.deepEqual(box.run(), silent, order.join())
+    }
+  }
+})
+
+test('a wrong password is announced once for each stored password', (t) => {
+  const box = sandbox(t)
+  const rejected = (credentials) => box.write('mail-intake.json', intake(mail('a', 'password_rejected', 2, { credentials })))
+  for (const credentials of [1_000, 1_001]) {
+    rejected(credentials)
+    assert.deepEqual(box.run(), said(PASSWORD))
+    assert.deepEqual(box.run(), silent)
+  }
+  box.write('mail-intake.json', intake(mail('a', 'received', 2, period)))
+  assert.deepEqual(box.run(), said(RECEIVED))
+  rejected(1_002)
+  assert.deepEqual(box.run(), silent)
+})
+
+test('an error in the state does not hold back the mails that were finished', (t) => {
+  const box = sandbox(t)
+  box.write('mail-intake.json', { ...intake(mail('a', 'received', 1, period), mail('b', 'ignored')), error: 'mail_unavailable' })
+  assert.deepEqual(box.run(), said(RECEIVED))
+  assert.deepEqual(box.run(), silent)
+})
+
 test('a rejected mail that is later received is announced again', (t) => {
   const box = sandbox(t)
   box.write('mail-intake.json', intake(mail('a', 'password_rejected')))
@@ -176,11 +229,14 @@ test('entries older than 90 days are dropped unless the state still holds the ma
     [`${digest('a')}:received`]: ago(24 * 91),
     [`${digest('b')}:received`]: ago(24 * 91),
     [`${digest('c')}:received`]: ago(24 * 89),
+    [`${digest('a')}:password_rejected:7`]: ago(24 * 91),
+    [`${digest('b')}:password_rejected:7`]: ago(24 * 91),
   }
   box.write('mail-notice.json', { announced, unverifiedDay: null })
   box.write('mail-intake.json', intake(mail('a', 'received', 24 * 91, period)))
   assert.deepEqual(box.run(), silent)
-  assert.deepEqual(Object.keys(box.memory().announced).sort(), [`${digest('a')}:received`, `${digest('c')}:received`])
+  assert.deepEqual(Object.keys(box.memory().announced).sort(), [
+    `${digest('a')}:password_rejected:7`, `${digest('a')}:received`, `${digest('c')}:received`])
 })
 
 test('nothing is printed when the notice cannot be remembered', (t) => {
