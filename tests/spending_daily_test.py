@@ -1377,6 +1377,63 @@ b.save(sys.argv[1])
         _, status = self.tick_export(cfg, [('2026-10-20', *self.LATER[1:6], 'other-label')])
         self.assertEqual(status['status'], 'nothing_new')
 
+    def cafe_b(self, *days):
+        """One purchase a day. Each has its own amount, so none reads as an edited copy of another."""
+        return [(day, *self.LATER[1:4], -int(day[5:].replace('-', '')), *self.LATER[5:]) for day in days]
+
+    def test_exports_that_reach_back_to_a_long_pending_batch_are_queued_first(self):
+        oct7, oct25, nov5, nov20, dec5 = rows = self.cafe_b(
+            '2026-10-07', '2026-10-25', '2026-11-05', '2026-11-20', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        first = daily.tick_banksalad_spending(self.root, cfg)['korea']
+        # Two-month windows: only the two November exports still list the October 25 purchase.
+        self.drop_banksalad_export([oct7, oct25, nov5])
+        middle = self.drop_banksalad_export([oct7, oct25, nov5, nov20])
+        newest = self.drop_banksalad_export([nov5, nov20, dec5])
+        self.assertEqual(self.tick_korea(cfg)['status'], 'awaiting_review')
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea'],
+                         dict(status='review_pending', end='2026-11-20'))
+        self.approve_and_publish(cfg, first['run'])
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        for checksum, inserted in ((middle, 3), (newest, 1)):
+            run = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+            self.assertEqual(daily.read(pointer)['bankSaladSha256'], checksum)
+            # It keeps its place until it is decided.
+            self.assertEqual(self.tick_korea(cfg)['inserted'], inserted)
+            self.assertEqual(daily.read(pointer)['bankSaladSha256'], checksum)
+            self.approve_and_publish(cfg, run)
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea']['run'], run)
+        self.assertEqual(sorted(self.banksalad_ledger_rows(run)), [(row[0], row[3], row[4]) for row in rows])
+
+    def test_the_newest_export_is_queued_when_none_reaches_back(self):
+        oct7, nov5, dec5 = self.cafe_b('2026-10-07', '2026-11-05', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        self.publish_export(cfg, [oct7])
+        self.drop_banksalad_export([nov5])
+        self.drop_banksalad_export([dec5])
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea']['end'], '2026-12-05')
+
+    def test_a_closed_export_does_not_block_the_catch_up(self):
+        oct7, oct25, nov5, dec5 = self.cafe_b('2026-10-07', '2026-10-25', '2026-11-05', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        first = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        self.tick_korea(cfg)
+        self.approve_and_publish(cfg, first)
+        before = pointer.read_bytes()
+        self.drop_banksalad_export([oct7, oct25])
+        run = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        daily.reject_workbook(self.root, cfg, 'korea', run)
+        # The pointer names the first export again, as after a repeated enqueue by hand.
+        pointer.write_bytes(before)
+        self.drop_banksalad_export([oct25, nov5])
+        self.drop_banksalad_export([('2026-11-01', *self.ANCHOR[1:]), dec5])
+        for end in ('2026-11-05', '2026-12-05'):
+            queued = daily.tick_banksalad_spending(self.root, cfg)['korea']
+            self.assertEqual((queued['status'], queued['end']), ('queued', end))
+            self.tick_korea(cfg)
+            self.approve_and_publish(cfg, queued['run'])
+
     def test_a_run_with_recorded_decisions_is_not_closed(self):
         lunch = ('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
         cfg = self.banksalad_spending_setup([lunch], {'from': '2026-10-06'})

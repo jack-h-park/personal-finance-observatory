@@ -462,8 +462,20 @@ def banksalad_spending_sources(config):
     return sources
 
 
+def next_banksalad_export(exports, through):
+    """The export to queue after one that ended on `through`, or after none.
+
+    That is the newest, unless it starts after `through`: a batch that waited for weeks may leave
+    days that only an export between the two lists, so the one reaching furthest from there is first.
+    """
+    newest = max(exports)
+    if through is None or newest[2] <= through:
+        return newest
+    return max((item for item in exports if item[2] <= through < item[0]), default=newest)
+
+
 def tick_banksalad_spending(root, config):
-    """Queue the newest BankSalad export the inbox archived for each BankSalad spending source."""
+    """Queue the next BankSalad export the inbox archived for each BankSalad spending source."""
     stage = root / 'intake'
     exports = []
     for marker in sorted((stage / 'index').glob('*.json')) if (stage / 'index').is_dir() else []:
@@ -479,21 +491,30 @@ def tick_banksalad_spending(root, config):
         if not usable:
             results[key] = dict(status='awaiting_export')
             continue
-        end, _, start, bank = max(usable)
         pointer = Path(source['pointer'])
-        if pointer.is_file() and read(pointer).get('bankSaladSha256') == bank:
-            results[key] = dict(status='queued', run=read(pointer)['runId'], end=end)
-            continue
-        try:
-            queued = enqueue_workbook(root, config, key,
-                                      stage / 'originals' / (bank + '.xlsx'), None, start, end)
-            results[key] = dict(status='queued', run=queued['run'], end=end)
-        except ValueError as error:
-            # A batch still waiting for a decision keeps its place; the export waits for the next tick.
-            reason = str(error)
-            if reason not in ('workbook_review_pending', 'workbook_rejected'):
-                raise
-            results[key] = dict(status='review_pending' if reason == 'workbook_review_pending' else 'rejected', end=end)
+        last = read(pointer) if pointer.is_file() else {}
+        # The pointer keeps the end its export's index marker gave.
+        through = last.get('to')
+        while key not in results:
+            export = next_banksalad_export(usable, through)
+            end, _, start, bank = export
+            if last.get('bankSaladSha256') == bank:
+                results[key] = dict(status='queued', run=last['runId'], end=end)
+                break
+            try:
+                queued = enqueue_workbook(root, config, key,
+                                          stage / 'originals' / (bank + '.xlsx'), None, start, end)
+                results[key] = dict(status='queued', run=queued['run'], end=end)
+            except ValueError as error:
+                # A batch still waiting for a decision keeps its place; the export waits for the next tick.
+                reason = str(error)
+                if reason not in ('workbook_review_pending', 'workbook_rejected'):
+                    raise
+                if reason == 'workbook_rejected' and export != max(usable):
+                    # Closed before: go on from its end, so it never blocks a later export.
+                    through = end
+                    continue
+                results[key] = dict(status='review_pending' if reason == 'workbook_review_pending' else 'rejected', end=end)
     return results
 
 
