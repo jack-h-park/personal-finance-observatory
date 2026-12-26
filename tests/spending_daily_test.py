@@ -898,12 +898,15 @@ b.save(sys.argv[1])
             second = daily.tick(self.root, cfg)['sources']['korea']
         self.assertEqual((second['status'], second['inserted'], second['matched']), ('awaiting_review', 1, 4))
 
-    def publish_export(self, cfg, rows):
+    def publish_export(self, cfg, rows, review=None):
         """Queue `rows` as the only export in the inbox and publish it when it adds or links anything."""
         shutil.rmtree(self.root / 'intake')
         self.drop_banksalad_export(rows)
         queued = daily.tick_banksalad_spending(self.root, cfg)['korea']
         run = self.root / 'runs' / queued['run']
+        if review:
+            checksum = daily.read(run / 'pointer.json')['bankSaladSha256']
+            (run / 'decisions.json').write_bytes(daily.encode(dict(review, bankSaladSha256=checksum)))
         with patch.object(daily, 'publish', self.publish):
             daily.tick(self.root, cfg)
             preview = daily.read(run / 'preview.json')
@@ -980,6 +983,71 @@ b.save(sys.argv[1])
         ledger = self.banksalad_ledger_rows(run)
         self.assertEqual(ledger['2026-10-09', 'Cafe B', 4500]['relatedSourceId'],
                          ledger['2026-10-07', 'Cafe B', -4500]['sourceId'])
+
+    def test_a_posted_issuer_fee_is_linked_by_a_later_export_without_its_review(self):
+        fee = ('2026-10-07', '지출', '금융', '당발송금수수료(Ref No: AB12)', -500, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([fee], {'from': '2026-10-06'})
+        review = dict(links=[], issuerFees=[dict(row=2, date='2026-10-07', amountMinor=-500, reference='AB12')])
+        first, preview = self.publish_export(cfg, [fee], review)
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+        total = 'SELECT count(*), sum(amount_minor) FROM spending_transaction'
+        with sqlite3.connect(self.root / 'runs' / first / daily.STORAGE) as db:
+            before = db.execute(total).fetchone()
+        anchor = ('2026-10-08', '수입', '금융수입', 'Interest', 10, 'KRW', 'fixture')
+        run, preview = self.publish_export(cfg, [fee, anchor])
+        self.assertNotEqual(run, first)
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (0, 1, []))
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            self.assertEqual(db.execute(total).fetchone(), before)
+
+    def second_export(self, first, second):
+        """The preview of `second` after `first` was published."""
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        return self.publish_export(cfg, second)[1]
+
+    def assert_held_as_changed(self, preview):
+        self.assertEqual(preview['inserted'], 0)
+        self.assertEqual([item['reason'] for item in preview['held']], ['possible_changed_row'])
+
+    # Skipped income rows: they only set the export's first day.
+    ANCHOR = ('2026-10-06', '수입', '금융수입', 'Interest', 10, 'KRW', 'fixture')
+    CAFE = ('2026-10-07', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture')
+
+    def test_a_purchase_whose_date_moved_is_held(self):
+        moved = ('2026-10-08', *self.CAFE[1:])
+        self.assert_held_as_changed(self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, moved]))
+
+    def test_a_purchase_whose_amount_changed_on_the_same_day_is_held(self):
+        changed = (*self.CAFE[:4], -4600, *self.CAFE[5:])
+        self.assert_held_as_changed(self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, changed]))
+
+    def test_the_same_merchant_and_amount_four_days_from_a_missing_row_is_inserted(self):
+        later = ('2026-10-11', *self.CAFE[1:])
+        preview = self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, later])
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    def test_a_repeat_purchase_is_inserted_when_nothing_is_missing(self):
+        repeat = ('2026-10-08', *self.CAFE[1:])
+        preview = self.second_export([self.CAFE], [self.CAFE, repeat])
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, []))
+
+    def test_a_ledger_row_before_the_export_window_is_not_missing(self):
+        next_day = ('2026-10-08', *self.CAFE[1:])
+        preview = self.second_export([self.CAFE], [next_day])
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    def test_banksalad_row_ids_do_not_change(self):
+        spec = importlib.util.spec_from_file_location(
+            'banksalad_evidence', Path(__file__).parents[1] / 'scripts/banksalad-evidence.py')
+        evidence = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(evidence)
+        row = dict(day='2026-10-07', amount=-4500, description='Sample Cafe')
+        self.assertEqual(evidence.row_keys({2: row, 3: dict(row)}, 'checking'), {
+            2: ('57f8690ca95e7331b518fcd89a59fa5dd95258f41a30798db7d04c867bbbfd29',
+                '0173d403628062e63f760d2f99fbe60bd931a4ee9c344a946f535010680ec2eb'),
+            3: ('d1322c6076f219c4aee36be75648f3d4f133f8e6834058f9d0dad3c394db5b51',
+                '2f0992a582ba0cf425db81f493fa06a9b753aaaf27e59fbb58007e163363880f')})
 
     def test_banksalad_spending_starts_at_its_from_date_and_needs_an_export_that_reaches_it(self):
         rows = [('2026-10-07', '지출', '카페', 'Sample Cafe', -4500, 'KRW', 'fixture'),

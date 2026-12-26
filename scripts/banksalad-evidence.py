@@ -103,6 +103,32 @@ def classify(item):
     return 'held', 'unsupported_banksalad_row'
 
 
+def issuer_fee_id(account, description):
+    """(reference, source_id, transaction_id) when the description is a bank's remittance fee, else None."""
+    ref = re.fullmatch(r'당발송금수수료\(Ref No: ([A-Za-z0-9]+)\)', description)
+    if not ref:
+        return None
+    source_id = digest(encode([account, ref[1]]))
+    return ref[1], source_id, digest(encode(['offline-banksalad-issuer-fee', account, source_id]))
+
+
+def possibly_changed(item, missing):
+    """Whether a row may be an edited copy of a `missing` ledger row."""
+    name = reader.merchant_name(item['description'])
+    for row in missing:
+        same_day = row['day'] == item['day']
+        if same_day and row['amount'] == item['amount']:
+            return True
+        if reader.merchant_name(row['description']) != name:
+            continue
+        apart = abs((date.fromisoformat(row['day']) - date.fromisoformat(item['day'])).days)
+        if row['amount'] == item['amount'] and apart <= 3:
+            return True
+        if same_day and (row['amount'] > 0) == (item['amount'] > 0):
+            return True
+    return False
+
+
 def row_keys(rows, account):
     """Each row's (source_id, transaction_id). Identical rows are told apart by their order in the file."""
     occurrence = defaultdict(int)
@@ -116,7 +142,7 @@ def row_keys(rows, account):
     return keys
 
 
-def plan_spending(db, rows, binding, since, links, fees):
+def plan_spending(db, rows, binding, since, links, fees, window):
     """New ledger rows from BankSalad alone, from `since` and after the account's one-time imports.
 
     Returns the rows to insert, the held rows and the transaction ids of holds now resolved.
@@ -131,10 +157,10 @@ def plan_spending(db, rows, binding, since, links, fees):
                   if row['source'] not in (SPENDING_SOURCE, 'offline-banksalad-issuer-fee')), default='')
     existing = {row['id'] for row in ledger}
     keys = row_keys(rows, account)
-    # Inserted earlier but no longer in the export: a row with that day and amount may be the same one, edited.
+    # Inserted earlier, dated inside this export and no longer in it: the export may hold an edited copy.
     present = {key for _, key in keys.values()} | set(links.values())
-    gone = {(row['day'], row['amount']) for row in ledger
-            if row['source'] == SPENDING_SOURCE and row['id'] not in present}
+    missing = [row for row in ledger if row['source'] == SPENDING_SOURCE and row['id'] not in present
+               and window[0] <= row['day'] <= window[1]]
     purchases = [row for row in ledger if row['kind'] == 'purchase' and row['sourceId']]
     refunded = {row['relatedSourceId'] for row in ledger if row['kind'] == 'refund' and row.get('relatedSourceId')}
     spend, holds = {}, []
@@ -147,6 +173,11 @@ def plan_spending(db, rows, binding, since, links, fees):
         if key in existing:
             # An earlier export already inserted it.
             links[number] = key
+            continue
+        fee = issuer_fee_id(account, item['description'])
+        if fee and fee[2] in existing:
+            # Posted through an earlier review, under the issuer's reference.
+            links[number] = fee[2]
             continue
         kind, reason = classify(item)
         if kind == 'skip':
@@ -162,7 +193,7 @@ def plan_spending(db, rows, binding, since, links, fees):
                 related = candidates[0]['sourceId']
             else:
                 kind, reason = 'held', 'unlinked_cancellation'
-        if kind != 'held' and (item['day'], item['amount']) in gone:
+        if kind != 'held' and possibly_changed(item, missing):
             kind, reason = 'held', 'possible_changed_row'
         if kind == 'held':
             holds.append(held(number, item) | dict(reason=reason))
@@ -239,16 +270,15 @@ def plan_fees(db, records, binding, review, links):
         checked(type(number) is int and number in records and number not in fees and number not in links,
                 'invalid_issuer_fee')
         row = records[number]
-        ref = re.fullmatch(r'당발송금수수료\(Ref No: ([A-Za-z0-9]+)\)', row['description'])
-        checked(binding['product'] == 'bank' and row['kind'] == '지출' and row['amount'] < 0 and ref and
-                item == dict(row=number, date=row['day'], amountMinor=row['amount'], reference=ref[1]),
+        fee = issuer_fee_id(account, row['description'])
+        checked(binding['product'] == 'bank' and row['kind'] == '지출' and row['amount'] < 0 and fee and
+                item == dict(row=number, date=row['day'], amountMinor=row['amount'], reference=fee[0]),
                 'invalid_issuer_fee')
-        source_id = digest(encode([account, ref[1]]))
+        _, source_id, key = fee
         txn = dict(accountId=account, postedDate=row['day'], transactionDate=row['day'],
                    description='Outbound remittance fee', amountMinor=row['amount'], currency='KRW',
                    kind='purchase', sourceId=source_id, originalCurrency=None, originalAmountMinor=None,
                    relatedSourceId=None, transferRef=None)
-        key = digest(encode(['offline-banksalad-issuer-fee', account, source_id]))
         checked(all(key != other[0] for other in fees.values()), 'duplicate_issuer_fee')
         candidates = db.execute("""SELECT id,payload FROM spending_transaction
             WHERE account_id=? AND posted_date=? AND currency='KRW' AND amount_minor=?""",
@@ -312,7 +342,7 @@ def run(ledger, directory, binding_path, apply_token):
         fees = plan_fees(db, records, binding, review, links)
         spend, spend_holds, _ = ({}, [], []) if since is None else plan_spending(
             db, spending_rows(directory / 'banksalad.xlsx', binding, pointer['from'], pointer['to']),
-            binding, since, links, fees)
+            binding, since, links, fees, (pointer['from'], pointer['to']))
         # A row BankSalad spending inserted or held is no longer an unmatched observation.
         decided = set(fees) | set(links) | set(spend) | {item['row'] for item in spend_holds}
         holds = [item for item in holds if item['row'] not in decided] + spend_holds
