@@ -295,14 +295,19 @@ def check_credentials(address, app_password, zip_password):
     return address, app_password, zip_password.encode()
 
 
-def write_file(target, body):
-    """Complete or absent, private, and under a dot name the inbox ignores until then."""
+def write_file(target, body, modified=None):
+    """Complete or absent, private, and under a dot name the inbox ignores until then.
+
+    `modified` is the file's time in seconds, when it should not be the time of writing.
+    """
     with tempfile.NamedTemporaryFile(prefix=PENDING, dir=target.parent, delete=False) as temp:
         pending = Path(temp.name)
         try:
             temp.write(body)
             temp.flush()
             os.fsync(temp.fileno())
+            if modified is not None:
+                os.utime(pending, (modified, modified))
             os.replace(pending, target)
         finally:
             pending.unlink(missing_ok=True)
@@ -488,7 +493,10 @@ def run(config, root, connect=connect, now=time.time, dry=False):
                         or in_folder(folder, book)):
                     record['outcome'] = 'duplicate'
                 elif not dry:
-                    write_file(folder / f'banksalad-{checksum[:16]}.xlsx', book)
+                    # Of the exports that end on the same day the runner uses the file modified last. Mails are
+                    # read newest first, so the time of writing would make that the oldest one.
+                    arrived = record['receivedAt'] and min(seconds(record['receivedAt']), started)
+                    write_file(folder / f'banksalad-{checksum[:16]}.xlsx', book, arrived)
                 seen.add(checksum)
             note(mails={**state['mails'], str(uid): record})
             result['outcomes'][record['outcome']] = result['outcomes'].get(record['outcome'], 0) + 1

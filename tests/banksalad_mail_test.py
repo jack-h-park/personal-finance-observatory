@@ -8,6 +8,7 @@ from io import BytesIO, StringIO
 import json
 import os
 from pathlib import Path
+import shutil
 import ssl
 import stat
 import subprocess
@@ -22,6 +23,8 @@ import zipfile
 import zlib
 
 from openpyxl import Workbook
+
+import spending_daily_test
 
 spec = importlib.util.spec_from_file_location('banksalad_mail', Path(__file__).parents[1] / 'scripts/banksalad-mail.py')
 mail = importlib.util.module_from_spec(spec)
@@ -471,7 +474,7 @@ class Server:
     def __init__(self, mails=None, validity=b'1'):
         self.mails = mails or {}
         self.validity, self.commands, self.special, self.date = validity, [], {}, b'26-Dec-2026 02:00:00 -0800'
-        self.connections, self.sizes = [], {}
+        self.connections, self.sizes, self.dates = [], {}, {}  # A mail in `dates` has its own arrival time.
 
     def connect(self, address, password):
         assert (address, password) == (ADDRESS, APP_PASSWORD)
@@ -493,7 +496,7 @@ class Server:
         if 'HEADER' in line:
             head = data[:data.index(b'\r\n\r\n') + 4][:mail.MAX_HEADER]
             return (b'* 1 FETCH (UID %d RFC822.SIZE %d INTERNALDATE "%s" BODY[HEADER]<0> {%d}\r\n%s)\r\n'
-                    % (uid, self.sizes.get(uid, len(data)), self.date, len(head), head))
+                    % (uid, self.sizes.get(uid, len(data)), self.dates.get(uid, self.date), len(head), head))
         # An item after the literal, and a flag change of another mail in between, are both allowed.
         return b'* 2 FETCH (FLAGS (\\Seen))\r\n* 1 FETCH (BODY[] {%d}\r\n%s UID %d)\r\n' % (len(data), data, uid)
 
@@ -772,6 +775,77 @@ class RunTest(MailboxCase):
             self.assertFalse(self.run_mail()['ok'])
         self.assertEqual(self.server.connections, [])
         self.assertFalse((self.root / 'mail-intake.json').exists())
+
+
+class PlacedTimeTest(MailboxCase):
+    def placed(self):
+        return {path.name: path.stat().st_mtime for path in self.folder.iterdir()}
+
+    def test_a_placed_workbook_has_the_time_its_mail_arrived(self):
+        self.run_mail()
+        self.assertEqual(self.placed(), {self.names[0]: START - 2 * 3600})
+        self.assertNotEqual((self.root / 'mail-intake.json').stat().st_mtime, START - 2 * 3600)
+
+    def test_a_placed_workbook_is_never_later_than_the_run(self):
+        self.server.dates[12] = b'27-Dec-2026 02:00:00 -0800'
+        self.run_mail()
+        self.assertEqual(self.placed(), {self.names[0]: START})
+
+    def test_without_an_arrival_time_the_file_keeps_its_own(self):
+        real, before = mail.fetch_headers, time.time()
+
+        def undated(client, uid):
+            size, _, header = real(client, uid)
+            return size, None, header
+
+        with patch.object(mail, 'fetch_headers', undated):
+            self.run_mail()
+        self.assertGreaterEqual(self.placed()[self.names[0]], before - 1)
+
+
+class NewestExportTest(MailboxCase):
+    """Two exports with the same last day, through the scan to the export that is queued."""
+
+    def setUp(self):
+        super().setUp()
+        self.case = spending_daily_test.DailySpendingTest()
+        self.case.setUp()
+        self.addCleanup(self.case.doCleanups)
+        self.runner = self.case.banksalad_spending_setup(
+            [('2026-11-20', '지출', '식비', 'Unused', -1, 'KRW', 'fixture')], {'from': '2026-11-01'})
+        shutil.rmtree(self.case.root / 'intake')
+        header = mail.inbox['reader']['BANKSALAD_COLUMNS']
+        first = (datetime(2026, 12, 3), '10:00', '지출', '식비', '미분류', 'Sample shop', -1000, 'KRW', 'fixture', None)
+        second = (*first[:5], 'Sample stall', -2000, *first[7:])
+        older, newer = (workbook({'가계부 내역': [header, *rows]}) for rows in ([first], [first, second]))
+        self.newer = hashlib.sha256(newer).hexdigest()
+        self.server.mails = {uid: export_mail(encrypted(MEMBER, book), GOOD[:2] + (('Message-ID', f'<{uid}@sample.example>'), GOOD[3]))
+                             for uid, book in ((12, older), (13, newer))}
+        self.server.dates = {12: b'26-Dec-2026 02:00:00 -0800', 13: b'26-Dec-2026 03:00:00 -0800'}
+
+    def queued(self):
+        """The checksum queued after a scan of the folder."""
+        daily = spending_daily_test.daily
+        mail.inbox['scan'](self.folder, self.case.root / 'intake', {'accountId': 'main', 'samsungCardNumber': '0000-1'},
+                           now=lambda: START + 3600)
+        daily.tick_banksalad_spending(self.case.root, self.runner)
+        return daily.read(Path(self.runner['sources']['korea']['pointer']))['bankSaladSha256']
+
+    def test_the_later_mail_wins_when_one_run_reads_both(self):
+        self.assertEqual(self.run_mail()['outcomes'], {'received': 2})
+        self.assertEqual(self.queued(), self.newer)
+
+    def test_an_older_mail_read_in_a_later_run_does_not_win(self):
+        self.server.special = {'FETCH 12 (BODY': b'%TAG NO server says\r\n'}
+        self.run_mail()
+        self.assertEqual((self.outcomes(), self.queued()), ({'13': 'received'}, self.newer))
+        # Decided meanwhile, so nothing but the order keeps the older export from being queued.
+        [run] = (self.case.root / 'runs').glob('workbook-*')
+        (run / 'rejected.json').write_text(json.dumps({'run': run.name, 'reason': 'nothing_new'}))
+        self.server.special = {}
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'13': 'received', '12': 'received'})
+        self.assertEqual(self.queued(), self.newer)
 
 
 class FaultTest(MailboxCase):
