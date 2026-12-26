@@ -14,6 +14,7 @@
 #   observatory-coverage        Saturday 10:00 — weekly list of broker statements to download
 #   ledger-monthly-inputs       Saturday 10:05 — spending exports owed, batches waiting for approval
 #   observatory-spending-health every 30 min   — spending collector and review runner faults
+#   banksalad-mail-notice       every 30 min   — what happened to each BankSalad export mail
 #
 # The finance-ops jobs are skipped, and said to be skipped, until that profile exists and
 # FINANCE_OPS_CRON_DELIVER is set. The installer never creates a profile.
@@ -123,6 +124,10 @@ hermes() { "$PY" -m hermes_cli.main "$@"; }
 # lasts a day would otherwise be 48 messages. cron-health-watchdog in the control plane
 # reads its last status and speaks once.
 #
+# banksalad-mail-notice also runs every 30 minutes, but delivers to the finance-ops target:
+# its stdout is the message to the owner. It remembers what it has said, so each mail
+# outcome is sent once and a run with nothing new is silent.
+#
 # Moving a job between profiles is not done here. The installer creates the new copy
 # PAUSED and leaves the old one alone; pause the old one before resuming the new one, or
 # both deliver.
@@ -144,6 +149,7 @@ JOBS=(
   "finance-ops|observatory-coverage|0 10 * * 6|observatory-coverage-cron.sh"
   "finance-ops|ledger-monthly-inputs|5 10 * * 6|ledger-monthly-inputs-cron.sh"
   "finance-ops|observatory-spending-health|*/30 * * * *|observatory-spending-health.py|local"
+  "finance-ops|banksalad-mail-notice|*/30 * * * *|banksalad-mail-notice.py"
 )
 
 # Files the wrappers source rather than run. Hermes runs the installed copies, so a
