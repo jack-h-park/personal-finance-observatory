@@ -347,11 +347,16 @@ def measure(weeks, seed, url, made):
         for name, (size, files) in weekly.contents():
             print(f'  {size / 1e6:8.1f} MB in {files:>6} files: {name}')
         print(f'Previewed again on every tick: {len(again)}')
-        for run in sorted(again):
-            pointer = daily.read(weekly.root / 'runs' / run / 'pointer.json')
-            preview = daily.read(weekly.root / 'runs' / run / 'preview.json')
-            print(f"  {pointer['from']}..{pointer['to']} {preview['status']}: {preview['inserted']} new, "
-                  f"{preview['matched']} matched, {len(preview['held'])} held")
+        pairs = daily.read(weekly.root / 'intake-status.json')['pairs']
+        print(f"Pairs by status: {dict(Counter(pair['status'] for pair in pairs))}")
+        for pair in pairs:
+            if pair['status'] in ('already_published', 'no_card_activity'):
+                continue
+            preview = daily.read(weekly.root / 'runs' / pair['run'] / 'preview.json')
+            shared = daily.holds_in_shared_days(weekly.root / 'intake', pair, preview['held'])
+            print(f"  {pair['status']} {pair['start']}..{pair['end']}, {pair.get('accountId', 'main card')}: "
+                  f"{preview['inserted']} new, {preview['matched']} matched, {len(preview['held'])} held, on shared days "
+                  f"{[(hold['reason'], hold.get('fingerprint', {}).get('postedDate')) for hold in shared]}")
         # A pair whose preview fails is tried again on every tick, and those after it are never reached.
         for run in sorted(path.parent for path in (weekly.root / 'runs').glob('*/pointer.json')):
             if not (run / 'preview.json').is_file():

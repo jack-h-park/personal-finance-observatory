@@ -445,6 +445,17 @@ def tick_workbook_inbox(root, config):
     return report
 
 
+def holds_in_shared_days(stage, pair, held):
+    """The held rows on days both files cover. A row whose day is unknown counts as one of them."""
+    marker = stage / 'index' / (pair['issuer'] + '.json')
+    if not marker.is_file():
+        return held
+    issuer = read(marker)
+    start, end = max(pair['start'], issuer['start']), min(pair['end'], issuer['end'])
+    days = [hold.get('fingerprint', {}).get('postedDate') for hold in held]
+    return [hold for hold, day in zip(held, days) if day is None or start <= day <= end]
+
+
 def tick_workbook_pair(root, config, stage, pair, card):
     """Review one card's rows of one pair, and publish them when nothing needs a person."""
     bank, issuer = pair['bank'], pair['issuer']
@@ -479,8 +490,9 @@ def tick_workbook_pair(root, config, stage, pair, card):
         if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
             approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
             info['status'] = apply(root, scoped, active, directory, review)['status']
-        elif not review['issues'] and not review['held']:
-            # Neither file has a row of the card on the days they share, and neither file changes.
+        elif not review['issues'] and not holds_in_shared_days(stage, pair, review['held']):
+            # Neither file has a row of the card on the days they share, and neither file changes. Rows on
+            # other days belong to another Samsung file, or to one the monthly reminder asks for.
             atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
             info['status'] = 'no_card_activity'
         else:

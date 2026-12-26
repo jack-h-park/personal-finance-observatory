@@ -167,6 +167,33 @@ class DailySpendingTest(unittest.TestCase):
         summary = daily.inbox_summary(self.root, config, report)
         self.assertEqual((summary['status'], summary['waiting']), ('checked', 1))
 
+    def test_held_rows_outside_the_shared_days_do_not_keep_a_pair_open(self):
+        # The BankSalad files cover October, the Samsung file only its days from the 10th to the 20th.
+        def hold(day=None):
+            return dict(workbook='banksalad', row=2, reason='unconfirmed_match',
+                        **(dict(fingerprint=dict(postedDate=day, amountMinor=-100)) if day else {}))
+        outside = [hold('2026-10-09'), hold('2026-10-21')]
+        config, previewed = self.inbox_pairs(dict(
+            a=dict(held=outside), b=dict(held=[*outside, hold('2026-10-10')]), c=dict(held=[hold('2026-10-20')]),
+            d=dict(held=[*outside, hold()]), e=dict(held=outside, matched=1),
+            **{'0': dict(held=outside, issues=[dict(row=2)])}))
+        index = self.root / 'intake/index'
+        index.mkdir()
+        marker = index / ('f' * 64 + '.json')
+        # Without the days of the Samsung file, no row is known to lie outside them.
+        self.assertEqual(daily.tick_workbook_inbox(self.root, config)['pairs'][0]['status'], 'awaiting_review')
+        marker.write_bytes(daily.encode(dict(kind='samsung', status='archived', start='2026-10-10', end='2026-10-20')))
+        previewed.clear()
+        waiting = 'awaiting_review'
+        for again in ('abcd0', 'bcd0'):
+            statuses = [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+            self.assertEqual(statuses, ['no_card_activity', waiting, waiting, waiting, 'already_published', waiting])
+            self.assertEqual(''.join(previewed), again)
+            previewed.clear()
+        # The pair that matched something published its holds, as before.
+        [receipt] = [daily.read(path) for path in (self.root / 'runs').glob('*/approval.json')]
+        self.assertEqual(receipt['keptHolds'], outside)
+
     def tick_with_inbox(self, config):
         """Tick once with one BankSalad spending source. Returns the report, the summary and whether its step ran."""
         folder = self.root / 'owner-review'

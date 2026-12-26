@@ -228,6 +228,12 @@ test('a card the workbook lists only outside the overlap reads as unused there, 
   assert.equal(listed.inserted, 0)
   assert.deepEqual(listed.held.map((item: { row: number; reason: string }) => [item.row, item.reason]), [[2, 'unconfirmed_match']])
 
+  // A row before the issuer period is held with its day, by which the runner tells it lies outside.
+  const before = output(p.files('before', [['2026-07-02', 'Store A', 1000, '1001']], [['2026-06-28', 'Family Store', -500]],
+    '2026-07-01', '2026-07-31', family, binding).run('--issuer-window', '--from', '2026-06-01', '--to', '2026-07-05'))
+  assert.deepEqual([before.inserted, before.matched, before.evidenceLinked, before.issues], [0, 0, 0, []])
+  assert.deepEqual(before.held.map((item: { fingerprint: object }) => item.fingerprint), [{ postedDate: '2026-06-28', amountMinor: -500 }])
+
   // A workbook without the card, or with another holder of it, is still the wrong workbook.
   for (const [name, bindingFile, members] of [
     ['absent', binding, []], ['holder', p.bind('own', { ...familyBinding, samsungHolder: '본인' }), family],

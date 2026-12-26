@@ -93,6 +93,21 @@ test('a pair without activity counts only for the days both files share', () => 
   assert.match(message, /반영 대기 2건\n• 뱅크샐러드\n• 삼성카드/)
 })
 
+test('a BankSalad card row outside every Samsung file leaves its month asked for', () => {
+  // The pair closed although BankSalad lists the card in November, on days no Samsung file covers.
+  const quiet = { bank, issuer: card, status: 'no_card_activity' }
+  for (const [start, end] of [['2026-12-01', '2026-12-04'], ['2026-11-01', '2026-11-20']]) {
+    const message = (pairs: LedgerInputs['pairs']) => ledgerInputsMessage(inputs({
+      markers: [marker(bank, 'banksalad', '2026-11-01', '2026-12-04'), marker(card, 'samsung', start, end)], pairs,
+    }))!
+    const asked = new RegExp(`내보내기 필요 1건\\n• 삼성카드 — ${end}까지 받음`)
+    // Alone it covers nothing of either file, and beside another card's published pair the Samsung month is still missing.
+    assert.match(message([quiet]), asked)
+    assert.match(message([quiet]), /반영 대기 1건\n• 뱅크샐러드/)
+    assert.match(message([pair(), { ...quiet, accountId: 'sample-family-card' } as typeof quiet]), asked)
+  }
+})
+
 test('a BankSalad range ends at its last transaction, so a quiet month-end still counts', () => {
   const ends = (end: string) => ledgerInputsMessage(inputs({ markers: [marker(bank, 'banksalad', '2026-10-01', end), marker(card, 'samsung', '2026-10-01', '2026-12-02')] }))
   assert.equal(ends('2026-11-27'), null)
