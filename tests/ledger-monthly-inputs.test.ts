@@ -67,6 +67,32 @@ test('two files that join cover the month; a gap or a late start does not', () =
   assert.match(ledgerInputsMessage(inputs({ markers: [marker(bank, 'banksalad', '2026-10-01', '2026-12-02'), marker(card, 'samsung', '2026-11-20', '2026-12-06')] }))!, /삼성카드/)
 })
 
+test('a pair without activity of the card settles its overlap, but no month by itself', () => {
+  const later = 'd'.repeat(64)
+  const message = (...pairs: LedgerInputs['pairs']) => ledgerInputsMessage(inputs({
+    markers: [marker(bank, 'banksalad', '2026-10-01', '2026-11-15'), marker(later, 'banksalad', '2026-11-16', '2026-12-02'),
+      marker(card, 'samsung', '2026-11-01', '2026-11-30')],
+    pairs,
+  }))
+  const quiet = { bank: later, issuer: card, status: 'no_card_activity' }
+  assert.equal(message(pair(), quiet), null)
+  assert.match(message(pair(), { ...quiet, status: 'awaiting_review' })!, /반영 대기 1건\n• 뱅크샐러드$/)
+  // Another card of the same two files still waits, or failed.
+  for (const status of ['awaiting_review', 'failed']) assert.match(message(pair(), quiet, { ...quiet, status })!, /반영 대기 1건\n• 뱅크샐러드$/)
+  assert.match(message({ ...quiet, bank }, quiet)!, /반영 대기 2건\n• 뱅크샐러드\n• 삼성카드/)
+})
+
+test('a pair without activity counts only for the days both files share', () => {
+  // The November issuer file still waits; the overlap with the December one says nothing of November.
+  const december = 'd'.repeat(64)
+  const message = ledgerInputsMessage(inputs({
+    markers: [marker(bank, 'banksalad', '2026-11-01', '2026-12-02'), marker(card, 'samsung', '2026-11-01', '2026-11-30'),
+      marker(december, 'samsung', '2026-12-01', '2026-12-04')],
+    pairs: [pair('awaiting_review'), { bank, issuer: december, status: 'no_card_activity' }],
+  }))!
+  assert.match(message, /반영 대기 2건\n• 뱅크샐러드\n• 삼성카드/)
+})
+
 test('a BankSalad range ends at its last transaction, so a quiet month-end still counts', () => {
   const ends = (end: string) => ledgerInputsMessage(inputs({ markers: [marker(bank, 'banksalad', '2026-10-01', end), marker(card, 'samsung', '2026-10-01', '2026-12-02')] }))
   assert.equal(ends('2026-11-27'), null)

@@ -108,6 +108,22 @@ type ExportState = { state: 'needed' | 'processing' | 'done'; through: string | 
 /** One line of the message; `weekly` marks a request made with the weekly line. */
 type ExportLine = ExportState & { label: string; weekly: { refused: number } | null }
 
+/**
+ * The days two files share on which no card of theirs has anything left to post. Unlike a published
+ * pair, such a pair says nothing about the rest of either file.
+ */
+function quietOverlaps(inputs: LedgerInputs, isPublished: (pair: Pair) => boolean): Marker[] {
+  const markers = new Map(inputs.markers.map(marker => [marker.sha256, marker]))
+  const isQuiet = (pair: Pair) => pair.status === 'no_card_activity'
+  return inputs.pairs.filter(isQuiet).flatMap(pair => {
+    const bank = markers.get(pair.bank), issuer = markers.get(pair.issuer)
+    const cards = inputs.pairs.filter(other => other.bank === pair.bank && other.issuer === pair.issuer)
+    if (!isDay(bank?.start) || !isDay(bank.end) || !isDay(issuer?.start) || !isDay(issuer.end)
+      || !cards.every(other => isQuiet(other) || isPublished(other))) return []
+    return [{ ...bank, start: bank.start > issuer.start ? bank.start : issuer.start, end: bank.end < issuer.end ? bank.end : issuer.end }]
+  })
+}
+
 function workbookState(kind: WorkbookKind, inputs: LedgerInputs, due: { first: string; last: string }): ExportState {
   const files = inputs.markers.filter(marker => marker.kind === kind && marker.status === 'archived' && isDay(marker.start) && isDay(marker.end))
   // A Samsung workbook states the period it was queried for. A BankSalad one does not, so its
@@ -115,9 +131,12 @@ function workbookState(kind: WorkbookKind, inputs: LedgerInputs, due: { first: s
   const slack = kind === 'banksalad' ? GRACE_DAYS : 0
   const through = files.map(file => file.end!).sort().at(-1) ?? null
   if (!coversMonth(files, due.first, due.last, slack)) return { state: 'needed', through }
-  const published = new Set(inputs.pairs.filter(pair => pair.status === 'already_published' || pair.status === 'published')
-    .map(pair => kind === 'banksalad' ? pair.bank : pair.issuer))
-  const done = coversMonth(files.filter(file => published.has(file.sha256)), due.first, due.last, slack)
+  const isPublished = (pair: Pair) => pair.status === 'already_published' || pair.status === 'published'
+  const published = new Set(inputs.pairs.filter(isPublished).map(pair => kind === 'banksalad' ? pair.bank : pair.issuer))
+  const inLedger = files.filter(file => published.has(file.sha256))
+  // A month without any published file is not done, however many overlaps had nothing to post.
+  const done = inLedger.some(file => file.start! <= due.last && file.end! >= due.first)
+    && coversMonth([...inLedger, ...quietOverlaps(inputs, isPublished)], due.first, due.last, slack)
   return { state: done ? 'done' : 'processing', through }
 }
 

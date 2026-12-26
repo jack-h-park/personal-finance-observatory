@@ -213,6 +213,31 @@ test('a family card joins the same ledger under its own account, from the issuer
   rejected('own-holder', { accountId: 'sample-family-card', samsungCardNumber: familyCard, bankSaladPaymentMethod: null }, /issuer_card_not_found/)
 })
 
+test('a card the workbook lists only outside the overlap reads as unused there, and its BankSalad rows are held', (t) => {
+  const p = testWorkspace(t)
+  const family: Item[] = [['2026-07-20', 'Family Store', 4000, '9002']]
+  const familyBinding = { accountId: 'sample-family-card', samsungCardNumber: familyCard, samsungHolder: '가족', bankSaladPaymentMethod: label }
+  const binding = p.bind('family', familyBinding)
+  const read = (name: string, salad: [string, string, number][], bindingFile = binding, members = family) =>
+    p.files(name, [['2026-07-02', 'Store A', 1000, '1001']], salad, '2026-07-01', '2026-07-31', members, bindingFile)
+      .run('--issuer-window', '--to', '2026-07-05')
+
+  const quiet = output(read('quiet', []))
+  assert.deepEqual([quiet.status, quiet.inserted, quiet.matched, quiet.evidenceLinked, quiet.held, quiet.issues], ['preview', 0, 0, 0, [], []])
+  const listed = output(read('listed', [['2026-07-03', 'Family Store', -500]]))
+  assert.equal(listed.inserted, 0)
+  assert.deepEqual(listed.held.map((item: { row: number; reason: string }) => [item.row, item.reason]), [[2, 'unconfirmed_match']])
+
+  // A workbook without the card, or with another holder of it, is still the wrong workbook.
+  for (const [name, bindingFile, members] of [
+    ['absent', binding, []], ['holder', p.bind('own', { ...familyBinding, samsungHolder: '본인' }), family],
+  ] as [string, string, Item[]][]) {
+    const refused = read(name, [], bindingFile, members)
+    assert.notEqual(refused.status, 0)
+    assert.match(refused.stderr.toString(), /issuer_card_not_found/)
+  }
+})
+
 test('one approval cannot be recorded under a second account', (t) => {
   const p = testWorkspace(t)
   const first = p.files('first', [other1], [])

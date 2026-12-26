@@ -117,6 +117,56 @@ class DailySpendingTest(unittest.TestCase):
             enqueue.assert_called_once()
             self.assertEqual(enqueue.call_args.args[3], stage / 'originals' / ('a' * 64 + '.xlsx'))
 
+    def inbox_pairs(self, results):
+        """An inbox whose scan finds one pair per result of its preview, in that order.
+
+        `results` maps the first letter of each pair's BankSalad checksum to the preview, or to an
+        exception to raise. Returns the config, the packet of the scan, and the previews made so far.
+        """
+        with sqlite3.connect(self.root / 'runs/seed' / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_workbook (batch_id,record_sha256)')
+            db.execute('CREATE TABLE spending_workbook_review (batch_id,workbook,row_number,transaction_id)')
+        originals = self.root / 'intake/originals'
+        originals.mkdir(parents=True)
+        for letter in (*results, 'f'):
+            (originals / (letter * 64 + '.xlsx')).write_bytes(letter.encode())
+        config = {**self.config, 'workbookInbox': {'folder': str(self.root / 'drop'), 'binding': str(self.binding)},
+                  'workbookPython': 'python', 'checkout': str(self.root)}
+        packet = dict(files=[], pairs=[dict(bank=letter * 64, issuer='f' * 64, start='2026-10-01', end='2026-10-31')
+                                       for letter in results])
+        previewed = []
+
+        def cli(_, directory, apply_token=None):
+            letter = (directory / 'banksalad.xlsx').read_text()
+            if not apply_token:
+                previewed.append(letter)
+            if isinstance(results[letter], Exception):
+                raise results[letter]
+            return dict(dict(status='applied' if apply_token else 'preview', reviewToken=TOKEN, inserted=0, matched=0,
+                             evidenceLinked=0, held=[], issues=[], totals=[]), **results[letter])
+
+        scan = SimpleNamespace(returncode=0, stdout=daily.encode(packet))
+        for replaced in (patch.object(daily.subprocess, 'run', lambda *_, **__: scan), patch.object(daily, 'cli', cli),
+                         patch.object(daily, 'publish', self.publish)):
+            replaced.start()
+            self.addCleanup(replaced.stop)
+        return config, previewed
+
+    def test_a_pair_without_activity_of_the_card_closes_and_is_not_previewed_again(self):
+        held = dict(workbook='banksalad', row=2, reason='unconfirmed_match')
+        config, previewed = self.inbox_pairs(dict(a={}, b=dict(held=[held]), c=dict(matched=1)))
+        statuses = lambda: [pair['status'] for pair in daily.tick_workbook_inbox(self.root, config)['pairs']]
+        self.assertEqual(statuses(), ['no_card_activity', 'awaiting_review', 'published'])
+        self.assertEqual(previewed, ['a', 'b', 'c'])
+        self.assertEqual(statuses(), ['no_card_activity', 'awaiting_review', 'already_published'])
+        self.assertEqual(previewed, ['a', 'b', 'c', 'b'])
+        [closed] = (self.root / 'runs').glob('*/rejected.json')
+        self.assertEqual(daily.read(closed)['reason'], 'no_card_activity')
+        self.assertFalse((closed.parent / 'approval.json').exists())
+        report = dict(inbox=daily.tick_workbook_inbox(self.root, config))
+        summary = daily.inbox_summary(self.root, config, report)
+        self.assertEqual((summary['status'], summary['waiting']), ('checked', 1))
+
     def test_folder_intake_reviews_a_further_card_only_where_the_workbook_lists_it(self):
         from types import SimpleNamespace
 

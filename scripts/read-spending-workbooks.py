@@ -80,21 +80,22 @@ def samsung(book, card, account, restrict=None, card_holder='본인'):
     approvals, refunds, candidates = defaultdict(list), defaultdict(list), defaultdict(list)
     economic_candidates = defaultdict(list)
     held = []
-    selected = 0
+    listed = False
     for row, values in rows:
         number, holder, approval_day, approval_time, merchant, gross, plan, months, code, status, _, _ = values
         day = date.fromisoformat(approval_day.replace('.', '-')).isoformat()
         if not start <= day <= end:
             raise ValueError('invalid_issuer_period')
+        own = number == card and holder == card_holder
+        listed = listed or own
         if restrict and not restrict[0] <= day <= restrict[1]:
             continue
         amount = -integer(gross)
         if isinstance(merchant, str):
             candidates[(day, amount, merchant_name(merchant))].append(row)
             economic_candidates[(day, amount)].append((row, legal_merchant_name(merchant)))
-        if number != card or holder != card_holder:
+        if not own:
             continue
-        selected += 1
         if (not isinstance(merchant, str) or not merchant_name(merchant) or not isinstance(code, str) or not code.strip()
                 or not isinstance(approval_time, str) or not re.fullmatch(r'\d{2}:\d{2}:\d{2}', approval_time)
                 or plan != '일시불' or integer(months) != 0 or not amount
@@ -110,7 +111,8 @@ def samsung(book, card, account, restrict=None, card_holder='본인'):
         else:
             refunds[approval].append((row, approval_time, status,
                 dict(event, kind='refund', sourceId=identifier(approval, amount), relatedSourceId=approval)))
-    if not selected:
+    # A card listed only on other days was not used in the overlap, which is no fault of the workbook.
+    if not listed:
         raise ValueError('issuer_card_not_found')
     accepted = {}
     for group in approvals.values():

@@ -441,6 +441,10 @@ def tick_workbook_inbox(root, config):
             if (root / 'runs' / run / 'published.json').is_file():
                 reviews.append({**pair, 'run': run, 'status': 'already_published'})
                 continue
+            closed = root / 'runs' / run / 'rejected.json'
+            if closed.is_file() and read(closed).get('reason') == 'no_card_activity':
+                reviews.append({**pair, 'run': run, 'status': 'no_card_activity'})
+                continue
         queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
                                   stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
         run = queued['run']
@@ -456,6 +460,10 @@ def tick_workbook_inbox(root, config):
             if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
                 approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
                 info['status'] = apply(root, scoped, active, directory, review)['status']
+            elif not review['issues'] and not review['held']:
+                # Neither file has a row of the card on the days they share, and neither file changes.
+                atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
+                info['status'] = 'no_card_activity'
             else:
                 info['status'] = 'awaiting_review'
         reviews.append(info)
