@@ -15,14 +15,23 @@ from openpyxl import load_workbook
 SAMSUNG_SUMMARY = ('조회기간', '이용지역', '이용구분', '금액합계(원)', '건수합계(건)')
 SAMSUNG_COLUMNS = ('카드번호', '본인가족구분', '승인일자', '승인시각', '가맹점명', '승인금액(원)',
                    '일시불할부구분', '할부개월', '승인번호', '취소여부', '사용포인트', '결제일')
+MAX_ROWS = 100_000
 BANKSALAD_COLUMNS = ('날짜', '시간', '타입', '대분류', '소분류', '내용', '금액', '화폐', '결제수단', '메모')
 
 
 def sheet(book, name, header):
-    first, *rows = list(book[name].values)
-    if first != header or len(rows) > 100_000:
+    values = book[name].values
+    if next(values, None) != header:
         raise ValueError('invalid_sheet')
-    return [(i, row) for i, row in enumerate(rows, 2) if any(value is not None for value in row)]
+    rows, cells = [], 0
+    # One far cell makes openpyxl yield every row or column before it, so stop at the limit.
+    for count, row in enumerate(values, 1):
+        cells += len(row)
+        if count > MAX_ROWS or cells > MAX_ROWS * len(header):
+            raise ValueError('invalid_sheet')
+        if any(value is not None for value in row):
+            rows.append((count + 1, row))
+    return rows
 
 
 def integer(value):

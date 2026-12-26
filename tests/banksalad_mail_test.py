@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -131,6 +133,7 @@ class SenderTest(unittest.TestCase):
                 f'mx.google.com; spf=pass (a \\) {inner}) smtp.mailfrom=other.example',
                 f'mx.google.com; spf=pass (unclosed {inner}',
                 'mx.google.com; dkim=pass header.i="@banksalad.com"',
+                'mx.google.com; dkim=pass header.i=@banksalad.com(x).evil.com',
                 # Decoding an encoded word would turn one atom into a result of its own.
                 'mx.google.com; spf=pass smtp.mailfrom='
                 ' =?utf-8?q?x=3B_dkim=3Dpass_header=2Ei=3D=40banksalad=2Ecom_=3B?= @other.example'):
@@ -150,6 +153,26 @@ class SenderTest(unittest.TestCase):
         self.assertEqual(mail.judge_sender(received(('Authentication-Results', PASS)), DOMAIN), 'ignored')
         twice = received(('Authentication-Results', PASS), ('From', mail.EXPORT_ADDRESS), ('From', mail.EXPORT_ADDRESS))
         self.assertEqual(mail.judge_sender(twice, DOMAIN), 'ignored')
+
+    def test_judges_an_overlong_header_without_parsing_it(self):
+        for name, value, expected in (
+                ('From', '\\' * 100_000, 'ignored'),
+                ('From', 'a, ' * 33_000 + mail.EXPORT_ADDRESS, 'ignored'),
+                ('Authentication-Results', PASS + ' ;' * 50_000, 'unverified')):
+            headers = {'Authentication-Results': PASS, 'From': mail.EXPORT_ADDRESS, name: value}
+            message = received(*headers.items())
+            with self.subTest(name):
+                started = time.perf_counter()
+                self.assertEqual(mail.judge_sender(message, DOMAIN), expected)
+                self.assertLess(time.perf_counter() - started, 0.5)
+
+    def test_header_limits_are_inclusive(self):
+        address = f'<{mail.EXPORT_ADDRESS}>'
+        for length, expected in ((1000, None), (1001, 'ignored')):
+            sender = 'a' * (length - len(address) - 1) + ' ' + address
+            self.assertEqual(self.judge(PASS, sender=sender), expected)
+        for length, expected in ((16_384, None), (16_385, 'unverified')):
+            self.assertEqual(self.judge(PASS + ';' + 'a' * (length - len(PASS) - 1)), expected)
 
 
 class ExportTest(unittest.TestCase):
@@ -189,8 +212,20 @@ class ExportTest(unittest.TestCase):
 
     def test_refuses_methods_python_cannot_read(self):
         # Method 99 is AES; no password would help.
-        for data in (self.locked, packed(('sample.xlsx', self.book))):
+        plain = packed(('sample.xlsx', self.book))
+        for data in (self.locked, plain):
             self.assertEqual(self.open(with_method(data, 99)), INVALID)
+        strong = bytearray(self.locked)
+        for flags in (6, strong.rindex(b'PK\x01\x02') + 8):
+            strong[flags] |= 0x40
+        self.assertEqual(self.open(bytes(strong)), INVALID)
+
+    def test_refuses_bzip2(self):
+        # zipfile limits how far a read expands only for deflate.
+        self.assertEqual(self.open(packed(('sample.xlsx', self.book), method=zipfile.ZIP_BZIP2)), INVALID)
+
+    def test_refuses_lzma(self):
+        self.assertEqual(self.open(packed(('sample.xlsx', self.book), method=zipfile.ZIP_LZMA)), INVALID)
 
     def test_refuses_anything_but_one_zip_with_one_workbook(self):
         sample = ('sample.xlsx', self.book)
@@ -202,6 +237,15 @@ class ExportTest(unittest.TestCase):
                      packed(('sample.xlsx/', b'')), b'not a zip', b'', self.locked[:200]):
             with self.subTest(size=len(data)):
                 self.assertEqual(self.open(data), INVALID)
+
+    def test_does_not_look_inside_a_forwarded_mail(self):
+        inner = carrying(('a.zip', self.locked, 'zip'))
+        body = EmailMessage()
+        body.set_content('Sample text')
+        body.add_attachment(inner)
+        self.assertEqual(mail.open_export(received(body=body), PASSWORD), INVALID)
+        body.add_attachment(self.locked, maintype='application', subtype='zip', filename='b.zip')
+        self.assertEqual(mail.open_export(received(body=body), PASSWORD), self.ok)
 
     def test_refuses_other_workbooks(self):
         for data in (workbook({'■ 카드이용내역': [], '■ 국내이용내역': []}), workbook({'Sample': [('a',)]}),
@@ -245,6 +289,125 @@ class ExportTest(unittest.TestCase):
             with self.subTest(part):
                 message = message_from_bytes(part.encode(), policy=policy.default)
                 self.assertEqual(mail.open_export(message, PASSWORD), INVALID)
+
+
+class HostileWorkbookTest(unittest.TestCase):
+    """The workbook is an archive of its own, and a mail can bring one no spreadsheet program wrote."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.identify = staticmethod(mail.inbox['identify'])
+        cls.scope = cls.identify.__globals__
+        cls.columns = mail.inbox['reader']['BANKSALAD_COLUMNS']
+        row = (datetime(2026, 11, 4), '10:00', '지출', '식비', '미분류', 'Sample shop', -1000, 'KRW', 'Sample card', None)
+        cls.book = workbook({'가계부 내역': [cls.columns, row]})
+
+    def rebuilt(self, *extra, method=zipfile.ZIP_DEFLATED, edit=lambda name, data: data):
+        with zipfile.ZipFile(BytesIO(self.book)) as parts:
+            members = [(name, edit(name, parts.read(name))) for name in parts.namelist()]
+        return packed(*members, *extra, method=method)
+
+    def outcome(self, book):
+        return mail.open_export(carrying(('a.zip', packed(('sample.xlsx', book)), 'zip')), PASSWORD)
+
+    def refuse(self, book, reason):
+        """Refused by the archive check, before openpyxl sees the workbook."""
+        with patch.dict(self.scope['reader'], load_workbook=None):
+            with self.assertRaisesRegex(ValueError, reason):
+                self.identify(book, {})
+        self.assertEqual(self.outcome(book), INVALID)
+
+    def test_accepts_stored_and_deflated_parts(self):
+        for method in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            book = self.rebuilt(('extra/', b''), ('extra/empty.bin', b''), method=method)
+            self.assertEqual(self.identify(book, {}), ('banksalad', '2026-11-04', '2026-11-04'))
+
+    def test_refuses_other_methods_and_encrypted_parts(self):
+        for method in (zipfile.ZIP_BZIP2, zipfile.ZIP_LZMA):
+            self.refuse(self.rebuilt(method=method), 'unsupported_workbook')
+        self.refuse(encrypted('sample.bin', b'sample'), 'unsupported_workbook')
+
+    def test_stops_expanding_at_the_limit_across_all_parts(self):
+        half = bytes(600_000)
+        book = self.rebuilt(('a.bin', half), ('b.bin', half))
+        with zipfile.ZipFile(BytesIO(book)) as parts:
+            total = sum(member.file_size for member in parts.infolist())
+        with patch.dict(self.scope, MAX_EXPANDED=total):
+            self.assertEqual(self.identify(book, {})[0], 'banksalad')
+        read, seen = zipfile.ZipExtFile.read, []
+
+        def counted(stream, size=-1):
+            data = read(stream, size)
+            seen.append((size, len(data)))
+            return data
+
+        with patch.dict(self.scope, MAX_EXPANDED=700_000), patch.dict(self.scope['reader'], load_workbook=None), \
+                patch.object(zipfile.ZipExtFile, 'read', counted):
+            with self.assertRaisesRegex(ValueError, 'workbook_too_large'):
+                self.identify(book, {})
+        self.assertTrue(all(0 < size <= 100_000 for size, _ in seen))
+        self.assertLessEqual(sum(length for _, length in seen), 800_000)
+
+    def test_measures_a_part_that_declares_less_than_it_holds(self):
+        book = bytearray(self.rebuilt(('extra.bin', bytes(1_000_000))))
+        # Declared as ten bytes with their checksum, so zipfile itself sees nothing wrong.
+        with zipfile.ZipFile(BytesIO(book)) as parts:
+            local = parts.getinfo('extra.bin').header_offset
+        for checksum, size in ((local + 14, local + 22),
+                               (book.rindex(b'PK\x01\x02') + 16, book.rindex(b'PK\x01\x02') + 24)):
+            book[checksum:checksum + 4] = zlib.crc32(bytes(10)).to_bytes(4, 'little')
+            book[size:size + 4] = (10).to_bytes(4, 'little')
+        book = bytes(book)
+        with zipfile.ZipFile(BytesIO(book)) as parts:
+            self.assertEqual(parts.read('extra.bin'), bytes(10))
+        with patch.dict(self.scope, MAX_EXPANDED=500_000):
+            self.refuse(book, 'workbook_too_large')
+        self.refuse(book, 'invalid_workbook')
+
+    def test_reports_damaged_parts_as_a_value_error(self):
+        # The folder scan reads on after a ValueError; any other error would end it.
+        book = bytearray(self.rebuilt(('extra.bin', bytes(range(256)) * 8)))
+        with zipfile.ZipFile(BytesIO(book)) as parts:
+            start = parts.getinfo('extra.bin').header_offset + 30 + len('extra.bin')
+        book[start:start + 4] = b'\xff' * 4
+        self.refuse(bytes(book), 'invalid_workbook')
+
+    def test_a_cell_in_a_far_row_does_not_fill_the_sheet(self):
+        def far(name, data):
+            if name != 'xl/worksheets/sheet1.xml':
+                return data
+            return data.replace(b'<row r="2"', b'<row r="30000000"').replace(b':J2"', b':J30000000"')
+        book = self.rebuilt(edit=far)
+        with self.assertRaisesRegex(ValueError, 'invalid_sheet'):
+            self.identify(book, {})
+        self.assertEqual(self.outcome(book), INVALID)
+
+    def read_sheet(self, rows):
+        """The result or error, and how many rows were taken."""
+        taken = [0]
+
+        def values():
+            for row in rows:
+                taken[0] += 1
+                yield row
+
+        try:
+            result = mail.inbox['reader']['sheet']({'Sample': SimpleNamespace(values=values())}, 'Sample', ('a', 'b'))
+        except ValueError as error:
+            result = str(error)
+        return result, taken[0]
+
+    def test_sheet_stops_reading_above_its_row_limit(self):
+        header, blank = ('a', 'b'), (None, None)
+        full = [header, (1, None)] + [blank] * 99_998 + [(None, 2)]
+        self.assertEqual(self.read_sheet(full), ([(2, (1, None)), (100_001, (None, 2))], 100_001))
+        self.assertEqual(self.read_sheet(full + [blank] * 50), ('invalid_sheet', 100_002))
+        self.assertEqual(self.read_sheet([('a', 'c')] + full), ('invalid_sheet', 1))
+        self.assertEqual(self.read_sheet([]), ('invalid_sheet', 0))
+        # A row may be wider than the header, but not on every row of a full sheet.
+        wide = (1,) + (None,) * 9_999
+        self.assertEqual(self.read_sheet([header, wide]), ([(2, wide)], 2))
+        self.assertEqual(self.read_sheet([header] + [wide] * 1000), ('invalid_sheet', 22))
 
 
 if __name__ == '__main__':

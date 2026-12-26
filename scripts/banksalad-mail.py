@@ -10,11 +10,16 @@ import zlib
 inbox = runpy.run_path(str(Path(__file__).with_name('spending-inbox.py')))
 EXPORT_ADDRESS = 'export-noreply@banksalad.com'
 MAX_FILE = 16 * 1024 * 1024
+MAX_FROM = 1_000
+MAX_RESULTS = 16_384
 ZIP_TYPES = ('application/zip', 'application/x-zip-compressed')
 
 
 def plain_header(value):
-    """The header without comments and quoted strings, whose text a sender can choose."""
+    """The header without the text of comments and quoted strings, which a sender can choose.
+
+    A placeholder stays for each, so that removing one neither ends nor joins a value.
+    """
     kept, depth, quoted, escaped = [], 0, False, False
     for char in value:
         if escaped:
@@ -25,7 +30,7 @@ def plain_header(value):
             quoted = char != '"'
         elif char == '(':
             depth += 1
-            kept.append(' ')
+            kept.append('()')
         elif depth:
             depth -= char == ')'
         elif char == '"':
@@ -36,12 +41,18 @@ def plain_header(value):
     return ''.join(kept)
 
 
+def raw_values(message, wanted):
+    return [str(value) for name, value in message.raw_items() if name.lower() == wanted]
+
+
 def signing_domains(message):
     """Domains whose DKIM signature Gmail verified on receipt."""
     # Raw values: the parsed form decodes encoded words, which could add a separator Gmail never wrote.
-    value = next((value for name, value in message.raw_items() if name.lower() == 'authentication-results'), '')
-    server, *results = plain_header(str(value)).lower().split(';')
     # Only the topmost header is Gmail's own; the sender could have written any below it.
+    value = next(iter(raw_values(message, 'authentication-results')), '')
+    if len(value) > MAX_RESULTS:
+        return set()
+    server, *results = plain_header(value).lower().split(';')
     if server.split()[:1] != ['mx.google.com']:
         return set()
     domains = set()
@@ -59,8 +70,11 @@ def signing_domains(message):
 def judge_sender(message, signing_domain):
     """None for a verified export mail, otherwise why it is not one."""
     try:
-        header, = message.get_all('From', [])
-        group, = header.groups
+        value, = raw_values(message, 'from')
+        # The parser's time grows with the square of the length, and nothing is verified yet.
+        if len(value) > MAX_FROM:
+            return 'ignored'
+        group, = message['From'].groups
         address, = group.addresses
         if group.display_name is not None or address.addr_spec.lower() != EXPORT_ADDRESS:
             return 'ignored'
@@ -72,22 +86,32 @@ def judge_sender(message, signing_domain):
     return 'unverified'
 
 
+def own_parts(message):
+    """The mail's own parts, leaving out those of a mail forwarded inside it."""
+    if not message.is_multipart():
+        yield message
+    elif message.get_content_maintype() == 'multipart':
+        for part in message.get_payload():
+            yield from own_parts(part)
+
+
 def is_zip(part):
-    return not part.is_multipart() and (
-        (part.get_filename() or '').lower().endswith('.zip') or part.get_content_type() in ZIP_TYPES)
+    return (part.get_filename() or '').lower().endswith('.zip') or part.get_content_type() in ZIP_TYPES
 
 
 def open_export(message, password):
     """The outcome, the workbook's bytes and its period; nothing touches the disk."""
     invalid = 'invalid_attachment', None, {}
     try:
-        attachment, = [part for part in message.walk() if is_zip(part)]
+        attachment, = [part for part in own_parts(message) if is_zip(part)]
         data = attachment.get_payload(decode=True)
         if len(data) > MAX_FILE:
             return invalid
         with zipfile.ZipFile(BytesIO(data)) as archive:
             member, = archive.infolist()
-            if not member.filename.lower().endswith('.xlsx'):
+            # zipfile bounds how far one read expands only for these methods.
+            if (not member.filename.lower().endswith('.xlsx')
+                    or member.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)):
                 return invalid
             encrypted = member.flag_bits & 1
             try:
