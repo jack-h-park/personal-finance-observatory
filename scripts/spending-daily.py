@@ -469,8 +469,9 @@ def tick_banksalad_spending(root, config):
     for marker in sorted((stage / 'index').glob('*.json')) if (stage / 'index').is_dir() else []:
         item = read(marker)
         if item.get('status') == 'archived' and item.get('kind') == 'banksalad' and HEX.fullmatch(marker.stem):
-            # Of the exports that end on the same day, the one that arrived last is the newest.
-            exports.append((item['end'], marker.stat().st_mtime_ns, item['start'], marker.stem))
+            # Of the exports that end on the same day, the file modified last is the newest. Markers
+            # written before the scan kept that time have only their own.
+            exports.append((item['end'], item.get('modifiedNs') or marker.stat().st_mtime_ns, item['start'], marker.stem))
     results = {}
     for key, source in banksalad_spending_sources(config).items():
         since = source['banksaladSpending']['from']
@@ -519,6 +520,22 @@ def keep_unresolved_owner_holds(ledger, packet):
     exclusions = owner_exclusions(ledger)
     holds = packet['snapshot']['holds']
     holds[:] = [h for h in holds if not isinstance(h, dict) or not owner_excluded(h, exclusions)]
+
+
+def closing_reason(root, config, active, directory, result):
+    """Why a BankSalad spending export closes without an approval, or None when it waits for one.
+
+    Closing is permanent, so a run with recorded decisions always waits: a row link in them may
+    settle a published hold that no preview field names. So does an evidence batch queued before
+    the source opted in to BankSalad spending: its preview says nothing about either reason.
+    """
+    if (directory / 'decisions.json').is_file() or 'accountMissing' not in result:
+        return None
+    if result['accountMissing']:
+        return 'account_missing'
+    if changes_nothing(root, active, read(Path(config['binding']))['accountId'], result):
+        return 'nothing_new'
+    return None
 
 
 def changes_nothing(root, active, account, result):
@@ -1483,7 +1500,7 @@ def tick_source(root, config, runs, active, key=None):
     directory = runs / run
     if (directory / 'rejected.json').is_file():
         reason = read(directory / 'rejected.json').get('reason')
-        if reason in ('covered_by_primary', 'nothing_new'):
+        if reason in ('covered_by_primary', 'nothing_new', 'account_missing'):
             return dict(status=reason, run=run)
         return dict(status='awaiting_source')
     published = directory == runs / active or (directory / 'published.json').is_file()
@@ -1525,11 +1542,12 @@ def tick_source(root, config, runs, active, key=None):
             # The primary capture already holds every row: importing this one would only add duplicates.
             atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='covered_by_primary')))
             return dict(status='covered_by_primary', run=run)
-        elif 'banksaladSpending' in config and changes_nothing(
-                root, active, read(Path(config['binding']))['accountId'], result):
-            # Overlapping exports repeat known rows: closing this one lets the next be queued.
-            atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='nothing_new')))
-            return dict(status='nothing_new', run=run)
+        elif 'banksaladSpending' in config:
+            reason = closing_reason(root, config, active, directory, result)
+            if reason:
+                # Closing this export lets the next one be queued.
+                atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason=reason)))
+                return dict(status=reason, run=run)
     if key is not None and not accepted(directory, result):
         result = apply_batch_review(root, config, active, directory, result)
     if accepted(directory, result):

@@ -47,6 +47,8 @@ function coverageDetail(account: SpendingAccountCoverage, copy: Copy, count: (va
   if (account.status === 'behind') return detail.behind(count(account.idleDays), count(account.expectedDays!))
   if (account.status === 'current') return detail.current(count(account.expectedDays!))
   if (account.status === 'dormant') return detail.dormant(count(account.idleDays))
+  // Unknown despite a known rhythm: the account's newest export no longer lists it.
+  if (account.expectedDays !== null) return [detail.current(count(account.expectedDays)), detail.collectionFailed].join(' · ')
   return detail.unknown
 }
 

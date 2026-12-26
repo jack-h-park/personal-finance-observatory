@@ -117,7 +117,8 @@ function receivedStatus(received: SpendingReceived, today: string): SpendingCove
 
 export function assessSpendingCoverage(
   snapshot: Pick<SpendingSnapshot, 'rows' | 'coverage'>,
-  options: { today: string; months?: number; received?: ReadonlyMap<string, SpendingReceived> },
+  /** `received` is null for an account its newest export no longer lists. */
+  options: { today: string; months?: number; received?: ReadonlyMap<string, SpendingReceived | null> },
 ): SpendingCoverageReport {
   const months = monthsEnding(options.today, options.months ?? 12)
   const today = dayNumber(options.today)
@@ -147,10 +148,13 @@ export function assessSpendingCoverage(
     const idleDays = Math.max(0, Math.round(today - dayNumber(entry.through)))
     const received = options.received?.get(accountId) ?? null
     const expectedDays = received ? null : expectedGapDays(postingDays.get(accountId) ?? [], entry.through)
+    const missing = options.received?.get(accountId) === null
     const status: SpendingCoverageStatus = received ? receivedStatus(received, options.today)
       : idleDays > DORMANT_DAYS ? 'dormant'
         : expectedDays === null ? 'unknown'
-          : idleDays > expectedDays + GRACE_DAYS ? 'behind' : 'current'
+          : idleDays > expectedDays + GRACE_DAYS ? 'behind'
+            // Recent rows say nothing about new ones when the account has left the export.
+            : missing ? 'unknown' : 'current'
     // With a received date the months it reaches are received, transactions or not.
     const reach = received && received.through > entry.through ? received.through : entry.through
     const firstMonth = entry.first.slice(0, 7)

@@ -584,8 +584,8 @@ to BankSalad spending, and BankSalad becomes the record from a start date on:
 
 - **Trigger.** The newest BankSalad export the inbox archived (whose last day is
   on or after `from`) is queued for the source on its own, with no issuer file
-  and no `enqueue-workbook`. Of the exports that end on the same day, the one
-  archived last is used. A batch still waiting for a decision keeps its place;
+  and no `enqueue-workbook`. Of the exports that end on the same day, the file
+  modified last is used. A batch still waiting for a decision keeps its place;
   the next export waits for it.
 - **Scope.** Only the source's payment label is read. Rows before `from` are
   left to the evidence rules above. A row on or before the last day of the
@@ -612,7 +612,15 @@ to BankSalad spending, and BankSalad becomes the record from a start date on:
 - **Nothing new.** An export that adds no row, holds only rows that are already
   held or that the owner excluded, and releases no hold closes itself with the
   status `nothing_new`. It needs no approval and publishes nothing, and the next
-  export is queued as usual.
+  export is queued as usual. A run that contains `decisions.json` never closes by
+  itself: it waits for approval so the recorded links are applied.
+- **Account missing.** An export with no row at all for the payment label, although
+  the ledger has BankSalad spending rows of the account on the days it covers,
+  closes itself with the status `account_missing`. The label was probably renamed in
+  BankSalad, or the account's connection dropped. The intake page shows the source as
+  failed with that code, and coverage by transaction rhythm reads unknown instead of
+  current. Reconnect the account, or correct `bankSaladPaymentMethod` in the binding;
+  the next export is then processed as usual.
 - **Review.** No approval rule applies: the source refuses `autoCardPolicy`,
   `autoBankPolicy` and `autoFallbackPolicy`, and every batch waits in the Data
   Ops queue, which lists the rows it would insert, unless it changes nothing. A

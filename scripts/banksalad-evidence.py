@@ -353,6 +353,11 @@ def run(ledger, directory, binding_path, apply_token):
         fees = plan_fees(db, records, binding, review, links)
         rows = {} if since is None else spending_rows(directory / 'banksalad.xlsx', binding,
                                                       pointer['from'], pointer['to'])
+        keys = row_keys(rows, binding['accountId'])
+        if since is not None:
+            # The same identity a BankSalad spending hold carries, so a later export lists the row once.
+            holds = [item | dict(observationKey=keys[item['row']][1], description=rows[item['row']]['description'][:240])
+                     for item in holds]
         spend, spend_holds = ({}, []) if since is None else plan_spending(
             db, rows, binding, since, links, fees, (pointer['from'], pointer['to']))
         # A row BankSalad spending inserted or held is no longer an unmatched observation.
@@ -370,8 +375,12 @@ def run(ledger, directory, binding_path, apply_token):
         if since is not None:
             # Every row that nothing holds is decided, so an earlier hold on it no longer waits.
             waiting = {item['row'] for item in holds}
-            result['resolvedKeys'] = [key for number, (_, key) in row_keys(rows, binding['accountId']).items()
-                                      if number not in waiting]
+            result['resolvedKeys'] = [key for number, (_, key) in keys.items() if number not in waiting]
+            # No row carries the payment label although the ledger has BankSalad rows on these days:
+            # the label was probably renamed, or the account is no longer connected.
+            result['accountMissing'] = not rows and db.execute(
+                "SELECT 1 FROM spending_transaction WHERE account_id=? AND source=? AND posted_date BETWEEN ? AND ? LIMIT 1",
+                (binding['accountId'], SPENDING_SOURCE, pointer['from'], pointer['to'])).fetchone() is not None
         if spend:
             result['reviewRows'] = [dict(date=row['postedDate'], amount=row['amountMinor'],
                                          description=row['description'][:240], kind=row['kind'])

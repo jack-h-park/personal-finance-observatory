@@ -1219,6 +1219,7 @@ b.save(sys.argv[1])
         self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
 
     def test_an_export_without_the_account_closes(self):
+        # The ledger has no row of this account inside the export either.
         cfg = self.published_with_a_held_transfer()
         _, status = self.tick_export(cfg, [(*self.LATER[:6], 'other-label')])
         self.assertEqual(status['status'], 'nothing_new')
@@ -1263,6 +1264,107 @@ b.save(sys.argv[1])
             pointer.unlink(missing_ok=True)
             daily.tick_banksalad_spending(self.root, cfg)
             self.assertEqual(daily.read(pointer)['bankSaladSha256'], order[-1])
+
+    def test_an_export_that_lost_the_account_closes_as_missing(self):
+        cfg = self.published_with_a_held_transfer()
+        before = self.remote.read_bytes()
+        renamed = [(*row[:6], 'renamed-label') for row in (self.TRANSFER, self.CAFE, self.LATER)]
+        run, status = self.tick_export(cfg, renamed)
+        self.assertEqual(status, dict(status='account_missing', run=run.name))
+        self.assertEqual(daily.read(run / 'rejected.json')['reason'], 'account_missing')
+        self.assertEqual(self.tick_korea(cfg), status)
+        self.assertEqual(self.remote.read_bytes(), before)
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, self.LATER])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
+
+    def test_a_run_with_recorded_decisions_is_not_closed(self):
+        lunch = ('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([lunch], {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'].append(dict(
+            accountId='checking', source='banksalad', row=2, reason='unconfirmed_match', date='2026-10-05',
+            amountMinor=-900, currency='KRW', ingestSource='korea:workbook-old'))
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.drop_banksalad_export([lunch, self.ANCHOR])
+        run = self.root / 'runs' / daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        (run / 'decisions.json').write_bytes(daily.encode(dict(
+            bankSaladSha256=daily.read(run / 'pointer.json')['bankSaladSha256'],
+            links=[dict(rows=[2], transactionId='known', basis='issuer_row')])))
+        status = self.tick_korea(cfg)
+        self.assertEqual((status['status'], status['inserted'], status['matched'], status['held']),
+                         ('awaiting_review', 0, 1, 0))
+        daily.approve(self.root, run.name, daily.read(run / 'preview.json')['reviewToken'])
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+        with sqlite3.connect(run / daily.STORAGE) as db:
+            self.assertEqual(db.execute('SELECT row_number, transaction_id FROM spending_banksalad_evidence').fetchall(),
+                             [(2, 'known')])
+        self.assertEqual(self.published_holds(), [])
+
+    def test_a_batch_queued_before_the_source_opted_in_still_waits(self):
+        cfg = self.banksalad_spending_setup([self.CAFE], {'from': '2026-10-06'})
+        plain = {**cfg, 'sources': {'korea': {k: v for k, v in cfg['sources']['korea'].items() if k != 'banksaladSpending'}}}
+        issuer = self.root / 'issuer.pdf'
+        issuer.write_bytes(b'synthetic issuer original')
+        bank = next((self.root / 'intake/originals').iterdir())
+        daily.enqueue_workbook(self.root, plain, 'korea', bank, issuer, '2026-10-07', '2026-10-07')
+        self.assertEqual(self.tick_korea(cfg)['status'], 'awaiting_review')
+
+    def test_an_unmatched_row_before_the_start_is_listed_once(self):
+        early = ('2026-10-05', '지출', '카페', 'Cafe B', -1200, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([early, self.CAFE], {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        self.publish_export(cfg, [early, self.CAFE])
+        [hold] = self.published_holds()
+        self.assertEqual((hold['reason'], hold['description'], len(hold['observationKey'])),
+                         ('unconfirmed_match', 'Cafe B', 64))
+        # The same rows in another order: the hold is on another row number.
+        _, status = self.tick_export(cfg, [self.CAFE, early])
+        self.assertEqual(status['status'], 'nothing_new')
+        _, status = self.tick_export(cfg, [self.CAFE, early, self.LATER])
+        self.assertEqual(status['status'], 'awaiting_review')
+        self.approve_and_publish(cfg, status['run'])
+        self.assertEqual([hold['description'] for hold in self.published_holds()], ['Cafe B'])
+
+    def approve_and_publish(self, cfg, run):
+        preview = daily.read(self.root / 'runs' / run / 'preview.json')
+        daily.approve(self.root, run, preview['reviewToken'], keep_holds=bool(preview['held']))
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+
+    def test_exports_archived_by_one_scan_are_ordered_by_their_file_time(self):
+        import os
+        import runpy
+        from openpyxl import Workbook
+
+        inbox = runpy.run_path(str(Path(daily.__file__).with_name('spending-inbox.py')))
+        cfg = self.banksalad_spending_setup([self.CAFE], {'from': '2026-10-06'})
+        shutil.rmtree(self.root / 'intake')
+        drop = self.root / 'drop'
+        drop.mkdir()
+        # The scan reads files by name, so it archives the newer file first.
+        for name, amount, modified in (('a.xlsx', -100, 2000), ('b.xlsx', -200, 1000)):
+            book = Workbook()
+            book.active.title = '가계부 내역'
+            book.active.append(inbox['reader']['BANKSALAD_COLUMNS'])
+            book.active.append([datetime(2026, 10, 7), None, '지출', '', '', 'Store', amount, 'KRW', 'fixture', None])
+            book.save(drop / name)
+            os.utime(drop / name, (modified, modified))
+        main = dict(accountId='main', samsungCardNumber='0000-1')
+        result = inbox['scan'](drop, self.root / 'intake', main, now=lambda: 5000)
+        newest, older = (item['sha256'] for item in result['files'])
+        daily.tick_banksalad_spending(self.root, cfg)
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        self.assertEqual(daily.read(pointer)['bankSaladSha256'], newest)
+        # A marker written before the file time was kept falls back to its own time, and stays as it is.
+        marker = self.root / 'intake/index' / (older + '.json')
+        old = daily.encode({key: value for key, value in daily.read(marker).items() if key != 'modifiedNs'})
+        marker.write_bytes(old)
+        inbox['scan'](drop, self.root / 'intake', main, now=lambda: 5000)
+        self.assertEqual(marker.read_bytes(), old)
+        pointer.unlink()
+        daily.tick_banksalad_spending(self.root, cfg)
+        self.assertEqual(daily.read(pointer)['bankSaladSha256'], older)
 
     def approve_waiting_batch(self, folder):
         """Approve the one waiting batch the way the Data Ops page does."""
