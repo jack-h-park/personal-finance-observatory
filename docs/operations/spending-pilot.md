@@ -566,7 +566,8 @@ to the next one. The normal publisher
 preserves existing amounts and shows approved unresolved holds. The
 same-file replay never changes monthly totals.
 
-The BankSalad export stays manual. For the next monthly refresh, use the
+The export for these sources is still registered by hand: the folder and mail
+intake below do not feed them. For the next monthly refresh, use the
 two preceding completed months and keep originals in the financial-records
 inbox. This workflow can use already archived issuer evidence; new issuer
 exports are needed only for an uncovered period with relevant activity.
@@ -734,7 +735,7 @@ and missing issuer coverage require evidence. An eligible preview approves the
 exact token, posts supported issuer transactions, links matching evidence and
 retains unresolved rows. The existing immutable publication receipt makes
 identical replays safe. The authorized copy path and receipts are private.
-The runtime `intake-status.json` reports file and pair status. Other file types
+The runtime `intake-status.json` reports file and pair status (below). Other file types
 are retained as unsupported until their parser contract has been validated.
 Keep the general finance inbox and the dedicated spending drop separate.
 
@@ -743,6 +744,39 @@ Further cards in the same Samsung workbook are listed in the inbox's
 path and `accountLabels` (`en`, `ko`). Each one gets its own review and receipt.
 A workbook that does not list the card is skipped for it. The account must be in
 the inventory file first.
+
+- **Pair status.** `published` and `already_published` are in the ledger. `awaiting_review`
+  has nothing to post but a held row, on a day both files cover, that is listed nowhere yet;
+  look for it in the Samsung workbook. `no_card_activity` is closed without a publication:
+  the pair has nothing to insert, match or link on the days both files cover, and every held
+  row there is already listed as held for the account or excluded by the owner. Held rows on
+  other days do not keep it open; they belong to another Samsung workbook. A closed pair is
+  not previewed again.
+- **Failed pair.** A pair that fails is listed as `failed` with its reason, and the other
+  pairs and the BankSalad spending sources are still processed. The inbox and the tick read
+  as failed until it is repaired, and the pair is tried again on every tick. A failed
+  folder scan still fails the whole inbox, and an unfinished publication stops everything
+  until it is recovered.
+- **Corrected binding.** After a change to a card's binding, a pair that was closed, failed
+  or left waiting is judged again under the new one. A published pair is not. This holds
+  for the inbox only: any other source keeps its open review until it is decided or rejected.
+- **Known limit.** The scan recognizes a Samsung workbook by a row of the main card. One
+  without any is recorded as `unsupported_workbook` and not read, so a further card's
+  purchases in it are not posted. Export a wider period that includes a main-card purchase.
+  Dropping the same file again does nothing, because it is remembered by checksum.
+- **Size.** In a synthetic year of weekly exports with two cards the `runs/` folder grew to
+  260 runs and 1.2 GB, about 85 percent of it the full ledger copy each run keeps and most of
+  the rest archived workbooks copied along. Nothing removes old runs.
+
+`tests/spending_inbox_load.py` measures that year. It is run by hand from the repository
+root, takes several minutes, uses invented data only, and exits 1 when the weekly exports
+and one export for the whole year give different ledgers, a tick fails, or a tick with
+nothing new takes 600 seconds:
+
+```sh
+.venv/bin/python -u tests/spending_inbox_load.py                      # 52 weeks
+.venv/bin/python -u tests/spending_inbox_load.py --weeks 6 --seed 2   # a short run on other data
+```
 
 The operating acceptance test is a normal Studio tick with a matching pair,
 a repeat drop and an overlapping export, plus recovery when a companion arrives
@@ -776,6 +810,106 @@ exactly those rows. A refused replay is recorded in its review directory
 (`rejected.json`, `auto_policy_replay_mismatch`) and is not retried for the
 same policy and choices. The tick report names each replay under
 `autoCardReplay`.
+
+### BankSalad mail intake
+
+BankSalad can mail an export as a password-protected ZIP. With `mailIntake` in the
+runner's `config.json`, each tick reads a dedicated Gmail mailbox before the folder scan
+and places the workbooks it finds in the `workbookInbox` folder, as
+`banksalad-` and the start of their checksum. From there they are handled like a file
+dropped by hand, usually on the next tick because the scan waits for a stable file, so
+`workbookInbox` must be configured too. A person still starts each export in the app.
+
+```json
+"mailIntake": {
+  "enabled": false,
+  "signingDomain": "example.com",
+  "credentials": "/absolute/path/outside/backups/banksalad-mail.json"
+}
+```
+
+`signingDomain` is the domain whose DKIM signature Gmail must have verified on the mail;
+its subdomains count too. Only a mail from the export address in
+`scripts/banksalad-mail.py` with that signature is opened. The mailbox is only read, never
+changed: no mail is marked, moved or deleted. Only the inbox is read, and only the last 60
+days of it, so add a Gmail filter that keeps mail from the export address out of Spam and
+does not archive it.
+
+Run the commands as the runner's own user, with the interpreter that `workbookPython` in
+the config names. A plain `python3` lacks `openpyxl`.
+
+```sh
+WORKBOOK_PYTHON scripts/banksalad-mail.py setup CREDENTIALS_PATH
+WORKBOOK_PYTHON scripts/banksalad-mail.py check CONFIG
+WORKBOOK_PYTHON scripts/banksalad-mail.py run CONFIG
+```
+
+- **`setup`** asks for the mailbox address, its Gmail app password and the ZIP password at
+  hidden prompts and saves them. The mailbox needs 2-step verification for an app password.
+  The file must belong to the runner's user, allow no access to anyone else (mode 600) and
+  not be a link; `setup` writes it that way into a folder that already exists. Keep it
+  outside every backup set, and check that against the host's backup configuration.
+- **`check`** looks at every mail in the 60 days and writes nothing, also while `enabled`
+  is false. It prints each mail's outcome, the period of its workbook and `signedBy`, the
+  domains whose signatures Gmail verified. `CONFIG` is the runner's own `config.json`,
+  because the state is read from the folder it is in.
+- **`run`** is what the tick calls. It does nothing and exits 1 unless `enabled` is `true`.
+
+**Turning it on.** Keep this order:
+
+1. Create the credentials file and add `mailIntake` with `enabled: false`.
+2. Send one real export to the mailbox and run `check` until its line reads `received`
+   (`duplicate` if the same workbook was already dropped by hand). If it reads `unverified`,
+   `signedBy` shows what to compare `signingDomain` with. Use only a domain that belongs to
+   the exporter. If only a mail delivery service signed it, stop: anyone can send through one.
+3. Set `enabled: true` and let one tick read the mailbox, which creates `mail-intake.json`
+   beside the config.
+4. Only then set `everyDays: 7` for the weekly request (see the reminder below). The whole
+   Saturday reminder fails while `mail-intake.json` is missing.
+5. Install the notice job with `deploy/hermes/install-cron.sh`. It is created paused; resume
+   `banksalad-mail-notice` in the `finance-ops` profile.
+
+**Outcomes.** Each mail is judged once (a rejected password excepted, see Recovery) and its
+outcome kept in `mail-intake.json` for 90 days. `banksalad-mail-notice` (Hermes cron,
+`finance-ops` profile, every 30 minutes) sends one Korean line per outcome, once, and
+nothing when there is nothing new.
+
+| Outcome | Meaning | What to do |
+| --- | --- | --- |
+| `received` | The workbook is in the folder. | Approve on Data Ops what the next ticks list there. |
+| `duplicate` | The same workbook is already in the folder or the archive. | Nothing. A mail announced before is not announced again for this. |
+| `password_rejected` | The ZIP password does not open it. | Export again with the saved password, or save the new one with `setup`. |
+| `invalid_attachment` | Not one ZIP with one readable BankSalad workbook, too large, or given up. | Export again. |
+| `unverified` | From the export address, without the required signature. Not opened. | Look at the mail in Gmail. If it is genuine, compare its signature with `signingDomain` using `check`. At most one line a day, however many arrive. |
+| `ignored` | From anyone else. Not opened. | Nothing; not announced, but counted in the weekly line. |
+
+A mail that cannot be fetched is tried again on later ticks, after all others. When that has
+gone on for 12 hours it is given up as `invalid_attachment`, so that one mail cannot stop the
+intake. Send the export again. A mail judged under a wrong `signingDomain` is not judged
+again after a correction; send that export again too.
+
+**Faults.** The tick report carries the step under `mail`: `checked`, or `failed` with
+`mail_unavailable`, `invalid_credentials_file`, `mail_step_timeout` (60 seconds) or
+`mail_step_failed`. A failed step does not make the tick fail, because most network faults
+pass. `observatory-spending-health` reports `banksalad mail: not read for 24 hours` when the
+mailbox has not been read completely for that long. Before the first successful read the 24
+hours count from the last change to `config.json`. The notice job says once when
+`mail-intake.json` is unreadable.
+
+**Turning it off.** Set `enabled: false`, and remove `everyDays` with it: that request looks
+only at mails, so it would come back every Saturday even when files are dropped by hand. The
+health check stops looking at the mailbox. Files already placed are processed as usual.
+
+**Recovery.**
+
+- **Changed ZIP password.** Run `setup` again with all three values. Saving the file makes the
+  next tick try every mail that read `password_rejected` once more.
+- **Lost credentials file.** Run `setup` again. If the file may have been read by someone else,
+  revoke the app password in the Google account first and make a new one.
+- **Lost or damaged `mail-intake.json`.** The next successful tick writes a new one and judges
+  the last 60 days again. Workbooks already archived come back as `duplicate`, and nothing is
+  posted twice. Until then the Saturday reminder fails if `everyDays` is set.
+- **Lost `mail-notice.json`.** The notice job repeats a line for each mail still on record.
 
 ### Budget
 
@@ -879,8 +1013,9 @@ The summary holds, per configured source: its kind, the accounts its binding nam
 whether its files arrive automatically or by hand, which approval rules are on, the last
 tick's status, and when its latest capture arrived. Rules appear as names and counts
 only; merchant and description lists stay in the config. The summary also lists the
-inbox's accounts, the last day each archived workbook kind reaches, and the ledger's
-source names per account.
+inbox's accounts, the last day each archived workbook kind reaches, the periods of the
+archived Samsung workbooks, and the ledger's source names per account. While the mail
+intake is on it carries that step's status and counts.
 
 - **Path.** The most automated of an account's sources: automatic approval (an
   `autoCardPolicy` or `autoBankPolicy`), automatic collection (SimpleFIN or the SnapTrade
@@ -902,15 +1037,17 @@ source names per account.
   `collectionFailed` and reports `attention_required`. The intake page shows the source as
   failed with the collector's error code.
 - **Coverage by received date.** `/accounts`, `/spending` and the intake page judge each
-  account by how far its data reaches when a fresh summary says so
-  (`receivedByAccount`). A bank feed whose capture is in the ledger is current while its
-  data is at most three days old, even with no transactions, and behind after that. A
-  BankSalad spending account counts only when its export reaches back to the source's
-  `from` date; a later start leaves a gap, and the account falls back to the transaction
-  rhythm. An inbox card counts through the last day both of its files reach, once no pair
-  waits. A file-fed account is current once its files reach the end of the last complete
-  month. Accounts with neither keep the rhythm rule, and so does every account while the
-  summary is missing or stale. The monthly reminder still uses the rhythm rule.
+  account by how far its data reaches when a fresh summary says so (`receivedByAccount`). A
+  bank feed whose capture is in the ledger is current while its data is at most three days
+  old, even with no transactions, and behind after that. A BankSalad spending account counts
+  only when its export reaches back to the source's `from` date; a later start leaves a gap,
+  and the account falls back to the transaction rhythm. An inbox card counts through the
+  last day both of its files reach, once no pair waits, and not past a gap between the
+  archived Samsung periods. The gap counts only after the card's last ledger row, so gaps
+  among older files change nothing. A file-fed account is current once its files reach the
+  end of the last complete month. Accounts with neither keep the rhythm rule, and so does
+  every account while the summary is missing or stale. The monthly reminder still uses the
+  rhythm rule.
 - **Queue age.** The intake page counts waiting batches only from a fresh batch queue; an
   old one shows a warning instead of reading as nothing waiting.
 
@@ -933,7 +1070,16 @@ pnpm exec tsx scripts/ledger-monthly-inputs.ts --today 2027-01-09    # and on an
   to post it.
 - **What counts as received.** The files the inbox has archived must together cover the
   whole month. A BankSalad range starts and ends at a transaction, not at the export
-  window, so it gets a few days of slack.
+  window, so it gets a few days of slack. A received month then reads as waiting until
+  published pairs cover it. A `no_card_activity` pair counts for the days its two files
+  share, but never makes a month done without a published file in it.
+- **Weekly BankSalad request.** With `everyDays` on the BankSalad entry, the export is also
+  asked for when no mail with a usable workbook (`received` or `duplicate`) arrived in that
+  many days, on any day of the month. The line names the period to export, the first of last
+  month to today, and how many mails of the last seven days were `ignored` or `unverified`.
+  It also replaces the monthly line while the month still needs a file. The field needs the
+  mail intake above, and only BankSalad accepts it. A value above 90 has no use, because mail
+  records are kept for 90 days.
 - **Evidence sources.** The Hana and Toss sources (kind `banksalad-evidence` in
   `automation-summary.json`) that are fed by hand with `enqueue-workbook` are counted
   here; the inbox never sees them. A BankSalad spending source (`spending` in the
@@ -941,9 +1087,10 @@ pnpm exec tsx scripts/ledger-monthly-inputs.ts --today 2027-01-09    # and on an
   time), because a file enqueued earlier cannot cover the month. The message names only
   how many of them are owed and the date of the latest enqueue, never a source or account;
   one whose file waits for approval is reported as received.
-- **Exit 1** when an input (including `automation-summary.json`) is missing, unreadable or
-  older than 90 minutes, so silence
-  never means that it could not check.
+- **Exit 1** when an input (including `automation-summary.json`, and `mail-intake.json` with
+  `everyDays`) is missing or unreadable, when the batch queue or the summary is older than 90
+  minutes, or when the inbox or one of its pairs failed, so silence never means that it could
+  not check.
 
 BankSalad and Samsung Card are asked for by default. A host replaces that list with
 `ledger-monthly-inputs.json` in the state directory: `kind` is an inbox workbook, and
@@ -953,7 +1100,8 @@ BankSalad and Samsung Card are asked for by default. A host replaces that list w
 {
   "schemaVersion": 1,
   "exports": [
-    { "label": "뱅크샐러드", "kind": "banksalad" },
+    { "label": "뱅크샐러드", "kind": "banksalad", "everyDays": 7 },
+    { "label": "삼성카드", "kind": "samsung" },
     { "label": "Example Card", "accounts": ["example:card"] }
   ]
 }
@@ -962,7 +1110,8 @@ BankSalad and Samsung Card are asked for by default. A host replaces that list w
 ### Spending collector health check
 
 `observatory-spending-health` (every 30 minutes, `finance-ops` profile, delivered
-nowhere) exits 1 when the SimpleFIN collector or the review runner is broken or late, or
-when BankSalad no longer lists an account it feeds (`account missing from the BankSalad
-export`; see BankSalad spending above). A
+nowhere) exits 1 when the SimpleFIN collector or the review runner is broken or late, when
+BankSalad no longer lists an account it feeds (`account missing from the BankSalad export`;
+see BankSalad spending above), or when the mail intake is on and its mailbox was not read for
+24 hours. A failed inbox pair shows as `spending review: preview or publication failed`. A
 batch that waits for a person is not a fault: the weekly reminder above reports it.
