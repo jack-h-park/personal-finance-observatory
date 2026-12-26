@@ -241,7 +241,7 @@ const askedWeekly = (first: string, today: string) => `• 뱅크샐러드 — $
 
 /** Saturday 2026-12-26 with November covered and published, and the last export mail on the given day. */
 function saturday(received: string[], overrides: Partial<LedgerInputs> = {}) {
-  return ledgerInputsMessage(inputs({ today: '2026-12-26', expected: weekly, mail: { received, refused: 0 }, ...overrides }))
+  return ledgerInputsMessage(inputs({ today: '2026-12-26', expected: weekly, mail: { received, refused: 0, unread: false }, ...overrides }))
 }
 
 test('a weekly export is asked for once no mail arrived in the last seven days', () => {
@@ -252,9 +252,19 @@ test('a weekly export is asked for once no mail arrived in the last seven days',
 })
 
 test('refused mails are counted only under an export that is asked for', () => {
-  assert.match(saturday([], { mail: { received: [], refused: 2 } })!, /기간으로 내보내기\n {2}\(처리하지 않은 메일 2건\)$/)
+  assert.match(saturday([], { mail: { received: [], refused: 2, unread: false } })!, /기간으로 내보내기\n {2}\(처리하지 않은 메일 2건\)$/)
   assert.doesNotMatch(saturday([])!, /처리하지 않은 메일/)
-  assert.equal(saturday(['2026-12-20'], { mail: { received: ['2026-12-20'], refused: 2 } }), null)
+  assert.equal(saturday(['2026-12-20'], { mail: { received: ['2026-12-20'], refused: 2, unread: false } }), null)
+})
+
+test('a weekly request says when the mailbox could not be read', () => {
+  const note = '  (메일함을 읽지 못해 이미 보낸 자료가 빠졌을 수 있습니다)'
+  const asked = `🧾 가계부 월간 자료 — 11월분\n\n내보내기 필요 1건\n${askedWeekly('2026-11-01', '2026-12-26')}`
+  const mail = (unread: boolean, refused = 0, received: string[] = []) => saturday([], { mail: { received, refused, unread } })
+  assert.equal(mail(true), `${asked}\n${note}`)
+  assert.equal(mail(false), asked)
+  assert.equal(mail(true, 2), `${asked}\n${note}\n  (처리하지 않은 메일 2건)`)
+  assert.equal(mail(true, 0, ['2026-12-20']), null)
 })
 
 test('the weekly request runs before the 3rd, and its window crosses a year end', () => {
@@ -334,7 +344,12 @@ test('the mail record gives the Los Angeles days received and the mails refused 
       mail('password_rejected', '2026-12-26T20:00:00+00:00'),
       mail('invalid_attachment', '2026-12-26T20:00:00+00:00'),
     ].map((item, uid) => [String(uid), item])) })
-    assert.deepEqual(read(), { received: ['2026-12-19', '2026-12-22'], refused: 3 })
+    assert.deepEqual(read(), { received: ['2026-12-19', '2026-12-22'], refused: 3, unread: false })
+
+    for (const [error, unread] of [[null, false], ['mail_unavailable', true], ['invalid_credentials_file', true]]) {
+      write(MAIL, { schemaVersion: 1, error, mails: {} })
+      assert.deepEqual(read(), { received: [], refused: 0, unread })
+    }
 
     for (const bad of ['[]', '{}', '{"mails":[]}', '{"mails":null}']) {
       write(MAIL, bad)

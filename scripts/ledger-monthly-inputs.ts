@@ -59,8 +59,11 @@ export type LedgerInputs = {
   mail: MailSummary | null
 }
 
-/** The Los Angeles days an export arrived by mail, and how many mails of the last week were refused. */
-export type MailSummary = { received: string[]; refused: number }
+/**
+ * The Los Angeles days an export arrived by mail, how many mails of the last week were refused, and
+ * whether the last read failed: an export may then be in the mailbox without being in `received`.
+ */
+export type MailSummary = { received: string[]; refused: number; unread: boolean }
 
 /** A runner source fed by hand: its last tick status and when its latest file was enqueued. */
 export type EvidenceSource = { status: string; receivedAt: string | null }
@@ -106,7 +109,7 @@ function coversMonth(files: Marker[], first: string, last: string, slack: number
 
 type ExportState = { state: 'needed' | 'processing' | 'done'; through: string | null }
 /** One line of the message; `weekly` marks a request made with the weekly line. */
-type ExportLine = ExportState & { label: string; weekly: { refused: number } | null }
+type ExportLine = ExportState & { label: string; weekly: { refused: number; unread: boolean } | null }
 
 /**
  * The days two files share on which no card of theirs has anything left to post. Unlike a published
@@ -174,7 +177,7 @@ export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
     const { mail, today } = inputs
     // One entry per export: the weekly request also stands for what the month still needs.
     if (everyDays && mail && (monthly?.state === 'needed' || !mail.received.some(day => isWithin(day, everyDays, today)))) {
-      return [{ label: item.label, state: 'needed', through: null, weekly: { refused: mail.refused } }]
+      return [{ label: item.label, state: 'needed', through: null, weekly: { refused: mail.refused, unread: mail.unread } }]
     }
     return monthly ? [{ label: item.label, weekly: null, ...monthly }] : []
   })
@@ -195,6 +198,7 @@ export function ledgerInputsMessage(inputs: LedgerInputs): string | null {
         continue
       }
       lines.push(`• ${item.label} — ${previousMonthFirst(inputs.today)}~${inputs.today} 기간으로 내보내기`)
+      if (item.weekly.unread) lines.push('  (메일함을 읽지 못해 이미 보낸 자료가 빠졌을 수 있습니다)')
       if (item.weekly.refused) lines.push(`  (처리하지 않은 메일 ${item.weekly.refused}건)`)
     }
     if (evidence?.owed) {
@@ -242,6 +246,7 @@ function readMail(file: string, today: string): MailSummary {
   return {
     received: mails.filter(mail => mail.outcome === 'received' || mail.outcome === 'duplicate').map(mail => mail.day),
     refused: mails.filter(mail => (mail.outcome === 'ignored' || mail.outcome === 'unverified') && isWithin(mail.day, REFUSED_DAYS, today)).length,
+    unread: doc.error !== null && doc.error !== undefined,
   }
 }
 
