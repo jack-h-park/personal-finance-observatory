@@ -143,7 +143,7 @@ test('an unreadable state is said once, and again after it was readable', (t) =>
     assert.deepEqual(box.run(), silent)
     box.write('mail-intake.json', broken)
     assert.deepEqual(box.run(), failed(`${UNREADABLE}\n`))
-    assert.deepEqual(box.run(), failed(''))
+    assert.deepEqual(box.run(), silent)
   }
 })
 
@@ -165,7 +165,7 @@ test('a damaged memory stays careful when the state is unreadable too', (t) => {
   box.write('mail-notice.json', '{')
   box.write('mail-intake.json', '{')
   assert.deepEqual(box.run(), { status: 1, stdout: `${UNREADABLE}\n`, stderr: '' })
-  assert.deepEqual(box.run(), { status: 1, stdout: '', stderr: '' })
+  assert.deepEqual(box.run(), silent)
   box.write('mail-intake.json', intake(mail('a', 'received', 25, period)))
   assert.deepEqual(box.run(), silent)
 })

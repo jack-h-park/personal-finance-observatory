@@ -6,7 +6,9 @@ announced. Hermes delivers stdout to Telegram and empty stdout is silence. The l
 text: only the export's period varies, and nothing else of a mail or this machine is printed.
 What was said is kept in mail-notice.json beside the record.
 
-Exits 1 when the record or that memory cannot be used.
+Exits 1 in the run that says the record is unreadable, and whenever that memory cannot be used.
+Later runs with the same unreadable record are silent: the mail step rewrites it, and the
+spending health check reports a lasting fault.
 
 Installed into ~/.hermes/profiles/finance-ops/scripts/ by deploy/hermes/install-cron.sh.
 """
@@ -144,7 +146,7 @@ def run(root, now):
         records = read_records(root / "mail-intake.json")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         if memory.get("unreadable"):
-            return [], 1
+            return [], 0
         save_memory(path, {**memory, "unreadable": True})
         return [UNREADABLE], 1
     if records is None:
