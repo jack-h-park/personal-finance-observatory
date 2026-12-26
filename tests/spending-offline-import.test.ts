@@ -234,6 +234,14 @@ test('a card the workbook lists only outside the overlap reads as unused there, 
   assert.deepEqual([before.inserted, before.matched, before.evidenceLinked, before.issues], [0, 0, 0, []])
   assert.deepEqual(before.held.map((item: { fingerprint: object }) => item.fingerprint), [{ postedDate: '2026-06-28', amountMinor: -500 }])
 
+  // Its key names the row whatever else the two files hold, so another pair's hold of it is recognised.
+  const elsewhere = output(p.files('elsewhere', [['2026-06-02', 'Store A', 1000, '1001']],
+    [['2026-06-30', 'Other Store', -700], ['2026-06-28', 'Family Store', -500]], '2026-06-01', '2026-06-30',
+    [['2026-06-05', 'Family Store', 4000, '9002']], binding).run('--issuer-window', '--from', '2026-06-20', '--to', '2026-06-30'))
+  const keys = (read: typeof before) => read.held.map((item: { row: number; observationKey: string }) => [item.row, item.observationKey])
+  assert.equal(keys(before)[0][1].length, 64)
+  assert.deepEqual(keys(elsewhere)[1], [3, keys(before)[0][1]])
+
   // A workbook without the card, or with another holder of it, is still the wrong workbook.
   for (const [name, bindingFile, members] of [
     ['absent', binding, []], ['holder', p.bind('own', { ...familyBinding, samsungHolder: '본인' }), family],

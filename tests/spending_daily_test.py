@@ -194,6 +194,34 @@ class DailySpendingTest(unittest.TestCase):
         [receipt] = [daily.read(path) for path in (self.root / 'runs').glob('*/approval.json')]
         self.assertEqual(receipt['keptHolds'], outside)
 
+    def test_a_pair_closes_when_the_ledger_already_lists_or_excludes_its_shared_holds(self):
+        def hold(key, day='2026-10-15'):
+            return dict(workbook='banksalad', row=2, reason='unconfirmed_match',
+                        **(dict(fingerprint=dict(postedDate=day, amountMinor=100), observationKey=key * 64) if key else {}))
+        seed = self.root / 'runs/seed'
+        packet = json.loads(self.original)
+        # Listed under another row number by the file that published it; the other account's row is not this card's.
+        packet['snapshot']['holds'] += [dict(daily.published_hold({**hold('1'), 'row': 9}, 'checking', 'KRW', 'inbox-x:run')),
+                                        daily.published_hold(hold('2'), 'family-card', 'KRW', 'inbox-y:run')]
+        (seed / 'snapshot.json').write_bytes(daily.encode(packet))
+        with sqlite3.connect(seed / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_owner_exclusion (identity,account_id,decision)')
+            db.executemany('INSERT INTO spending_owner_exclusion VALUES (?,?,?)',
+                           [('3' * 64, 'checking', '{}'), ('4' * 64, 'family-card', '{}'),
+                            (daily.owner_hold_key(daily.published_hold(hold(''), 'checking', 'KRW', None)), 'checking', '{}')])
+        config, _ = self.inbox_pairs({
+            '1': dict(held=[hold('1'), hold('3')]),
+            '2': dict(held=[hold('2')]), '4': dict(held=[hold('4')]),  # Known only for another account.
+            '5': dict(held=[hold('1'), hold('5')]),  # One of them is listed nowhere.
+            '6': dict(held=[hold('')]),  # A row without a day names no row of another file, whatever its number.
+            '7': dict(held=[hold('1')], issues=[dict(row=2)]),
+        })
+        index = self.root / 'intake/index'
+        index.mkdir()
+        (index / ('f' * 64 + '.json')).write_bytes(daily.encode(dict(start='2026-10-01', end='2026-10-31')))
+        pairs = daily.tick_workbook_inbox(self.root, config)['pairs']
+        self.assertEqual([pair['status'] for pair in pairs], ['no_card_activity', *['awaiting_review'] * 5])
+
     def test_a_closed_pair_opens_again_for_a_corrected_binding_only(self):
         results = dict(a={})
         config, previewed = self.inbox_pairs(results)

@@ -456,6 +456,19 @@ def holds_in_shared_days(stage, pair, held):
     return [hold for hold, day in zip(held, days) if day is None or start <= day <= end]
 
 
+def new_holds(root, active, account, held):
+    """The held rows that the snapshot does not list yet for this account and the owner did not exclude.
+
+    A refund of last month's purchase is usually listed: Samsung dates it on the day of the purchase, so
+    the pair with that month's file posted the refund and published the BankSalad row as held.
+    """
+    listed = {hold['observationKey'] for hold in snapshot_holds(root, active) if hold.get('accountId') == account}
+    named = [hold for hold in held if hold.get('observationKey')]
+    # Without a key only the row number would name the row, and that means nothing in another file.
+    unnamed = [hold for hold in held if not hold.get('observationKey')]
+    return unnamed + holds_not_in(root, active, account, named, listed)
+
+
 def closed_without_activity(directory):
     receipt = directory / 'rejected.json'
     return receipt.is_file() and read(receipt).get('reason') == 'no_card_activity'
@@ -500,9 +513,10 @@ def tick_workbook_pair(root, config, stage, pair, card):
         if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
             approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
             info['status'] = apply(root, scoped, active, directory, review)['status']
-        elif not review['issues'] and not holds_in_shared_days(stage, pair, review['held']):
-            # Neither file has a row of the card on the days they share, and neither file changes. Rows on
-            # other days belong to another Samsung file, or to one the monthly reminder asks for.
+        elif not review['issues'] and not new_holds(root, active, read(Path(scoped['binding']))['accountId'],
+                                                    holds_in_shared_days(stage, pair, review['held'])):
+            # The days both files cover have nothing to add, and neither file changes. Rows on other days
+            # belong to another Samsung file, or to one the monthly reminder asks for.
             atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
             info['status'] = 'no_card_activity'
         else:
@@ -655,14 +669,23 @@ def changes_nothing(root, active, account, result):
     """Whether a BankSalad spending export adds no row, holds nothing new and releases no hold."""
     if result['issues'] or result['inserted']:
         return False
-    parent = root / 'runs' / active
-    listed = {hold['observationKey'] for hold in read(parent / 'snapshot.json')['snapshot']['holds']
-              if isinstance(hold, dict) and hold.get('observationKey')}
+    listed = {hold['observationKey'] for hold in snapshot_holds(root, active)}
     if listed & set(result['resolvedKeys']):
         return False
-    exclusions = owner_exclusions(parent / STORAGE)
-    return all(hold.get('observationKey') in listed or
-               owner_excluded(published_hold(hold, account, 'KRW', None), exclusions) for hold in result['held'])
+    return not holds_not_in(root, active, account, result['held'], listed)
+
+
+def snapshot_holds(root, active):
+    """The holds of the active snapshot that name their row."""
+    return [hold for hold in read(root / 'runs' / active / 'snapshot.json')['snapshot']['holds']
+            if isinstance(hold, dict) and hold.get('observationKey')]
+
+
+def holds_not_in(root, active, account, held, listed):
+    """The held rows whose key is not in `listed` and that the owner did not exclude from spending."""
+    exclusions = owner_exclusions(root / 'runs' / active / STORAGE)
+    return [hold for hold in held if hold.get('observationKey') not in listed and
+            not owner_excluded(published_hold(hold, account, 'KRW', None), exclusions)]
 
 
 def apply_owner_exclusions(root, config, active, before, exclusions):
