@@ -434,10 +434,13 @@ def run(config, root, connect=connect, now=time.time, dry=False):
         state['faults'] = {uid: stamp for uid, stamp in state['faults'].items() if uid in found}
         state['unfinished'] = [uid for uid in state['unfinished'] if uid in found]
         failing = {uid: min(seconds(stamp), started) for uid, stamp in state['faults'].items()}
+        given_up = {}
         if dry:  # Which looks again at the mails given up, too.
-            failing.update({uid: seconds(item['failedAt']) for uid, item in state['mails'].items() if 'failedAt' in item})
-        # A failure can end the connection, so the mails that failed longest come last and block no other.
-        uids.sort(key=lambda uid: -failing.get(str(uid), math.inf))
+            given_up = {uid: seconds(item['failedAt']) for uid, item in state['mails'].items() if 'failedAt' in item}
+            failing.update(given_up)
+        # A failure can end the run, so failing mails come after all others. Among them the oldest failure is first:
+        # its time runs out first, and a newer failing mail must not keep it from being tried until then.
+        uids.sort(key=lambda uid: (str(uid) in given_up, failing.get(str(uid), -math.inf)))
         seen, unreadable, attempted = set(), False, False
         for uid in uids:
             known = {} if dry else state['mails'].get(str(uid))

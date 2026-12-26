@@ -969,18 +969,18 @@ class LastingFaultTest(TwoExportsCase):
             self.assertEqual((result['ok'], result['outcomes'], self.state()['faults']), (True, {'received': 1}, {}))
             self.assertEqual(self.outcomes(), {'12': 'received', '13': 'received'})
 
-    def test_tries_the_oldest_failure_last(self):
+    def test_tries_failing_mails_last_and_the_oldest_failure_first(self):
         self.run_mail()
         (self.root / 'mail-intake.json').write_text(json.dumps({**self.state(), 'mails': {}, 'faults': {
             '13': '2026-12-26T08:00:00+00:00', '14': '2026-12-26T07:00:00+00:00', '15': '2026-12-26T09:00:00+00:00',
             '99': '2026-12-26T09:00:00+00:00'}}))
         other = raw(('From', 'someone@other.example'))
         self.server.mails.update({uid: other for uid in (11, 13, 14, 15, 16)})
-        self.server.special = {'FETCH 14 (': self.ANSWERS['drop']}
+        self.server.special = {'FETCH 15 (': self.ANSWERS['drop']}
         self.at(0)
         tried = [int(line.split()[2]) for line in self.server.commands[2:] if 'HEADER' in line]
-        self.assertEqual(tried, [16, 12, 11, 15, 13, 14])
-        self.assertEqual(self.state()['faults'], {'14': '2026-12-26T07:00:00+00:00'})
+        self.assertEqual(tried, [16, 12, 11, 14, 13, 15])
+        self.assertEqual(self.state()['faults'], {'15': '2026-12-26T09:00:00+00:00'})
 
     def test_a_lost_connection_is_no_evidence_against_the_next_mail(self):
         self.server.mails[14] = self.server.mails[13]
@@ -989,10 +989,10 @@ class LastingFaultTest(TwoExportsCase):
             self.at(hours)
         self.assertEqual(set(self.state()['faults']), {'13', '14'})
         self.assertEqual(self.at(13)['outcomes'], {'received': 1, 'invalid_attachment': 1})
-        self.assertEqual((set(self.outcomes()), set(self.state()['faults'])), ({'12', '13'}, {'14'}))
+        self.assertEqual((set(self.outcomes()), set(self.state()['faults'])), ({'12', '14'}, {'13'}))
         self.server.special = {}
         self.assertEqual(self.at(13.5)['ok'], True)
-        self.assertEqual(self.outcomes()['14'], 'received')
+        self.assertEqual(self.outcomes()['13'], 'received')
 
     def test_drops_failures_that_no_longer_apply(self):
         self.server.special = {'FETCH 13 (': self.ANSWERS['no']}
@@ -1025,6 +1025,12 @@ class LastingFaultTest(TwoExportsCase):
         self.assertEqual((result['ok'], [item['outcome'] for item in result['mails']]),
                          (True, ['duplicate', 'invalid_attachment']))
         self.assertEqual((self.root / 'mail-intake.json').read_bytes(), before)
+        # A mail still failing is tried before one given up, though that one failed earlier.
+        self.server.mails[14] = self.server.mails[13]
+        (self.root / 'mail-intake.json').write_text(json.dumps(
+            {**self.state(), 'faults': {'14': '2026-12-27T00:30:00+00:00'}}))
+        result = self.run_mail(now=lambda: START + 13 * 3600, dry=True)
+        self.assertEqual([item['outcome'] for item in result['mails']], ['duplicate', 'received', 'invalid_attachment'])
 
 
 class Killed(BaseException):
@@ -1102,6 +1108,39 @@ class UnfinishedTest(TwoExportsCase):
             (self.root / 'mail-intake.json').write_text(json.dumps({**saved, **change}))
             self.assertTrue(self.at(13)['ok'])
             self.assertNotIn('invalid_attachment', self.outcomes().values())
+
+    def test_a_newer_failing_mail_does_not_use_up_the_time_of_an_older_one(self):
+        good, bad = self.server.mails[12], self.server.mails[13]
+        replace = os.replace
+
+        def kill_before_the_record(source, target):
+            if target.suffix == '.json' and list(self.folder.iterdir()):
+                raise Killed
+            return replace(source, target)
+
+        for fault in ({'FETCH 13 (BODY': Killed()}, {'FETCH 13 (RFC822': self.ANSWERS['drop']}):
+            for placed in (False, True):
+                with self.subTest(fault=list(fault), placed=placed):
+                    (self.root / 'mail-intake.json').unlink(missing_ok=True)
+                    for path in self.folder.iterdir():
+                        path.unlink()
+                    # Mail 12 is healthy, but its first run is killed by chance.
+                    self.server.mails = {12: good}
+                    self.server.special = {} if placed else {'FETCH 12 (BODY': Killed()}
+                    with patch.object(os, 'replace', kill_before_the_record if placed else replace):
+                        self.killed_at(0)
+                    self.assertEqual(self.state()['unfinished'], ['12'])
+                    self.assertEqual(len(list(self.folder.iterdir())), placed)
+                    self.server.mails = {12: good, 13: bad}
+                    self.server.special = fault
+                    for half_hours in range(1, 28):
+                        try:
+                            self.at(half_hours / 2)
+                        except Killed:
+                            pass
+                    self.assertEqual(self.outcomes(), {'12': 'duplicate' if placed else 'received',
+                                                       '13': 'invalid_attachment'})
+                    self.assertEqual(len(list(self.folder.iterdir())), 1)
 
     def test_a_failed_note_counts_as_no_attempt(self):
         replace, calls = os.replace, []
