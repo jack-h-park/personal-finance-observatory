@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { DEFAULT_EXPORTS, dueMonth, ledgerInputsMessage, readExpectedExports, type LedgerInputs } from '../scripts/ledger-monthly-inputs'
+import { DEFAULT_EXPORTS, dueMonth, ledgerInputsMessage, readExpectedExports, readLedgerInputs, type LedgerInputs } from '../scripts/ledger-monthly-inputs'
 
 const bank = 'b'.repeat(64), card = 'c'.repeat(64)
 const marker = (sha256: string, kind: string, start: string, end: string) => ({ sha256, kind, start, end, status: 'archived' })
@@ -21,6 +21,7 @@ function inputs(overrides: Partial<LedgerInputs> = {}): LedgerInputs {
     snapshot: { rows: [], coverage: [] },
     queue: empty,
     evidence: [],
+    mail: null,
     ...overrides,
   }
 }
@@ -185,5 +186,134 @@ test('the cron wrapper reads a state directory without changing it, and fails lo
     assert.equal(run().status, 1)
   } finally {
     fs.rmSync(records, { recursive: true })
+  }
+})
+
+const weekly: LedgerInputs['expected'] = [{ label: '뱅크샐러드', kind: 'banksalad', everyDays: 7 }, { label: '삼성카드', kind: 'samsung' }]
+const askedWeekly = (first: string, today: string) => `• 뱅크샐러드 — ${first}~${today} 기간으로 내보내기`
+
+/** Saturday 2026-12-26 with November covered and published, and the last export mail on the given day. */
+function saturday(received: string[], overrides: Partial<LedgerInputs> = {}) {
+  return ledgerInputsMessage(inputs({ today: '2026-12-26', expected: weekly, mail: { received, refused: 0 }, ...overrides }))
+}
+
+test('a weekly export is asked for once no mail arrived in the last seven days', () => {
+  assert.equal(saturday(['2026-12-20']), null)
+  assert.equal(saturday(['2026-12-01', '2026-12-26']), null)
+  assert.equal(saturday(['2026-12-19']), `🧾 가계부 월간 자료 — 11월분\n\n내보내기 필요 1건\n${askedWeekly('2026-11-01', '2026-12-26')}`)
+  assert.match(saturday([])!, new RegExp(askedWeekly('2026-11-01', '2026-12-26')))
+})
+
+test('refused mails are counted only under an export that is asked for', () => {
+  assert.match(saturday([], { mail: { received: [], refused: 2 } })!, /기간으로 내보내기\n {2}\(처리하지 않은 메일 2건\)$/)
+  assert.doesNotMatch(saturday([])!, /처리하지 않은 메일/)
+  assert.equal(saturday(['2026-12-20'], { mail: { received: ['2026-12-20'], refused: 2 } }), null)
+})
+
+test('the weekly request runs before the 3rd, and its window crosses a year end', () => {
+  assert.equal(saturday(['2026-12-27'], { today: '2027-01-02' }), null)
+  assert.equal(saturday(['2026-12-26', '2026-12-20'], { today: '2027-01-01' }), null)
+  assert.equal(saturday(['2026-12-19'], { today: '2027-01-02' }), `🧾 가계부 월간 자료\n\n내보내기 필요 1건\n${askedWeekly('2026-12-01', '2027-01-02')}`)
+})
+
+test('a weekly export that the month also needs is listed once, with the weekly line', () => {
+  // Even though a mail arrived this week, last month is not covered yet.
+  for (const received of [[], ['2026-12-26']]) {
+    const message = saturday(received, { markers: [marker(card, 'samsung', '2026-10-01', '2026-12-02')] })!
+    assert.match(message, new RegExp(`내보내기 필요 1건\\n${askedWeekly('2026-11-01', '2026-12-26')}$`))
+    assert.equal(message.match(/뱅크샐러드/g)!.length, 1)
+  }
+})
+
+test('a weekly export waiting to be published is listed as processing unless the week asks for it', () => {
+  const unpublished = { pairs: [pair('awaiting_review')] }
+  assert.match(saturday(['2026-12-20'], unpublished)!, /받음, 반영 대기 2건\n• 뱅크샐러드\n• 삼성카드/)
+  const owed = saturday(['2026-12-19'], unpublished)!
+  assert.match(owed, /내보내기 필요 1건\n• 뱅크샐러드 — .*기간으로 내보내기\n\n받음, 반영 대기 1건\n• 삼성카드$/)
+})
+
+test('everyDays is accepted on the BankSalad export only, as a positive whole number', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-inputs-'))
+  const file = path.join(dir, 'ledger-monthly-inputs.json')
+  const write = (exports: unknown[]) => fs.writeFileSync(file, JSON.stringify({ schemaVersion: 1, exports }))
+  try {
+    write(weekly)
+    assert.deepEqual(readExpectedExports(file), weekly)
+    const bad = [{ label: 'A', kind: 'samsung', everyDays: 7 }, { label: 'A', accounts: ['a'], everyDays: 7 },
+      ...[0, -7, 1.5, '7', null].map(everyDays => ({ label: 'A', kind: 'banksalad', everyDays }))]
+    for (const item of bad) {
+      write([item])
+      assert.throws(() => readExpectedExports(file), /not a valid export list/, JSON.stringify(item))
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true })
+  }
+})
+
+/** A state directory in which every input but the mail record is readable and current. */
+function stateDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-inputs-'))
+  const write = (name: string, value: unknown) => {
+    fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true })
+    fs.writeFileSync(path.join(dir, name), typeof value === 'string' ? value : JSON.stringify(value))
+  }
+  const checkedAt = new Date().toISOString()
+  write('spending-pipeline/studio-v1/intake-status.json', { files: [], pairs: [], documents: [] })
+  fs.mkdirSync(path.join(dir, 'spending-pipeline/studio-v1/intake/index'), { recursive: true })
+  write('spending-readonly/snapshot.json', { version: 1, snapshot: { rows: [], coverage: [] } })
+  write('spending-readonly/owner-review/batch-queue.json', { checkedAt, batches: [], unreadable: [] })
+  write('spending-readonly/owner-review/automation-summary.json', { schemaVersion: 1, checkedAt, status: 'checked', ledger: [], inbox: null, sources: [] })
+  return { dir, write }
+}
+
+const MAIL = 'spending-pipeline/studio-v1/mail-intake.json'
+
+test('the mail record gives the Los Angeles days received and the mails refused this week', () => {
+  const { dir, write } = stateDir()
+  const mail = (outcome: string, receivedAt: unknown) => ({ mail: 'x', outcome, receivedAt })
+  const read = () => readLedgerInputs(dir, '2026-12-26').mail
+  try {
+    write('ledger-monthly-inputs.json', { schemaVersion: 1, exports: weekly })
+    write(MAIL, { schemaVersion: 1, mails: Object.fromEntries([
+      // 2026-12-20 07:00 UTC is still 2026-12-19 in Los Angeles.
+      mail('received', '2026-12-20T07:00:00+00:00'),
+      mail('duplicate', '2026-12-22T20:00:00+00:00'),
+      mail('received', null), mail('received', undefined), mail('duplicate', 'soon'), mail('ignored', null),
+      // Six days before today is counted; 07:00 UTC on that day still belongs to the day before.
+      mail('ignored', '2026-12-20T20:00:00+00:00'),
+      mail('unverified', '2026-12-26T20:00:00+00:00'),
+      mail('unverified', '2027-01-09T20:00:00+00:00'),
+      mail('ignored', '2026-12-20T07:00:00+00:00'),
+      mail('password_rejected', '2026-12-26T20:00:00+00:00'),
+      mail('invalid_attachment', '2026-12-26T20:00:00+00:00'),
+    ].map((item, uid) => [String(uid), item])) })
+    assert.deepEqual(read(), { received: ['2026-12-19', '2026-12-22'], refused: 3 })
+
+    for (const bad of ['[]', '{}', '{"mails":[]}', '{"mails":null}']) {
+      write(MAIL, bad)
+      assert.throws(read, { message: 'mail-intake.json has an unexpected shape' }, bad)
+    }
+    write(MAIL, 'not JSON: private text')
+    assert.throws(read, { message: 'mail-intake.json invalid JSON' })
+
+    // Without everyDays the record is not opened.
+    write('ledger-monthly-inputs.json', { schemaVersion: 1, exports: DEFAULT_EXPORTS })
+    assert.equal(read(), null)
+  } finally {
+    fs.rmSync(dir, { recursive: true })
+  }
+})
+
+test('a weekly export without a mail record is a failure that names the file', () => {
+  const { dir, write } = stateDir()
+  try {
+    write('ledger-monthly-inputs.json', { schemaVersion: 1, exports: weekly })
+    const repo = path.resolve(__dirname, '..')
+    const run = spawnSync(process.execPath, ['--import', 'tsx', path.join(repo, 'scripts/ledger-monthly-inputs.ts'), '--state', dir, '--today', '2026-12-26'], { cwd: repo, encoding: 'utf8' })
+    assert.equal(run.status, 1)
+    assert.match(run.stdout, /확인하지 못했습니다 — mail-intake\.json ENOENT/)
+    assert.doesNotMatch(run.stdout, new RegExp(dir))
+  } finally {
+    fs.rmSync(dir, { recursive: true })
   }
 })
