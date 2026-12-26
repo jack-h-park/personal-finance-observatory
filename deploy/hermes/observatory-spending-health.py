@@ -2,8 +2,9 @@
 """Hermes cron `--no-agent --script` entrypoint: is spending collection working?
 
 Checks the SimpleFIN collector, the review runner's heartbeat and outcome per source, the
-SnapTrade fallback captures, and whether BankSalad still lists each account it feeds. Exits 1
-with the failing source names on stderr, 0 otherwise.
+SnapTrade fallback captures, whether BankSalad still lists each account it feeds, and, when the
+BankSalad mail step is on, whether the mailbox was read within 24 hours. Exits 1 with the failing
+source names on stderr, 0 otherwise.
 Prints operational names only, never financial data or paths.
 
 A batch that waits for approval is not a fault, however long it waits. It is an owner to-do,
@@ -25,10 +26,26 @@ STUDIO_ROOT = (Path.home() / "workspace/data/financial-records/outputs"
                / "personal-finance-observatory/state/spending-pipeline/studio-v1")
 
 
+def mail_unread(root, now):
+    """Whether the mailbox was not read for 24 hours; a mailbox never read gets that long first."""
+    try:
+        last = json.loads((root / "mail-intake.json").read_text())["lastSuccess"]
+    except (OSError, ValueError, KeyError, TypeError):
+        last = None
+    if last is None:
+        return now - (root / "config.json").stat().st_mtime > 24 * 3600
+    try:
+        age = now - datetime.fromisoformat(last.replace("Z", "+00:00")).timestamp()
+    except (ValueError, TypeError, AttributeError, OverflowError):
+        return True
+    return not -300 <= age <= 24 * 3600
+
+
 def evaluate(root, now):
     failures = []
     try:
-        sources = json.loads((root / "config.json").read_text())["sources"]
+        config = json.loads((root / "config.json").read_text())
+        sources = config["sources"]
         simplefin = [key for key, value in sources.items() if "simplefinConfig" in value]
         fallback = [key for key, value in sources.items() if value.get("kind") == "snaptrade-fallback"]
         if not simplefin:
@@ -95,6 +112,9 @@ def evaluate(root, now):
                 failures.append(source + ": account missing from the BankSalad export")
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         failures.append("spending review: status unavailable")
+    mail = config.get("mailIntake")
+    if isinstance(mail, dict) and mail.get("enabled") is True and mail_unread(root, now):
+        failures.append("banksalad mail: not read for 24 hours")
     return failures
 
 

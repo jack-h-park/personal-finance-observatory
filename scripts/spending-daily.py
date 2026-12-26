@@ -23,6 +23,9 @@ from zoneinfo import ZoneInfo
 STORAGE = Path('private-data/personal-finance-offline/state/spending.sqlite')
 HEX = re.compile(r'[0-9a-f]{64}')
 RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,100}')
+# The outcomes scripts/banksalad-mail.py counts, and the errors it names.
+MAIL_OUTCOMES = ('received', 'duplicate', 'ignored', 'unverified', 'password_rejected', 'invalid_attachment')
+MAIL_ERRORS = ('mail_unavailable', 'invalid_credentials_file')
 # Card debits that are not purchases: issuer charges and cash. They wait for review under any policy.
 NOT_A_PURCHASE = re.compile(r'\b(INTEREST|FEES?|FINANCE CHARGE|CASH ADVANCE|BALANCE TRANSFER|LATE PAYMENT|ANNUAL MEMBERSHIP|'
                             r'ADJUSTMENT|PAYMENT)\b', re.IGNORECASE)
@@ -375,6 +378,32 @@ def collect_snaptrade_fallback(config, runs, key):
                                     providerSha256=digest(provider.read_bytes()))))
     atomic(status_path, encode(status))
     return status
+
+
+def tick_mail_intake(root, config):
+    """Place the workbooks BankSalad mailed where the inbox scan finds them.
+
+    Never raises: a passing network fault must not raise an alert every tick, and the health check
+    reports a lasting one. Only known names and counts of the step's output reach the report.
+    """
+    outcomes = {}
+    try:
+        result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/banksalad-mail.py'),
+                                 'run', str(root / 'config.json')], capture_output=True, timeout=60)
+        packet = json.loads(result.stdout)
+        error, counts = packet['error'], packet['outcomes']
+        require(error is None or error in MAIL_ERRORS, 'invalid_mail_output')
+        require(isinstance(counts, dict) and all(name in MAIL_OUTCOMES and type(count) is int and count >= 0
+                                                 for name, count in counts.items()), 'invalid_mail_output')
+        outcomes = counts
+        if result.returncode == 0 and error is None:
+            return dict(status='checked', outcomes=outcomes)
+        reason = error or 'mail_step_failed'
+    except subprocess.TimeoutExpired:
+        reason = 'mail_step_timeout'
+    except Exception:
+        reason = 'mail_step_failed'
+    return dict(status='failed', outcomes=outcomes, reason=reason)
 
 
 def tick_workbook_inbox(root, config):
@@ -848,6 +877,10 @@ def tick(root, config):
         report['autoCardReplay'] = replayed
         if any(x['status'] == 'failed' for x in replayed.values()):
             report['status'] = 'attention_required'
+    mail = config.get('mailIntake')
+    # Runs even while an unfinished publication holds the inbox: it only places files.
+    if isinstance(mail, dict) and mail.get('enabled') is True:
+        report['mail'] = tick_mail_intake(root, config)
     if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
             not (item / 'published.json').is_file() for item in runs.iterdir()):
         try:
@@ -1030,6 +1063,8 @@ def publish_automation_summary(root, config, results, report):
     packet = dict(schemaVersion=1, checkedAt=datetime.now(ZoneInfo('UTC')).isoformat(),
                   status=report['status'], sources=sources, ledger=ledger,
                   inbox=inbox_summary(root, config, report) if 'workbookInbox' in config else None)
+    if 'mail' in report:
+        packet['mail'] = report['mail']
     atomic(folder / 'automation-summary.json', encode(packet))
     return dict(sources=len(sources), ledger=ledger is not None)
 

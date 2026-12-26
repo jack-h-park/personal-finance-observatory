@@ -12,14 +12,17 @@ const script = fileURLToPath(new URL('../deploy/hermes/observatory-spending-heal
 const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString().replace('Z', '+00:00')
 const pacificToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())
 
-function run({ collector = {}, fallback = {}, primary = { status: 'already_published' }, others = {}, review = {} } = {}) {
+function run({ collector = {}, fallback = {}, primary = { status: 'already_published' }, others = {}, review = {}, config = {}, mail, configAge = 0 } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'spending-health-'))
   const root = path.join(home, 'workspace/data/financial-records/outputs/personal-finance-observatory/state/spending-pipeline/studio-v1')
   const write = (name, value) => {
     fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })
     fs.writeFileSync(path.join(root, name), JSON.stringify(value))
   }
-  write('config.json', { sources: { card: { simplefinConfig: 'x' }, backup: { kind: 'snaptrade-fallback' } } })
+  write('config.json', { sources: { card: { simplefinConfig: 'x' }, backup: { kind: 'snaptrade-fallback' } }, ...config })
+  const written = new Date(Date.now() - configAge * 3_600_000)
+  fs.utimesSync(path.join(root, 'config.json'), written, written)
+  if (mail !== undefined) write('mail-intake.json', mail)
   write('bank/runtime/simplefin/live/status/card.json', { status: 'success', attemptedAt: ago(1), ...collector })
   write('status.json', {
     status: 'checked',
@@ -67,4 +70,40 @@ test('an account missing from the BankSalad export is reported in every state of
     assert.match(stderr, /bank-a: account missing from the BankSalad export/)
     assert.doesNotMatch(stderr, /bank-b/)
   }
+})
+
+const on = { mailIntake: { enabled: true } }
+const unread = { status: 1, stderr: 'Observatory health: banksalad mail: not read for 24 hours\n' }
+const quiet = { status: 0, stderr: '' }
+
+test('mail read within 24 hours passes, and older or future reads are reported', () => {
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(23) }, configAge: 48 }), quiet)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(25) } }), unread)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: ago(-1) } }), unread)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: 'soon' } }), unread)
+  assert.deepEqual(run({ config: on, mail: { lastSuccess: 7 } }), unread)
+})
+
+test('mail never read is reported only once the configuration is older than 24 hours', () => {
+  // No state file, one that cannot be read as state, and one with no success yet.
+  for (const mail of [undefined, [], 'text', {}, { lastSuccess: null }]) {
+    assert.deepEqual(run({ config: on, mail, configAge: 23 }), quiet)
+    assert.deepEqual(run({ config: on, mail, configAge: 25 }), unread)
+  }
+})
+
+test('mail that is not turned on is never a fault', () => {
+  for (const mailIntake of [undefined, { enabled: false }, { enabled: 'true' }, {}]) {
+    assert.deepEqual(run({ config: { mailIntake }, mail: { lastSuccess: ago(100) }, configAge: 100 }), quiet)
+  }
+})
+
+test('a faulty mail setting or state does not hide the other checks', () => {
+  for (const mailIntake of ['on', ['enabled'], 7, null]) {
+    const result = run({ config: { mailIntake }, collector: { status: 'failed' }, configAge: 48 })
+    assert.equal(result.stderr, 'Observatory health: card: collection failed\n')
+  }
+  const result = run({ config: on, mail: [], configAge: 48, collector: { status: 'failed' } })
+  assert.match(result.stderr, /card: collection failed/)
+  assert.match(result.stderr, /banksalad mail: not read for 24 hours/)
 })

@@ -5,6 +5,7 @@ import shutil
 import sqlite3
 import tempfile
 from datetime import datetime
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -1958,6 +1959,101 @@ else:
         self.assertEqual((run / 'approval.json').read_bytes(), prior)
         self.assertEqual(list(run.glob('previous-approval-*.json')), [])
         self.assertEqual(self.remote.read_bytes(), self.original)
+
+    def mail_tick(self, intake, run, source_tick=None):
+        """One tick with an inbox and a summary folder; `run` stands in for the mail step's process."""
+        folder = self.remote.parent / 'owner-review'
+        folder.mkdir(exist_ok=True)
+        (folder / '.enabled').touch()
+        self.source.write_bytes(daily.encode(dict(runId='day-one', connectionKey='checking')))
+        config = {**self.config, 'ownerReview': True, 'publishCommand': ['receiver', str(self.remote), 'url'],
+                  'sources': {'checking': self.config}, 'workbookPython': 'sample-python', 'checkout': str(self.root),
+                  'workbookInbox': {'folder': str(self.root / 'drop'), 'binding': str(self.binding)}}
+        if intake is not None:
+            config['mailIntake'] = intake
+        calls = []
+        def process(command, **options):
+            calls.append(('mail', command, options))
+            return run()
+        def inbox(*_):
+            calls.append(('inbox',))
+            return dict(files=[], pairs=[], documents=[])
+        with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish), \
+                patch.object(daily.subprocess, 'run', process), patch.object(daily, 'tick_workbook_inbox', inbox), \
+                patch.object(daily, 'tick_source', source_tick or daily.tick_source):
+            report = daily.tick(self.root, config)
+        return report, calls, daily.read(folder / 'automation-summary.json')
+
+    @staticmethod
+    def mail_process(stdout, returncode=0):
+        return lambda: SimpleNamespace(returncode=returncode, stdout=stdout, stderr=b'private stderr text')
+
+    def test_the_tick_fetches_no_mail_unless_the_step_is_turned_on(self):
+        for intake in (None, {}, {'enabled': False}, {'enabled': 'true'}, {'enabled': 1}, 'on', True):
+            report, calls, summary = self.mail_tick(intake, self.mail_process(b''))
+            self.assertEqual(calls, [('inbox',)], intake)
+            self.assertNotIn('mail', report)
+            self.assertNotIn('mail', summary)
+
+    def test_the_tick_fetches_mail_before_the_inbox_scan(self):
+        stdout = b'{"error": null, "outcomes": {"received": 1, "ignored": 2}}\n'
+        report, calls, summary = self.mail_tick({'enabled': True}, self.mail_process(stdout))
+        self.assertEqual([call[0] for call in calls], ['mail', 'inbox'])
+        _, command, options = calls[0]
+        self.assertEqual(command, ['sample-python', str(self.root / 'scripts/banksalad-mail.py'), 'run',
+                                   str(self.root / 'config.json')])
+        self.assertEqual(options, dict(capture_output=True, timeout=60))
+        self.assertEqual(report['mail'], dict(status='checked', outcomes=dict(received=1, ignored=2)))
+        self.assertEqual(summary['mail'], report['mail'])
+        self.assertEqual((report['status'], summary['status']), ('checked', 'checked'))
+
+    def test_a_failed_mail_step_is_reported_and_stops_nothing(self):
+        def timeout():
+            raise daily.subprocess.TimeoutExpired('private command', 60)
+        def missing():
+            raise FileNotFoundError('private path')
+        def failed(reason, outcomes=None):
+            return dict(status='failed', reason=reason, outcomes=outcomes or {})
+        unreadable = failed('mail_step_failed')
+        cases = [
+            (self.mail_process(b'{"error": "mail_unavailable", "outcomes": {"duplicate": 1}}', 1),
+             failed('mail_unavailable', dict(duplicate=1))),
+            (self.mail_process(b'{"error": "invalid_credentials_file", "outcomes": {}}', 1),
+             failed('invalid_credentials_file')),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": 1}}', 1),
+             failed('mail_step_failed', dict(received=1))),
+            (self.mail_process(b'', 1), unreadable),
+            (self.mail_process(b'private text'), unreadable),
+            (self.mail_process(b'[]'), unreadable),
+            (self.mail_process(b'{"outcomes": {}}'), unreadable),
+            (self.mail_process(b'{"error": "private text", "outcomes": {}}', 1), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"private text": 1}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": -1}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": true}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": {"received": "private"}}'), unreadable),
+            (self.mail_process(b'{"error": null, "outcomes": []}'), unreadable),
+            (timeout, failed('mail_step_timeout')),
+            (missing, unreadable),
+        ]
+        for run, expected in cases:
+            report, calls, summary = self.mail_tick({'enabled': True}, run)
+            self.assertEqual(report['mail'], expected)
+            self.assertEqual(summary['mail'], expected)
+            self.assertEqual(report['status'], 'checked')
+            self.assertEqual([call[0] for call in calls], ['mail', 'inbox'])
+            self.assertEqual(report['inbox']['pairs'], [])
+            self.assertNotIn('private', json.dumps([report, summary]))
+
+    def test_mail_is_fetched_while_an_unfinished_publication_holds_the_inbox(self):
+        def interrupted(*_):
+            (self.root / 'runs/stuck').mkdir()
+            (self.root / 'runs/stuck/prepared.json').touch()
+            raise ValueError('publication_failed')
+        report, calls, summary = self.mail_tick(
+            {'enabled': True}, self.mail_process(b'{"error": null, "outcomes": {}}'), interrupted)
+        self.assertEqual([call[0] for call in calls], ['mail'])
+        self.assertNotIn('inbox', report)
+        self.assertEqual(summary['mail'], dict(status='checked', outcomes={}))
 
     def test_review_gate_then_exact_replay(self):
         with patch.object(daily, 'cli', self.cli), patch.object(daily, 'publish', self.publish):

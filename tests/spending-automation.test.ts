@@ -290,3 +290,10 @@ test('the adapter keeps data dates and the last attempt, and drops malformed one
   assert.equal(parsed.sources[1].lastAttempt, undefined)
   assert.equal(parsed.inbox!.status, 'unknown')
 })
+
+test('the adapter ignores the mail step the runner adds beside the sources', () => {
+  const mail = { status: 'failed', reason: 'mail_unavailable', outcomes: { received: 1 } }
+  const parsed = parseAutomationSummary({ ...summary(), mail })
+  assert.ok(parsed)
+  assert.deepEqual(parsed, parseAutomationSummary(summary()))
+})
