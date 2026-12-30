@@ -175,3 +175,30 @@ or create transactions, statement periods, or account ownership attestations.
 Web writes are not required. Preview against the existing current asset
 summary and compare both the overall change and the two class changes before
 publishing a private file.
+
+## US activity feed (first stage)
+
+The goal is for collected SnapTrade activity to feed the US trade ledger, so
+routine CSV downloads stop. This stage adds the pure parts under
+`scripts/us-feed/` and changes no figure: nothing in the ingest calls them yet.
+
+| Module | What it does |
+| --- | --- |
+| `activities.mjs` | Turns one brokerage account's raw activity into the rows the file parsers write. Core sweep trades make no row, a Merrill reinvestment's two rows become one, and anything unmapped is a finding, never a guess. |
+| `merge.mjs` | Decides what the feed adds beside the files. Files own every day up to the account's cutover and every day a later file covers; the last five days of each of those windows, and the four days before a later file, are matched row by row. |
+| `lots.mjs` | Rolls open lots forward from a holdings export. Chase sales consume first in, first out. Merrill and Fidelity sales, and shares transferred in, ask for a new export. A Fidelity position holds an average cost. |
+
+`tests/us-feed-replay.test.mjs` replays saved provider reads against the issuer
+files. Both hold private data, so it is skipped unless their folders are named:
+
+```bash
+STOCK_TRIAL_DIR=... STOCK_TRIAL_MERRILL_DIR=... STOCK_TRIAL_RECORDS_DIR=... pnpm exec tsx --test tests/us-feed-replay.test.mjs
+```
+
+`STOCK_TRIAL_RENAMES=OLD:NEW` applies a ticker rename to the run. The replay
+covers Chase, Merrill and the Fidelity brokerage account; the Fidelity cash
+management account comes with its own stage.
+
+Still to build, in order: shadow mode (account map, several connections, cash,
+the daily quantity check), Merrill collection in `finance-connectors`, the
+switch to live, Fidelity cash management, Robinhood gaps, and US bank balances.
