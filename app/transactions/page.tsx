@@ -10,6 +10,8 @@ import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy, getUiCopy } from '@/lib/ui-copy'
 import { labelFor } from '@/lib/ui-copy/label'
 import { TickerFilterChip } from '@/components/TickerFilterChip'
+import { TransactionList } from '@/components/TransactionList'
+import { TRANSACTION_STEP, shownRows } from '@/lib/application/transaction-list'
 import { applyFilters, applySearch, applyTicker, filterOptions, readFilters, readTicker, tickerWindowTruncated, withParam, type FilterGroup } from '@/lib/table-filter'
 import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKeys, type TableSort } from '@/lib/table-sort'
 import { TRANSACTION_TYPE_TONE, categoryTone } from '@/lib/tone'
@@ -72,13 +74,16 @@ export default async function TransactionsPage({
     columnSortValue(columns)
   )
 
+  const sortHref = (next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))
+  const shown = shownRows(params.show)
+
   return (
     <>
       <PageHeader
         route="/transactions" language={language}
         title={copy.title}
         emphasis={copy.emphasis}
-        subtitle={copy.subtitle}
+        subtitle={copy.subtitle(fmtNumber(rows.length))}
       />
       <Card title={copy.card}>
         <div className="space-y-3">
@@ -103,13 +108,21 @@ export default async function TransactionsPage({
               note={tickerWindowTruncated(rows.length, RECENT_TRANSACTION_LIMIT, ticker) ? copy.tickerWindow(fmtNumber(RECENT_TRANSACTION_LIMIT)) : undefined}
             />
           ) : null}
-          <DataTable
-            caption={copy.card}
-            rows={filtered}
-            sort={sort}
-            sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))}
-            columns={columns}
-          />
+          {filtered.length ? (
+            <TransactionList
+              rows={filtered}
+              shown={shown}
+              moreHref={withParam(BASE, params, 'show', String(shown + TRANSACTION_STEP))}
+              sort={sort ?? DEFAULT_SORT}
+              sortHref={sortHref}
+              language={language}
+              baseAmount={(krw) => money(krw, 'KRW')}
+            />
+          ) : null}
+          {/* The full table needs xl; with no rows it says so at every width. */}
+          <div className={filtered.length ? 'hidden xl:block' : undefined}>
+            <DataTable caption={copy.card} rows={filtered} sort={sort} sortHref={sortHref} columns={columns} />
+          </div>
         </div>
       </Card>
     </>
