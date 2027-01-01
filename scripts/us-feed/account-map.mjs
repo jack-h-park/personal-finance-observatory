@@ -25,7 +25,10 @@ function valid(map) {
       text(a.fileAccounts.positions) &&
       (a.cutover === null || /^\d{4}-\d{2}-\d{2}$/.test(a.cutover)),
   )
-  return folders && accounts && new Set(map.accounts.map((a) => a.accountRef)).size === map.accounts.length
+  if (!folders || !accounts) return false
+  // Check names carry the broker, so one compared account per broker.
+  const compared = map.accounts.filter((a) => a.mode !== 'off').map((a) => a.brokerage)
+  return new Set(map.accounts.map((a) => a.accountRef)).size === map.accounts.length && new Set(compared).size === compared.length
 }
 
 export function loadFeedMap(file) {

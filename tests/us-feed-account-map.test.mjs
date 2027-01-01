@@ -56,3 +56,9 @@ test('live is not supported yet and is treated as off', (t) => {
   const map = load(t, { ...valid, accounts: [{ ...account, mode: 'live' }] })
   assert.deepEqual([map.ok, map.accounts[0].mode, map.findings], [true, 'off', [{ code: 'live_not_supported' }]])
 })
+
+test('one brokerage has one compared account, since its checks carry the broker name', (t) => {
+  const second = { ...account, accountRef: 'snaptrade:chase-self-directed:OTHER' }
+  assert.deepEqual(load(t, { ...valid, accounts: [account, second] }), { ok: false, errorCode: 'invalid_map' })
+  assert.equal(load(t, { ...valid, accounts: [account, { ...second, mode: 'off' }] }).ok, true)
+})
