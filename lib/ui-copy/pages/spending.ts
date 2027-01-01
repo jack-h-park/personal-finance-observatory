@@ -77,8 +77,9 @@ export const spending = defineCopy({
     rankingHint: 'Rankings use purchase amounts before refunds. Merchant totals group matching descriptions.',
     noPurchases: 'No purchases in this currency for the selected period.',
     uncategorized: 'Uncategorized',
-    categoryEvidence: (issuer: string, notion: string, bankSalad: string) =>
-      `Issuer categories ${issuer} · ${notionName} reference ${notion} · Matched BankSalad ${bankSalad}`,
+    categoryEvidence: (issuer: string, notion: string, bankSalad: string, edited: string) =>
+      `Issuer categories ${issuer} · ${notionName} reference ${notion} · Matched BankSalad ${bankSalad} · Set by you ${edited}`,
+    notHousehold: 'Not household spending',
     account: 'Account',
     allAccounts: 'All accounts',
     reset: 'Reset',
@@ -238,8 +239,9 @@ export const spending = defineCopy({
     rankingHint: '순위는 환불 차감 전 구매액 기준입니다. 가맹점별 합계는 거래 내역의 동일한 가맹점 표기를 묶습니다.',
     noPurchases: '선택한 기간에 이 통화의 구매 내역이 없습니다.',
     uncategorized: '미분류',
-    categoryEvidence: (issuer: string, notion: string, bankSalad: string) =>
-      `카드사 분류 ${issuer}건 · ${notionName} 참고 ${notion}건 · 뱅크샐러드 연결 ${bankSalad}건`,
+    categoryEvidence: (issuer: string, notion: string, bankSalad: string, edited: string) =>
+      `카드사 분류 ${issuer}건 · ${notionName} 참고 ${notion}건 · 뱅크샐러드 연결 ${bankSalad}건 · 직접 지정 ${edited}건`,
+    notHousehold: '가계 지출 아님',
     account: '계좌',
     allAccounts: '전체 계좌',
     reset: '초기화',

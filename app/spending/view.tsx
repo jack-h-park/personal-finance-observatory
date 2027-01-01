@@ -5,7 +5,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageTabs } from '@/components/PageTabs'
 import { ALL } from '@/lib/table-filter'
 import { spendingCategoryName, withCanonicalCategories } from '@/lib/spending-categories'
-import { resolveTransactionOptions, spendingAmountMinor, visibleTransactions } from '@/lib/spending-transactions'
+import { matchesSpendingCategory, resolveTransactionOptions, spendingAmountMinor, spendingCategoryText, visibleTransactions } from '@/lib/spending-transactions'
 import { spendingFilterParams, spendingHref, spendingPath, type SpendingView } from '@/lib/spending-links'
 import { SpendingAnalytics } from '@/components/SpendingAnalytics'
 import { Callout, Card, Disclosure, Label, MetricField, Note, TextLink } from '@/components/ui'
@@ -79,7 +79,7 @@ export async function SpendingScreen({ searchParams, view }: {
   const matches = ledgerRows.filter(row =>
     (month || row.activityDate >= analytics.firstDay && row.activityDate <= analytics.lastDay) &&
     (!currency || row.currency === currency) &&
-    (!category || row.category === category) &&
+    (!category || matchesSpendingCategory(row, category)) &&
     (!merchant || spendingMerchantKey(row.merchantLabel ?? row.description) === merchant && row.kind === 'purchase'))
   const selected = transaction ? matches.find(row => row.id === transaction) : undefined
   const options = resolveTransactionOptions({ kinds: param('kinds'), sort: param('sort') })
@@ -288,7 +288,7 @@ export async function SpendingScreen({ searchParams, view }: {
               { key: 'description', label: copy.description, render: row => selected ? row.description
                 : <TextLink href={transactionHref(row)}>{row.merchantLabel ?? row.description}</TextLink> },
               { key: 'accountId', label: copy.account, priority: 'secondary', render: row => name(row.accountId) },
-              { key: 'category', label: copy.category, priority: 'secondary', render: row => row.category ? spendingCategoryName(row.category, copy.categoryNames) : EMPTY_VALUE },
+              { key: 'category', label: copy.category, priority: 'secondary', render: row => spendingCategoryText(row, value => spendingCategoryName(value, copy.categoryNames), copy.notHousehold) ?? EMPTY_VALUE },
               { key: 'kind', label: copy.type, priority: 'tertiary', render: row => copy.kinds[row.kind] },
               { key: 'amount', label: copy.originalAmount, priority: 'tertiary', nowrap: true, align: 'right',
                 render: row => <span className="tabular-nums">{amount(spendingAmountMinor(row), row.currency)}</span> },

@@ -122,7 +122,8 @@ function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]):
   const pairs: { row: SpendingViewRow; rowIndex: number; outflow: number; distance: number }[] = []
   rows.forEach((row, rowIndex) => {
     if (row.kind !== 'purchase') return
-    const candidates = byKey.get(`${row.currency}|${-row.amountMinor}`)
+    // The bank paid the ledger's amount, even when part of the purchase is excluded from spending.
+    const candidates = byKey.get(`${row.currency}|${-(row.ledgerAmountMinor ?? row.amountMinor)}`)
     if (!candidates) return
     const day = dayNumber(row.postedDate)
     for (const candidate of candidates) {

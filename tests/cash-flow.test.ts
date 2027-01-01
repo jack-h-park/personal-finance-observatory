@@ -151,6 +151,14 @@ test('an overlapping ledger purchase is dropped once', () => {
   assert.equal(twice.droppedOverlaps, 1)
 })
 
+test('a purchase with part of it excluded still pairs with the bank outflow that paid it', () => {
+  const insurance = outflow('2026-03-03', 120, 'insurance', 'USD', 120)
+  const edited = { ...ledger('2026-03-05', -9000, 'purchase', 'USD', '2026-03-05'), ledgerAmountMinor: -12000 }
+  const result = run({ display: 'USD', outflows: [insurance], spending: spending([edited]) })
+  assert.equal(result.totals.expenseParts.consumption, 0)
+  assert.equal(result.droppedOverlaps, 1)
+})
+
 test('overlap pairs the nearest date first and ignores other currencies, amounts and distant dates', () => {
   const rent = outflow('2026-03-10', 500, 'rent')
   const result = run({
