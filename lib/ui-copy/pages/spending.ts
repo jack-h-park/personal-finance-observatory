@@ -80,9 +80,10 @@ export const spending = defineCopy({
     categoryEvidence: (issuer: string, notion: string, bankSalad: string, edited: string) =>
       `Issuer categories ${issuer} · ${notionName} reference ${notion} · Matched BankSalad ${bankSalad} · Set by you ${edited}`,
     notHousehold: 'Not household spending',
+    partOf: (counted: string, paid: string) => `${counted} of ${paid}`,
     allocation: {
       title: 'Set the category',
-      hint: 'Pick one category and save to set the whole purchase. To split it, fill several lines with amounts that add up to it.',
+      hint: (total: string) => `Pick one category and save to set the whole purchase. To split it, fill several lines with amounts that add up to ${total}.`,
       decidedBy: (who: string) => `Current category set by: ${who}`,
       undecided: 'No category yet',
       deciders: { issuer: 'Card issuer', notion: 'Reference', banksalad: 'BankSalad', owner: 'Owner', spouse: 'Spouse', rule: 'Rule', ai: 'AI' },
@@ -282,9 +283,10 @@ export const spending = defineCopy({
     categoryEvidence: (issuer: string, notion: string, bankSalad: string, edited: string) =>
       `카드사 분류 ${issuer}건 · ${notionName} 참고 ${notion}건 · 뱅크샐러드 연결 ${bankSalad}건 · 직접 지정 ${edited}건`,
     notHousehold: '가계 지출 아님',
+    partOf: (counted: string, paid: string) => `${paid} 중 ${counted}`,
     allocation: {
       title: '카테고리 지정',
-      hint: '한 줄에서 카테고리를 고르고 저장하면 거래 전체에 적용됩니다. 나누려면 여러 줄에 금액을 넣어 합계를 거래 금액에 맞춰 주세요.',
+      hint: (total: string) => `한 줄에서 카테고리를 고르고 저장하면 거래 전체에 적용됩니다. 나누려면 여러 줄에 금액을 넣어 합계를 ${total}에 맞춰 주세요.`,
       decidedBy: (who: string) => `현재 분류를 정한 쪽: ${who}`,
       undecided: '아직 분류 없음',
       deciders: { issuer: '카드사', notion: '참고 분류', banksalad: '뱅크샐러드', owner: '소유자', spouse: '배우자', rule: '규칙', ai: '자동 분류' },

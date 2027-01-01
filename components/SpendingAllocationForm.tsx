@@ -9,7 +9,7 @@ import { Card, Note } from '@/components/ui'
 import { readAllocations, readHistory, readRevision } from '@/lib/adapters/spending-owner-store'
 import { MAX_LABEL_LENGTH, MAX_PARTS, type AllocationActor, type AllocationPart } from '@/lib/domain/spending-allocation'
 import { countsAsSpending, type Currency } from '@/lib/domain/spending-import'
-import type { DraftLine } from '@/lib/spending/allocation-form'
+import type { Draft, DraftLine } from '@/lib/spending/allocation-form'
 import type { SpendingViewRow } from '@/lib/domain/spending-view'
 import { fmtDate, fmtDateTime, localeFor } from '@/lib/format'
 import type { Language } from '@/lib/i18n'
@@ -48,7 +48,7 @@ export function SpendingAllocationForm({ row, store, language, actor, feedback, 
   actor: AllocationActor
   feedback: { saved?: string; error?: string; difference?: string }
   /** What was typed into a save that was refused. */
-  draft?: DraftLine[]
+  draft?: Draft
 }) {
   if (!store || !fs.existsSync(store) || (!countsAsSpending(row.kind) && !row.excluded)) return null
   const { copy, text, name } = panelCopy(language)
@@ -57,9 +57,11 @@ export function SpendingAllocationForm({ row, store, language, actor, feedback, 
   const revision = readRevision(store, row.id)
   const history = readHistory(store, row.id).reverse()
   const stored = allocation?.parts ?? []
-  // After a refused save the lines hold what was typed. Not after a stale one: someone else's
-  // value is what has to be looked at.
-  const kept = feedback.error && feedback.error !== 'stale' ? draft : undefined
+  // After a refused save the lines hold what was typed. Not when someone else has saved since:
+  // their value is what has to be looked at.
+  const refused = feedback.error !== 'stale' ? draft : undefined
+  const overtaken = !!feedback.error && !!refused && refused.revision !== revision
+  const kept = feedback.error && !overtaken ? refused?.lines : undefined
   const filled: DraftLine[] = kept ?? stored.map((part) => ({
     category: part.category, amount: typed(part.amountMinor, row.currency), label: part.label ?? '',
   }))
@@ -74,7 +76,7 @@ export function SpendingAllocationForm({ row, store, language, actor, feedback, 
   // Only known codes and whole numbers from the address reach the page.
   const errors = text.errors
   const difference = /^-?\d{1,15}$/.test(feedback.difference ?? '') ? Number(feedback.difference) : 0
-  const code = feedback.error
+  const code = overtaken ? 'stale' : feedback.error
   const message = code === 'sum' && difference
     ? (Math.sign(difference) === Math.sign(row.ledgerAmountMinor ?? row.amountMinor) ? errors.sumShort : errors.sumOver)(money(difference, row.currency))
     : code && Object.hasOwn(errors, code) ? errors[code as Exclude<keyof typeof errors, 'sumShort' | 'sumOver'>] : undefined
@@ -87,12 +89,14 @@ export function SpendingAllocationForm({ row, store, language, actor, feedback, 
         {feedback.saved ? <NoticeLine tone="success">{text.saved}</NoticeLine> : null}
         {outdated ? <NoticeLine tone="warning">{text.stale}</NoticeLine> : null}
         <p className="text-caption text-ink-2">{decided ? text.decidedBy(decided) : text.undecided}</p>
-        <Note size="caption">{text.hint}</Note>
+        <Note size="caption">{text.hint(money(row.ledgerAmountMinor ?? row.amountMinor, row.currency))}</Note>
         <form action={saveAllocationAction} className="space-y-3">
           <input type="hidden" name="id" value={row.id} />
           <input type="hidden" name="revision" value={revision} />
           {lines.map((line, index) => (
-            <EntryLine key={`${revision}-${feedback.error ?? ''}-${index}`}>
+            // The key follows the line's values: after an action React resets the form, and a select
+            // that stayed mounted goes back to the choice it was first drawn with.
+            <EntryLine key={JSON.stringify([revision, index, line?.category, line?.amount, line?.label])}>
               <Select name={`category-${index}`} defaultValue={line?.category ?? ''} aria-label={text.category(index + 1)}>
                 <option value="">{text.chooseCategory}</option>
                 {SPENDING_CATEGORY_KEYS.flatMap((key) => [

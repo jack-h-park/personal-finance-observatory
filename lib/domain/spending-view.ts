@@ -20,6 +20,8 @@ export type SpendingViewRow = {
   parts?: AllocationPart[]
   /** Marked as not household spending; `kind` is `other`, so no total counts it. */
   excluded?: boolean
+  /** The kind the ledger gave an excluded row, which reads as `other`. */
+  excludedKind?: SpendingViewRow['kind']
   /** The ledger's amount, when part of it was excluded and `amountMinor` is the rest. */
   ledgerAmountMinor?: number
 }

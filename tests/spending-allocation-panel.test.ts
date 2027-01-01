@@ -7,6 +7,7 @@ import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { SpendingAllocationForm, SpendingOrphanedEdits } from '../components/SpendingAllocationForm'
 import { ViewerAccess } from '../components/ViewerAccess'
+import { EntryLine } from '../components/layout'
 import { initOwnerStore, saveAllocation } from '../lib/adapters/spending-owner-store'
 import type { AllocationPart } from '../lib/domain/spending-allocation'
 import type { SpendingViewRow } from '../lib/domain/spending-view'
@@ -106,11 +107,42 @@ test('an edit that no longer fits says so on the purchase and in the review list
 
 test('after a refused save the lines hold what was typed, except when someone else changed them', (t) => {
   const file = store(t, split)
-  const draft = [{ category: 'travel', amount: '5.00', label: 'typed' }]
+  const draft = { revision: 1, lines: [{ category: 'travel', amount: '5.00', label: 'typed' }] }
   const refused = render({ store: file, draft, feedback: { error: 'sum', difference: '-100' } })
   assert.equal(value(refused, 'amount-0'), '5.00')
   assert.equal(value(refused, 'label-0'), 'typed')
   assert.equal(value(refused, 'amount-1'), '')
   assert.equal(value(render({ store: file, draft, feedback: { error: 'stale' } }), 'amount-0'), '34.12')
   assert.equal(value(render({ store: file, draft, feedback: {} }), 'amount-0'), '34.12')
+})
+
+test('a draft typed before someone else saved is not put back, and says so', (t) => {
+  const draft = { revision: 0, lines: [{ category: 'travel', amount: '5.00', label: 'typed' }] }
+  const html = render({ store: store(t, split), draft, feedback: { error: 'sum', difference: '-100' } })
+  assert.equal(value(html, 'amount-0'), '34.12')
+  assert.match(html, /changed somewhere else/)
+  assert.doesNotMatch(html, /less than the transaction/)
+})
+
+/** The keys of the entry lines: React keeps a line's inputs for as long as its key stays. */
+function lineKeys(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(lineKeys)
+  if (!React.isValidElement<{ children?: unknown }>(node)) return []
+  return node.type === EntryLine ? [String(node.key)] : lineKeys(node.props.children)
+}
+
+test('a second refused save replaces the lines that changed since the first', (t) => {
+  const file = store(t)
+  const keys = (category: string) => lineKeys(SpendingAllocationForm({
+    row: row(), store: file, language: 'en', actor: 'owner', feedback: { error: 'sum', difference: '-100' },
+    draft: { revision: 0, lines: [{ category, amount: '20.00', label: '' }] },
+  }))
+  assert.equal(keys('household').length, 3)
+  assert.notEqual(keys('household')[0], keys('kids')[0])
+  assert.deepEqual(keys('household'), keys('household'))
+})
+
+test('a partly excluded purchase says what the lines must add up to', (t) => {
+  const edited = row({ amountMinor: -3412, ledgerAmountMinor: -5412, category: 'groceries', categorySource: 'spouse' })
+  assert.match(render({ store: store(t, split), row: edited }), /add up to \$54\.12/)
 })

@@ -1,4 +1,4 @@
-import { saveAllocation, undoAllocation, type StoreResult } from '@/lib/adapters/spending-owner-store'
+import { readRevision, saveAllocation, undoAllocation, type StoreResult } from '@/lib/adapters/spending-owner-store'
 import type { AllocationActor } from '@/lib/domain/spending-allocation'
 import { countsAsSpending } from '@/lib/domain/spending-import'
 import type { SpendingViewRow } from '@/lib/domain/spending-view'
@@ -47,6 +47,13 @@ export function submitAllocation(submission: Submission): string {
     const amountMinor = row.ledgerAmountMinor ?? row.amountMinor
     const parsed = parseAllocationForm(submission.get, amountMinor, row.currency)
     if ('error' in parsed) {
+      // Someone may have saved since the page was read. Answering with the typing mistake alone
+      // would redraw the form on the new revision, and the next save would replace theirs unseen.
+      const current = attempt(() => {
+        const revision = readRevision(store, row.id)
+        return revision === formRevision(submission.get('revision')) ? { ok: true, revision } : { ok: false, error: 'stale' }
+      })
+      if (current.error) return current
       return { error: parsed.error, ...(parsed.differenceMinor === undefined ? {} : { difference: String(parsed.differenceMinor) }) }
     }
     return attempt(() => saveAllocation(store, {

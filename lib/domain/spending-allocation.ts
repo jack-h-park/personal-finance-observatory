@@ -58,6 +58,7 @@ export function applyAllocations(rows: SpendingViewRow[], allocations: readonly 
     }
     const kept = allocation.parts.filter((part) => part.category !== 'excluded')
     if (!kept.length) {
+      row.excludedKind = row.kind
       row.kind = 'other'
       row.excluded = true
       continue

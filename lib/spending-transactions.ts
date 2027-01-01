@@ -29,10 +29,21 @@ export function matchesSpendingCategory(row: SpendingViewRow, filter: string): b
   return !row.excluded && rowCategoryParts(row).some((part) => !!part.category && categoryMatches(part.category, filter))
 }
 
-/** The category column: each part's name once, the excluded label, or undefined for none. */
+/** The amount column: what counts as spending, beside what was paid where part of it was excluded. */
+export function spendingAmountText(
+  row: SpendingViewRow,
+  format: (amountMinor: number) => string,
+  partOf: (counted: string, paid: string) => string,
+): string {
+  const counted = format(spendingAmountMinor(row))
+  return row.ledgerAmountMinor === undefined ? counted : partOf(counted, format(-row.ledgerAmountMinor))
+}
+
+/** The category column: each part's name once, the excluded label where any is, or undefined for none. */
 export function spendingCategoryText(row: SpendingViewRow, name: (category: string) => string, excludedLabel: string): string | undefined {
   if (row.excluded) return excludedLabel
   const names = rowCategoryParts(row).flatMap((part) => (part.category ? [name(part.category)] : []))
+  if (row.ledgerAmountMinor !== undefined) names.push(excludedLabel)
   return names.length ? [...new Set(names)].join(', ') : undefined
 }
 

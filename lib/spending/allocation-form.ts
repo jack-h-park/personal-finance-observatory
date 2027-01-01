@@ -34,19 +34,23 @@ function readLines(get: (name: string) => string | null): DraftLine[] {
   return lines.filter((line, index) => lines.slice(index).some(filled))
 }
 
+/** The lines of a refused save, and the revision of the page they were typed on. */
+export type Draft = { revision: number; lines: DraftLine[] }
+
 /** A draft larger than a browser keeps in a cookie is simply dropped by it, and the lines show what is stored. */
-export function encodeDraft(id: string, get: (name: string) => string | null): string {
-  return JSON.stringify({ id, lines: readLines(get) })
+export function encodeDraft(id: string, revision: number, get: (name: string) => string | null): string {
+  return JSON.stringify({ id, revision, lines: readLines(get) })
 }
 
-/** The lines of a draft for this purchase, or undefined: the cookie is the browser's, so its shape is checked. */
-export function decodeDraft(raw: string | undefined, id: string): DraftLine[] | undefined {
+/** The draft for this purchase, or undefined: the cookie is the browser's, so its shape is checked. */
+export function decodeDraft(raw: string | undefined, id: string): Draft | undefined {
   try {
-    const value = JSON.parse(raw ?? '') as { id?: unknown; lines?: unknown }
-    if (value.id !== id || !Array.isArray(value.lines) || value.lines.length > MAX_PARTS) return undefined
+    const value = JSON.parse(raw ?? '') as { id?: unknown; revision?: unknown; lines?: unknown }
+    if (value.id !== id || !Number.isInteger(value.revision)) return undefined
+    if (!Array.isArray(value.lines) || value.lines.length > MAX_PARTS) return undefined
     const valid = value.lines.every((line: Partial<DraftLine> | null) =>
       !!line && typeof line.category === 'string' && typeof line.amount === 'string' && typeof line.label === 'string')
-    return valid ? (value.lines as DraftLine[]) : undefined
+    return valid ? { revision: value.revision as number, lines: value.lines as DraftLine[] } : undefined
   } catch {
     return undefined
   }

@@ -107,9 +107,10 @@ const nativeMinor = (currency: 'KRW' | 'USD', amount: number) => Math.round(curr
 /**
  * Pair ledger purchases with counted bank outflows of the same currency and amount whose dates are
  * at most OVERLAP_DAYS apart, nearest first, each side at most once. Outflows without a rate are not
- * counted, so they drop nothing. Returns the dropped ledger rows.
+ * counted, so they drop nothing. A purchase excluded from spending pairs too. Returns each dropped
+ * ledger row with the index of its outflow.
  */
-function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]): Set<SpendingViewRow> {
+function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]): Map<SpendingViewRow, number> {
   const byKey = new Map<string, { index: number; day: number }[]>()
   outflows.forEach((outflow, index) => {
     // An outflow without a rate is left out of the sums, so its ledger twin must stay in.
@@ -121,7 +122,7 @@ function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]):
   })
   const pairs: { row: SpendingViewRow; rowIndex: number; outflow: number; distance: number }[] = []
   rows.forEach((row, rowIndex) => {
-    if (row.kind !== 'purchase') return
+    if ((row.excludedKind ?? row.kind) !== 'purchase') return
     // The bank paid the ledger's amount, even when part of the purchase is excluded from spending.
     const candidates = byKey.get(`${row.currency}|${-(row.ledgerAmountMinor ?? row.amountMinor)}`)
     if (!candidates) return
@@ -132,11 +133,11 @@ function overlappingPurchases(rows: SpendingViewRow[], outflows: BankOutflow[]):
     }
   })
   pairs.sort((a, b) => a.distance - b.distance || a.rowIndex - b.rowIndex || a.outflow - b.outflow)
-  const dropped = new Set<SpendingViewRow>()
+  const dropped = new Map<SpendingViewRow, number>()
   const used = new Set<number>()
   for (const pair of pairs) {
     if (dropped.has(pair.row) || used.has(pair.outflow)) continue
-    dropped.add(pair.row)
+    dropped.set(pair.row, pair.outflow)
     used.add(pair.outflow)
   }
   return dropped
@@ -213,11 +214,22 @@ export function cashFlow(input: {
 
   if (input.spending) {
     const rows = input.spending.rows.filter((row) =>
-      countsAsSpending(row.kind) && row.activityDate <= input.today)
+      (countsAsSpending(row.kind) || row.excluded) && row.activityDate <= input.today)
     const dropped = overlappingPurchases(rows, input.outflows)
+    // What was excluded from a purchase also leaves the line of the debit that paid it, in the
+    // debit's own month.
+    for (const [row, index] of dropped) {
+      const outflow = input.outflows[index]
+      const parts = raw.get(outflow.date.slice(0, 7))
+      const line = OWN_LINE[outflow.category]
+      const paid = -(row.ledgerAmountMinor ?? row.amountMinor)
+      const counted = row.excluded ? 0 : -row.amountMinor
+      if (parts && line && outflow.converted !== null) parts[line] -= outflow.converted * (paid - counted) / paid
+    }
     for (const row of rows) {
       const parts = raw.get(row.activityDate.slice(0, 7))
       if (!parts) continue
+      if (row.excluded) continue
       if (dropped.has(row)) { droppedOverlaps += 1; continue }
       const amount = spendingRowInDisplay(row, input.display, input.spending.rates)
       if (amount === null) missingFx += 1

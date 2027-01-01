@@ -84,6 +84,17 @@ test('a refused submission says why and writes nothing', (t) => {
   assert.deepEqual(readAllocations(file), [])
 })
 
+test('a typing mistake does not let the next save replace a change made meanwhile', (t) => {
+  const file = store(t)
+  const send = (fields: Record<string, string>, actor: 'owner' | 'spouse') =>
+    submitAllocation({ rows: [row()], store: file, get: form({ id: 'a', ...fields }), actor })
+  send({ revision: '0', 'category-0': 'kids' }, 'spouse')
+  // The first person still holds the page from before that save, and also mistypes an amount.
+  assert.equal(send({ revision: '0', 'category-0': 'groceries', 'amount-0': '54.11' }, 'owner'), back('error=stale'))
+  assert.equal(send({ revision: '0', 'category-0': 'groceries', 'amount-0': 'x' }, 'owner'), back('error=stale'))
+  assert.equal(readAllocations(file)[0].parts[0].category, 'kids')
+})
+
 test('a store that cannot be written is reported, not thrown', (t) => {
   const file = store(t)
   fs.writeFileSync(file, 'x')
@@ -104,8 +115,9 @@ test('undo goes back one change, from the revision the page showed', (t) => {
 
 test('what was typed survives a refused save, for the same purchase only', () => {
   const typed = { 'category-0': 'groceries', 'amount-0': '5.00', 'label-1': 'half a thought', 'category-4': 'household' }
-  const raw = encodeDraft('a', form(typed))
-  assert.deepEqual(decodeDraft(raw, 'a'), [
+  const raw = encodeDraft('a', 3, form(typed))
+  assert.equal(decodeDraft(raw, 'a')?.revision, 3)
+  assert.deepEqual(decodeDraft(raw, 'a')?.lines, [
     { category: 'groceries', amount: '5.00', label: '' },
     { category: '', amount: '', label: 'half a thought' },
     // Blank lines in between stay, so each value comes back on the line it was typed on.
@@ -114,5 +126,5 @@ test('what was typed survives a refused save, for the same purchase only', () =>
     { category: 'household', amount: '', label: '' },
   ])
   assert.equal(decodeDraft(raw, 'b'), undefined)
-  for (const bad of [undefined, '', 'x', '{"id":"a"}', '{"id":"a","lines":[{"category":1}]}']) assert.equal(decodeDraft(bad, 'a'), undefined, String(bad))
+  for (const bad of [undefined, '', 'x', '{"id":"a"}', '{"id":"a","lines":[]}', '{"id":"a","revision":0,"lines":[{"category":1}]}']) assert.equal(decodeDraft(bad, 'a'), undefined, String(bad))
 })

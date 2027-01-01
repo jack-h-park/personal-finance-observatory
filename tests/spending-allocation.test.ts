@@ -47,7 +47,7 @@ test('an edit whose purchase is gone, changed or no longer spending is listed an
 test('a fully excluded purchase stops being spending and keeps its amount', () => {
   const rows = [row()]
   assert.deepEqual(applyAllocations(rows, [allocation([part(-4000, 'excluded'), part(-1412, 'excluded')])]), { orphaned: [] })
-  assert.deepEqual(rows[0], row({ kind: 'other', excluded: true }))
+  assert.deepEqual(rows[0], row({ kind: 'other', excluded: true, excludedKind: 'purchase' }))
 })
 
 test('an excluded part leaves the rest as the spending amount', () => {

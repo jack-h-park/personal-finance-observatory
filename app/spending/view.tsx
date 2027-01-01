@@ -6,7 +6,7 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageTabs } from '@/components/PageTabs'
 import { ALL } from '@/lib/table-filter'
 import { spendingCategoryName, withCanonicalCategories } from '@/lib/spending-categories'
-import { matchesSpendingCategory, resolveTransactionOptions, spendingAmountMinor, spendingCategoryText, visibleTransactions } from '@/lib/spending-transactions'
+import { matchesSpendingCategory, resolveTransactionOptions, spendingAmountText, spendingCategoryText, visibleTransactions } from '@/lib/spending-transactions'
 import { spendingFilterParams, spendingHref, spendingPath, type SpendingView } from '@/lib/spending-links'
 import { SpendingAllocationForm, SpendingOrphanedEdits } from '@/components/SpendingAllocationForm'
 import { SpendingAnalytics } from '@/components/SpendingAnalytics'
@@ -302,7 +302,7 @@ export async function SpendingScreen({ searchParams, view }: {
               { key: 'category', label: copy.category, priority: 'secondary', render: row => spendingCategoryText(row, value => spendingCategoryName(value, copy.categoryNames), copy.notHousehold) ?? EMPTY_VALUE },
               { key: 'kind', label: copy.type, priority: 'tertiary', render: row => copy.kinds[row.kind] },
               { key: 'amount', label: copy.originalAmount, priority: 'tertiary', nowrap: true, align: 'right',
-                render: row => <span className="tabular-nums">{amount(spendingAmountMinor(row), row.currency)}</span> },
+                render: row => <span className="tabular-nums">{spendingAmountText(row, value => amount(value, row.currency), copy.partOf)}</span> },
               { key: 'converted', label: copy.convertedKrw, nowrap: true, align: 'right',
                 render: row => <span className="tabular-nums">{transactionAmount(row)}</span> },
             ]}

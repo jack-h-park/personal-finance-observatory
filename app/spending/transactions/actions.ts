@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { loadSpendingPilot, spendingOwnerStorePath } from '@/lib/adapters/spending-view'
-import { DRAFT_COOKIE, encodeDraft } from '@/lib/spending/allocation-form'
+import { DRAFT_COOKIE, encodeDraft, formRevision } from '@/lib/spending/allocation-form'
 import { submitAllocation, submitAllocationUndo } from '@/lib/spending/allocation-write'
 import { viewerFrom } from '@/lib/viewer-role'
 import { assertMayChange } from '@/lib/viewer-role-server'
@@ -30,7 +30,7 @@ export async function saveAllocationAction(formData: FormData) {
   const jar = await cookies()
   // A refused save would otherwise empty the lines the person just filled in.
   if (destination.includes('error=')) {
-    jar.set(DRAFT_COOKIE, encodeDraft(input.get('id') ?? '', input.get), { path: '/spending', maxAge: 600, httpOnly: true, sameSite: 'strict' })
+    jar.set(DRAFT_COOKIE, encodeDraft(input.get('id') ?? '', formRevision(input.get('revision')), input.get), { path: '/spending', maxAge: 600, httpOnly: true, sameSite: 'strict' })
   } else {
     jar.delete({ name: DRAFT_COOKIE, path: '/spending' })
   }

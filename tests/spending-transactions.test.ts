@@ -5,6 +5,7 @@ import {
   matchesSpendingCategory,
   resolveTransactionOptions,
   spendingAmountMinor,
+  spendingAmountText,
   spendingCategoryText,
   visibleTransactions,
 } from '../lib/spending-transactions'
@@ -72,10 +73,20 @@ test('the category column names each part once, or says the purchase is not hous
   assert.equal(spendingCategoryText({ ...row('one', 'purchase', -1), category: 'dining' }, names, 'excluded'), 'DINING')
   assert.equal(spendingCategoryText({ ...row('out', 'other', -1), excluded: true }, names, 'excluded'), 'excluded')
   assert.equal(spendingCategoryText(row('none', 'purchase', -1), names, 'excluded'), undefined)
+  // Part of it was taken out, so the amount shown is not the statement's: the column says why.
+  const some = { ...row('some', 'purchase', -3412), ledgerAmountMinor: -5412, category: 'groceries' }
+  assert.equal(spendingCategoryText(some, names, 'excluded'), 'GROCERIES, excluded')
 })
 
 test('a spending amount is money out as positive, so a purchase reads positive and a refund negative', () => {
   assert.equal(spendingAmountMinor(row('p', 'purchase', -5000)), 5000)
   assert.equal(spendingAmountMinor(row('r', 'refund', 1000)), -1000)
   assert.equal(spendingAmountMinor(row('t', 'own_transfer', 40000)), -40000)
+})
+
+test('a partly excluded purchase shows what counts of what was paid', () => {
+  const format = (amountMinor: number) => `${amountMinor}`
+  const of = (counted: string, paid: string) => `${counted} of ${paid}`
+  assert.equal(spendingAmountText(row('a', 'purchase', -5412), format, of), '5412')
+  assert.equal(spendingAmountText({ ...row('b', 'purchase', -3412), ledgerAmountMinor: -5412 }, format, of), '3412 of 5412')
 })
