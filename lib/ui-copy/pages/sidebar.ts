@@ -122,6 +122,8 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/data-ops', label: 'To do' },
               { href: '/data-ops/reconciliation', label: 'Reconciliation' },
+              { href: '/data-ops/coverage', label: 'Coverage' },
+              { href: '/data-ops/mappings', label: 'Mappings' },
             ],
           },
           {
@@ -269,6 +271,8 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/data-ops', label: '할 일' },
               { href: '/data-ops/reconciliation', label: '정합성' },
+              { href: '/data-ops/coverage', label: '자료 범위' },
+              { href: '/data-ops/mappings', label: '매핑' },
             ],
           },
           {

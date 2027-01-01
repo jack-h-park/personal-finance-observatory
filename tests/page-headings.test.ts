@@ -65,6 +65,8 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/health': 'health',
   '/data-ops': 'dataOps',
   '/data-ops/reconciliation': 'dataOps',
+  '/data-ops/coverage': 'dataOps',
+  '/data-ops/mappings': 'dataOps',
   '/accounts/connections': 'accounts',
   '/accounts/sources': 'accounts',
   '/accounts/spending-intake': 'accounts',

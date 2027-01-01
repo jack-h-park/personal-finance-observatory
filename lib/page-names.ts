@@ -60,6 +60,8 @@ export const ROUTE_HREFS = [
   '/health',
   '/data-ops',
   '/data-ops/reconciliation',
+  '/data-ops/coverage',
+  '/data-ops/mappings',
   '/accounts/connections',
   '/accounts/sources',
   '/accounts/spending-intake',

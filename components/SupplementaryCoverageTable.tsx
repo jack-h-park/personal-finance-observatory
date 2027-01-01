@@ -11,6 +11,15 @@ import { maskAccountLabel } from '@/lib/account-label'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { COVERAGE_SEVERITY, SUPPLEMENTARY_FRESHNESS_TONE, statusTone } from '@/lib/tone'
 
+/** What to do next for one bank, pension or gold source, in the table's words. */
+export function SupplementaryNextAction({ coverage, language }: { coverage: SupplementaryCoverageRow; language: Language }) {
+  const copy = getPageCopy('accountUpdates', language)
+  const filed = () => maskAccountLabel(copy.action(coverage.kind, coverage.latestDate ? fmtDate(coverage.latestDate, language) : null, coverage.action, fmtDate(portfolioToday(), language)))
+  return <AccountUpdateAction status={coverage.status} language={language} confirmation={copy.unconfirmedAction(coverage.kind, maskAccountLabel(coverage.label)) ?? maskAccountLabel(coverage.action)}>
+    {coverage.historyGap ? <>{copy.historyGap(fmtDate(coverage.historyGap.from, language), fmtDate(coverage.historyGap.to, language))}{coverage.staleWithHistoryGap ? <> {filed()}</> : null}</> : filed()}
+  </AccountUpdateAction>
+}
+
 export function SupplementaryCoverageTable({ rows, language, accounts }: {
   rows: SupplementaryCoverageRow[]
   language: Language
@@ -19,9 +28,6 @@ export function SupplementaryCoverageTable({ rows, language, accounts }: {
 }) {
   const copy = getPageCopy('accountUpdates', language)
   const freshnessCopy = getPageCopy('coverageSummary', language)
-  const nextAction = (coverage: SupplementaryCoverageRow) => coverage.historyGap ? <>{copy.historyGap(fmtDate(coverage.historyGap.from, language), fmtDate(coverage.historyGap.to, language))}{coverage.staleWithHistoryGap ? <> {copy.action(coverage.kind, coverage.latestDate ? fmtDate(coverage.latestDate, language) : null, coverage.action, fmtDate(portfolioToday(), language))}</> : null}</> : maskAccountLabel(copy.action(
-    coverage.kind, coverage.latestDate ? fmtDate(coverage.latestDate, language) : null, coverage.action, fmtDate(portfolioToday(), language),
-  ))
   const data = rows.map(coverage => ({
     label: coverage.label,
     coverage: coverage as SupplementaryCoverageRow | undefined,
@@ -64,7 +70,7 @@ export function SupplementaryCoverageTable({ rows, language, accounts }: {
       { key: 'status', label: copy.status, render: (row: typeof data[number]) => row.coverage
         ? <Badge tone={statusTone(COVERAGE_SEVERITY, row.coverage.status)}>{copy.statuses[row.coverage.status]}</Badge>
         : <Badge>{copy.closed}</Badge> },
-      { key: 'next', label: copy.next, render: (row: typeof data[number]) => <div className="max-w-80 text-label leading-relaxed text-ink-2">{row.coverage ? <AccountUpdateAction status={row.coverage.status} language={language} confirmation={copy.unconfirmedAction(row.coverage.kind, maskAccountLabel(row.coverage.label)) ?? maskAccountLabel(row.coverage.action)}>{nextAction(row.coverage)}</AccountUpdateAction> : copy.closedAction}</div> },
+      { key: 'next', label: copy.next, render: (row: typeof data[number]) => <div className="max-w-80 text-label leading-relaxed text-ink-2">{row.coverage ? <SupplementaryNextAction coverage={row.coverage} language={language} /> : copy.closedAction}</div> },
     ]}
   />
 }

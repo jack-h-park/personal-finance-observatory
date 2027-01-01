@@ -172,7 +172,7 @@ export default async function AccountsPage() {
       </Card>
       <Card spacing="above" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['bankCma']}
-          actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops#coverage-calendar" />
+          actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops/coverage#coverage-calendar" />
       </Card>
       <Card spacing="above" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
         {holdingsByAccount.length === 0 ? (

@@ -44,6 +44,8 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/health': 'app/health/page.tsx',
   '/data-ops': 'app/data-ops/page.tsx',
   '/data-ops/reconciliation': 'app/data-ops/reconciliation/page.tsx',
+  '/data-ops/coverage': 'app/data-ops/coverage/page.tsx',
+  '/data-ops/mappings': 'app/data-ops/mappings/page.tsx',
   '/accounts/connections': 'app/accounts/connections/page.tsx',
   '/accounts/sources': 'app/accounts/sources/page.tsx',
   '/accounts/spending-intake': 'app/accounts/spending-intake/page.tsx',
