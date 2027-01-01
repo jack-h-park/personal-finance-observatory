@@ -41,6 +41,7 @@ export function InvestmentReturns({
   const amount = (value: number | null) => (value == null ? EMPTY_VALUE : money(value))
   const signed = (value: number | null) => <Signed value={value} format={money} />
   const { headline, total } = table
+  const hasPensionTotal = table.rows.some((row) => isPension(row.key) && row.total != null)
   const names = (keys: RowKey[]) => keys.map((key) => copy.rows[key]).join(', ')
 
   const columns: DataTableColumn<Row>[] = [
@@ -54,6 +55,19 @@ export function InvestmentReturns({
         </>
       ),
     },
+    {
+      key: 'total',
+      label: copy.columns.total,
+      align: 'right',
+      render: (row: Row) =>
+        row.total == null ? (
+          <span className="text-ink-3">
+            {row.reason === 'no_data' || row.reason == null ? null : <span className="block">{copy.unavailable}</span>}
+            <span className="block text-micro">{row.reason ? copy.reasons[row.reason] : EMPTY_VALUE}</span>
+          </span>
+        ) : signed(row.total),
+    },
+    ...(allTime ? [{ key: 'returnPct', label: copy.columns.returnPct, align: 'right' as const, nowrap: true, render: (row: Row) => <Signed value={row.returnPct} format={(pct) => fmtPct(pct)} /> }] : []),
     ...(allTime ? [{ key: 'principal', label: copy.columns.principal, align: 'right' as const, priority: 'secondary' as const, nowrap: true, render: (row: Row) => amount(row.principal) }] : []),
     { key: 'value', label: copy.columns.value, align: 'right', priority: 'secondary', nowrap: true, render: (row: Row) => amount(row.value) },
     {
@@ -72,19 +86,6 @@ export function InvestmentReturns({
     },
     { key: 'unrealized', label: copy.columns.unrealized, align: 'right', nowrap: true, render: (row: Row) => signed(row.unrealized) },
     { key: 'income', label: copy.columns.income, align: 'right', nowrap: true, render: (row: Row) => signed(row.income) },
-    {
-      key: 'total',
-      label: copy.columns.total,
-      align: 'right',
-      render: (row: Row) =>
-        row.total == null ? (
-          <span className="text-ink-3">
-            {row.reason === 'no_data' || row.reason == null ? null : <span className="block">{copy.unavailable}</span>}
-            <span className="block text-micro">{row.reason ? copy.reasons[row.reason] : EMPTY_VALUE}</span>
-          </span>
-        ) : signed(row.total),
-    },
-    ...(allTime ? [{ key: 'returnPct', label: copy.columns.returnPct, align: 'right' as const, nowrap: true, render: (row: Row) => <Signed value={row.returnPct} format={(pct) => fmtPct(pct)} /> }] : []),
   ]
 
   const since = (Object.keys(copy.rows) as (RowKey | 'TOTAL')[])
@@ -97,7 +98,7 @@ export function InvestmentReturns({
         <LinkChips current={period} items={PERIODS.map((key) => ({ key, href: `/net-worth/returns?period=${key}`, label: copy.periods[key] }))} />
       </ChipGroup>
 
-      <Card spacing="below" title={copy.headline}>
+      <Card spacing="below">
         <MetricField
           label={copy.headline}
           size="metric"
@@ -107,7 +108,7 @@ export function InvestmentReturns({
         />
         <Columns columns="sm-2" gap={4}>
           {(['realized', 'unrealized', 'income', 'insideAccounts'] as const).map((part) => (
-            <MetricField key={part} label={copy.parts[part]} value={total.total == null ? EMPTY_VALUE : signed(headline[part])} />
+            <MetricField key={part} label={copy.parts[part]} value={total.total == null || (part === 'insideAccounts' && !hasPensionTotal) ? EMPTY_VALUE : signed(headline[part])} />
           ))}
         </Columns>
         {total.omitted.length ? <Note tone="warning">{copy.omitted(names(total.omitted))}</Note> : null}

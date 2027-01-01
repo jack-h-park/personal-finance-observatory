@@ -64,3 +64,17 @@ test('a period view drops the principal and return columns', () => {
   assert.ok(!render('en', 'ytd').includes(`>${copy.columns.returnPct}<`))
   assert.ok(!render('en', 'ytd').includes(`>${copy.columns.principal}<`))
 })
+
+test('with no pension total, the inside-account part is a dash, not zero', () => {
+  const copy = getPageCopy('investmentReturns', 'en')
+  const html = render('en', 'all')
+  const part = html.slice(html.indexOf(`>${copy.parts.insideAccounts}<`), html.indexOf(copy.tableTitle))
+  assert.doesNotMatch(part, /W0/)
+})
+
+test('total and return sit beside the asset name, where a narrow table still shows them', () => {
+  const copy = getPageCopy('investmentReturns', 'en')
+  const head = render('en', 'all').match(/<thead[\s\S]*?<\/thead>/)![0]
+  const order = [copy.columns.asset, copy.columns.total, copy.columns.returnPct, copy.columns.realized].map((label) => head.indexOf(label))
+  assert.deepEqual([...order].sort((a, b) => a - b), order)
+})
