@@ -766,7 +766,8 @@ The serving host owns two files, both gitignored and never pushed:
 | `data/card-benefits.json` | `CARD_BENEFITS_PATH` | hand, from `data/card-benefits.example.json` | cards, fees, benefits, the text that detects each credit, and where each term was read |
 | `data/card-status.json` | `CARD_STATUS_PATH` | the page | marks entered by hand (used, enrolled, received) and late credits moved to the previous period |
 
-After editing the benefit file, check it:
+After editing the benefit file, check it. A field it does not know is an
+error, so a mistyped name cannot turn a benefit or its reminder off unnoticed:
 
 ```bash
 pnpm cards:check

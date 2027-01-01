@@ -47,6 +47,14 @@ test('each invalid field is reported with its path', () => {
     ['cards[0].downgradeTo.fee.amountMinor', file => { file.cards[0].downgradeTo.fee.amountMinor = 'free' }],
     ['cards[0].downgradeTo.benefits[0].id', file => { file.cards[0].downgradeTo.benefits = [{}] }],
     ['programs[0].name.en', file => { file.programs[0].name.en = '' }],
+    ['$.cardz', file => { file.cardz = [] }],
+    ['cards[0].opendOn', file => { file.cards[0].opendOn = '2026-01-01' }],
+    ['cards[0].fee.next', file => { file.cards[0].fee.next = '2027-01-01' }],
+    ['cards[0].benefits[0].enrollment', file => { file.cards[0].benefits[0].enrollment = 'yearly' }],
+    ['cards[0].benefits[0].endOn', file => { file.cards[0].benefits[0].endOn = '2027-01-01' }],
+    ['cards[0].benefits[0].source.checked', file => { file.cards[0].benefits[0].source.checked = '2026-01-01' }],
+    ['cards[0].benefits[1].amountMinor', file => { file.cards[0].benefits[1].amountMinor = 100 }],
+    ['cards[0].benefits[0].endsOn', file => { file.cards[0].benefits[0].endsOn = '2026-01-01' }],
   ]
   for (const [where, breakIt] of cases) {
     const file = example()

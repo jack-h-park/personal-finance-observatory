@@ -134,3 +134,17 @@ test('the job is silent without a benefit file and fails loudly without its inpu
   assert.equal(blind.status, 1)
   assert.match(blind.stdout, /확인하지 못했습니다.*snapshot\.json/)
 })
+
+test('a partly used credit on an old feed is reminded with the caveat', () => {
+  const part: SpendingViewRow = { id: 'r2', accountId: 'ledger-account-77', postedDate: '2026-12-03', activityDate: '2026-12-03',
+    currency: 'USD', amountMinor: 500, kind: 'other', description: 'EXAMPLE CREDIT' }
+  assert.match(reminders({ today: '2026-12-28', rows: [part], through: '2026-12-05' }).text, /사용 여부 확인 안 됨/)
+})
+
+test('a capture awaiting review does not count as received when its rows cannot be read', () => {
+  const inputs = readCardInputs(stateDir({
+    'snapshot.json': snapshot, 'owner-review/automation-summary.json': summary,
+    'owner-review/batch-queue.json': { checkedAt, unreadable: [{ source: 's', reason: 'invalid_preview' }], batches: [] },
+  }))
+  assert.equal(inputs.received.get('card-a'), undefined)
+})

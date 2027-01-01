@@ -26,6 +26,14 @@ const PERIODS = ['month', 'calendar-year', 'card-year', 'once', 'four-years']
 type Json = Record<string, unknown>
 type Report = (where: string, reason: string) => void
 
+/** A mistyped field would otherwise pass and quietly do nothing, such as turn a reminder off. */
+const known = (value: Json, where: string, fields: string, report: Report) => {
+  const names = fields.split(' ')
+  for (const key of Object.keys(value)) if (!names.includes(key)) report(`${where}.${key}`, 'unknown field')
+}
+const BENEFIT_FIELDS = 'id name type period startsOn endsOn enrolment source'
+const TYPE_FIELDS: Record<string, string> = { credit: ' amountMinor detect', award: ' count arrivesAfterFeeDays validMonths', status: '' }
+
 const object = (value: unknown): value is Json => !!value && typeof value === 'object' && !Array.isArray(value)
 const text = (value: unknown, max: number): value is string => typeof value === 'string' && !!value.trim() && value.length <= max
 const date = (value: unknown) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !!strictIsoDate(value)
@@ -34,6 +42,7 @@ const positive = (value: unknown) => Number.isSafeInteger(value) && (value as nu
 
 function localized(value: unknown, where: string, report: Report) {
   if (!object(value)) return report(where, 'not an object with "en" and "ko"')
+  known(value, where, 'en ko', report)
   for (const language of ['en', 'ko']) {
     if (!text(value[language], 120)) report(`${where}.${language}`, 'empty or over 120 characters')
   }
@@ -41,6 +50,7 @@ function localized(value: unknown, where: string, report: Report) {
 
 function source(value: unknown, where: string, report: Report) {
   if (!object(value)) return report(where, 'missing')
+  known(value, where, 'url checkedOn state', report)
   if (typeof value.url !== 'string' || !value.url.startsWith('https://')) report(`${where}.url`, 'not an https address')
   if (!date(value.checkedOn)) report(`${where}.checkedOn`, 'not a date')
   if (value.state !== 'confirmed' && value.state !== 'unconfirmed') report(`${where}.state`, 'not "confirmed" or "unconfirmed"')
@@ -48,6 +58,7 @@ function source(value: unknown, where: string, report: Report) {
 
 function fee(value: unknown, where: string, report: Report) {
   if (!object(value)) return report(where, 'missing')
+  known(value, where, 'amountMinor nextOn basis', report)
   if (!money(value.amountMinor)) report(`${where}.amountMinor`, 'not a non-negative integer')
   if (value.nextOn !== undefined && !date(value.nextOn)) report(`${where}.nextOn`, 'not a date')
   if (value.basis !== undefined && value.basis !== 'confirmed' && value.basis !== 'estimate') report(`${where}.basis`, 'not "confirmed" or "estimate"')
@@ -65,11 +76,14 @@ function benefits(value: unknown, where: string, report: Report) {
   value.forEach((item: unknown, index) => {
     const at = `${where}[${index}]`
     if (!object(item)) return report(at, 'not an object')
+    const ofType = TYPE_FIELDS[item.type as string]
+    if (ofType !== undefined) known(item, at, BENEFIT_FIELDS + ofType, report)
     id(item.id, seen, `${at}.id`, report)
     localized(item.name, `${at}.name`, report)
     if (!PERIODS.includes(item.period as string)) report(`${at}.period`, `not one of ${PERIODS.join(', ')}`)
     if (item.startsOn !== undefined && !date(item.startsOn)) report(`${at}.startsOn`, 'not a date')
     if (item.endsOn !== undefined && item.endsOn !== null && !date(item.endsOn)) report(`${at}.endsOn`, 'not a date')
+    if (date(item.startsOn) && date(item.endsOn) && (item.endsOn as string) < (item.startsOn as string)) report(`${at}.endsOn`, 'before startsOn')
     if (![undefined, null, 'once', 'yearly'].includes(item.enrolment as string)) report(`${at}.enrolment`, 'not null, "once" or "yearly"')
     source(item.source, `${at}.source`, report)
     if (item.type === 'credit') {
@@ -98,6 +112,7 @@ export function parseCardFile(value: unknown): { file: CardFile; problems: [] } 
   const problems: string[] = []
   const report: Report = (where, reason) => { problems.push(`${where}: ${reason}`) }
   if (!object(value)) return { file: null, problems: ['$: not an object'] }
+  known(value, '$', 'version cards programs', report)
   if (value.version !== 1) report('version', 'not 1')
 
   const programs = new Set<string>()
@@ -105,6 +120,7 @@ export function parseCardFile(value: unknown): { file: CardFile; problems: [] } 
   else {
     value.programs.forEach((program: unknown, index) => {
       if (!object(program)) return report(`programs[${index}]`, 'not an object')
+      known(program, `programs[${index}]`, 'id name', report)
       id(program.id, programs, `programs[${index}].id`, report)
       localized(program.name, `programs[${index}].name`, report)
     })
@@ -116,6 +132,7 @@ export function parseCardFile(value: unknown): { file: CardFile; problems: [] } 
     value.cards.forEach((card: unknown, index) => {
       const at = `cards[${index}]`
       if (!object(card)) return report(at, 'not an object')
+      known(card, at, 'id accountId name currency openedOn fee useFor program benefits downgradeTo', report)
       id(card.id, seen, `${at}.id`, report)
       if (card.accountId !== null && !text(card.accountId, 120)) report(`${at}.accountId`, 'not a ledger account id or null')
       localized(card.name, `${at}.name`, report)
@@ -127,6 +144,7 @@ export function parseCardFile(value: unknown): { file: CardFile; problems: [] } 
       benefits(card.benefits, `${at}.benefits`, report)
       const target = card.downgradeTo
       if (object(target)) {
+        known(target, `${at}.downgradeTo`, 'name fee benefits source', report)
         localized(target.name, `${at}.downgradeTo.name`, report)
         fee(target.fee, `${at}.downgradeTo.fee`, report)
         benefits(target.benefits, `${at}.downgradeTo.benefits`, report)

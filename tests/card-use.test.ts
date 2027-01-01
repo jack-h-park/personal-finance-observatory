@@ -237,3 +237,56 @@ test('the snapshot is not changed', () => {
   const holds = [hold('2025-11-08', 500, 'EXAMPLE CREDIT')].map(item => Object.freeze(item))
   assert.doesNotThrow(() => build({ rows: Object.freeze(rows) as SpendingViewRow[], holds: Object.freeze(holds) as SpendingHold[] }))
 })
+
+test('a held credit without an amount leaves the period unconfirmed', () => {
+  const result = november({ holds: [hold(null, null, 'ISSUER EXAMPLE CREDIT')] })
+  assert.deepEqual([result.state, result.reason], ['not-confirmed', 'held-row'])
+})
+
+test('a reversal comes off the credit it reverses, whenever it posts', () => {
+  const today = '2025-12-20'
+  const again = { today, rows: [row('2025-11-20', 2000), row('2025-12-02', -2000), row('2025-12-10', 2000)] }
+  assert.deepEqual([november(again).detectedMinor, periodOf(again, '2025-12').state], [0, 'used'])
+  assert.equal(november({ today, rows: [row('2025-11-20', 2000), row('2025-12-02', -2000)] }).detectedMinor, 0)
+  assert.equal(november({ today, rows: [row('2025-11-20', 2000), row('2025-12-02', -500)] }).detectedMinor, 1500)
+})
+
+test('a credit early in January that may be last year\'s does not show this year\'s opt-in', () => {
+  const late = row('2026-01-02', 500)
+  const base = { benefits: [credit({ enrolment: 'yearly' })], rows: [late], today: '2026-01-10' }
+  assert.equal(benefit(base).enrolled, false)
+  assert.equal(benefit({ ...base, assignments: { [late.id]: '2025-12' } }).enrolled, false)
+  assert.equal(benefit({ ...base, assignments: { [late.id]: '2026-01' } }).enrolled, true)
+  assert.equal(benefit({ ...base, rows: [row('2025-12-05', 2000), row('2026-01-02', 500)] }).enrolled, true)
+})
+
+test('each award grant keeps its own expiry until its own count is used', () => {
+  const award = (count: number): Benefit => ({ id: 'night', type: 'award', period: 'card-year', name: named('Night'),
+    count, validMonths: 12, source })
+  const entry = (id: string, kind: Mark['kind'], date: string) => mark({ id, benefitId: 'night', kind, date })
+  const expires = (count: number, today: string, marks: Mark[]) =>
+    build({ benefits: [award(count)], marks, today }).cards[0].benefits[0].expiresOn
+
+  const pair = [entry('g', 'received', '2026-04-10'), entry('u1', 'used', '2026-08-01')]
+  assert.equal(expires(2, '2027-01-05', pair), '2027-04-10')
+  assert.equal(expires(2, '2027-01-05', [...pair, entry('u2', 'used', '2026-09-01')]), null)
+
+  const two = [entry('g1', 'received', '2026-07-01'), entry('g2', 'received', '2027-06-15')]
+  assert.equal(expires(1, '2027-06-24', two), '2027-07-01')
+  assert.equal(expires(1, '2027-07-02', two), '2028-06-15')
+  assert.equal(expires(1, '2027-06-24', [...two, entry('u', 'used', '2027-06-20')]), '2028-06-15')
+})
+
+test('a partly used credit on an old feed is listed as unconfirmed', () => {
+  const options = { today: '2025-12-30', through: '2025-12-05', rows: [row('2025-12-03', 500)] }
+  const december = periodOf(options, '2025-12')
+  assert.deepEqual([december.state, december.reason], ['partly', 'old-feed'])
+  assert.equal(build(options).todos[0].unconfirmed, true)
+  assert.equal(build({ ...options, through: '2025-12-30' }).todos[0].unconfirmed, undefined)
+  assert.equal(periodOf({ card: { accountId: null }, marks: [mark({ amountMinor: 500 })] }, '2025-11').reason, undefined)
+})
+
+test('a benefit says how far its card data reaches', () => {
+  assert.equal(benefit({}).through, '2025-11-20')
+  assert.equal(benefit({ through: null }).through, null)
+})

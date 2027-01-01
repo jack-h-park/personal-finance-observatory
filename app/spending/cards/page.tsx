@@ -58,7 +58,8 @@ export default async function SpendingCardsPage({ searchParams }: { searchParams
       <div className="space-y-4">
         {inputs.snapshot ? null : <Callout tone="danger" role="alert">{copy.unavailable}</Callout>}
         {status.status === 'invalid' ? <Callout tone="warning" role="status">{copy.invalidStatus}</Callout> : null}
-        <CardsView language={language} model={{ use, status: value, today, fingerprint: status.status === 'ok' ? status.fingerprint : null }} />
+        <CardsView language={language} model={{ use, status: value, today, fingerprint: status.status === 'ok' ? status.fingerprint : null,
+          queueUnread: inputs.queueUnread }} />
       </div>
     </>
   )

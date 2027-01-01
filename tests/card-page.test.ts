@@ -74,6 +74,29 @@ test('the choice can still be undone after the next period has begun', () => {
   assert.match(render(model({ today: '2027-01-01', rows: [creditRow], status })), /Nov 2026 · A credit is counted here by your choice\..*Undo this choice/)
 })
 
+test('an unused credit shows how far the data reaches', () => {
+  assert.match(render(model()), /Data through 2026-12-28/)
+})
+
+test('removing an entry asks first', () => {
+  const status: CardStatus = { version: 1, assignments: {}, marks: [
+    { id: 'm1', cardId: 'example-card', benefitId: 'store-credit', kind: 'used', date: '2026-12-05', amountMinor: 100 }] }
+  const form = render(model({ status })).match(/<form\b(?:(?!<\/form>).)*name="markId"(?:(?!<\/form>).)*<\/form>/)![0]
+  assert.match(form, />Remove</)
+  assert.doesNotMatch(form, /type="submit"/)
+})
+
+test('a receipt from before the next fee does not hide the arrival estimate', () => {
+  const status: CardStatus = { version: 1, assignments: {}, marks: [
+    { id: 'm1', cardId: 'example-card', benefitId: 'guest-pass', kind: 'received', date: '2026-04-05' }] }
+  assert.match(render(model({ status })), /Arrives after renewal/)
+})
+
+test('an unreadable review queue is named', () => {
+  assert.match(render({ ...model(), queueUnread: true }), /review queue cannot be read/)
+  assert.doesNotMatch(render(model()), /review queue cannot be read/)
+})
+
 test('the save action asks who is saving first', () => {
   assert.match(fs.readFileSync('app/spending/cards/actions.ts', 'utf8'), /\{\n {2}await assertMayChange\(\)\n/)
 })

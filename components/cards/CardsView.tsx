@@ -1,9 +1,10 @@
 import { saveCardMarkAction } from '@/app/spending/cards/actions'
+import { ConfirmSubmitButton } from '@/components/ConfirmSubmitButton'
 import { Disclosure } from '@/components/Disclosure'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Checkbox, Input, LabeledControl, Select } from '@/components/form'
 import { Columns } from '@/components/layout'
-import { Badge, Card, EmptyState, Note, SectionHeading, TextLink } from '@/components/ui'
+import { Badge, Callout, Card, EmptyState, Note, SectionHeading, TextLink } from '@/components/ui'
 import type { CardDefinition } from '@/lib/domain/card-benefits'
 import { addDays } from '@/lib/domain/card-benefits'
 import type { BenefitUse, buildCardUse, CardStatus, Mark, PeriodUse, Todo } from '@/lib/domain/card-use'
@@ -18,6 +19,8 @@ export type CardsModel = {
   today: string
   /** Of the status file; null when nothing may be saved over it. */
   fingerprint: string | null
+  /** The review queue could not be read in full. */
+  queueUnread?: boolean
 }
 
 /** Terms checked longer ago than this are shown with their date. */
@@ -55,7 +58,7 @@ export function CardsView({ language, model }: { language: Language; model: Card
     const { benefit } = entry.benefits.find(item => item.benefit.id === todo.benefitId)!
     const detail = todo.kind === 'opt-in' ? copy.optIn(today.slice(0, 4))
       : todo.kind === 'award-expiry' ? copy.expires
-        : `${copy.left(format.money(todo.leftMinor ?? 0, entry.card.currency))}${todo.state === 'not-confirmed' ? ` · ${copy.unconfirmedUse}` : ''}`
+        : `${copy.left(format.money(todo.leftMinor ?? 0, entry.card.currency))}${todo.unconfirmed ? ` · ${copy.unconfirmedUse}` : ''}`
     return (
       <li key={`${todo.kind}:${todo.cardId}:${todo.benefitId}`} className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-body">
         <span className="tabular-nums text-ink-2">{format.day(todo.due)}</span>
@@ -87,6 +90,8 @@ export function CardsView({ language, model }: { language: Language; model: Card
           <Badge tone={CARD_STATE_TONE[current.state]}>{copy.state[current.state]}</Badge>
         </div>
         {current.reason ? <Note size="caption" spacing="above-1">{copy.reason[current.reason]}</Note> : null}
+        {item.through && (current.state === 'unused' || current.state === 'partly')
+          ? <Note size="caption" spacing="above-1">{copy.through(format.day(item.through))}</Note> : null}
         {item.year && item.benefit.period === 'month'
           ? <Note size="caption" spacing="above-1">{copy.thisYear(format.money(item.year.usedMinor, card.currency), format.money(item.year.availableMinor, card.currency))}</Note>
           : null}
@@ -139,7 +144,12 @@ export function CardsView({ language, model }: { language: Language; model: Card
                 mark.amountMinor === undefined ? null : format.money(mark.amountMinor, card.currency), mark.note]
                 .filter(Boolean).join(' · ')}
             </span>
-            {button(copy.remove, { intent: 'unmark', markId: mark.id })}
+            {fingerprint === null ? null : (
+              <form action={saveCardMarkAction} className="inline-block">
+                {hidden({ intent: 'unmark', markId: mark.id })}
+                <ConfirmSubmitButton question={copy.removeQuestion} tone="danger">{copy.remove}</ConfirmSubmitButton>
+              </form>
+            )}
           </li>
         ))}
       </ul>
@@ -199,6 +209,7 @@ export function CardsView({ language, model }: { language: Language; model: Card
 
   return (
     <div className="space-y-4">
+      {model.queueUnread ? <Callout tone="warning" role="status">{copy.queueUnread}</Callout> : null}
       <Card id="cards-todo" title={copy.todoTitle}>
         {use.todos.length
           ? <ul className="divide-y divide-line-subtle">{use.todos.map(todoLine)}</ul>
@@ -224,7 +235,7 @@ export function CardsView({ language, model }: { language: Language; model: Card
                   {benefit.source.checkedOn < addDays(today, -STALE_TERMS_DAYS)
                     ? <Note size="caption">{copy.checked(format.day(benefit.source.checkedOn))}</Note> : null}
                   {creditStatus(card, item)}
-                  {item.arrives && !item.receivedOn
+                  {item.arrives && !marks.some(mark => mark.kind === 'received' && mark.date >= card.fee.nextOn!)
                     ? <Note size="caption">{copy.arrives(format.day(item.arrives.from), format.day(item.arrives.to))}</Note> : null}
                   {item.receivedOn ? (
                     <Note size="caption">

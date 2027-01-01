@@ -19,6 +19,8 @@ export type CardInputs = {
   received: ReadonlyMap<string, SpendingReceived>
   /** The files that could not be read. */
   problems: string[]
+  /** The review queue, or a source in it, could not be read: a waiting credit may be missing. */
+  queueUnread: boolean
 }
 
 function publishedSnapshot(file: string): SpendingSnapshot | null {
@@ -55,14 +57,19 @@ export function readCardInputs(state?: string): CardInputs {
   const automation = summaryFile ? readAutomationSummary(summaryFile) : undefined
   const summary = automation?.status === 'available' ? automation : undefined
 
-  // A bank capture waiting for review has arrived, and this page reads its rows from the queue.
+  // A bank capture waiting for review has arrived, but only counts when its rows are in the queue
+  // for this page to read.
+  const listed = new Set(queue?.fresh ? queue.batches.map(batch => batch.source) : [])
+  for (const item of queue?.unreadable ?? []) listed.delete(item.source)
   const arrived = summary && {
     ...summary.summary,
     sources: summary.summary.sources.map(source =>
-      source.kind === 'simplefin' && source.status === 'awaiting_review' ? { ...source, status: 'published' } : source),
+      source.kind === 'simplefin' && source.status === 'awaiting_review' && listed.has(source.key)
+        ? { ...source, status: 'published' } : source),
   }
 
   return {
+    queueUnread: !queue || queue.unreadable.length > 0,
     snapshot,
     queued: queue ? queuedCredits(queue.batches) : [],
     received: receivedByAccount(arrived ?? null, !!summary?.fresh),

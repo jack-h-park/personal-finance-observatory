@@ -40,7 +40,7 @@ export function dueReminders(use: ReturnType<typeof buildCardUse>, today: string
     if (todo.kind === 'credit') {
       const daysLeft = daysBetween(today, todo.due)
       if (CREDIT_DAYS.includes(daysLeft)) {
-        reminders.push({ kind: 'credit', ...ids, due: todo.due, daysLeft, leftMinor: todo.leftMinor, unconfirmed: todo.state === 'not-confirmed' })
+        reminders.push({ kind: 'credit', ...ids, due: todo.due, daysLeft, leftMinor: todo.leftMinor, unconfirmed: !!todo.unconfirmed })
       }
     } else if (todo.kind === 'opt-in' && today.slice(5, 7) === '01') {
       // A yearly opt-in is asked for in January, whatever the length of the benefit's period.
