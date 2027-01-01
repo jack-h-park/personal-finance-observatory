@@ -5883,7 +5883,7 @@ for (const { brokerage, account, anchors } of sweepAnchors.values()) {
     })
   }
 }
-// Fidelity brokerage cash (Z37480490 files its own "Fidelity Account"): the printed Cash Balance
+// Fidelity brokerage cash (the brokerage account files its own "Fidelity Account"): the printed Cash Balance
 // of each day. It was counted nowhere, so money moved in from checking read as a loss in total
 // assets until the shares bought with it raised the cost basis. The account's first row is a
 // transfer in whose balance after it equals its own amount, so the cash before it was zero and
