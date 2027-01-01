@@ -215,3 +215,11 @@ test('a pension period row says which earlier value it started from', () => {
   const table = buildReturnsTable({ ...empty, pensions: [pension({ points: [{ date: '2025-06-30', valueKrw: 1200 }] })] }, 'ytd', TODAY)
   assert.equal(row(table, 'IRP').since, '2025-06-30')
 })
+
+test('a period starting before a row’s position history is unavailable, not the whole gain', () => {
+  const held = [{ market: 'CRYPTO' as const, ticker: 'BTC', costKrw: 100, marketValueKrw: 500 }]
+  const table = buildReturnsTable({ ...empty, now: held, base: [], historyFrom: { CRYPTO: '2026-01-31' } }, 'ytd', TODAY)
+  assert.deepEqual([row(table, 'CRYPTO').total, row(table, 'CRYPTO').unrealized, row(table, 'CRYPTO').reason], [null, null, 'no_history'])
+  assert.equal(row(buildReturnsTable({ ...empty, now: held, base: [], historyFrom: { CRYPTO: '2025-12-31' } }, 'ytd', TODAY), 'CRYPTO').total, 400)
+  assert.equal(row(buildReturnsTable({ ...empty, now: held, historyFrom: { CRYPTO: '2026-01-31' } }, 'all', TODAY), 'CRYPTO').total, 400)
+})

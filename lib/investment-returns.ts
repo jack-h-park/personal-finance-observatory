@@ -36,6 +36,8 @@ export type ReturnsInput = {
   now: Position[]
   /** Positions at the period start; null when the history does not reach it. */
   base: Position[] | null
+  /** The first date of each market's position history. A start before it has no value to measure from. */
+  historyFrom?: Partial<Record<Market, string>>
   sales: Sale[]
   income: Income[]
   gold: { now: GoldState; base: GoldState | null; sales: Sale[] } | null
@@ -210,7 +212,8 @@ export function buildReturnsTable(input: ReturnsInput, period: Period, today: st
     const mine = <T extends { market: string; ticker: string | null; currency?: string }>(items: T[]) =>
       items.filter((item) => listingMarket(item.market, item.ticker, item.currency) === market)
     const now = mine(input.now)
-    const base = input.base == null ? null : mine(input.base)
+    const from = input.historyFrom?.[market]
+    const base = input.base == null || (start != null && from != null && from > start) ? null : mine(input.base)
     const sales = mine(input.sales)
     const income = mine(input.income)
     if (!now.length && !base?.length && !sales.length && !income.length) return { ...blank(market), reason: 'no_data' }

@@ -110,3 +110,9 @@ test('a US value at the period start is restated at today’s rate, like its cos
   assert.equal(value(await read(dbPath, 'ytd', new Set(), 1200)), 1200)
   assert.equal(value(await read(dbPath, 'ytd', new Set(), null)), null)
 })
+
+test('gold first traded after the period start has no start value', async () => {
+  const found = (await read(ingest(), 'ytd'))!
+  assert.equal(found.input.gold?.base, null)
+  assert.ok(found.input.historyFrom?.KR)
+})

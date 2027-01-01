@@ -6905,9 +6905,12 @@ export function getInvestmentReturnInput(
     const seen = (key: RowKey, date: string | null | undefined) => {
       if (date && (!earliest[key] || date < earliest[key]!)) earliest[key] = date
     }
+    const historyFrom: NonNullable<ReturnsInput['historyFrom']> = {}
     for (const table of tables) {
       for (const row of conn.prepare(`select market, ticker, min(snapshot_date) as date from ${table} group by market, ticker`).all() as { market: string; ticker: string; date: string }[]) {
-        seen(listingMarket(row.market, row.ticker), row.date)
+        const market = listingMarket(row.market, row.ticker)
+        seen(market, row.date)
+        if (!historyFrom[market] || row.date < historyFrom[market]!) historyFrom[market] = row.date
       }
     }
     for (const sale of sales) seen(listingMarket(sale.market, sale.ticker, sale.currency), sale.soldDate)
@@ -6920,10 +6923,11 @@ export function getInvestmentReturnInput(
         asOf,
         now: positionsAt('position_snapshots', asOf),
         base,
+        historyFrom,
         sales,
         income,
         gold: firstGoldTrade
-          ? { now: goldState(asOf), base: start && firstGoldTrade <= start ? goldState(start) : start ? { cost: 0, pricedCost: 0, marketValue: 0 } : null, sales: goldSales }
+          ? { now: goldState(asOf), base: start && firstGoldTrade <= start ? goldState(start) : null, sales: goldSales }
           : null,
         pensions,
         missingDisposalMarkets,
