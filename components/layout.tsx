@@ -87,6 +87,14 @@ export function Split({
   return <div className={className}>{children}</div>
 }
 
+/**
+ * One line of a repeated entry form: a choice and a short amount side by side, then a note. On a
+ * phone the note's control takes both columns of a second row (`col-span-2 sm:col-span-1`).
+ */
+export function EntryLine({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 sm:grid-cols-[14rem_8rem_minmax(0,1fr)]">{children}</div>
+}
+
 const KPI_BAND_COLUMNS = {
   3: 'sm:grid-cols-3',
   4: 'sm:grid-cols-2 xl:grid-cols-4',

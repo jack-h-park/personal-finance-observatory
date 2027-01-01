@@ -1,9 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { loadSpendingPilot, spendingOwnerStorePath } from '@/lib/adapters/spending-view'
+import { DRAFT_COOKIE, encodeDraft } from '@/lib/spending/allocation-form'
 import { submitAllocation, submitAllocationUndo } from '@/lib/spending/allocation-write'
 import { viewerFrom } from '@/lib/viewer-role'
 import { assertMayChange } from '@/lib/viewer-role-server'
@@ -24,7 +25,15 @@ async function submission(formData: FormData) {
 
 export async function saveAllocationAction(formData: FormData) {
   await assertMayChange('spending-category')
-  const destination = submitAllocation(await submission(formData))
+  const input = await submission(formData)
+  const destination = submitAllocation(input)
+  const jar = await cookies()
+  // A refused save would otherwise empty the lines the person just filled in.
+  if (destination.includes('error=')) {
+    jar.set(DRAFT_COOKIE, encodeDraft(input.get('id') ?? '', input.get), { path: '/spending', maxAge: 600, httpOnly: true, sameSite: 'strict' })
+  } else {
+    jar.delete({ name: DRAFT_COOKIE, path: '/spending' })
+  }
   revalidatePath('/spending', 'layout')
   redirect(destination)
 }

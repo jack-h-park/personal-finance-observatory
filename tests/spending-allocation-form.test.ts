@@ -5,7 +5,7 @@ import path from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { initOwnerStore, readAllocations, readRevision } from '../lib/adapters/spending-owner-store'
 import type { SpendingViewRow } from '../lib/domain/spending-view'
-import { parseAllocationForm } from '../lib/spending/allocation-form'
+import { decodeDraft, encodeDraft, parseAllocationForm } from '../lib/spending/allocation-form'
 import { submitAllocation, submitAllocationUndo } from '../lib/spending/allocation-write'
 
 const form = (fields: Record<string, string>) => (name: string) => fields[name] ?? null
@@ -100,4 +100,19 @@ test('undo goes back one change, from the revision the page showed', (t) => {
   assert.equal(undo('1'), back('saved=1'))
   assert.deepEqual(readAllocations(file), [])
   assert.equal(readRevision(file, 'a'), 2)
+})
+
+test('what was typed survives a refused save, for the same purchase only', () => {
+  const typed = { 'category-0': 'groceries', 'amount-0': '5.00', 'label-1': 'half a thought', 'category-4': 'household' }
+  const raw = encodeDraft('a', form(typed))
+  assert.deepEqual(decodeDraft(raw, 'a'), [
+    { category: 'groceries', amount: '5.00', label: '' },
+    { category: '', amount: '', label: 'half a thought' },
+    // Blank lines in between stay, so each value comes back on the line it was typed on.
+    { category: '', amount: '', label: '' },
+    { category: '', amount: '', label: '' },
+    { category: 'household', amount: '', label: '' },
+  ])
+  assert.equal(decodeDraft(raw, 'b'), undefined)
+  for (const bad of [undefined, '', 'x', '{"id":"a"}', '{"id":"a","lines":[{"category":1}]}']) assert.equal(decodeDraft(bad, 'a'), undefined, String(bad))
 })

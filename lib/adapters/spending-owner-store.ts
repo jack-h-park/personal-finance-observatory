@@ -27,12 +27,12 @@ export function initOwnerStore(file: string): void {
   }
 }
 
-function withStore<T>(file: string, readonly: boolean, use: (db: Database.Database) => T): T {
+function withStore<T>(file: string, readonly: boolean, work: (db: Database.Database) => T): T {
   const db = new Database(file, { readonly, fileMustExist: true })
   try {
     const version = db.pragma('user_version', { simple: true })
     if (version !== VERSION) throw new Error(`Spending edit store version ${version} is not ${VERSION}`)
-    return use(db)
+    return work(db)
   } finally {
     db.close()
   }

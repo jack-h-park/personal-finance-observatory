@@ -17,6 +17,41 @@ function readMagnitude(raw: string, currency: Currency): number | null {
   return Math.round(Number(text.replace(/,/g, '')) * (currency === 'USD' ? 100 : 1))
 }
 
+/** One line as typed, before it is checked. */
+export type DraftLine = { category: string; amount: string; label: string }
+
+/** The cookie that holds what was typed across a refused save; amounts and notes stay out of the address. */
+export const DRAFT_COOKIE = 'spending_draft'
+
+/** The form's lines, as typed, up to the last one holding anything. */
+function readLines(get: (name: string) => string | null): DraftLine[] {
+  const lines = Array.from({ length: MAX_PARTS }, (_, index) => ({
+    category: get(`category-${index}`)?.trim() ?? '',
+    amount: get(`amount-${index}`)?.trim() ?? '',
+    label: get(`label-${index}`)?.trim() ?? '',
+  }))
+  const filled = (line: DraftLine) => !!(line.category || line.amount || line.label)
+  return lines.filter((line, index) => lines.slice(index).some(filled))
+}
+
+/** A draft larger than a browser keeps in a cookie is simply dropped by it, and the lines show what is stored. */
+export function encodeDraft(id: string, get: (name: string) => string | null): string {
+  return JSON.stringify({ id, lines: readLines(get) })
+}
+
+/** The lines of a draft for this purchase, or undefined: the cookie is the browser's, so its shape is checked. */
+export function decodeDraft(raw: string | undefined, id: string): DraftLine[] | undefined {
+  try {
+    const value = JSON.parse(raw ?? '') as { id?: unknown; lines?: unknown }
+    if (value.id !== id || !Array.isArray(value.lines) || value.lines.length > MAX_PARTS) return undefined
+    const valid = value.lines.every((line: Partial<DraftLine> | null) =>
+      !!line && typeof line.category === 'string' && typeof line.amount === 'string' && typeof line.label === 'string')
+    return valid ? (value.lines as DraftLine[]) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * The parts the form describes, signed like the transaction of `amountMinor`. A row without a
  * category is left out, and a single category without an amount takes the whole transaction.
@@ -26,11 +61,7 @@ export function parseAllocationForm(
   amountMinor: number,
   currency: Currency,
 ): { form: AllocationForm } | { error: AllocationError | 'not_a_number'; differenceMinor?: number } {
-  const rows = Array.from({ length: MAX_PARTS }, (_, index) => ({
-    category: get(`category-${index}`)?.trim() ?? '',
-    amount: get(`amount-${index}`)?.trim() ?? '',
-    label: get(`label-${index}`)?.trim() ?? '',
-  })).filter((row) => row.category)
+  const rows = readLines(get).filter((row) => row.category)
   const parts: AllocationPart[] = []
   for (const row of rows) {
     let signed = 0
