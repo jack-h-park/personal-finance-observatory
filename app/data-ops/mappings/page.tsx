@@ -111,7 +111,7 @@ export default async function DataMappingsPage() {
                   render: (r) => <PositionCell market={r.market} ticker={r.ticker} layout="ticker" />,
                 },
                 { key: 'reason', label: copy.columns.reason, render: (r: { reason: ValuationReason }) => copy.valuationReason[r.reason] ?? r.reason },
-                { key: 'suggestion', label: copy.columns.suggestion, render: (r: { reason: ValuationReason }) => <span className="text-caption text-ink-2">{copy.valuationSuggestion[r.reason] ?? r.reason}</span> },
+                { key: 'suggestion', label: copy.columns.suggestion, render: (r: { reason: ValuationReason }) => <span className="block min-w-[12rem] text-caption text-ink-2">{copy.valuationSuggestion[r.reason] ?? r.reason}</span> },
               ]}
             />
           )}
@@ -134,7 +134,7 @@ export default async function DataMappingsPage() {
               { key: 'row_count', label: copy.columns.rows, align: 'right', render: (r) => fmtNumber(r.row_count) },
               { key: 'native_income', label: copy.columns.native, align: 'right', render: (r) => formatMoneyIn(r.native_income, r.currency) },
               { key: 'base_income', label: copy.columns.base, align: 'right', render: (r) => money(r.base_income) },
-              { key: 'suggestion', label: copy.columns.suggestion, render: (r: { suggestion: TickerlessSuggestion }) => copy.tickerlessSuggestion[r.suggestion] ?? r.suggestion },
+              { key: 'suggestion', label: copy.columns.suggestion, render: (r: { suggestion: TickerlessSuggestion }) => <span className="block min-w-[12rem]">{copy.tickerlessSuggestion[r.suggestion] ?? r.suggestion}</span> },
               { key: 'suggestedRule', label: copy.columns.rule, render: (r) => <code className="block max-w-[18rem] whitespace-pre-wrap font-mono text-label text-ink-3">{r.suggestedRule}</code> },
             ]}
           />
@@ -161,7 +161,7 @@ export default async function DataMappingsPage() {
                 { key: 'native_cost', label: copy.columns.nativeCost, align: 'right', render: (r) => formatMoneyIn(r.native_cost, r.currency) },
                 { key: 'base_cost', label: copy.columns.baseCost, align: 'right', render: (r) => (r.base_cost == null ? EMPTY_VALUE : money(r.base_cost)) },
                 { key: 'reason', label: copy.columns.reason, render: (r: { reason: ValuationReason }) => copy.valuationReason[r.reason] ?? r.reason },
-                { key: 'suggestion', label: copy.columns.suggestion, render: (r: { reason: ValuationReason }) => copy.valuationSuggestion[r.reason] ?? r.reason },
+                { key: 'suggestion', label: copy.columns.suggestion, render: (r: { reason: ValuationReason }) => <span className="block min-w-[12rem]">{copy.valuationSuggestion[r.reason] ?? r.reason}</span> },
               ]}
             />
           )}
