@@ -67,7 +67,7 @@ test('the rankings merge a USD issuer label and a KRW BankSalad label into one r
   const { categories, uncategorized, categorySources } = analyzeSpending(rows, { today: '2026-08-10', period: 12, rates }).combined
   assert.deepEqual(categories, [{ name: 'shopping', amountMinor: 19000, count: 2 }, { name: 'Pets', amountMinor: 700, count: 1 }])
   assert.deepEqual(uncategorized, { amountMinor: 300, count: 1 })
-  assert.deepEqual(categorySources, { issuer: 1, notion: 0, banksalad: 2 })
+  assert.deepEqual(categorySources, { issuer: 1, notion: 0, banksalad: 2, edited: 0 })
 })
 
 test('category shares put the leading categories first, the rest together, then uncategorized', () => {

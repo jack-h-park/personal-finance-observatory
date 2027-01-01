@@ -1,6 +1,7 @@
+import type { AllocationActor, AllocationPart } from './spending-allocation'
 import { countsAsSpending, isSpendingCharge, type Currency, type SpendingRow } from './spending-import'
 
-export type SpendingCategorySource = 'issuer' | 'notion' | 'banksalad'
+export type SpendingCategorySource = 'issuer' | 'notion' | 'banksalad' | AllocationActor
 
 export type SpendingViewRow = {
   id: string
@@ -14,6 +15,12 @@ export type SpendingViewRow = {
   merchantLabel?: string
   category?: string
   categorySource?: SpendingCategorySource
+  /** The split of a purchase between categories, when someone made one. */
+  parts?: AllocationPart[]
+  /** Marked as not household spending; `kind` is `other`, so no total counts it. */
+  excluded?: boolean
+  /** The ledger's amount, when part of it was excluded and `amountMinor` is the rest. */
+  ledgerAmountMinor?: number
 }
 
 /** Rolling 12 or 24 months ending today, this calendar year to date, or the previous calendar year. */
@@ -71,7 +78,7 @@ function summarizePurchases(purchases: SpendingViewRow[], value = (row: Spending
   const categories = new Map<string, SpendingRank>()
   const merchants = new Map<string, SpendingRank>()
   const uncategorized = { amountMinor: 0, count: 0 }
-  const categorySources = { issuer: 0, notion: 0, banksalad: 0 }
+  const categorySources = { issuer: 0, notion: 0, banksalad: 0, edited: 0 }
   const add = (groups: Map<string, SpendingRank>, key: string, name: string, amountMinor: number) => {
     const summary = groups.get(key) ?? { name, amountMinor: 0, count: 0 }
     summary.amountMinor += amountMinor
@@ -84,7 +91,8 @@ function summarizePurchases(purchases: SpendingViewRow[], value = (row: Spending
     add(merchants, spendingMerchantKey(merchant), merchant, amount)
     if (row.category && row.categorySource) {
       add(categories, row.category, row.category, amount)
-      categorySources[row.categorySource]++
+      const source = row.categorySource
+      categorySources[source === 'issuer' || source === 'notion' || source === 'banksalad' ? source : 'edited']++
     } else {
       uncategorized.amountMinor += amount
       uncategorized.count++
