@@ -27,6 +27,9 @@ import { datedArrivals, matchPropertyArrivals, unfiledProceeds, validPropertyEnt
 import { giftDuplicates, validGiftEntries } from './gift-ledger.mjs'
 import { bankRuleMatches, matchesHousehold, validBankRules } from './bank-rules.mjs'
 import { loadConnectorShadow, compareConnectorPositions } from './connector-import.mjs'
+import { loadFeedMap } from './us-feed/account-map.mjs'
+import { readWaiting, writeWaiting } from './us-feed/positions.mjs'
+import { runUsFeedShadow } from './us-feed/shadow.mjs'
 
 loadLocalEnv()
 
@@ -6605,6 +6608,58 @@ if (approvedMirae) {
       : `ISA lots agree with the certificate of ${certificateDate}`,
     'warning'
   )
+}
+
+// The US activity feed beside the files, the lots and the cash (scripts/us-feed/).
+// It only adds checks, all warnings, and remembers since when a quantity has
+// differed. Without a map file there is nothing to do.
+const usFeedMap = loadFeedMap(financeFile('STOCK_US_FEED_MAP_PATH'))
+if (usFeedMap) {
+  const statePath = financeFile('STOCK_US_FEED_STATE_PATH')
+  // The newest holdings export of each broker. Only its own rows are a baseline:
+  // lots already rolled from transactions carry another source.
+  const exports = new Map(usHoldingFiles.filter((f) => fs.existsSync(f.filename)).map((f) => [f.brokerage, f]))
+  const exportLots = [...exports].flatMap(([brokerage, file]) => {
+    const name = path.basename(file.filename)
+    const lots = taxLotRows
+      .filter((r) => r.brokerage === brokerage && r.source === name)
+      .map((r) => ({ brokerage, account: r.account, ticker: r.ticker, acquired_date: r.acquired_date, quantity: r.open_quantity, cost: r.native_cost_basis }))
+    if (lots.length) return lots
+    return holdingRows
+      .filter((r) => r.brokerage === brokerage && r.source_system === name)
+      .map((r) => ({ brokerage, account: r.account, ticker: r.ticker, acquired_date: '', quantity: r.quantity, cost: r.native_cost }))
+  })
+  const coverages = {}
+  for (const file of usTransactionFiles) {
+    if (file.coverage) (coverages[file.brokerage] ??= []).push(file.coverage)
+  }
+  const cashAnchors = {}
+  for (const account of usFeedMap.accounts ?? []) {
+    const sweep = sweepCashAccounts.find((s) => s.brokerage === account.brokerage && s.account === account.fileAccounts.positions)
+    const anchor = sweep && [...sweep.anchors].sort((a, b) => a.date.localeCompare(b.date)).at(-1)
+    if (anchor) cashAnchors[account.brokerage] = { date: anchor.date, balance: anchor.balance }
+  }
+  const fidelityCashDay = [...fidelityCashByDate.keys()].sort().at(-1)
+  if (fidelityCashDay) cashAnchors.Fidelity = { date: fidelityCashDay, balance: fidelityCashByDate.get(fidelityCashDay) }
+  try {
+    const waiting = readWaiting(statePath)
+    const result = runUsFeedShadow({
+      map: usFeedMap,
+      waiting,
+      now: new Date(),
+      mode: process.env.FINANCE_MODE,
+      rename: normalizeTicker,
+      fileRows: transactionRows.filter((r) => r.market === 'US'),
+      coverages,
+      exportLots,
+      exportDates: Object.fromEntries([...exports].filter(([, f]) => f.coverage).map(([brokerage, f]) => [brokerage, f.coverage.end])),
+      cashAnchors,
+    })
+    for (const c of result.checks) check(c.name, c.ok, c.detail, c.severity)
+    if (usFeedMap.ok) writeWaiting(statePath, result.waiting)
+  } catch {
+    check('us_feed_map', false, 'comparison_failed', 'warning')
+  }
 }
 
 // Opt-in shadow observations never enter economic rows or tax state.
