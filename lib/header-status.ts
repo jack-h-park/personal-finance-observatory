@@ -92,22 +92,6 @@ function queueCount(queue: readonly { count: number }[]) {
 }
 
 /**
- * /data-ops: the KPI tiles under the queue headline, each read from the queue
- * rows it stands for, so the tiles always sum to the headline. Mapping counts
- * the income rows the suggested rules would map, as the queue row does, and so
- * does the suggestions card's badge (`mappingSuggestionRows`).
- */
-export function dataOpsQueueTiles(queue: readonly { kind: DataOpsQueueKind; count: number }[]) {
-  const of = (...kinds: DataOpsQueueKind[]) => queueCount(queue.filter((item) => kinds.includes(item.kind)))
-  return {
-    mapping: of('manual_mappings'),
-    valuation: of('valuation'),
-    sourceCheck: of('validation', 'source_freshness'),
-    breaks: of('position_breaks'),
-  }
-}
-
-/**
  * The income rows a list of mapping suggestions would map: the suggestions
  * card's badge, so it reports the number the mapping tile and queue row show
  * rather than how many suggestions the card lists.
