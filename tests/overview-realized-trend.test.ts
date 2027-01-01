@@ -40,7 +40,9 @@ db.close()
 test('snapshots carry cumulative realized G/L per market, skipping superseded replay rows', async () => {
   process.env.STOCK_DB_PATH = dbPath
   const { getPortfolioSnapshots } = await import('../lib/adapters/portfolio-db')
-  const rows = getPortfolioSnapshots(90)
+  // Every stored row: by default only each month's last one is kept, and which
+  // of these three share a month depends on today's date.
+  const rows = getPortfolioSnapshots(90, { daily: true })
 
   assert.deepEqual(
     rows.map((row) => [row.kr_realized_gl, row.us_realized_gl_base, row.crypto_realized_gl_base, row.global_realized_gl]),

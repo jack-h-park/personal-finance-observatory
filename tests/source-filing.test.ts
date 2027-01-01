@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -68,12 +68,17 @@ const FIDELITY_POSITIONS = (accounts: string[]) =>
     '"Date downloaded Jul-31-2026 at 8:24 p.m ET"',
   ].join('\r\n')
 
-/** Run the filer over an inbox holding `files`, and return its --dry-run plan. */
-function fileDownloads(files: Record<string, string>, map: object = {}) {
+/**
+ * Run the filer over an inbox holding `files`, and return its --dry-run plan.
+ * `downloaded` sets the files' timestamp, which is the download date for an
+ * export that prints none; a test whose name depends on it must pass one.
+ */
+function fileDownloads(files: Record<string, string>, map: object = {}, downloaded?: Date) {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'stock-inbox-'))
   mkdirSync(path.join(dataDir, 'inbox'), { recursive: true })
   for (const [name, body] of Object.entries(files)) {
     writeFileSync(path.join(dataDir, 'inbox', name), body, 'utf8')
+    if (downloaded) utimesSync(path.join(dataDir, 'inbox', name), downloaded, downloaded)
   }
   const mapPath = path.join(dataDir, 'map.json')
   writeFileSync(mapPath, JSON.stringify(map))
@@ -311,12 +316,28 @@ test('a Chase transactions export with no rows is refused, not filed as an as-of
   assert.match(stdout, /no dated rows/)
 })
 
+const CHASE_ONE_ROW = [
+  '8/5/2026', '8/5/2026', '8/5/2026', 'Self-Directed', '...0000', 'Brokerage', 'Buy', 'JEPQ SHARES',
+  '46641Q332', 'JEPQ', 'Stock', 'USD', '50.00', '50.00', '4', '', '', '', '', '-200.00', '-200.00', '', '',
+  '0', '', '', '0', 'Buy', '', '0', '0',
+].map((c) => `"${c}"`).join(',')
+
 test('a Chase transactions export with rows is still filed by them', () => {
-  const row = ['8/5/2026', '8/5/2026', '8/5/2026', 'Self-Directed', '...0000', 'Brokerage', 'Buy', 'JEPQ SHARES',
-    '46641Q332', 'JEPQ', 'Stock', 'USD', '50.00', '50.00', '4', '', '', '', '', '-200.00', '-200.00', '', '',
-    '0', '', '', '0', 'Buy', '', '0', '0'].map((c) => `"${c}"`).join(',')
-  const { stdout } = fileDownloads({ 'Chase_Activity.csv': `${CHASE_TRANSACTIONS_HEADER}\n${row}\n` })
+  const { stdout } = fileDownloads(
+    { 'Chase_Activity.csv': `${CHASE_TRANSACTIONS_HEADER}\n${CHASE_ONE_ROW}\n` },
+    {},
+    new Date('2026-08-11T12:00:00Z')
+  )
   assert.match(stdout, /→ us-transactions\/chase-transactions-20260805-20260805\.csv/)
+})
+
+test('the same Chase rows downloaded the next year are filed as that ended year', () => {
+  const { stdout } = fileDownloads(
+    { 'Chase_Activity.csv': `${CHASE_TRANSACTIONS_HEADER}\n${CHASE_ONE_ROW}\n` },
+    {},
+    new Date('2027-01-11T12:00:00Z')
+  )
+  assert.match(stdout, /→ us-transactions\/chase-transactions-2026\.csv/)
 })
 
 test('a Fidelity transactions export with no rows is refused, not filed as an as-of', () => {
