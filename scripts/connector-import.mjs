@@ -97,7 +97,12 @@ export function loadConnectorShadow(env = process.env, now = new Date()) {
       const status = JSON.parse(checkedFile(runtime, `live/status/${connection}.json`))
       if (['success', 'partial', 'failed', 'reauth'].includes(status.status) && Number.isFinite(Date.parse(status.attemptedAt)) && (status.status !== 'success' || status.runId === manifest.runId)) latestStatus = { status: status.status }
     } catch { /* Unreadable health remains unknown, independently of last-good. */ }
-    return { ok: true, mode: 'shadow', manifest, data, latestStatus, ageHours: age, freshness: age > 72 ? 'error' : age > 36 ? 'warning' : 'fresh' }
+    // The provider's own object behind a normalized row. Every row's pointer was
+    // verified above.
+    const rawRow = (row) =>
+      row.source.pointer.slice(1).split('/').map(k => k.replace(/~1/g, '/').replace(/~0/g, '~'))
+        .reduce((target, part) => target[part], bodies.get(`${row.source.runId}/${row.source.path}`))
+    return { ok: true, mode: 'shadow', manifest, data, rawRow, latestStatus, ageHours: age, freshness: age > 72 ? 'error' : age > 36 ? 'warning' : 'fresh' }
   } catch (error) {
     const known = /^(alias_conflict|invalid_path|path_escape|symlink|invalid_file|sample_private_conflict|invalid_config|invalid_pointer|manifest_hash|invalid_manifest|incomplete_section|missing_section|payload_hash|invalid_rows|invalid_accounts|unknown_account|invalid_quantity|invalid_provenance|invalid_fetched_at)$/
     return { ok: false, mode: 'shadow', errorCode: known.test(error.message) ? error.message : 'unreadable_export' }
