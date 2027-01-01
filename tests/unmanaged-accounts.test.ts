@@ -69,3 +69,11 @@ test('nothing to report renders nothing; a problem in the list renders a warning
   assert.match(render({ accounts: [], invalid: 2, unreadable: false }, 'en'), /2 entries could not be read/)
   assert.match(render({ accounts: [], invalid: 0, unreadable: true }, 'en', 'fbar_8938'), /could not be read/)
 })
+
+test('a given year shows the accounts held during it, whatever today is', () => {
+  const list = [entry({ name: 'ended', closedOn: '2025-06-30' }), entry({ name: 'later', openedOn: '2026-03-01' }), entry({ name: 'open' })]
+  const names = (year: number) => readUnmanagedAccounts(list, '2027-01-15', year).accounts.map((a) => a.name)
+  assert.deepEqual(names(2025), ['ended', 'open'])
+  assert.deepEqual(names(2022), ['ended', 'open'])
+  assert.deepEqual(names(2026), ['later', 'open'])
+})

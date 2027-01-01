@@ -38,14 +38,15 @@ function filingsFor(country: string): Filing[] {
 }
 
 /**
- * The list as pages show it. An account closed before 1 January of the year
- * before `today` is left out: no filing still due can need it. An entry that
- * cannot be read is counted in `invalid`.
+ * The list as it is shown. With `year`, the accounts held during that year.
+ * Without it, an account closed before 1 January of the year before `today` is
+ * left out: no filing still due can need it. An entry that cannot be read is
+ * counted in `invalid`.
  */
-export function readUnmanagedAccounts(raw: unknown, today: string): UnmanagedAccounts {
+export function readUnmanagedAccounts(raw: unknown, today: string, year?: number): UnmanagedAccounts {
   if (raw === undefined) return { accounts: [], invalid: 0 }
   if (!Array.isArray(raw)) return { accounts: [], invalid: 1 }
-  const cutoff = `${Number(today.slice(0, 4)) - 1}-01-01`
+  const cutoff = `${year ?? Number(today.slice(0, 4)) - 1}-01-01`
   const accounts: UnmanagedAccount[] = []
   let invalid = 0
   for (const value of raw as unknown[]) {
@@ -64,6 +65,7 @@ export function readUnmanagedAccounts(raw: unknown, today: string): UnmanagedAcc
       continue
     }
     if (closedOn !== undefined && closedOn < cutoff) continue
+    if (year !== undefined && openedOn !== undefined && openedOn > `${year}-12-31`) continue
     accounts.push({
       institution,
       name,

@@ -79,7 +79,7 @@ export default async function FbarPage({ searchParams }: { searchParams: Promise
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}
       />
-      <UnmanagedAccountsNotice review={getUnmanagedAccounts({ today: portfolioToday() })} language={language} filing="fbar_8938" />
+      <UnmanagedAccountsNotice review={getUnmanagedAccounts({ today: portfolioToday(), year })} language={language} filing="fbar_8938" />
       <CardRow columns={1}>
         <Card
           title={copy.card}
