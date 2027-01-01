@@ -19,9 +19,14 @@
  * `--csv` prints the table as CSV and nothing else, so `pnpm fbar:table --year
  * 2025 --csv > fbar-2025.csv` saves it. The command itself writes no file.
  * Reference figures: nothing here decides whether, or what, to file.
+ *
+ * Accounts the app does not collect (`unmanagedAccounts` in the account map)
+ * that the FBAR may need are named with no amount: `unmanaged` in JSON,
+ * `not_included` rows in the CSV.
  */
 import type Database from 'better-sqlite3'
 import { getForeignAccountMaxima } from '@/lib/adapters/portfolio-db'
+import { getUnmanagedAccounts, type UnmanagedAccountsReview } from '@/lib/adapters/unmanaged-accounts'
 import { lastCompleteYear, type ForeignAccountRow } from '@/lib/fbar'
 import {
   buildProvenance,
@@ -136,13 +141,16 @@ function csvCell(value: string | number | boolean | null) {
   return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 
-export function fbarCsv(rows: TableRow[]) {
+export function fbarCsv(rows: TableRow[], unmanaged: UnmanagedAccountsReview['accounts'] = []) {
   const lines = rows.map((r) =>
     [r.section, r.institution, r.account, r.kind, r.maxUsd, r.maxKrw, r.maxDate, r.coverage, r.understated, r.cashIncluded, r.cashDailyMaxUsd, r.cashDailyMaxDate, r.bestKnownMaxUsd]
       .map(csvCell)
       .join(',')
   )
-  return [CSV_HEADER.join(','), ...lines].join('\n')
+  const outside = unmanaged.map((a) =>
+    ['not_included', a.institution, a.name, a.kind, null, null, null, 'not_collected', null, null, null, null, null].map(csvCell).join(',')
+  )
+  return [CSV_HEADER.join(','), ...lines, ...outside].join('\n')
 }
 
 export function runFbarTable(flags: ParsedFlags, ctx: CliContext) {
@@ -156,6 +164,8 @@ export function runFbarTable(flags: ParsedFlags, ctx: CliContext) {
     ...maxima.rows.map((r) => toRow('account', r, cashOf(r))).sort(byName),
     ...maxima.cryptoRows.map((r) => toRow('crypto', r, cashOf(r))).sort(byName),
   ]
+  const review = getUnmanagedAccounts({ today: todayLosAngeles(), year })
+  const unmanaged = { ...review, accounts: review.accounts.filter((a) => a.filings.includes('fbar_8938')) }
   return {
     provenance: buildProvenance({ conn: ctx.conn, policyState: ctx.policyState, dbPath: ctx.dbPath }),
     year,
@@ -163,16 +173,24 @@ export function runFbarTable(flags: ParsedFlags, ctx: CliContext) {
     aggregateMaxUsd: usd(maxima.aggregateMaxUsd),
     cryptoSubtotalMaxUsd: usd(maxima.cryptoSubtotalMaxUsd),
     rows,
-    csv: flags.csv ? fbarCsv(rows) : null,
+    unmanaged,
+    csv: flags.csv ? fbarCsv(rows, unmanaged.accounts) : null,
   }
 }
 
 function textFbarTable(r: Record<string, any>) {
   // --csv is the whole output: the file a caller redirects must hold nothing else.
   if (r.csv) return r.csv
+  const { accounts, invalid, unreadable } = r.unmanaged as UnmanagedAccountsReview
+  const warnings = [
+    ...(accounts.length ? [`Outside this app, not in the totals: ${accounts.map((a) => `${a.institution} ${a.name}`).join('; ')}`] : []),
+    ...(invalid ? [`${invalid} ${invalid === 1 ? 'entry' : 'entries'} in the account map could not be read`] : []),
+    ...(unreadable ? ['The account map could not be read, so accounts outside this app may be missing'] : []),
+  ]
   return [
     `fbar:table — foreign account maxima ${r.year}: ${r.rows.length} row(s)`,
     r.rate ? `Treasury rate ${r.rate.krwPerUsd} KRW/USD (${r.rate.date}); aggregate ${r.aggregateMaxUsd} USD (crypto exchanges apart: ${r.cryptoSubtotalMaxUsd})` : `no Treasury rate for ${r.year}: USD figures are null`,
+    ...warnings,
     '',
     table(
       ['section', 'institution', 'account', 'max USD', 'max KRW', 'on', 'coverage', 'cash-only daily max USD', 'best known USD'],

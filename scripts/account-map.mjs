@@ -29,6 +29,7 @@ export function loadAccountMap(file) {
     pensionAccounts: raw.pensionAccounts ?? [],
     brokerageAccounts: raw.brokerageAccounts ?? [],
     ...(raw.householdTransit ? { householdTransit: raw.householdTransit } : {}),
+    ...(raw.unmanagedAccounts !== undefined ? { unmanagedAccounts: raw.unmanagedAccounts } : {}),
   }
 }
 

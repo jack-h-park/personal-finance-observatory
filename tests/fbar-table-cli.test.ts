@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import Database from 'better-sqlite3'
@@ -111,4 +111,29 @@ test("a brokerage row's cash is read day by day, and the best known maximum is t
   assert.equal(row.bestKnownMaxUsd, Math.max(row.maxUsd, row.cashDailyMaxUsd))
   const bank = (result.json.rows as { account: string; cashDailyMaxUsd: number | null }[]).find((r) => r.account === 'Example Won Account')!
   assert.equal(bank.cashDailyMaxUsd, null, 'a bank row is already daily: no cash column')
+})
+
+test('an account outside the app that the FBAR may need is named, with no amount, in every output', () => {
+  const f = seeded(POINTS)
+  writeFileSync(
+    f.env.STOCK_ACCOUNT_MAP_PATH,
+    JSON.stringify({
+      unmanagedAccounts: [
+        { institution: 'Example Korean Bank', name: 'Example outside deposit', country: 'KR', kind: 'cash' },
+        { institution: 'Example US Bank', name: 'Example outside savings', country: 'US', kind: 'cash' },
+        { institution: 'Example broken' },
+      ],
+    })
+  )
+  const json = runCli(f, ['fbar:table', '--year', '2025', '--json']).json
+  assert.deepEqual(json.unmanaged.accounts.map((a: { name: string }) => a.name), ['Example outside deposit'])
+  assert.equal(json.unmanaged.invalid, 1)
+
+  const csv = runCli(f, ['fbar:table', '--year', '2025', '--csv']).stdout.trim().split('\n')
+  const line = csv.find((l) => l.includes('Example outside deposit'))!
+  assert.equal(line, 'not_included,Example Korean Bank,Example outside deposit,cash,,,,not_collected,,,,,')
+
+  const text = runCli(f, ['fbar:table', '--year', '2025']).stdout
+  assert.match(text, /not in the totals[^\n]*Example Korean Bank Example outside deposit/)
+  assert.match(text, /1 entry in the account map could not be read/)
 })

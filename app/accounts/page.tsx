@@ -1,4 +1,6 @@
 import { AccountInventoryReview } from '@/components/AccountInventoryReview'
+import { UnmanagedAccountsNotice } from '@/components/UnmanagedAccountsNotice'
+import { getUnmanagedAccounts } from '@/lib/adapters/unmanaged-accounts'
 import { getAccountInventoryReview } from '@/lib/adapters/account-inventory'
 import { AccountTimeline, TimelineLegend, TimelineScale, timelineAxis } from '@/components/AccountTimeline'
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
@@ -70,6 +72,8 @@ export default async function AccountsPage() {
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}
       />
       <PageTabs page="/accounts" current="/accounts" language={language} />
+
+      <UnmanagedAccountsNotice review={getUnmanagedAccounts({ today: portfolioToday() })} language={language} />
 
       <AccountInventoryReview review={inventoryReview} language={language} />
 
