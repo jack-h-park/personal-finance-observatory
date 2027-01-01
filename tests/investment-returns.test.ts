@@ -177,3 +177,41 @@ test('rows come in order, headline parts add up and omitted rows are named', () 
   assert.equal(table.total.principal, 1150)
   assert.equal(table.total.returnPct, (345 / 1150) * 100)
 })
+
+const pos = (ticker: string, costKrw: number, marketValueKrw: number | null) => ({ market: 'KR' as const, ticker, costKrw, marketValueKrw })
+
+test('a security with no price at the start is left out of the period change, not counted as all gain', () => {
+  const table = buildReturnsTable({ ...empty, now: [pos('000000', 100, 500), pos('111111', 100, 130)], base: [pos('000000', 100, null), pos('111111', 100, 110)] }, 'ytd', TODAY)
+  const kr = row(table, 'KR')
+  assert.deepEqual([kr.unrealized, kr.value, kr.gaps], [20, 630, ['unpriced']])
+})
+
+test('selling a security that had no price at the start leaves the period total unavailable', () => {
+  const table = buildReturnsTable({ ...empty, base: [pos('000000', 100, null)], sales: [sale('KR', '2026-03-01', 100, 400)] }, 'ytd', TODAY)
+  const kr = row(table, 'KR')
+  assert.deepEqual([kr.total, kr.unrealized, kr.reason], [null, null, 'no_history'])
+})
+
+test('gold with no price at the start has no period change', () => {
+  const table = buildReturnsTable({ ...empty, gold: { now: { cost: 100, pricedCost: 100, marketValue: 500 }, base: { cost: 100, pricedCost: 0, marketValue: 0 }, sales: [] } }, 'ytd', TODAY)
+  assert.deepEqual([row(table, 'GOLD').total, row(table, 'GOLD').reason], [null, 'no_history'])
+})
+
+test('a holding with no cost is named, and its value is not counted as gain', () => {
+  const table = buildReturnsTable({ ...empty, now: [pos('000000', 0, 500), pos('111111', 100, 130)] }, 'all', TODAY)
+  const kr = row(table, 'KR')
+  assert.deepEqual([kr.unrealized, kr.value, kr.principal, kr.gaps], [30, 630, 100, ['no_cost']])
+})
+
+test('a pension account closed before the period, or opened inside it, does not block the row', () => {
+  const closed = pension({ valueKrw: 0, costKrw: 0, points: [], flows: [{ date: '2021-01-02', kind: 'contribution', amountKrw: 1000 }, { date: '2022-01-02', kind: 'transfer_out', amountKrw: 1200 }] })
+  const opened = pension({ valueKrw: 520, flows: [{ date: '2026-02-02', kind: 'contribution', amountKrw: 500 }], points: [{ date: '2026-02-28', valueKrw: 505 }] })
+  const table = buildReturnsTable({ ...empty, pensions: [pension({ points: [{ date: '2025-12-31', valueKrw: 1200 }] }), closed, opened] }, 'ytd', TODAY)
+  assert.deepEqual([row(table, 'IRP').total, row(table, 'IRP').reason], [120, null])
+  assert.equal(row(buildReturnsTable({ ...empty, pensions: [closed] }, 'all', TODAY), 'IRP').total, 200)
+})
+
+test('a pension period row says which earlier value it started from', () => {
+  const table = buildReturnsTable({ ...empty, pensions: [pension({ points: [{ date: '2025-06-30', valueKrw: 1200 }] })] }, 'ytd', TODAY)
+  assert.equal(row(table, 'IRP').since, '2025-06-30')
+})

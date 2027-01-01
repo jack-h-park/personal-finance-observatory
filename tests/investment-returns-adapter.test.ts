@@ -25,10 +25,10 @@ function edit(dbPath: string, sql: string) {
   db.close()
 }
 
-async function read(dbPath: string, period: 'all' | 'ytd' = 'all', confirmed = new Set<string>()) {
+async function read(dbPath: string, period: 'all' | 'ytd' = 'all', confirmed = new Set<string>(), usdKrwRate: number | null = 1400) {
   config.stockDbPath = dbPath
   const { getInvestmentReturnInput } = await import('../lib/adapters/portfolio-db')
-  return getInvestmentReturnInput(period, TODAY, confirmed)
+  return getInvestmentReturnInput(period, TODAY, confirmed, usdKrwRate)
 }
 
 test('reads the owner’s positions, sales, income, gold and pensions', async () => {
@@ -92,4 +92,21 @@ test('pension confirmations round-trip and an absent file means none', () => {
   assert.deepEqual([...getPensionConfirmations(file)], [])
   savePensionConfirmations([IRP, IRP], file)
   assert.deepEqual([...getPensionConfirmations(file)], [IRP])
+})
+
+test('income is converted at each row’s own rate, as the dividends page does', async () => {
+  const dbPath = ingest()
+  edit(dbPath, "update dividends_all set currency = 'USD', native_amount = 2, usd_krw_rate = 1000, amount_krw = 9999 where ticker = '005930'")
+  assert.deepEqual((await read(dbPath))!.input.income.filter((i) => i.ticker === '005930').map((i) => i.amountKrw), [2000])
+})
+
+test('a US value at the period start is restated at today’s rate, like its cost', async () => {
+  const dbPath = ingest()
+  edit(dbPath, `insert or replace into position_snapshots (snapshot_date, market, ticker, name, quantity, cost_krw, market_value_krw)
+      values ('2025-12-31', 'US', 'AAA', 'EXAMPLE', 1, 900, 1000);
+    insert into historical_prices (market, ticker, symbol, currency, price_date, close, source) values ('US', 'AAA', 'AAA', 'USD', '2025-12-31', 1, 'test');
+    delete from historical_fx_rates; insert into historical_fx_rates (price_date, rate, source) values ('2025-12-31', 1000, 'test')`)
+  const value = (found: Awaited<ReturnType<typeof read>>) => found!.input.base!.find((p) => p.ticker === 'AAA')!.marketValueKrw
+  assert.equal(value(await read(dbPath, 'ytd', new Set(), 1200)), 1200)
+  assert.equal(value(await read(dbPath, 'ytd', new Set(), null)), null)
 })

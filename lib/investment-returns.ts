@@ -55,6 +55,8 @@ export type ReturnsRow = {
   returnPct: number | null
   reason: Reason | null
   gaps: Gap[]
+  /** Pension period rows only: the date of the earlier value the change is measured from, when it is not the period start. */
+  since?: string
 }
 export type ReturnsTable = {
   rows: ReturnsRow[]
@@ -89,7 +91,11 @@ const percent = (total: number | null, principal: number | null) => (total == nu
 /** A row of things bought and sold: stocks, crypto or physical gold. */
 function tradedRow(
   key: RowKey,
-  { now, base, sales, income, start, asOf, missingDisposal }: {
+  { now, base, sales, income, start, asOf, missingDisposal, value, excluded = [], unknownStart = false }: {
+    /** The value of everything held, when `now` holds only what can be compared. */
+    value?: number
+    excluded?: Gap[]
+    unknownStart?: boolean
     now: GoldState
     base: GoldState | null
     sales: Sale[]
@@ -100,13 +106,16 @@ function tradedRow(
   }
 ): ReturnsRow {
   const inPeriod = sales.filter((sale) => sale.soldDate <= asOf && (start == null || sale.soldDate > start))
-  const gaps = new Set<Gap>()
-  if (now.pricedCost < now.cost || (start != null && base != null && base.pricedCost < base.cost)) gaps.add('unpriced')
+  const gaps = new Set<Gap>(excluded)
+  // A book with an unpriced part has no change to measure: the missing value would read as gain.
+  const partBase = start != null && base != null && base.pricedCost < base.cost
+  const partNow = start != null && now.pricedCost < now.cost
+  if (now.pricedCost < now.cost || partBase) gaps.add('unpriced')
   if (inPeriod.some((sale) => sale.costKrw == null)) gaps.add('no_cost')
   if (missingDisposal) gaps.add('missing_disposal')
 
   const unrealizedNow = now.marketValue - now.pricedCost
-  const unrealized = start == null ? unrealizedNow : base == null ? null : unrealizedNow - (base.marketValue - base.pricedCost)
+  const unrealized = start == null ? unrealizedNow : base == null || unknownStart || partBase || partNow ? null : unrealizedNow - (base.marketValue - base.pricedCost)
   const realized = sum(inPeriod, (sale) => sale.realizedKrw)
   const earned = sum(income, (amount) => amount)
   const total = unrealized == null ? null : realized + unrealized + earned
@@ -114,7 +123,7 @@ function tradedRow(
   return {
     ...blank(key),
     principal,
-    value: now.marketValue,
+    value: value ?? now.marketValue,
     realized,
     unrealized,
     income: earned,
@@ -131,6 +140,28 @@ const book = (positions: Position[]): GoldState => ({
   marketValue: sum(positions, (p) => p.marketValueKrw ?? 0),
 })
 
+const unpriced = (p: Position) => p.marketValueKrw == null
+/** Held and valued, with no cost on file: its whole value would read as gain. */
+const uncosted = (p: Position) => p.costKrw === 0 && (p.marketValueKrw ?? 0) > 0
+
+/** The securities whose gain can be worked out, on both sides of a period, and why the others cannot. */
+function comparable(now: Position[], base: Position[] | null, sales: Sale[]) {
+  const all = [...now, ...(base ?? [])]
+  const skip = new Set(all.filter((p) => unpriced(p) || uncosted(p)).map((p) => p.ticker))
+  const excluded: Gap[] = []
+  if (all.some(unpriced)) excluded.push('unpriced')
+  if (all.some(uncosted)) excluded.push('no_cost')
+  const keep = (p: Position) => !skip.has(p.ticker)
+  return {
+    now: book(now.filter(keep)),
+    base: base == null ? null : book(base.filter(keep)),
+    value: book(now).marketValue,
+    excluded,
+    // A sale of a security whose value at the start is unknown carries gain from before the period.
+    unknownStart: (base ?? []).some((p) => skip.has(p.ticker) && sales.some((s) => s.ticker === p.ticker)),
+  }
+}
+
 function thirteenMonthsBefore(date: string) {
   return monthEndBefore(date, 13)
 }
@@ -143,10 +174,12 @@ function pensionRow(key: RowKey, accounts: PensionInput[], start: string | null)
   const unrealized = start == null && !noCost ? value - sum(accounts, (a) => a.costKrw) : null
   const row: ReturnsRow = { ...blank(key), value, unrealized, gaps }
 
-  const figures = accounts.map((account): { netIn: number; total: number } | Reason => {
+  const figures = accounts.map((account): { netIn: number; total: number; since?: string } | Reason => {
     const firstFlow = account.flows.map((f) => f.date).sort()[0]
     const firstPoint = account.points.map((p) => p.date).sort()[0]
-    if (!account.confirmed || !firstFlow || !firstPoint || firstFlow >= firstPoint) return 'contributions_incomplete'
+    // A closed account may have no value point left; one that still holds money must.
+    const closed = account.valueKrw === 0
+    if (!account.confirmed || !firstFlow || (!firstPoint && !closed) || (firstPoint && firstFlow >= firstPoint)) return 'contributions_incomplete'
     const netIn = sum(
       account.flows.filter((f) => f.date <= account.asOf && (start == null || f.date > start)),
       (f) => MONEY_IN[f.kind] * f.amountKrw
@@ -156,15 +189,19 @@ function pensionRow(key: RowKey, accounts: PensionInput[], start: string | null)
       .filter((p) => p.date <= start && p.date >= thirteenMonthsBefore(start))
       .sort((a, b) => a.date.localeCompare(b.date))
       .at(-1)
-    return opening ? { netIn, total: account.valueKrw - opening.valueKrw - netIn } : 'no_history'
+    if (opening) return { netIn, total: account.valueKrw - opening.valueKrw - netIn, since: opening.date }
+    // Nothing to start from is right for an account opened in the period, or emptied before it.
+    const untouched = closed && !account.flows.some((f) => f.date > start)
+    return firstFlow > start || untouched ? { netIn, total: account.valueKrw - netIn } : 'no_history'
   })
   const reason = figures.find((f) => typeof f === 'string')
   if (reason) return { ...row, reason }
 
-  const known = figures as { netIn: number; total: number }[]
+  const known = figures as { netIn: number; total: number; since?: string }[]
+  const since = known.map((f) => f.since).filter((date) => date != null && date !== start).sort()[0]
   const total = sum(known, (f) => f.total)
   const principal = start == null ? sum(known, (f) => f.netIn) : null
-  return { ...row, total, principal, insideAccount: total - (unrealized ?? 0), returnPct: percent(total, principal) }
+  return { ...row, ...(since ? { since } : {}), total, principal, insideAccount: total - (unrealized ?? 0), returnPct: percent(total, principal) }
 }
 
 export function buildReturnsTable(input: ReturnsInput, period: Period, today: string): ReturnsTable {
@@ -178,8 +215,7 @@ export function buildReturnsTable(input: ReturnsInput, period: Period, today: st
     const income = mine(input.income)
     if (!now.length && !base?.length && !sales.length && !income.length) return { ...blank(market), reason: 'no_data' }
     return tradedRow(market, {
-      now: book(now),
-      base: base == null ? null : book(base),
+      ...comparable(now, base, sales.filter((s) => start != null && s.soldDate > start && s.soldDate <= input.asOf)),
       sales,
       income: income.filter((i) => i.date <= input.asOf && (start == null || i.date > start)).map((i) => i.amountKrw),
       start,

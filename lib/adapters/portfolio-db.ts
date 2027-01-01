@@ -6790,7 +6790,8 @@ export function getAssetCoverageReview(summary: NetWorth) {
 export function getInvestmentReturnInput(
   period: Period,
   today: string,
-  confirmed: ReadonlySet<string>
+  confirmed: ReadonlySet<string>,
+  usdKrwRate: number | null
 ): { input: ReturnsInput; earliest: Partial<Record<RowKey, string>> } | null {
   const accounts = getPensionAccounts().filter((account) => account.owner === 'self')
   const conn = db()
@@ -6807,6 +6808,21 @@ export function getInvestmentReturnInput(
         .prepare(`select market, ticker, cost_krw as costKrw, market_value_krw as marketValueKrw from ${table} where snapshot_date = ? order by market, ticker`)
         .all(date) as Position[]
     const start = periodStart(period, today)
+    // A past value is held at that day's rate, but its cost at today's. Restate
+    // dollar-quoted values at today's rate so a period change has no exchange-rate
+    // move in it; with either rate unknown the value is unknown.
+    function restated(positions: Position[], date: string): Position[] {
+      if (!hasTable('historical_prices') || !hasTable('historical_fx_rates')) return positions
+      const dollar = new Set(
+        (conn.prepare("select distinct market || ':' || ticker as key from historical_prices where currency = 'USD'").all() as { key: string }[]).map((r) => r.key)
+      )
+      const then = (conn.prepare('select rate from historical_fx_rates where price_date <= ? order by price_date desc limit 1').get(date) as { rate: number } | undefined)?.rate
+      return positions.map((p) =>
+        p.marketValueKrw == null || !dollar.has(`${p.market}:${p.ticker}`)
+          ? p
+          : { ...p, marketValueKrw: then && usdKrwRate ? (p.marketValueKrw * usdKrwRate) / then : null }
+      )
+    }
     // The history keeps month ends, so a base older than a month before the start is a gap, not the start.
     const latestIn = (table: string, from: string, through: string) =>
       (conn.prepare(`select max(snapshot_date) as date from ${table} where snapshot_date >= ? and snapshot_date <= ?`).get(from, through) as { date: string | null }).date
@@ -6815,7 +6831,7 @@ export function getInvestmentReturnInput(
       for (const table of tables) {
         const date = latestIn(table, monthEndBefore(start, 1), start)
         if (!date) continue
-        base = positionsAt(table, date)
+        base = restated(positionsAt(table, date), date)
         break
       }
     }
@@ -6823,8 +6839,8 @@ export function getInvestmentReturnInput(
     const income = hasTable('dividends')
       ? (conn
           .prepare(
-            `select market, ticker, currency, substr(date, 1, 10) as date, amount_krw as amountKrw
-               from dividends where amount_krw is not null${selfOnlyAnd(conn, 'dividends')} order by date`
+            `select market, ticker, currency, substr(date, 1, 10) as date, ${datedAmountSql('KRW')} as amountKrw
+               from dividends where ${datedAmountSql('KRW')} is not null${selfOnlyAnd(conn, 'dividends')} order by date`
           )
           .all() as ReturnsInput['income'])
       : []

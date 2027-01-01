@@ -23,9 +23,10 @@ export default async function ReturnsPage({ searchParams }: { searchParams: Prom
   const language = await getLanguage()
   const copy = getPageCopy('investmentReturns', language)
   const netWorthCopy = getPageCopy('netWorth', language)
-  const money = createMoneyFormatter(await getCurrencyPreferences())
+  const preferences = await getCurrencyPreferences()
+  const money = createMoneyFormatter(preferences)
   const today = portfolioToday()
-  const found = dbAvailable() ? getInvestmentReturnInput(period, today, getPensionConfirmations()) : null
+  const found = dbAvailable() ? getInvestmentReturnInput(period, today, getPensionConfirmations(), preferences.usdKrwRate) : null
 
   return (
     <>

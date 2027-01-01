@@ -51,6 +51,7 @@ export function InvestmentReturns({
       render: (row: Row) => (
         <>
           {row.key === 'TOTAL' ? <span className="font-medium text-ink">{copy.rows.TOTAL}</span> : <TextLink href={HREFS[row.key]}>{copy.rows[row.key]}</TextLink>}
+          {'since' in row && row.since ? <span className="mt-1 block text-micro text-ink-3">{copy.fromDate(fmtDate(row.since, language))}</span> : null}
           {row.gaps.length ? <span className="mt-1 block text-micro text-warning">{`${copy.partial}: ${row.gaps.map((gap) => copy.gaps[gap]).join(', ')}`}</span> : null}
         </>
       ),
