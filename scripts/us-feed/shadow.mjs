@@ -1,7 +1,7 @@
 // The feed beside the files, the rolled lots and the rolled cash, for each
 // mapped account. It reads and compares: it returns checks and changes nothing.
 // Details carry codes, tickers and dates, never amounts or quantities.
-import { feedRows, isCoreSweepTrade } from './activities.mjs'
+import { CORE_SWEEP_TICKERS, feedRows, isCoreSweepTrade } from './activities.mjs'
 import { checkCash } from './cash.mjs'
 import { rollForwardLots } from './lots.mjs'
 import { compareFeedToFiles, mergeFeedWithFiles } from './merge.mjs'
@@ -14,7 +14,14 @@ const FAILED_COLLECTIONS = new Set(['failed', 'partial', 'reauth'])
 
 const listed = (items) =>
   items.length > LISTED ? [...items.slice(0, LISTED), `+${items.length - LISTED} more`].join(', ') : items.join(', ')
-const brief = (row) => `${row.date} ${row.type} ${row.ticker}`.trim()
+// A file row the ingest could not classify keeps the broker's whole description
+// as its type, which can hold amounts and account numbers.
+const brief = (row) => `${row.date} ${/^[A-Z_]+$/.test(row.type) ? row.type : 'UNMAPPED'} ${row.ticker}`.trim()
+// A file named for one day holds the history before it.
+const reaching = (coverage, rows) => ({
+  start: rows.reduce((start, r) => (r.source === coverage.file && r.date < start ? r.date : start), coverage.start),
+  end: coverage.end,
+})
 const named = (finding) => [finding.code, finding.date, finding.ticker].filter(Boolean).join(' ')
 
 function compareAccount(account, read, input) {
@@ -22,7 +29,9 @@ function compareAccount(account, read, input) {
   const { brokerage, fileAccounts } = account
   const own = (rows, label) => rows.filter((r) => r.brokerage === brokerage && r.account === label)
   const fileRows = own(input.fileRows, fileAccounts.transactions).filter((r) => !isCoreSweepTrade(r))
-  const coverages = input.coverages[brokerage] ?? []
+  const coverages = (input.coverages[brokerage] ?? []).map((c) =>
+    reaching(c, own(input.fileRows, fileAccounts.transactions)),
+  )
   const feed = feedRows(read.activities, { brokerage, account: fileAccounts.transactions, rename })
   const out = { rows: [], positions: [], cash: [], waiting: input.waiting }
   // The run says nothing about a day after it was collected.
@@ -56,24 +65,35 @@ function compareAccount(account, read, input) {
   } else if (exportDate > through) {
     out.positions = ['run_older_than_export']
   } else {
+    const exported = input.exportLots.filter((lot) => lot.brokerage === brokerage)
+    const baseline = own(exported, fileAccounts.positions)
+    const provider = read.positions.map((p) => ({ ticker: p.ticker ?? 'unnamed', quantity: p.quantity }))
+    const held = provider.filter((p) => !CORE_SWEEP_TICKERS.has(rename(p.ticker)))
     const rolled = rollForwardLots({
-      baseline: own(input.exportLots, fileAccounts.positions),
+      baseline,
       baselineDate: exportDate,
       rows: ledger.filter((r) => r.date <= through),
       method: LOT_METHODS[brokerage],
     })
     findings.push(...rolled.findings)
-    const positions = checkPositions({
-      key: `${account.connection}|${account.accountRef}`,
-      lots: rolled.lots,
-      positions: read.positions.map((p) => ({ ticker: p.ticker ?? 'unnamed', quantity: p.quantity })),
-      rename,
-      waiting: input.waiting,
-      today: input.now.toISOString().slice(0, 10),
-    })
-    out.waiting = positions.waiting
-    if (positions.findings.length) {
-      out.positions = [listed(positions.findings.map((f) => `${f.code} ${f.ticker} since ${f.since}`))]
+    // An empty baseline would report every holding as a difference.
+    if (held.length && !baseline.length && exported.length) {
+      out.positions = ['export_account_not_found']
+    } else if (held.length && !exported.length && !rolled.lots.length) {
+      out.positions = ['export_has_no_securities']
+    } else {
+      const positions = checkPositions({
+        key: `${account.connection}|${account.accountRef}`,
+        lots: rolled.lots,
+        positions: provider,
+        rename,
+        waiting: input.waiting,
+        today: input.now.toISOString().slice(0, 10),
+      })
+      out.waiting = positions.waiting
+      if (positions.findings.length) {
+        out.positions = [listed(positions.findings.map((f) => `${f.code} ${f.ticker} since ${f.since}`))]
+      }
     }
   }
   if (findings.length) out.rows.push(listed(findings.map(named)))

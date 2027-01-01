@@ -237,6 +237,10 @@ and dates, never amounts.
 | `us_feed_<broker>_cash` | the last printed balance plus later flows differs from the provider's | look for a missing or doubled row |
 | `us_feed_map` | the map is invalid or asks for `live` | fix the file |
 
+`positions` also says when it cannot compare: `export_account_not_found` means
+`fileAccounts.positions` matches no row of the holdings export, and
+`export_has_no_securities` that the export lists none while the provider does.
+
 A run is compared only up to the day it was collected. An export or a printed
 balance newer than that reports `run_older_than_export` or
 `run_older_than_anchor` until the next collection.

@@ -6631,7 +6631,7 @@ if (usFeedMap) {
   })
   const coverages = {}
   for (const file of usTransactionFiles) {
-    if (file.coverage) (coverages[file.brokerage] ??= []).push(file.coverage)
+    if (file.coverage) (coverages[file.brokerage] ??= []).push({ ...file.coverage, file: path.basename(file.filename) })
   }
   const cashAnchors = {}
   for (const account of usFeedMap.accounts ?? []) {

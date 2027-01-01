@@ -108,3 +108,29 @@ test('file rows dated after the run are left out of the comparison', (t) => {
   input.coverages = { Chase: [{ start: '2026-11-01', end: '2026-11-19' }] }
   assert.deepEqual(failing(runUsFeedShadow(input)), [])
 })
+
+test('an as-of transaction file covers the days its rows reach', (t) => {
+  const input = setup(t, { activities: [filed, trade('a2', '2026-11-06', 1, -5)], quantity: '3', cash: '4316.5' })
+  input.coverages = { Chase: [{ start: '2026-11-09', end: '2026-11-09', file: 'asof.csv' }] }
+  input.fileRows[0].source = 'asof.csv'
+  assert.match(byName(runUsFeedShadow(input)).us_feed_chase_rows.detail, /feed only: 2026-11-06 BUY AAA/)
+})
+
+test('a type that is the broker\'s free text is not printed', (t) => {
+  const input = setup(t)
+  input.fileRows.push({ brokerage: 'Chase', account: 'Chase X', date: '2026-11-04', type: 'JOURNALED 12.34 SHARES VS Z00-000000-1', ticker: 'AAA', quantity: 1, native_amount: 0 })
+  const detail = byName(runUsFeedShadow(input)).us_feed_chase_rows.detail
+  assert.match(detail, /2026-11-04 UNMAPPED AAA/)
+  assert.doesNotMatch(detail, /12\.34|Z00/)
+})
+
+test('a positions label the export does not have is named instead of every holding', (t) => {
+  const input = setup(t)
+  input.map.accounts[0].fileAccounts.positions = 'Chase typo'
+  assert.equal(byName(runUsFeedShadow(input)).us_feed_chase_positions.detail, 'export_account_not_found')
+})
+
+test('an export with no securities beside a provider that has some is its own answer', (t) => {
+  const input = { ...setup(t), exportLots: [], fileRows: [{ brokerage: 'Chase', account: 'Chase X', date: '2026-11-02', type: 'BUY', ticker: 'AAA', quantity: 2, native_amount: -10 }] }
+  assert.equal(byName(runUsFeedShadow(input)).us_feed_chase_positions.detail, 'export_has_no_securities')
+})
