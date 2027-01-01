@@ -32,10 +32,10 @@ function fidelity(rows: string[]) {
 
 test('a Fidelity pending-activity row is not a ticker', () => {
   const tickers = fidelity([
-    'Z37480490,[Fidelity] Individual - TOD,VTI,VANGUARD TOTAL STOCK MKT ETF,12,$380.65,"$4,567.80",$100.00,2.24%,"$4,467.80",$372.31,Cash',
+    'Z00000002,[Fidelity] Individual - TOD,VTI,VANGUARD TOTAL STOCK MKT ETF,12,$380.65,"$4,567.80",$100.00,2.24%,"$4,467.80",$372.31,Cash',
     // The real row, verbatim in shape: real account number, label in the Symbol
     // column, every number blank except a dollar amount in the gain/loss column.
-    'Z37480490,[Fidelity] Individual - TOD,Pending activity,,,,,-$1.33,,,,',
+    'Z00000002,[Fidelity] Individual - TOD,Pending activity,,,,,-$1.33,,,,',
   ])
 
   assert.deepEqual(tickers, ['VTI'])
@@ -46,7 +46,7 @@ test('a blank quantity is not a quantity, which is what let the row through', ()
   // `Number('')` is 0 — finite, so every empty cell passed. Asserted directly
   // because the distinction is invisible at a glance and easy to reintroduce.
   const tickers = fidelity([
-    'Z37480490,[Fidelity] Individual - TOD,SPCX,SPAC AND NEW ISSUE ETF,,,,,,,,Cash',
+    'Z00000002,[Fidelity] Individual - TOD,SPCX,SPAC AND NEW ISSUE ETF,,,,,,,,Cash',
   ])
 
   assert.deepEqual(tickers, [])
@@ -56,7 +56,7 @@ test('a zero quantity IS a quantity, so a closed position still gets priced', ()
   // Zero is a number the broker stated, not an absent one. A position that went
   // to zero this week is still one the dashboard reports on.
   const tickers = fidelity([
-    'Z37480490,[Fidelity] Individual - TOD,AAPL,APPLE INC,0,$230.00,$0.00,$0.00,0.00%,$0.00,$0.00,Cash',
+    'Z00000002,[Fidelity] Individual - TOD,AAPL,APPLE INC,0,$230.00,$0.00,$0.00,0.00%,$0.00,$0.00,Cash',
   ])
 
   assert.deepEqual(tickers, ['AAPL'])
@@ -66,7 +66,7 @@ test('the disclaimer paragraphs at the end of the export are not tickers', () =>
   // Three single-cell paragraphs follow the table. They have no account number,
   // which is the guard that was already there and still does its job.
   const tickers = fidelity([
-    'Z37480490,[Fidelity] Individual - TOD,VTI,VANGUARD TOTAL STOCK MKT ETF,12,$380.65,"$4,567.80",$100.00,2.24%,"$4,467.80",$372.31,Cash',
+    'Z00000002,[Fidelity] Individual - TOD,VTI,VANGUARD TOTAL STOCK MKT ETF,12,$380.65,"$4,567.80",$100.00,2.24%,"$4,467.80",$372.31,Cash',
     '"Brokerage services are provided by Fidelity Brokerage Services LLC."',
   ])
 

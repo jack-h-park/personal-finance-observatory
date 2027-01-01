@@ -101,17 +101,17 @@ test("Merrill's tax-lot layout still files to the same doctype", () => {
 })
 
 test('a Fidelity positions export files as holdings, dated from its own footer', () => {
-  const { stdout } = fileDownloads({ 'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z37480490']) })
+  const { stdout } = fileDownloads({ 'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z00000002']) })
   assert.match(stdout, /→ us-holdings\/fidelity-holdings-20260731\.csv/)
   assert.doesNotMatch(stdout, /unidentified — left in the inbox[\s\S]*Portfolio_Positions/)
 })
 
 test('a multi-account Fidelity positions export is refused rather than filed under one account', () => {
   const { stdout } = fileDownloads({
-    'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z37480490', 'X12345678']),
+    'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z00000002', 'X12345678']),
   })
   assert.doesNotMatch(stdout, /→ us-holdings\/fidelity-holdings/)
-  assert.match(stdout, /it holds 2 accounts \(Z37480490, X12345678\)/)
+  assert.match(stdout, /it holds 2 accounts \(Z00000002, X12345678\)/)
   assert.match(stdout, /re-export one account at a time/)
 })
 
@@ -186,7 +186,7 @@ test("the Merrill tax-lot layout still yields its tickers", () => {
 
 test('Fidelity positions yield tickers from the Symbol column', () => {
   assert.deepEqual(
-    tickersOf('Fidelity', 'fidelity-holdings-20260731.csv', FIDELITY_POSITIONS(['Z37480490'])),
+    tickersOf('Fidelity', 'fidelity-holdings-20260731.csv', FIDELITY_POSITIONS(['Z00000002'])),
     ['SCHD']
   )
 })
