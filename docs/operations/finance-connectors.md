@@ -234,8 +234,12 @@ and dates, never amounts.
 | `us_feed_<broker>_collection` | the run cannot be read, was collected more than 36 hours ago, or the last collection failed | check the connector run |
 | `us_feed_<broker>_rows` | a row is on one side only, an activity cannot be mapped, or the lots could not be rolled cleanly | read the named rows; a lot finding asks for a holdings export |
 | `us_feed_<broker>_positions` | a rolled quantity differs from the provider's | `quantity_waiting` for three weekdays, then `quantity_differs` |
-| `us_feed_<broker>_cash` | the last printed balance plus later flows differs from the provider's | not yet verified for Chase |
+| `us_feed_<broker>_cash` | the last printed balance plus later flows differs from the provider's | look for a missing or doubled row |
 | `us_feed_map` | the map is invalid or asks for `live` | fix the file |
+
+A run is compared only up to the day it was collected. An export or a printed
+balance newer than that reports `run_older_than_export` or
+`run_older_than_anchor` until the next collection.
 
 Since when each quantity has differed is kept in `us-feed-state.json`
 (`STOCK_US_FEED_STATE_PATH`).

@@ -25,6 +25,8 @@ function compareAccount(account, read, input) {
   const coverages = input.coverages[brokerage] ?? []
   const feed = feedRows(read.activities, { brokerage, account: fileAccounts.transactions, rename })
   const out = { rows: [], positions: [], cash: [], waiting: input.waiting }
+  // The run says nothing about a day after it was collected.
+  const through = read.fetchedAt.slice(0, 10)
 
   if (!coverages.length || !fileRows.length) {
     out.rows = out.positions = out.cash = ['no_files']
@@ -36,7 +38,7 @@ function compareAccount(account, read, input) {
   const from = firstFeed > firstFile ? firstFeed : firstFile
   const compared = compareFeedToFiles({
     feedRows: feed.rows.filter((r) => r.date >= from && coverages.some((c) => r.date >= c.start && r.date <= c.end)),
-    fileRows: fileRows.filter((r) => r.date >= from),
+    fileRows: fileRows.filter((r) => r.date >= from && r.date <= through),
   })
   const cutover = account.cutover ?? lastFile
   const merged = mergeFeedWithFiles({ feedRows: feed.rows, fileRows, cutover, coverages })
@@ -51,11 +53,13 @@ function compareAccount(account, read, input) {
   const exportDate = input.exportDates[brokerage]
   if (!exportDate) {
     out.positions = ['no_export']
+  } else if (exportDate > through) {
+    out.positions = ['run_older_than_export']
   } else {
     const rolled = rollForwardLots({
       baseline: own(input.exportLots, fileAccounts.positions),
       baselineDate: exportDate,
-      rows: ledger,
+      rows: ledger.filter((r) => r.date <= through),
       method: LOT_METHODS[brokerage],
     })
     findings.push(...rolled.findings)
@@ -74,12 +78,11 @@ function compareAccount(account, read, input) {
   }
   if (findings.length) out.rows.push(listed(findings.map(named)))
 
-  out.cash = checkCash({
-    anchor: input.cashAnchors[brokerage] ?? null,
-    rows: ledger,
-    through: read.fetchedAt.slice(0, 10),
-    providerCash: read.cash,
-  }).findings.map((f) => f.code)
+  const anchor = input.cashAnchors[brokerage] ?? null
+  out.cash =
+    anchor && anchor.date > through
+      ? ['run_older_than_anchor']
+      : checkCash({ anchor, rows: ledger, through, providerCash: read.cash }).findings.map((f) => f.code)
   return out
 }
 

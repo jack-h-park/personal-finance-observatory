@@ -90,3 +90,21 @@ test('an invalid map is one check, and an off account none', (t) => {
   input.map.accounts[0].mode = 'off'
   assert.deepEqual(runUsFeedShadow(input).checks, [])
 })
+
+test('a run older than the export or the anchor is said, not compared', (t) => {
+  const input = setup(t)
+  input.exportDates = { Chase: '2026-11-20' }
+  input.cashAnchors = { Chase: { date: '2026-11-20', balance: 1 } }
+  const result = byName(runUsFeedShadow(input))
+  assert.deepEqual(
+    [result.us_feed_chase_positions.detail, result.us_feed_chase_cash.detail],
+    ['run_older_than_export', 'run_older_than_anchor'],
+  )
+})
+
+test('file rows dated after the run are left out of the comparison', (t) => {
+  const input = setup(t)
+  input.fileRows.push({ brokerage: 'Chase', account: 'Chase X', date: '2026-11-18', type: 'BUY', ticker: 'AAA', quantity: 1, native_amount: -5 })
+  input.coverages = { Chase: [{ start: '2026-11-01', end: '2026-11-19' }] }
+  assert.deepEqual(failing(runUsFeedShadow(input)), [])
+})
