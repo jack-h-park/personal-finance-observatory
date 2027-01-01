@@ -120,3 +120,8 @@ test('a reinvestment with no cost opens no lot', () => {
   const r = roll([row('2026-04-01', { type: 'REINVEST', quantity: 0.5, native_amount: 0 })])
   assert.deepEqual([lots(r), codes(r)], [untouched, ['reinvestment_without_cost']])
 })
+
+test('a split that would leave nothing is reported and changes nothing', () => {
+  const r = roll([row('2026-04-01', { type: 'STOCK_SPLIT', quantity: -2, native_amount: 0 })])
+  assert.deepEqual([lots(r), codes(r)], [untouched, ['split_without_position']])
+})

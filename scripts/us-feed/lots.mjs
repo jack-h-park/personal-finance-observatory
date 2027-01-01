@@ -58,7 +58,7 @@ export function rollForwardLots({ baseline, baselineDate, rows, method }) {
     const open = lots.filter((lot) => lot.ticker === row.ticker && lot.quantity > EPSILON)
     const total = open.reduce((sum, lot) => sum + lot.quantity, 0)
     if (row.type === 'STOCK_SPLIT') {
-      if (!total) {
+      if (!total || total + Number(row.quantity) <= EPSILON) {
         finding('split_without_position', row)
         continue
       }

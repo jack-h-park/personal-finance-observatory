@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { feedRows } from '../scripts/us-feed/activities.mjs'
+import { feedRows, isCoreSweepTrade } from '../scripts/us-feed/activities.mjs'
 
 let nextId = 0
 function act(type, fields = {}) {
@@ -124,4 +124,10 @@ test('a trade without shares, amount or ticker is a finding', () => {
     const { rows, findings } = run('Chase', [act('BUY', { ...whole, ...missing })])
     assert.deepEqual([rows, findings.map((f) => f.code)], [[], ['incomplete_trade']])
   }
+})
+
+test('a ledger row moving money into the core sweep is not a trade', () => {
+  assert.equal(isCoreSweepTrade({ ticker: 'QACDS', type: 'TRANSFER_IN' }), true)
+  assert.equal(isCoreSweepTrade({ ticker: 'SPAXX', type: 'DIVIDEND' }), false)
+  assert.equal(isCoreSweepTrade({ ticker: 'AAA', type: 'BUY' }), false)
 })

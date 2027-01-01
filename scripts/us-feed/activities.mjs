@@ -16,6 +16,11 @@ const SIMPLE_TYPES = {
 const CASH_MOVES = new Set(['CONTRIBUTION', 'WITHDRAWAL', 'DEPOSIT'])
 const TRADES = new Set(['BUY', 'SELL', 'REINVEST'])
 
+// The same rule for a ledger row: money moving between cash and its own sweep
+// is not a trade. Income on the sweep stays.
+const SWEEP_INCOME_TYPES = new Set(['DIVIDEND', 'INTEREST'])
+export const isCoreSweepTrade = (row) => CORE_SWEEP_TICKERS.has(row.ticker) && !SWEEP_INCOME_TYPES.has(row.type)
+
 const amountOf = (activity) => Number(activity.amount) || 0
 const unitsOf = (activity) => Number(activity.units) || 0
 
