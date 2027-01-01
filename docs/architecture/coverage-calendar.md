@@ -23,7 +23,7 @@ Only the first eight hex characters of a SHA-256 and `maskFileName`-masked file 
 
 ## Surfaces
 
-`/data-ops` shows the `#coverage-calendar` card with 12 / 24 / 36 window chips, one table per group. `/accounts` shows the bank and CMA grid with a link to the full calendar. `components/CoverageCalendar.tsx` draws both.
+`/data-ops/coverage` shows the `#coverage-calendar` card with 12 / 24 / 36 window chips, one table per group. `/accounts` shows the bank and CMA grid with a link to the full calendar. `components/CoverageCalendar.tsx` draws both.
 
 ## Decisions the build fixed
 
