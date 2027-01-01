@@ -189,20 +189,20 @@ test('empty calendar renders the empty state and no table', () => {
   }
 })
 
-test('the data-ops page mounts the calendar between the summary and the spending panel and reads ?months=', () => {
-  const source = readFileSync(join(process.cwd(), 'app/data-ops/page.tsx'), 'utf8')
+test('the coverage tab mounts the calendar between the summary and the account tables and reads ?months=', () => {
+  const source = readFileSync(join(process.cwd(), 'app/data-ops/coverage/page.tsx'), 'utf8')
   assert.ok(source.includes('id="coverage-calendar"'))
   assert.ok(source.includes('resolveCoverageWindow(params.months)'))
   assert.ok(source.includes('getCoveragePeriods()'))
-  assert.ok(source.indexOf('<AccountCoverageSummary') < source.indexOf('id="coverage-calendar"') && source.indexOf('id="coverage-calendar"') < source.indexOf('<SpendingAccountPanel'))
-  assert.match(source, /months=\$\{m\}#coverage-calendar/)
+  assert.ok(source.indexOf('<AccountCoverageSummary') < source.indexOf('id="coverage-calendar"') && source.indexOf('id="coverage-calendar"') < source.indexOf('id="account-coverage"'))
+  assert.match(source, /\/data-ops\/coverage\?months=\$\{m\}#coverage-calendar/)
 })
 
 test('the accounts page mounts the bank grid below the banks table with a link to the full calendar', () => {
   const source = readFileSync(join(process.cwd(), 'app/accounts/page.tsx'), 'utf8')
   assert.ok(source.includes('id="bank-coverage-calendar"'))
   assert.ok(source.includes("groups={['bankCma']}"))
-  assert.ok(source.includes('fullCalendarHref="/data-ops#coverage-calendar"'))
+  assert.ok(source.includes('fullCalendarHref="/data-ops/coverage#coverage-calendar"'))
   assert.ok(source.includes('DEFAULT_COVERAGE_WINDOW'))
   assert.ok(source.includes("row.group === 'bankCma'"))
   assert.ok(!source.includes('bankLabels'))

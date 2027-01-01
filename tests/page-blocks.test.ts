@@ -134,6 +134,16 @@ const BLOCKS: { path: string; absent: string[]; present: string[] }[] = [
     present: ['<PageTabs page="/data-ops" current="/data-ops"'],
   },
   {
+    path: 'app/data-ops/coverage/page.tsx',
+    absent: ['getReconciliationReview', 'actionQueue'],
+    present: ['<AccountCoverageSummary', '<CoverageCalendarGrid', '<SupplementaryCoverageTable', '<PageTabs page="/data-ops" current="/data-ops/coverage"'],
+  },
+  {
+    path: 'app/data-ops/mappings/page.tsx',
+    absent: ['getReconciliationReview', 'getAccountCoverage'],
+    present: ['getDataOpsReview', 'id="data-ops-manual-mappings"', 'id="data-ops-valuation"', '<PageTabs page="/data-ops" current="/data-ops/mappings"'],
+  },
+  {
     path: 'app/data-ops/reconciliation/page.tsx',
     absent: ['getDataOpsReview'],
     present: ['getReconciliationReview', 'breaks.status', 'id="reconciliation-breaks"', '<PageTabs page="/data-ops" current="/data-ops/reconciliation"'],
