@@ -1,7 +1,7 @@
 /**
  * What history the returns view can use: the earliest date behind each row, and
  * whether each pension account's money-in records reach back far enough. Prints
- * dates and counts only, never an amount or an account label.
+ * dates, counts and venue names only, never an amount or an account label.
  *
  *   node scripts/report-returns-coverage.mjs <database-path>
  */
@@ -10,6 +10,9 @@ import { pathToFileURL } from 'node:url'
 import Database from 'better-sqlite3'
 
 const PENSION_ROWS = "account_wrapper in ('irp', 'pension_savings')"
+
+/** listingMarket in lib/investment-returns.ts: Korean codes carry digits, whatever market a broker's file put the ticker under. */
+const listedUnder = (market, ticker) => (market !== 'CRYPTO' && /^[A-Z][A-Z.-]{0,9}$/.test(ticker ?? '') ? 'US' : market)
 
 export function coverageReport(db) {
   const has = (name) => Boolean(db.prepare("select 1 from sqlite_master where type in ('table', 'view') and name = ?").get(name))
@@ -23,11 +26,38 @@ export function coverageReport(db) {
       rows.push({ source, row: row.row, earliest: row.earliest })
     }
   }
-  earliest('positions', 'position_snapshots', 'snapshot_date')
-  earliest('long_period_positions', 'long_period_position_snapshots', 'snapshot_date')
+  const positions = (source, table) => {
+    if (!has(table)) return
+    const first = new Map()
+    for (const row of db.prepare(`select market, ticker, min(snapshot_date) as earliest from ${table} group by market, ticker`).all()) {
+      const market = listedUnder(row.market, row.ticker)
+      if (!first.has(market) || row.earliest < first.get(market)) first.set(market, row.earliest)
+    }
+    for (const [row, date] of [...first].sort()) rows.push({ source, row, earliest: date })
+  }
+  positions('positions', 'position_snapshots')
+  positions('long_period_positions', 'long_period_position_snapshots')
   earliest('sales', 'realized_lots', 'sold_date')
   earliest('income', 'dividends', 'date')
   earliest('gold_trades', 'transactions_all', 'date', "asset_class = 'gold' and type in ('BUY', 'SELL')", "'GOLD'")
+
+  // Crypto and gold by venue: a first record well after the export's own start date
+  // means nothing came before it; one at the start date leaves that open.
+  const venues = new Map()
+  if (has('transactions_all')) {
+    for (const t of db
+      .prepare(`select case when asset_class = 'gold' then 'GOLD' else market end as row, brokerage, substr(date, 1, 10) as date, type, source
+                  from transactions_all where (market = 'CRYPTO' or asset_class = 'gold')${self('transactions_all')} order by date`)
+      .all()) {
+      const key = `${t.row}\t${t.brokerage}`
+      if (!venues.has(key)) venues.set(key, { row: t.row, venue: t.brokerage, firstRecord: t.date, firstType: t.type, exportFrom: null })
+      const found = venues.get(key)
+      // Only a dated range is read from a file name, so an account number never is.
+      const range = /(?:^|\D)(20\d{2})(\d{2})(\d{2})-20\d{6}(?:\D|$)/.exec(t.source ?? '')
+      const from = range ? `${range[1]}-${range[2]}-${range[3]}` : null
+      if (from && (!found.exportFrom || from < found.exportFrom)) found.exportFrom = from
+    }
+  }
 
   const accounts = new Map()
   const account = (row) => {
@@ -53,7 +83,7 @@ export function coverageReport(db) {
       counts.set(found.wrapper, index)
       return { wrapper: found.wrapper, index, firstFlow: found.firstFlow, firstValuePoint: found.firstValuePoint, holdingsWithoutCost: found.holdingsWithoutCost }
     })
-  return { rows, pensions }
+  return { rows, venues: [...venues.values()].sort((a, b) => `${a.row}${a.venue}`.localeCompare(`${b.row}${b.venue}`)), pensions }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

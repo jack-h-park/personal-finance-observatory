@@ -44,5 +44,31 @@ test('prints no amounts and no account labels', () => {
 })
 
 test('a database without the tables gives an empty report', () => {
-  assert.deepEqual(coverageReport(new Database(':memory:')), { rows: [], pensions: [] })
+  assert.deepEqual(coverageReport(new Database(':memory:')), { rows: [], venues: [], pensions: [] })
+})
+
+test('a US ticker a Korean account holds is reported with US stocks, as the page counts it', () => {
+  const db = fixture()
+  db.exec("insert into position_snapshots values ('2019-03-31', 'KR', 'BBB')")
+  const report = coverageReport(db)
+  const earliest = Object.fromEntries(report.rows.map((row) => [`${row.source}:${row.row}`, row.earliest]))
+  assert.equal(earliest['positions:US'], '2019-03-31')
+  assert.equal(earliest['positions:KR'], '2026-02-28')
+})
+
+test('crypto and gold say where each venue’s records begin and how far back its export asked', () => {
+  const db = new Database(':memory:')
+  db.exec(`
+    create table transactions_all (market text, brokerage text, asset_class text, date text, type text, source text, owner text);
+    insert into transactions_all values
+      ('CRYPTO', 'VenueA', 'security', '2024-11-30', 'BUY', 'venue-20240101-20261001.pdf', 'self'),
+      ('CRYPTO', 'VenueA', 'security', '2025-02-01', 'SELL', 'venue-20250101-20261001.pdf', 'self'),
+      ('KR', 'BrokerB', 'gold', '2025-01-10', 'BUY', 'gold-123456789012.pdf', 'self'),
+      ('KR', 'BrokerB', 'security', '2019-01-10', 'BUY', 'stock-20190101-20261001.pdf', 'self');
+  `)
+  const report = coverageReport(db)
+  assert.deepEqual(report.venues, [
+    { row: 'CRYPTO', venue: 'VenueA', firstRecord: '2024-11-30', firstType: 'BUY', exportFrom: '2024-01-01' },
+    { row: 'GOLD', venue: 'BrokerB', firstRecord: '2025-01-10', firstType: 'BUY', exportFrom: null },
+  ])
 })
