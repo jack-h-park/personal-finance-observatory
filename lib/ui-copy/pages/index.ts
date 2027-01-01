@@ -22,6 +22,7 @@ import { income } from '@/lib/ui-copy/pages/income'
 import { cashInflow } from '@/lib/ui-copy/pages/cashInflow'
 import { spending } from '@/lib/ui-copy/pages/spending'
 import { spendingBudget } from '@/lib/ui-copy/pages/spendingBudget'
+import { spendingCards } from '@/lib/ui-copy/pages/spendingCards'
 import { assetSources } from '@/lib/ui-copy/pages/assetSources'
 import { cashFlow } from '@/lib/ui-copy/pages/cashFlow'
 import { fx } from '@/lib/ui-copy/pages/fx'
@@ -76,6 +77,7 @@ export const PAGE_COPY = {
   cashInflow,
   spending,
   spendingBudget,
+  spendingCards,
   assetSources,
   cashFlow,
   fx,

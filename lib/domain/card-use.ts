@@ -40,6 +40,8 @@ export type PeriodUse = Period & {
   state: CreditState
   reason?: NotConfirmedReason
   mayBelongTo?: { periodKey: string; rowIds: string[] }
+  /** Rows the owner filed under this period by hand. */
+  assignedRowIds?: string[]
 }
 export type BenefitUse = {
   benefit: Benefit
@@ -181,6 +183,8 @@ function useCredit(input: {
     if (unread(period)) return 'held-row'
   }
 
+  const assigned = (list: Chunk[]) => list.flatMap(chunk => chunk.assigned && chunk.rowId ? [chunk.rowId] : [])
+
   const uses = periods.map((period, index): PeriodUse => {
     const detectedMinor = Math.max(0, sum(chunks[index]))
     const total = detectedMinor + marked[index]
@@ -194,6 +198,7 @@ function useCredit(input: {
       ...period, detectedMinor, markedMinor: marked[index],
       unapprovedMinor: Math.min(detectedMinor, sum(chunks[index].filter(chunk => chunk.unapproved))),
       state, ...(reason ? { reason } : {}),
+      ...(assigned(chunks[index]).length ? { assignedRowIds: assigned(chunks[index]) } : {}),
     }
   })
 

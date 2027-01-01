@@ -225,6 +225,13 @@ test('an award is listed from 90 days before it expires and cleared when used', 
   assert.equal(at('2027-04-02', [received, used]).cards[0].benefits[0].expiresOn, null)
 })
 
+test('an assigned credit is named on the period that holds it', () => {
+  const late = row('2025-11-02', 1100)
+  const options = { rows: [late], assignments: { [late.id]: '2025-10' } }
+  assert.deepEqual(october(options).assignedRowIds, [late.id])
+  assert.equal(november(options).assignedRowIds, undefined)
+})
+
 test('the snapshot is not changed', () => {
   const rows = [row('2025-11-02', 3000)].map(item => Object.freeze(item))
   const holds = [hold('2025-11-08', 500, 'EXAMPLE CREDIT')].map(item => Object.freeze(item))

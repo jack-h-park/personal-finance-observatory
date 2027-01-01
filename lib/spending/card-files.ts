@@ -12,6 +12,8 @@ import { strictIsoDate } from '@/lib/domain/assets/query-coverage'
  * by the page. They are separate so that a save can never damage a reviewed term.
  */
 export const MAX_MARKS = 2000
+/** The command that lists what is wrong in the benefit file. */
+export const CARD_CHECK_COMMAND = 'pnpm cards:check'
 export const MAX_NOTE_LENGTH = 200
 const MAX_DETECT_TEXTS = 10
 const MAX_DETECT_LENGTH = 64
