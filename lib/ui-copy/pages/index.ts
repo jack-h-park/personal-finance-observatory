@@ -1,3 +1,4 @@
+import { investmentReturns } from '@/lib/ui-copy/pages/investmentReturns'
 import { hypotheticalTax } from '@/lib/ui-copy/pages/hypotheticalTax'
 import { coverageSummary } from '@/lib/ui-copy/pages/coverageSummary'
 import { coverageCalendar } from '@/lib/ui-copy/pages/coverageCalendar'
@@ -49,6 +50,7 @@ import { housingSettings } from '@/lib/ui-copy/pages/housingSettings'
 import { settings } from '@/lib/ui-copy/pages/settings'
 
 export const PAGE_COPY = {
+  investmentReturns,
   settings,
   netWorthSettings,
   hypotheticalTax,

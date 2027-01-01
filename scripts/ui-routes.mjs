@@ -14,6 +14,7 @@ export const UI_ROUTES = [
   '/net-worth',
   '/net-worth/pension',
   '/net-worth/sources',
+  '/net-worth/returns',
   '/daily-briefing',
   '/holdings',
   '/review',

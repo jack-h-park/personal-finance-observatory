@@ -208,7 +208,7 @@ const SETTINGS_FORM_NAMES: Record<string, string[]> = {
     '{`acct_lot_${r.index}`}', '{`acct_fractional_${r.index}`}', '{`acct_managedBy_${r.index}`}',
     '{`acct_excluded_${r.index}`}', '{`class_${r.key}`}',
   ],
-  'app/net-worth/settings/page.tsx': ['{name}'],
+  'app/net-worth/settings/page.tsx': ['{name}', '"account"'],
 }
 
 test('the settings forms post the same field names', () => {
