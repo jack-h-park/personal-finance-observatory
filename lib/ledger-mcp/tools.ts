@@ -118,8 +118,9 @@ function compared(data: LedgerData, period: Period, language: Language): (string
   const previous = sumRange(data.snapshot.rows, before, data.rates)
   const held = heldIn(data, before)
   const heldNote = held > 0 && text.compareHeld(held)
-  if (before.last < earliest || !previous.rows.some(row => countsAsSpending(row.kind))) {
-    return [text.noCompare(rangeText(before)), heldNote]
+  if (before.last < earliest) return [text.noCompare(rangeText(before)), heldNote]
+  if (!previous.rows.some(row => countsAsSpending(row.kind))) {
+    return [text.noneCompared(rangeText(before)), before.first < earliest && text.partialCompare(earliest), heldNote]
   }
   return [
     text.compare(rangeText(before), previous.krw === null ? text.noWon : money(previous.krw, 'KRW')),
@@ -224,36 +225,39 @@ function status(data: LedgerData, language: Language): Answer {
 const language = { type: 'string', enum: ['ko', 'en'], description: 'The language of the question.' }
 const period = {
   type: 'string',
-  description: 'today, yesterday, this_week, last_week, this_month, last_month, YYYY-MM or YYYY-MM-DD. Never work out a date yourself.',
+  description: 'today, yesterday, this_week, last_week, this_month, last_month, YYYY-MM or YYYY-MM-DD. ' +
+    'When the user names a day without a year, send MM-DD (12월 29일 is 12-29). Never add a year or work out a date yourself.',
 }
 const schema = (properties: Record<string, object>) =>
   ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false })
 
+const VERBATIM = 'Reply with the returned sentence exactly, with nothing before or after it.'
+
 export const TOOLS = [
   {
     name: 'spending_summary',
-    description: 'How much was spent in a period: the total, by category, and against the month before.',
+    description: 'How much was spent in a period: the total, by category, and against the month before. ' + VERBATIM,
     inputSchema: schema({ period, language }),
   },
   {
     name: 'spending_find',
-    description: 'The total for one category or one merchant the user names, in a period.',
+    description: 'How much was spent on one category (food, groceries, transport) or at one merchant the user names, in a period. ' + VERBATIM,
     inputSchema: schema({ period, subject: { type: 'string', description: "The user's own word for the category or merchant." }, language }),
   },
   {
     name: 'budget_status',
-    description: 'The monthly budget: limit, spent and left, per currency.',
+    description: 'The monthly budget only: limit, spent and left, per currency. Not income and not a forecast. ' + VERBATIM,
     inputSchema: schema({ month: { type: 'string', description: 'this_month, last_month or YYYY-MM.' }, language }),
   },
   {
     name: 'ledger_status',
-    description: 'How far the ledger data reaches, what is held and what waits for approval.',
+    description: 'How far the ledger data reaches, what is held and what waits for approval. ' + VERBATIM,
     inputSchema: schema({ language }),
   },
   {
     name: 'cannot_answer',
     description: 'Use this for anything the other tools do not cover: a card, a payment method, delivery or another sub-item, ' +
-      'an account balance, income, tax owed, a forecast, a whole year, several months or a custom range of dates, ' +
+      'an account balance, income, tax owed, a forecast, a subscription check, a whole year, several months or a custom range, ' +
       'or a request to approve or change something.',
     inputSchema: schema({ asked: { type: 'string', description: 'What was asked.' }, language }),
   },
@@ -285,6 +289,15 @@ function periodWord(raw: string) {
   return [year, month.padStart(2, '0'), ...(day ? [day.padStart(2, '0')] : [])].join('-')
 }
 
+/** `MM-DD` as the latest such day that has happened. */
+function yearFor(word: string, today: string) {
+  const short = /^(\d{1,2})[-_](\d{1,2})$/.exec(word)
+  if (!short) return word
+  const tail = `${short[1].padStart(2, '0')}-${short[2].padStart(2, '0')}`
+  const year = Number(today.slice(0, 4))
+  return `${tail > today.slice(5) ? year - 1 : year}-${tail}`
+}
+
 /** A real month or day that has not begun. */
 function isFuture(word: string, today: string) {
   if (!/^\d{4}-(0[1-9]|1[0-2])(-\d{2})?$/.test(word)) return false
@@ -299,8 +312,9 @@ export function callTool(name: string, input: unknown, data: LedgerData): Answer
   if (name === 'cannot_answer') return cannot(lang)
   if (name === 'ledger_status') return status(data, lang)
   if (name === 'budget_status') return budget(data, args.month, lang)
-  const word = periodWord(args.period)
+  const word = yearFor(periodWord(args.period), data.today)
   const resolved = resolvePeriod(word, data.today)
   if (!resolved) return unavailable(isFuture(word, data.today) ? TEXT[lang].future : TEXT[lang].badPeriod)
-  return name === 'spending_summary' ? summary(data, resolved, lang) : find(data, resolved, args.subject, lang)
+  // The model sometimes looks up a day with no name at all: that is the period summary.
+  return name === 'spending_summary' || !args.subject.trim() ? summary(data, resolved, lang) : find(data, resolved, args.subject, lang)
 }

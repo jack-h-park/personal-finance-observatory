@@ -46,7 +46,7 @@ test('a merchant is echoed in the owner word and never in the bank text', () => 
 })
 
 test('no match and a word too short or long are not available', () => {
-  for (const subject of ['nowhere', 'a', ' ', 'x'.repeat(61)]) {
+  for (const subject of ['nowhere', 'a', 'x'.repeat(61)]) {
     assert.equal(ask('spending_find', { period: 'this_month', subject, language: 'ko' }).status, 'not_available', subject)
   }
 })
@@ -215,4 +215,24 @@ test('a feed category the summary names can be looked up', () => {
 
 test('batches waiting are stated, with unread sources apart', () => {
   assert.match(en('ledger_status', {}, fixture({ waiting: { count: 2, partial: true } })).answer, /2 .*waiting.*could not be read/i)
+})
+
+// Found in the rehearsal with the local model.
+test('a compared period with data and no spending is not called missing data', () => {
+  const d = fixture()
+  d.snapshot.rows = d.snapshot.rows.filter(r => r.id !== 'r5' && r.id !== 'r6')
+  const a = en('spending_summary', { period: 'this_month' }, d).answer
+  assert.match(a, /No spending is recorded in 2026-02-01~2026-02-28, the period compared/)
+  assert.doesNotMatch(a, /nothing to compare/i)
+})
+
+test('a day given without a year is the latest one that has happened', () => {
+  assert.match(en('spending_summary', { period: '03-31' }).answer, /2026-03-31/)
+  assert.match(en('spending_summary', { period: '3-31' }).answer, /2026-03-31/)
+  assert.match(en('spending_summary', { period: '12-29' }).answer, /2025-12-29/)
+  assert.match(JSON.stringify(TOOLS[0].inputSchema), /MM-DD/)
+})
+
+test('a look-up with no name is the period summary', () => {
+  assert.equal(en('spending_find', { period: 'this_month', subject: ' ' }).answer, en('spending_summary', { period: 'this_month' }).answer)
 })
