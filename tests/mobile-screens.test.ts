@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -39,4 +40,12 @@ test('the error page shows what failed in the browser, and nothing extra for a s
   const server = html(RouteError, { error: Object.assign(new Error('An error occurred in the Server Components render.'), { digest: '123' }), reset })
   assert.match(server, />123</)
   assert.doesNotMatch(server, /Server Components render/)
+})
+
+// A browser translator replaces React's text nodes, and the next navigation then throws
+// "removeChild ... not a child of this node". The app ships its own Korean instead.
+test('the document tells browser translators to leave it alone', () => {
+  const layout = readFileSync('app/layout.tsx', 'utf8')
+  assert.match(layout, /<html[^>]*?\stranslate="no"/s)
+  assert.match(layout, /google: 'notranslate'/)
 })
