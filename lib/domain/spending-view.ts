@@ -57,16 +57,27 @@ export function spendingRateOn(rates: ReadonlyMap<string, SpendingFxRate>, date:
   }
 }
 
-export function spendingInKrw(row: SpendingViewRow, rates: ReadonlyMap<string, SpendingFxRate>) {
-  if (row.currency === 'KRW') return { amount: row.amountMinor, quote: undefined }
+/**
+ * A row's amount in the currency totals are shown in, at its posting-date rate. A row paid in that
+ * currency needs no rate; `amount` is null when a conversion has none.
+ */
+export function spendingIn(row: SpendingViewRow, rates: ReadonlyMap<string, SpendingFxRate>, to: Currency) {
+  if (row.currency === to) return { amount: row.amountMinor, quote: undefined }
   const quote = spendingRateOn(rates, row.postedDate)
   const parts = quote && /^(\d+)(?:\.(\d+))?$/.exec(String(quote.rate))
   if (!parts) return { amount: null, quote: undefined }
   const fraction = parts[2] ?? ''
-  const divisor = BigInt(100) * BigInt(10) ** BigInt(fraction.length)
-  const numerator = BigInt(Math.abs(row.amountMinor)) * BigInt(parts[1] + fraction)
+  const scale = BigInt(10) ** BigInt(fraction.length)
+  const rate = BigInt(parts[1] + fraction)
+  // Cents to won divides by 100 and the rate's scale; won to cents is the inverse.
+  const [top, divisor] = to === 'KRW' ? [rate, BigInt(100) * scale] : [BigInt(100) * scale, rate]
+  const numerator = BigInt(Math.abs(row.amountMinor)) * top
   const rounded = Number((numerator + divisor / BigInt(2)) / divisor)
   return { amount: Math.sign(row.amountMinor) * rounded, quote }
+}
+
+export function spendingInKrw(row: SpendingViewRow, rates: ReadonlyMap<string, SpendingFxRate>) {
+  return spendingIn(row, rates, 'KRW')
 }
 
 export function spendingMerchantKey(description: string) {
@@ -117,7 +128,10 @@ function summarizePurchases(purchases: SpendingViewRow[], value = (row: Spending
 
 export function analyzeSpending(rows: SpendingViewRow[], options: {
   today: string; period: SpendingPeriod; account?: string; rates?: ReadonlyMap<string, SpendingFxRate>
+  /** The currency of `combined`; each purchase keeps its own elsewhere. */
+  to?: Currency
 }) {
+  const to = options.to ?? 'KRW'
   const span = periodMonths(options.today, options.period)
   const months = span.months.map((key) => ({
     month: key,
@@ -127,9 +141,9 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
   const byMonth = new Map(months.map(item => [item.month, item]))
   const purchases: Record<Currency, SpendingViewRow[]> = { USD: [], KRW: [] }
   const taxes: Record<Currency, number> = { USD: 0, KRW: 0 }
-  // `amount` is the month's KRW net; `fromKrw` and `fromUsd` split it by settlement currency (USD converted).
+  // `amount` is the month's net in `to`; `fromKrw` and `fromUsd` split it by settlement currency.
   const combined = new Map(months.map(item => [item.month, { month: item.month, amount: null as number | null, fromKrw: null as number | null, fromUsd: null as number | null, missingFx: 0 }]))
-  const purchaseKrw = new Map<string, number>()
+  const purchaseTotal = new Map<string, number>()
   const convertedPurchases: SpendingViewRow[] = []
   const rates = options.rates ?? new Map()
   for (const row of rows) {
@@ -144,7 +158,7 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
     bucket[row.currency] = (bucket[row.currency] ?? 0) - row.amountMinor
     if (isSpendingCharge(row.kind)) purchases[row.currency].push(row)
     const combinedMonth = combined.get(bucket.month)!
-    const { amount } = spendingInKrw(row, rates)
+    const { amount } = spendingIn(row, rates, to)
     if (amount === null) {
       combinedMonth.missingFx++
       continue
@@ -153,7 +167,7 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
     if (row.currency === 'KRW') combinedMonth.fromKrw = (combinedMonth.fromKrw ?? 0) - amount
     else combinedMonth.fromUsd = (combinedMonth.fromUsd ?? 0) - amount
     if (isSpendingCharge(row.kind)) {
-      purchaseKrw.set(row.id, amount)
+      purchaseTotal.set(row.id, amount)
       convertedPurchases.push(row)
     }
   }
@@ -174,8 +188,8 @@ export function analyzeSpending(rows: SpendingViewRow[], options: {
       net: coveredMonths.length ? coveredMonths.reduce((total, amount) => total + amount, 0) : null,
       observedMonths: combinedMonths.filter(item => item.amount !== null || item.missingFx).length,
       missingFx: combinedMonths.reduce((count, item) => count + item.missingFx, 0),
-      purchaseKrw,
-      ...summarizePurchases(convertedPurchases, row => purchaseKrw.get(row.id)!),
+      purchaseTotal,
+      ...summarizePurchases(convertedPurchases, row => purchaseTotal.get(row.id)!),
     },
   }
 }
@@ -239,16 +253,16 @@ export function projectSpending(snapshot: SpendingSnapshot, filters: { month?: s
   }
 }
 
-/** Combined KRW net over a set of months, by the rules of `analyzeSpending`; null when no row converted. */
+/** Combined net over a set of months, by the rules of `analyzeSpending`; null when no row converted. */
 function combinedNetOver(rows: SpendingViewRow[], months: ReadonlySet<string>, options: {
-  today: string; account?: string; rates: ReadonlyMap<string, SpendingFxRate>
+  today: string; account?: string; rates: ReadonlyMap<string, SpendingFxRate>; to: Currency
 }) {
   let net: number | null = null
   for (const row of rows) {
     if ((options.account && options.account !== row.accountId) || row.activityDate > options.today) continue
     if (!countsAsSpending(row.kind)) continue
     if (!months.has(row.activityDate.slice(0, 7))) continue
-    const { amount } = spendingInKrw(row, options.rates)
+    const { amount } = spendingIn(row, options.rates, options.to)
     if (amount !== null) net = (net ?? 0) - amount
   }
   return net
@@ -269,11 +283,11 @@ const shiftMonth = (key: string, back: number) => {
  * before is no change, never a division by zero.
  */
 export function compareSpendingPeriods(rows: SpendingViewRow[], options: {
-  today: string; period: SpendingPeriod; account?: string; rates?: ReadonlyMap<string, SpendingFxRate>
+  today: string; period: SpendingPeriod; account?: string; rates?: ReadonlyMap<string, SpendingFxRate>; to?: Currency
 }) {
   const rates = options.rates ?? new Map()
   const { months } = periodMonths(options.today, options.period)
-  const scope = { today: options.today, account: options.account, rates }
+  const scope = { today: options.today, account: options.account, rates, to: options.to ?? 'KRW' }
   const net = combinedNetOver(rows, new Set(months), scope)
   const inProgress = options.today.slice(0, 7)
   const compared = months.filter(month => month !== inProgress)
