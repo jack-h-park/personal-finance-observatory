@@ -2,13 +2,16 @@ import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { SubmitButton } from '@/components/SubmitButton'
 import { Card, FormError, Note } from '@/components/ui'
-import { Field } from '@/components/form'
+import { Checkbox, Field, LabeledControl } from '@/components/form'
 import { Columns } from '@/components/layout'
 import { DEFAULT_NET_WORTH_SETTINGS, FIELD_LIMITS, getNetWorthSettingsState, type NetWorthSettings, type SettingsErrorCode } from '@/lib/net-worth-settings'
 import { getLanguage } from '@/lib/i18n-server'
 import { routeMetadata } from '@/lib/page-names'
 import { getPageCopy } from '@/lib/ui-copy'
-import { resetNetWorthSettingsAction, saveNetWorthSettingsAction } from './actions'
+import { dbAvailable, getPensionAccounts } from '@/lib/adapters/portfolio-db'
+import { maskAccountLabel } from '@/lib/account-label'
+import { getPensionConfirmations } from '@/lib/pension-confirmations'
+import { resetNetWorthSettingsAction, saveNetWorthSettingsAction, savePensionConfirmationsAction } from './actions'
 
 export const dynamic = 'force-dynamic'
 export const generateMetadata = routeMetadata('/net-worth/settings')
@@ -25,6 +28,9 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
   const state = getNetWorthSettingsState()
   const { settings } = state
   const flags = copy.flags
+  const returnsCopy = getPageCopy('investmentReturns', language)
+  const pensionAccounts = dbAvailable() ? getPensionAccounts().filter((account) => account.owner === 'self') : []
+  const confirmed = getPensionConfirmations()
   const codes = (params.code === undefined ? [] : Array.isArray(params.code) ? params.code : [params.code]).map((entry) => entry.split(':')[0])
   const messages = [...new Set(codes.filter((code): code is SettingsErrorCode => (CODES as readonly string[]).includes(code)))].map((code) => copy.errors[code])
 
@@ -86,6 +92,19 @@ export default async function NetWorthSettingsPage({ searchParams }: { searchPar
           </span>
         </form>
       </Card>
+
+      {pensionAccounts.length ? (
+        <Card title={returnsCopy.confirm.title} info={returnsCopy.confirm.info}>
+          <form action={savePensionConfirmationsAction} className="space-y-3">
+            {pensionAccounts.map((account) => (
+              <LabeledControl key={account.account} layout="checkbox" label={maskAccountLabel(account.account)}>
+                <Checkbox name="account" value={account.account} defaultChecked={confirmed.has(account.account)} />
+              </LabeledControl>
+            ))}
+            <SubmitButton>{returnsCopy.confirm.save}</SubmitButton>
+          </form>
+        </Card>
+      ) : null}
     </>
   )
 }
