@@ -48,6 +48,7 @@ export const UI_COPY_BY_LANG = {
         unavailable: 'The app list could not be loaded.',
         openLauncher: 'See all apps',
       },
+      closeNotice: 'Close this notice',
       privateAccess: {
         title: 'Private to approved accounts',
         description:
@@ -220,6 +221,7 @@ export const UI_COPY_BY_LANG = {
         unavailable: '앱 목록을 불러오지 못했습니다.',
         openLauncher: '전체 앱 보기',
       },
+      closeNotice: '이 안내 닫기',
       privateAccess: {
         title: '승인된 계정만 접근 가능',
         description:

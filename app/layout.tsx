@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next'
-import { headers } from 'next/headers'
+import { cookies, headers } from 'next/headers'
 import { Suspense, type ReactNode } from 'react'
 import { geistSans, geistMono } from '@/lib/fonts'
 import '@/styles/app.css'
@@ -10,6 +10,7 @@ import { EntranceMotion } from '@/components/EntranceMotion'
 import { ThemeColorSync } from '@/components/ThemeColorSync'
 import { RouteLoading } from '@/components/RouteLoading'
 import { DevCopyBadge } from '@/components/DevCopyBadge'
+import { noticeCookie } from '@/lib/notice-cookie'
 import { PrivateAccessNotice } from '@/components/PrivateAccessNotice'
 import { ViewerAccess, ViewerNotice } from '@/components/ViewerAccess'
 import { viewerFrom } from '@/lib/viewer-role'
@@ -54,6 +55,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const assetView = await getAssetView()
   const gates = navGates()
   const viewer = viewerFrom(await headers())
+  const jar = await cookies()
+  const closed = (id: string) => jar.get(noticeCookie(id))?.value === '1'
   const skipLabel = getUiCopy(language).common.skipToContent
 
   return (
@@ -93,9 +96,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             */}
             <main id="main-content" tabIndex={-1} className="jp-stagger min-w-0 flex-1 px-4 py-5 max-md:overflow-x-clip lg:px-8 lg:py-6">
               <DevCopyBadge language={language} />
-              <PrivateAccessNotice language={language} mode={config.finance.mode} notice={process.env.FINANCE_ACCESS_NOTICE} />
+              <PrivateAccessNotice language={language} mode={config.finance.mode} notice={process.env.FINANCE_ACCESS_NOTICE}
+                dismissed={closed('private-access')} />
               <ViewerAccess viewer={viewer}>
-                <ViewerNotice />
+                <ViewerNotice dismissed={closed(`viewer-${viewer}`)} />
                 {children}
               </ViewerAccess>
             </main>
