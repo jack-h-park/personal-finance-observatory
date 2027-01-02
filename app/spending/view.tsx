@@ -18,7 +18,9 @@ import { loadSpendingPilot, spendingOwnerStorePath } from '@/lib/adapters/spendi
 import { readSpendingFxRates } from '@/lib/adapters/spending-fx'
 import { assessSpendingCoverage } from '@/lib/domain/spending-coverage'
 import { readSpendingReceived } from '@/lib/adapters/spending-automation'
-import { analyzeSpending, compareSpendingPeriods, projectSpending, resolveSpendingPeriod, SPENDING_PERIODS, spendingInKrw, spendingMerchantKey, type SpendingHold } from '@/lib/domain/spending-view'
+import { analyzeSpending, compareSpendingPeriods, projectSpending, resolveSpendingPeriod, SPENDING_PERIODS, spendingIn, spendingMerchantKey, type SpendingHold } from '@/lib/domain/spending-view'
+import { CurrencySwitcher } from '@/components/LanguageSwitcher'
+import { getDisplayCurrency } from '@/lib/currency-server'
 import { EMPTY_VALUE, fmtDate, fmtMonth, fmtPct, localeFor } from '@/lib/format'
 import { fractionPct } from '@/lib/cash-inflow-format'
 import { spendingLinkedIssues, type HeaderStatus } from '@/lib/header-status'
@@ -75,8 +77,11 @@ export async function SpendingScreen({ searchParams, view }: {
   const today = portfolioToday()
   // Rates are read on every tab: the header pill counts transactions without one.
   const rates = readSpendingFxRates()
-  const analytics = analyzeSpending(categorized.rows, { today, period, account, rates })
-  const comparison = compareSpendingPeriods(categorized.rows, { today, period, account, rates })
+  // Each transaction stays in the currency it was paid in; only totals follow the app's switch.
+  const total = await getDisplayCurrency()
+  const switcherCopy = getPageCopy('sidebar', language)
+  const analytics = analyzeSpending(categorized.rows, { today, period, account, rates, to: total })
+  const comparison = compareSpendingPeriods(categorized.rows, { today, period, account, rates, to: total })
   const currency = currencies.find(unit => unit === param('currency'))
   const category = param('category')
   const merchant = param('merchant')
@@ -91,7 +96,7 @@ export async function SpendingScreen({ searchParams, view }: {
   const editor = selected && viewerFrom(await headers()) === 'owner' ? 'owner' : 'spouse'
   const draft = selected && param('error') ? decodeDraft((await cookies()).get(DRAFT_COOKIE)?.value, selected.id) : undefined
   const options = resolveTransactionOptions({ kinds: param('kinds'), sort: param('sort') })
-  const listed = visibleTransactions(matches, options, row => spendingInKrw(row, rates).amount)
+  const listed = visibleTransactions(matches, options, row => spendingIn(row, rates, total).amount)
   const rows = selected ? [selected] : listed.rows
   const locale = localeFor(language)
   const count = new Intl.NumberFormat(locale).format
@@ -100,12 +105,9 @@ export async function SpendingScreen({ searchParams, view }: {
     KRW: new Intl.NumberFormat(locale, { style: 'currency', currency: 'KRW' }),
   }
   const amount = (minor: number, currency: keyof typeof money) => money[currency].format(minor / (currency === 'USD' ? 100 : 1))
-  // Money out as positive, as the spending totals read.
-  const transactionAmount = (row: typeof ledgerRows[number]) => {
-    const converted = spendingInKrw(row, rates).amount
-    return converted === null ? EMPTY_VALUE : amount(-converted, 'KRW')
-  }
-  const selectedRate = selected && spendingInKrw(selected, rates).quote
+  // A selected transaction paid in the other currency also shows what it counts as in the totals.
+  const converted = selected && spendingIn(selected, rates, total)
+  const selectedRate = converted?.quote
   const name = (id: string) => accounts.get(id)?.label ?? id
   const accountIds = [...new Set(snapshot.coverage.map(item => item.accountId))]
   const viewHref = (target: SpendingView, options: Record<string, string | undefined> = {}) => spendingHref(target, { period, account }, options)
@@ -150,6 +152,10 @@ export async function SpendingScreen({ searchParams, view }: {
       {header(linked.status)}
       <div className="space-y-4">
         <p className="text-role-ui text-ink-2">{copy.viewDescriptions[view]}</p>
+        {view === 'review' ? null : <div className="flex flex-wrap items-center gap-2">
+          <span className="text-caption text-ink-2">{copy.totalCurrency}</span>
+          <CurrencySwitcher displayCurrency={total} label={copy.totalCurrency} labels={switcherCopy.currencies} />
+        </div>}
         <FilterBar basePath={spendingPath(view)} params={filterParams} groups={[
           { key: 'period', label: copy.filterPeriod, selected: String(period), defaultValue: '12',
             options: SPENDING_PERIODS.map(item => ({ value: String(item), label: copy.periods[item] })) },
@@ -183,9 +189,9 @@ export async function SpendingScreen({ searchParams, view }: {
             <div className="flex flex-col gap-4">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <Label variant="eyebrow">{`${copy.convertedKrw} · ${copy.periods[period]}`}</Label>
+                  <Label variant="eyebrow">{`${copy.convertedTo[total]} · ${copy.periods[period]}`}</Label>
                   <div className="mt-2 text-hero-sm font-medium leading-none tracking-normal text-ink sm:text-hero">
-                    {analytics.combined.net === null ? EMPTY_VALUE : amount(analytics.combined.net, 'KRW')}
+                    {analytics.combined.net === null ? EMPTY_VALUE : amount(analytics.combined.net, total)}
                   </div>
                   <Note size="caption" spacing="above-2">{copy.window(fmtDate(analytics.firstDay, language), fmtDate(analytics.lastDay, language))}</Note>
                 </div>
@@ -197,7 +203,7 @@ export async function SpendingScreen({ searchParams, view }: {
                     infoAlign="right"
                     value={fmtPct(fractionPct(comparison.change), { signed: true, nullText: copy.notAvailable })}
                     hint={comparison.change === null ? null : <>
-                      {comparison.previous === null ? null : copy.changePrevious(amount(comparison.previous, 'KRW'))}
+                      {comparison.previous === null ? null : copy.changePrevious(amount(comparison.previous, total))}
                       {comparison.previous !== null && comparison.comparedThrough ? ' · ' : null}
                       {comparison.comparedThrough ? copy.changeThrough(fmtMonth(comparison.comparedThrough, language, { year: true })) : null}
                     </>}
@@ -205,7 +211,7 @@ export async function SpendingScreen({ searchParams, view }: {
                 </div>
               </div>
               <KpiBand columns={4}>
-                <MetricField label={copy.monthlyAverage} value={comparison.monthlyAverage === null ? EMPTY_VALUE : amount(Math.round(comparison.monthlyAverage), 'KRW')} />
+                <MetricField label={copy.monthlyAverage} value={comparison.monthlyAverage === null ? EMPTY_VALUE : amount(Math.round(comparison.monthlyAverage), total)} />
                 {currencies.map(unit => (
                   <MetricField key={unit} label={copy.nativeNet[unit]}
                     value={analytics.totals[unit].net === null ? EMPTY_VALUE : amount(analytics.totals[unit].net!, unit)} />
@@ -222,7 +228,7 @@ export async function SpendingScreen({ searchParams, view }: {
               ) : null}
             </div>
           </Card>
-          <SpendingAnalytics data={analytics} language={language} currentMonth={today.slice(0, 7)} amount={amount} count={count}
+          <SpendingAnalytics data={analytics} total={total} language={language} currentMonth={today.slice(0, 7)} amount={amount} count={count}
             monthHref={target => viewHref('transactions', { month: target })}
             rankingHref={(filter, term) => viewHref('transactions', {
               [filter]: filter === 'merchant' ? spendingMerchantKey(term) : term,
@@ -294,6 +300,7 @@ export async function SpendingScreen({ searchParams, view }: {
           <Note size="caption" spacing="below-3">{copy.amountSignNote}</Note>
           {selectedRate ? <p className="mb-3 text-caption text-ink-2">
             {copy.rateDetail(selectedRate.date, new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(selectedRate.rate), selectedRate.source)}
+            {converted?.amount != null ? ` · ≈ ${amount(-converted.amount, total)}` : null}
           </p> : null}
           {/* No minimum width: a phone shows two columns, and they fit it. */}
           <DataTable rows={shown} caption={copy.transactions} emptyMessage={copy.noRows} minWidth="0"
@@ -306,10 +313,8 @@ export async function SpendingScreen({ searchParams, view }: {
               { key: 'accountId', label: copy.account, priority: 'secondary', render: row => name(row.accountId) },
               { key: 'category', label: copy.category, priority: 'secondary', render: row => categoryText(row) ?? EMPTY_VALUE },
               { key: 'kind', label: copy.type, priority: 'tertiary', render: row => copy.kinds[row.kind] },
-              { key: 'amount', label: copy.originalAmount, priority: 'tertiary', nowrap: true, align: 'right',
+              { key: 'amount', label: copy.paidAmount, nowrap: true, align: 'right',
                 render: row => <span className="tabular-nums">{spendingAmountText(row, value => amount(value, row.currency), copy.partOf)}</span> },
-              { key: 'converted', label: copy.convertedKrw, nowrap: true, align: 'right',
-                render: row => <span className="tabular-nums">{transactionAmount(row)}</span> },
             ]}
           />
           {lastPage > 1 ? (

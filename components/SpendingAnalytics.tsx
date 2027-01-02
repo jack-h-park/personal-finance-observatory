@@ -18,8 +18,10 @@ const topCount = 5
 type Analysis = ReturnType<typeof analyzeSpending>
 type Amount = (minor: number, currency: Currency) => string
 
-export function SpendingAnalytics({ data, language, currentMonth, amount, count, monthHref, rankingHref, largestHref }: {
+export function SpendingAnalytics({ data, total, language, currentMonth, amount, count, monthHref, rankingHref, largestHref }: {
   data: Analysis
+  /** The currency the combined figures are counted in. */
+  total: Currency
   language: Language
   /** 'YYYY-MM' in the app's time zone: that bar is drawn as a month in progress. */
   currentMonth: string
@@ -32,6 +34,8 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
 }) {
   const copy = getPageCopy('spending', language)
   const months = [...data.combined.months].reverse()
+  // The chart takes whole currency units: dollars are stored in cents.
+  const units = (minor: number | null) => (minor === null ? null : total === 'USD' ? minor / 100 : minor)
   const shares = categoryShareItems(data.combined, 6)
   const ranking = (rows: SpendingRank[], kind: 'category' | 'merchant', emptyMessage: string) => (
     rows.length ? <ol className="divide-y divide-line-subtle">
@@ -43,7 +47,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
             <span className="min-w-0 break-words">
               {row.name} <span className="whitespace-nowrap text-caption text-ink-2">· {count(row.count)}</span>
             </span>
-            <span className="shrink-0 font-mono tabular-nums">{amount(row.amountMinor, 'KRW')}</span>
+            <span className="shrink-0 font-mono tabular-nums">{amount(row.amountMinor, total)}</span>
           </Link>
         </li>
       ))}
@@ -56,33 +60,33 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
         <StackedBarChart
           data={months.map(row => ({
             period: row.month.slice(2),
-            fromKrw: row.fromKrw,
-            fromUsd: row.fromUsd,
+            fromKrw: units(row.fromKrw),
+            fromUsd: units(row.fromUsd),
             partial: row.month === currentMonth,
             // A bar opens that month's transactions, whichever currency was clicked.
             links: { fromKrw: monthHref(row.month), fromUsd: monthHref(row.month) },
           }))}
           xKey="period"
           series={[
-            { key: 'fromKrw', label: copy.seriesKrw, color: marketColor('KRW') },
-            { key: 'fromUsd', label: copy.seriesUsd, color: marketColor('USD') },
+            { key: 'fromKrw', label: copy.seriesKrw[total], color: marketColor('KRW') },
+            { key: 'fromUsd', label: copy.seriesUsd[total], color: marketColor('USD') },
           ]}
           linkKey="links"
           partial={{ key: 'partial', label: copy.partialLabel }}
           toggleable
           height={240}
-          yAxisLabel={copy.axisKrw}
-          unit={{ kind: 'money', currency: 'KRW' }}
+          yAxisLabel={copy.axis[total]}
+          unit={{ kind: 'money', currency: total }}
           language={language}
           emptyMessage={copy.chartMissing}
         />
-        <Note spacing="above-3" size="caption">{copy.chartHint}</Note>
+        <Note spacing="above-3" size="caption">{copy.chartHint[total]}</Note>
         <Disclosure variant="row" size="caption" tone="ink-2" summary={copy.exactMonths}>
           <DataTable rows={data.months.map((row, index) => ({ ...row, combined: data.combined.months[index].amount, missingFx: data.combined.months[index].missingFx }))} caption={copy.monthlyTrend} minWidth="16rem" getRowKey={row => row.month}
             columns={[
               { key: 'month', label: copy.month, render: row => <TextLink href={monthHref(row.month)}>{row.month}</TextLink> },
-              { key: 'combined', label: copy.convertedKrw, align: 'right', nowrap: true,
-                render: row => row.combined === null ? EMPTY_VALUE : amount(row.combined, 'KRW') },
+              { key: 'combined', label: copy.convertedTo[total], align: 'right', nowrap: true,
+                render: row => row.combined === null ? EMPTY_VALUE : amount(row.combined, total) },
               { key: 'missingFx', label: copy.missingFxColumn, align: 'right' as const, nowrap: true,
                 render: (row: Analysis['months'][number] & { missingFx: number }) => row.missingFx ? count(row.missingFx) : EMPTY_VALUE },
               ...currencies.map(currency => ({
@@ -106,7 +110,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
                 label: item.key === 'rest' ? copy.categoryRest
                   : item.key === 'uncategorized' ? copy.uncategorized
                   : <TextLink href={rankingHref('category', item.key)}>{spendingCategoryName(item.key, copy.categoryNames)}</TextLink>,
-                detail: `${amount(item.amountMinor, 'KRW')} · ${count(item.count)}`,
+                detail: `${amount(item.amountMinor, total)} · ${count(item.count)}`,
               }))}
             />
           ) : <Note size="caption">{copy.noPurchases}</Note>}

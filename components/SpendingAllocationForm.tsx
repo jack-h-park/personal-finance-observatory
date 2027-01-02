@@ -105,8 +105,8 @@ export function SpendingAllocationForm({ row, store, language, actor, feedback, 
                 ])}
                 <option value="excluded">{copy.notHousehold}</option>
               </Select>
-              <Input name={`amount-${index}`} inputMode="decimal" autoComplete="off" placeholder={text.amount}
-                aria-label={text.amountLine(index + 1)} defaultValue={line?.amount ?? ''} />
+              <Input name={`amount-${index}`} inputMode="decimal" autoComplete="off" placeholder={`${text.amount} (${row.currency === 'USD' ? '$' : '₩'})`}
+                aria-label={`${text.amountLine(index + 1)} (${row.currency})`} defaultValue={line?.amount ?? ''} />
               <Input name={`label-${index}`} maxLength={MAX_LABEL_LENGTH} autoComplete="off" placeholder={text.note}
                 aria-label={text.noteLine(index + 1)} defaultValue={line?.label ?? ''} className="col-span-2 sm:col-span-1" />
             </EntryLine>
