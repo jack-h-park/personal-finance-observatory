@@ -15,8 +15,9 @@ export type DataTableColumn<Row = any> = {
   /** Short, plain-language explanation for a domain term or calculation. */
   description?: ReactNode
   /** Hide lower-priority columns on smaller screens while preserving them in horizontal layouts.
-   *  `wide` shows only from 2xl, for detail a 1440px screen cannot fit beside the essentials. */
-  priority?: 'primary' | 'secondary' | 'tertiary' | 'wide'
+   *  `wide` shows only from 2xl, for detail a 1440px screen cannot fit beside the essentials;
+   *  `widest` only from 1800px, for a table that a 1536px screen cannot fit either. */
+  priority?: 'primary' | 'secondary' | 'tertiary' | 'wide' | 'widest'
   nowrap?: boolean
   /** Make the header a sort control. Requires the table to be given `sortHref`. */
   sortable?: boolean
@@ -45,6 +46,7 @@ const PRIORITY_CLASS = {
   secondary: 'hidden md:table-cell',
   tertiary: 'hidden xl:table-cell',
   wide: 'hidden 2xl:table-cell',
+  widest: 'hidden min-[1800px]:table-cell',
 } as const
 
 export function DataTable<Row = any>({
