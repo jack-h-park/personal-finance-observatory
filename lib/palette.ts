@@ -53,6 +53,13 @@ export const ASSET_CLASS_COLOR: Record<
   unclassified: 'var(--text-tertiary)',
 }
 
+/** /tax-years' grouped bars: one colour per asset group. */
+export const TAX_YEAR_GROUP_COLOR: Record<'stock' | 'crypto' | 'gold', string> = {
+  stock: 'var(--brand-blue)',
+  crypto: 'var(--accent-warning)',
+  gold: 'var(--brand-purple)',
+}
+
 /** One fixed colour per account wrapper. */
 export const WRAPPER_COLOR: Record<'taxable' | 'isa' | 'pension', string> = {
   taxable: 'var(--brand-blue)',

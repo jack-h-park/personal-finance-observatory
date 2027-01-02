@@ -148,12 +148,12 @@ test('the former Detailed Records routes are plain items of Cash Flow', () => {
   assert.equal(routeSection('/rebalance/settings', 'en'), 'Settings')
 })
 
-test('the sidebar holds 20 links with every gate on, 19 without supplementary data, and 19 without the spending pilot', () => {
+test('the sidebar holds 21 links with every gate on, 20 without supplementary data, and 20 without the spending pilot', () => {
   for (const language of LANGUAGES) {
     const sections = getPageCopy('sidebar', language).sections
-    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 20, language)
-    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 19, language)
-    assert.equal(navItems(sections, { supplementary: true, localPilot: false }).length, 19, language)
+    assert.equal(navItems(sections, { supplementary: true, localPilot: true }).length, 21, language)
+    assert.equal(navItems(sections, { supplementary: false, localPilot: true }).length, 20, language)
+    assert.equal(navItems(sections, { supplementary: true, localPilot: false }).length, 20, language)
   }
 })
 

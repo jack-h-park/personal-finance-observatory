@@ -44,6 +44,7 @@ import { netWorthSettings } from '@/lib/ui-copy/pages/netWorthSettings'
 import { pension } from '@/lib/ui-copy/pages/pension'
 import { assetEvents } from '@/lib/ui-copy/pages/assetEvents'
 import { fbar } from '@/lib/ui-copy/pages/fbar'
+import { taxYears } from '@/lib/ui-copy/pages/taxYears'
 import { unmanagedAccounts } from '@/lib/ui-copy/pages/unmanagedAccounts'
 import { washSale } from '@/lib/ui-copy/pages/washSale'
 import { cashRaise } from '@/lib/ui-copy/pages/cashRaise'
@@ -100,6 +101,7 @@ export const PAGE_COPY = {
   assetEvents,
   washSale,
   fbar,
+  taxYears,
   unmanagedAccounts,
   cashRaise,
   housing,

@@ -26,6 +26,7 @@ export const UI_ROUTES = [
   '/realized',
   '/realized/cross-border',
   '/fbar',
+  '/tax-years',
   '/transactions',
   // Absent until R0, which is how /fx went on returning 500 under sample data
   // while the capture reported full coverage. A route the net does not visit is
