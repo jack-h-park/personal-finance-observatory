@@ -374,14 +374,18 @@ def utc(seconds):
 
 
 def open_inbox(client, since):
-    """The mailbox's UIDVALIDITY and the UIDs of its mails since that day, newest first."""
+    """The mailbox's UIDVALIDITY and the UIDs since that day of mails naming the export address, newest first.
+
+    The mailbox may serve other purposes, so no other mail is fetched. The search matches any part of
+    the From header; judge_sender still decides who sent each mail it returns.
+    """
     ask(lambda: client.select('INBOX', readonly=True))
     try:
         _, (validity, *_) = client.response('UIDVALIDITY')
         validity = re.fullmatch(rb'\d{1,20}', validity)[0].decode()
     except Exception:
         raise Unavailable from None
-    found = ask(client.uid, 'SEARCH', 'SINCE', since.strftime('%d-%b-%Y'))
+    found = ask(client.uid, 'SEARCH', 'SINCE', since.strftime('%d-%b-%Y'), 'FROM', f'"{EXPORT_ADDRESS}"')
     if not any(isinstance(line, bytes) for line in found):  # imaplib gives None when no SEARCH line came.
         raise Unavailable
     uids = {int(word) for line in found if isinstance(line, bytes)

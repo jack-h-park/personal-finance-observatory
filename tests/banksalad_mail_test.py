@@ -3,6 +3,7 @@ from email import message_from_bytes, policy
 from email.message import EmailMessage
 import hashlib
 import imaplib
+import re
 import importlib.util
 from io import BytesIO, StringIO
 import json
@@ -440,6 +441,16 @@ def export_mail(data, headers=GOOD):
     return raw(*headers, body=body)
 
 
+def sent_from(data, address):
+    """As the server's FROM search does: any From header that holds the address, display name included."""
+    head = data[:data.index(b'\r\n\r\n')].lower()
+    return any(line.startswith(b'from:') and address.lower().encode() in line for line in head.split(b'\r\n'))
+
+
+# The search returns it for the address in the display name, and the sender check refuses it.
+NAMED = ('From', f'"{mail.EXPORT_ADDRESS}" <someone@other.example>')
+
+
 class Wire(imaplib.IMAP4):
     """The real client over an invented server, so that replies are parsed as they are in use."""
 
@@ -490,7 +501,9 @@ class Server:
         if line.startswith('EXAMINE'):
             return b'* 1 EXISTS\r\n* OK [UIDVALIDITY %s] valid\r\n' % self.validity
         if line.startswith('UID SEARCH'):
-            return b'* SEARCH ' + b' '.join(b'%d' % uid for uid in self.mails) + b'\r\n'
+            wanted = re.search(r'FROM "([^"]*)"', line)
+            return b'* SEARCH ' + b' '.join(b'%d' % uid for uid, data in self.mails.items()
+                                            if wanted is None or sent_from(data, wanted[1])) + b'\r\n'
         uid = int(line.split()[2])
         data = self.mails[uid]
         if 'HEADER' in line:
@@ -572,6 +585,9 @@ class MailboxCase(unittest.TestCase):
         return {uid: item['outcome'] for uid, item in self.state()['mails'].items()}
 
 
+SEARCHED = f'UID SEARCH SINCE 27-Oct-2026 FROM "{mail.EXPORT_ADDRESS}"'
+
+
 class RunTest(MailboxCase):
     def test_places_a_good_mail_once(self):
         result = self.run_mail()
@@ -588,16 +604,23 @@ class RunTest(MailboxCase):
                 'sha256': hashlib.sha256(self.books[0]).hexdigest(), 'start': '2026-11-04', 'end': '2026-12-03'}}})
         self.server.commands.clear()
         self.assertEqual(self.run_mail()['outcomes'], {})
-        self.assertEqual(self.server.commands, ['EXAMINE INBOX', 'UID SEARCH SINCE 27-Oct-2026'])
+        self.assertEqual(self.server.commands, ['EXAMINE INBOX', SEARCHED])
 
     def test_sends_only_reading_commands_and_headers_first(self):
         self.run_mail()
         self.assertEqual(self.server.commands, [
-            'EXAMINE INBOX', 'UID SEARCH SINCE 27-Oct-2026',
+            'EXAMINE INBOX', SEARCHED,
             'UID FETCH 12 (RFC822.SIZE INTERNALDATE BODY.PEEK[HEADER]<0.262144>)', 'UID FETCH 12 (BODY.PEEK[])'])
 
+    def test_never_reads_mail_from_anyone_else(self):
+        self.server.mails = {7: raw(('Authentication-Results', PASS), ('From', 'someone@other.example')),
+                             8: export_mail(self.zips[0])}
+        self.run_mail()
+        self.assertEqual(self.outcomes(), {'8': 'received'})
+        self.assertEqual([line for line in self.server.commands if 'FETCH 7 ' in line], [])
+
     def test_fetches_no_body_it_will_not_open(self):
-        other = (('Authentication-Results', PASS), ('From', 'someone@other.example'))
+        other = (('Authentication-Results', PASS), NAMED)
         self.server.mails = {1: export_mail(self.zips[0], other), 2: export_mail(self.zips[0], GOOD[1:]),
                              3: export_mail(self.zips[0]), 4: export_mail(self.zips[0], other)}
         self.server.sizes = {3: 24 * 1024 * 1024 + 1, 4: 24 * 1024 * 1024 + 1}
@@ -690,7 +713,7 @@ class RunTest(MailboxCase):
                 self.assertIn(self.outcomes()['12'], ('received', 'duplicate'))
 
     def test_a_mail_without_identifying_headers_has_a_stable_digest(self):
-        bare = (('From', 'someone@other.example'),)
+        bare = (NAMED,)
         self.server.mails = {1: raw(*bare), 2: raw(*bare, ('Subject', 'x'))}
         self.run_mail()
         first = {uid: item['mail'] for uid, item in self.state()['mails'].items()}
@@ -700,7 +723,7 @@ class RunTest(MailboxCase):
         self.assertEqual({uid: item['mail'] for uid, item in self.state()['mails'].items()}, first)
 
     def test_takes_the_newest_first_and_stops_after_30_seconds(self):
-        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (9, 10, 11)}
+        self.server.mails = {uid: raw(NAMED) for uid in (9, 10, 11)}
         clock = iter([START, START + 29.9, START + 30])
         result = self.run_mail(now=lambda: next(clock))
         self.assertTrue(result['ok'])
@@ -710,7 +733,7 @@ class RunTest(MailboxCase):
         self.assertEqual(len(self.outcomes()), 3)
 
     def test_starts_one_mail_however_long_connecting_took(self):
-        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (10, 11)}
+        self.server.mails = {uid: raw(NAMED) for uid in (10, 11)}
         for expected in (['11'], ['10', '11']):
             clock = iter([START])
             self.assertTrue(self.run_mail(now=lambda: next(clock, START + 50))['ok'])
@@ -1048,7 +1071,7 @@ class LastingFaultTest(TwoExportsCase):
         (self.root / 'mail-intake.json').write_text(json.dumps({**self.state(), 'mails': {}, 'faults': {
             '13': '2026-12-26T08:00:00+00:00', '14': '2026-12-26T07:00:00+00:00', '15': '2026-12-26T09:00:00+00:00',
             '99': '2026-12-26T09:00:00+00:00'}}))
-        other = raw(('From', 'someone@other.example'))
+        other = raw(NAMED)
         self.server.mails.update({uid: other for uid in (11, 13, 14, 15, 16)})
         self.server.special = {'FETCH 15 (': self.ANSWERS['drop']}
         self.at(0)
@@ -1230,7 +1253,7 @@ class UnfinishedTest(TwoExportsCase):
         self.assertEqual((self.state()['faults'], self.state()['unfinished'], self.server.bodies()), ({}, [], []))
 
     def test_only_a_body_costs_another_write(self):
-        self.server.mails = {uid: raw(('From', 'someone@other.example')) for uid in (1, 2)}
+        self.server.mails = {uid: raw(NAMED) for uid in (1, 2)}
         for expected in (3, 3):  # One a mail and one for the run; then two for the export.
             with patch.object(os, 'replace', side_effect=os.replace) as replace:
                 self.at(0)
@@ -1248,7 +1271,7 @@ class UnfinishedTest(TwoExportsCase):
 
 class CommandTest(MailboxCase):
     def test_run_prints_one_line_for_the_runner(self):
-        self.server.mails[13] = raw(('From', 'someone@other.example'))
+        self.server.mails[13] = raw(NAMED)
         code, out, err = self.command('run', self.config_file)
         self.assertEqual((code, err, out.count('\n')), (0, '', 1))
         self.assertEqual(json.loads(out), {'error': None, 'outcomes': {'ignored': 1, 'received': 1}})
