@@ -207,7 +207,8 @@ export function selectForYear(args: {
    * short-term gains first and a long-term one off the long-term gains. The earlier, short-term sale is
    * then usually the cheaper one, but not always: under Korea's credit for US tax, the credit can fall by
    * more than the US tax does. With no net short-term gain left the two terms cost the same
-   * (tests/cash-raise-select.test.ts).
+   * (tests/cash-raise-select.test.ts). Only the whole year shows which case holds, so the plan drops a
+   * loss lot's wait where it does not lower the tax (`dropIdleWaits` in plan.ts).
    */
   const timed = (taken: Part): SalePick => {
     const { candidate } = taken

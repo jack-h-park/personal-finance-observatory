@@ -512,3 +512,23 @@ test('moving a loss to next year changes the tax only when this year stops being
     assert.equal(reason.kind, 'loss_offsets', id)
   }
 })
+
+/** A loss that turns long-term on 2026-12-16, after the window opens, with gains of both terms to date. */
+const lossWait = (ytd: Partial<CashRaiseInput['ytd']>, policy = withWages()) => {
+  const positions = [position('DOWN', [usdLot('DOWN', 300, 150, 100, '2025-12-15')])]
+  const out = build(input({ positions, ytd: { ...input().ytd, ...ytd, lotCount: 2 } }), { targetKrw: 300 * 100 * RATE, policy })
+  const [pick] = picks(plan(out, 'this_year'))
+  return [pick.earliest, pick.candidate.holdingBucket, pick.waitsFor ?? null]
+}
+
+test('a loss does not wait for the long term where the short-term sale costs no more', () => {
+  // No net short-term gain: both terms cost the same. With gains of both terms, short is cheaper.
+  for (const ytd of [{ usLongUsd: 45_000 }, { usShortUsd: 40_000, usLongUsd: 45_000 }]) {
+    assert.deepEqual(lossWait(ytd), ['2026-12-06', 'short', null])
+  }
+})
+
+test('a loss waits for the long term where Korea’s credit for US tax makes waiting cheaper', () => {
+  const ytd = { krTaxableGainKrw: 60_000 * RATE, usShortUsd: 40_000, usLongUsd: 20_000, usSourceShortUsd: 10_000, usSourceLongUsd: 20_000 }
+  assert.deepEqual(lossWait(ytd, withSourceCredit(withUs(examplePolicy(), { wageBaseUsd: 100_000, wageBaseYear: 2026, annualIncomeGrowthPct: 0 }))), ['2026-12-16', 'long', 'long_term'])
+})
