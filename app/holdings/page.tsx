@@ -161,17 +161,17 @@ export default async function HoldingsPage({
       // The market badge sits with the ticker it qualifies, which saves the
       // column it used to fill; the market filter above still selects by it.
       render: (r) => (
-        <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[11rem]">
+        <TextLink variant="quiet" layout="block" href={positionHref(r.market, r.ticker)} className="min-w-[10.5rem]">
           <span className="flex items-center gap-1.5">
             <Badge tone={marketTone(r.market)}>{r.market}</Badge>
             <span className="font-mono text-caption text-info">{r.ticker}</span>
           </span>
-          <span className="mt-1 block max-w-[11rem] truncate text-caption font-medium text-ink xl:max-w-[13rem]">{r.name}</span>
-          {/* Below 2xl the status column is hidden, so a row whose own figures
+          <span className="mt-1 block max-w-[10.5rem] truncate text-caption font-medium text-ink xl:max-w-[13rem]">{r.name}</span>
+          {/* Below 1800px the status column is hidden, so a row whose own figures
               are incomplete says so here. The figures of an estimated row are
               whole (only its tax-lot coverage is not), so it stays quiet. */}
           {ROW_FIGURES_INCOMPLETE.has(r.cost_status) && (
-            <span className="mt-1 block 2xl:hidden">
+            <span className="mt-1 block min-[1800px]:hidden">
               <Badge tone={COST_BASIS_STATUS_TONE[r.cost_status] ?? 'neutral'}>{copy.costStatus[r.cost_status] ?? r.cost_status}</Badge>
             </span>
           )}
@@ -211,7 +211,7 @@ export default async function HoldingsPage({
         )
       },
     },
-    { key: 'quantity', label: copy.quantity, priority: 'tertiary', align: 'right', sortable: true, nowrap: true, render: (r) => fmtQuantity(r.quantity, 2) },
+    { key: 'quantity', label: copy.quantity, priority: 'wide', align: 'right', sortable: true, nowrap: true, render: (r) => fmtQuantity(r.quantity, 2) },
     {
       key: 'base_cost',
       label: copy.costBasis,
@@ -243,8 +243,8 @@ export default async function HoldingsPage({
       render: (r) => (
         <>
           {twoCurrencies(r.native_unrealized_gl, r.base_unrealized_gl, r.currency, signedAmount)}
-          {/* The return has its own column only from 2xl. */}
-          <span className="mt-0.5 block text-label 2xl:hidden">
+          {/* The return has its own column only from 1800px. */}
+          <span className="mt-0.5 block text-label min-[1800px]:hidden">
             <Signed value={r.native_unrealized_gl_pct} format={(m) => fmtPct(m)} />
           </span>
         </>
@@ -256,7 +256,7 @@ export default async function HoldingsPage({
       description: copy.returnDescription,
       align: 'right',
       sortable: true,
-      priority: 'wide',
+      priority: 'widest',
       nowrap: true,
       render: (r) => (
         <div className="min-w-[4rem]">
@@ -299,7 +299,7 @@ export default async function HoldingsPage({
           ))}
         </>
       ),
-      priority: 'wide',
+      priority: 'widest',
       sortable: true,
       sortFirst: 'asc',
       nowrap: true,
@@ -307,7 +307,7 @@ export default async function HoldingsPage({
     },
   ]
   // Last, so its help opens inward: the status column before it is hidden
-  // below 2xl. Pushed rather than spread into the array, so the column scan in
+  // below 1800px. Pushed rather than spread into the array, so the column scan in
   // tests/table-priority.test.ts still reads the literal.
   if (trends) {
     columns.push({
