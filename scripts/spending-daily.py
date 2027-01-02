@@ -23,6 +23,9 @@ from zoneinfo import ZoneInfo
 STORAGE = Path('private-data/personal-finance-offline/state/spending.sqlite')
 HEX = re.compile(r'[0-9a-f]{64}')
 RUN_ID = re.compile(r'[A-Za-z0-9][A-Za-z0-9_-]{0,100}')
+# The outcomes scripts/banksalad-mail.py counts, and the errors it names.
+MAIL_OUTCOMES = ('received', 'duplicate', 'ignored', 'unverified', 'password_rejected', 'invalid_attachment')
+MAIL_ERRORS = ('mail_unavailable', 'invalid_credentials_file')
 # Card debits that are not purchases: issuer charges and cash. They wait for review under any policy.
 NOT_A_PURCHASE = re.compile(r'\b(INTEREST|FEES?|FINANCE CHARGE|CASH ADVANCE|BALANCE TRANSFER|LATE PAYMENT|ANNUAL MEMBERSHIP|'
                             r'ADJUSTMENT|PAYMENT)\b', re.IGNORECASE)
@@ -377,6 +380,38 @@ def collect_snaptrade_fallback(config, runs, key):
     return status
 
 
+def tick_mail_intake(root, config):
+    """Place the workbooks BankSalad mailed where the inbox scan finds them.
+
+    Never raises: a passing network fault must not raise an alert every tick, and the health check
+    reports a lasting one. Only known names and counts of the step's output reach the report.
+    """
+    outcomes = {}
+    try:
+        result = subprocess.run([config['workbookPython'], str(Path(config['checkout']) / 'scripts/banksalad-mail.py'),
+                                 'run', str(root / 'config.json')], capture_output=True, timeout=60)
+        packet = json.loads(result.stdout)
+        error, counts = packet['error'], packet['outcomes']
+        require(error is None or error in MAIL_ERRORS, 'invalid_mail_output')
+        require(isinstance(counts, dict) and all(name in MAIL_OUTCOMES and type(count) is int and count >= 0
+                                                 for name, count in counts.items()), 'invalid_mail_output')
+        outcomes = counts
+        if result.returncode == 0 and error is None:
+            return dict(status='checked', outcomes=outcomes)
+        reason = error or 'mail_step_failed'
+    except subprocess.TimeoutExpired:
+        reason = 'mail_step_timeout'
+    except Exception:
+        reason = 'mail_step_failed'
+    return dict(status='failed', outcomes=outcomes, reason=reason)
+
+
+def unfinished_publication(root):
+    """Whether a run was prepared but not published. Nothing else may be staged until it is recovered."""
+    return any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
+               for item in (root / 'runs').iterdir())
+
+
 def tick_workbook_inbox(root, config):
     inbox = config['workbookInbox']
     stage = root / 'intake'
@@ -395,42 +430,98 @@ def tick_workbook_inbox(root, config):
     work += [(pair, card) for card, issuers in zip(cards, packet.get('cardIssuers', []))
              for pair in packet['pairs'] if pair['issuer'] in issuers]
     for pair, card in work:
-        bank, issuer = pair['bank'], pair['issuer']
-        require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
-        key = 'inbox-' + digest(encode(pair if card is None else {**pair, 'card': card['accountId']}))
-        if card is not None:
-            pair = {**pair, 'accountId': card['accountId']}
-        scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
-                  'binding': str(binding if card is None else card['binding']), 'pointer': str(stage / 'pairs' / (key + '.json'))}
-        if card is not None:
-            scoped['accountLabels'] = card['accountLabels']
-        combined = {**config, 'sources': {key: scoped}}
-        existing = Path(scoped['pointer'])
-        if existing.is_file():
-            run = read(existing)['runId']
-            require(RUN_ID.fullmatch(run), 'invalid_run_id')
-            if (root / 'runs' / run / 'published.json').is_file():
-                reviews.append({**pair, 'run': run, 'status': 'already_published'})
-                continue
-        queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
-                                  stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'])
-        run = queued['run']
-        directory = root / 'runs' / run
-        if (directory / 'published.json').is_file():
-            reviews.append({**pair, 'run': run, 'status': 'already_published'})
-            continue
-        active = active_run(root)
-        review = preview(root, scoped, active, directory)
-        info = {**pair, 'run': run, 'status': review['status'], 'inserted': review['inserted'],
-                'matched': review['matched'], 'held': len(review['held'])}
-        if review['status'] == 'preview':
-            if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
-                approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
-                info['status'] = apply(root, scoped, active, directory, review)['status']
-            else:
-                info['status'] = 'awaiting_review'
-        reviews.append(info)
-    return {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
+        named = pair if card is None else {**pair, 'accountId': card['accountId']}
+        try:
+            reviews.append({**named, **tick_workbook_pair(root, config, stage, pair, card)})
+        except Exception as error:
+            if unfinished_publication(root):
+                raise
+            reviews.append({**named, 'status': 'failed', 'reason': safe_reason(error)})
+    report = {'files': packet['files'], 'pairs': reviews, 'documents': packet.get('documents', [])}
+    failed = next((review for review in reviews if review['status'] == 'failed'), None)
+    if failed:
+        # Readers of a failed inbox look at these two, not at the pairs.
+        report.update(status='failed', reason=failed['reason'])
+    return report
+
+
+def holds_in_shared_days(stage, pair, held):
+    """The held rows on days both files cover. A row whose day is unknown counts as one of them."""
+    marker = stage / 'index' / (pair['issuer'] + '.json')
+    if not marker.is_file():
+        return held
+    issuer = read(marker)
+    start, end = max(pair['start'], issuer['start']), min(pair['end'], issuer['end'])
+    days = [hold.get('fingerprint', {}).get('postedDate') for hold in held]
+    return [hold for hold, day in zip(held, days) if day is None or start <= day <= end]
+
+
+def new_holds(root, active, account, held):
+    """The held rows that the snapshot does not list yet for this account and the owner did not exclude.
+
+    A refund of last month's purchase is usually listed: Samsung dates it on the day of the purchase, so
+    the pair with that month's file posted the refund and published the BankSalad row as held.
+    """
+    listed = {hold['observationKey'] for hold in snapshot_holds(root, active) if hold.get('accountId') == account}
+    named = [hold for hold in held if hold.get('observationKey')]
+    # Without a key only the row number would name the row, and that means nothing in another file.
+    unnamed = [hold for hold in held if not hold.get('observationKey')]
+    return unnamed + holds_not_in(root, active, account, named, listed)
+
+
+def closed_without_activity(directory):
+    receipt = directory / 'rejected.json'
+    return receipt.is_file() and read(receipt).get('reason') == 'no_card_activity'
+
+
+def tick_workbook_pair(root, config, stage, pair, card):
+    """Review one card's rows of one pair, and publish them when nothing needs a person."""
+    bank, issuer = pair['bank'], pair['issuer']
+    require(HEX.fullmatch(bank) and HEX.fullmatch(issuer), 'invalid_inbox_checksum')
+    key = 'inbox-' + digest(encode(pair if card is None else {**pair, 'card': card['accountId']}))
+    scoped = {**config, 'kind': 'workbook', 'sourceKey': key, 'issuerWindow': True,
+              'binding': str(config['workbookInbox']['binding'] if card is None else card['binding']),
+              'pointer': str(stage / 'pairs' / (key + '.json'))}
+    if card is not None:
+        scoped['accountLabels'] = card['accountLabels']
+    combined = {**config, 'sources': {key: scoped}}
+    existing = Path(scoped['pointer'])
+    if existing.is_file():
+        queued = read(existing)
+        run = queued['runId']
+        require(RUN_ID.fullmatch(run), 'invalid_run_id')
+        if (root / 'runs' / run / 'published.json').is_file():
+            return dict(run=run, status='already_published')
+        # A corrected binding may name the card the rows belong to, so it reads the pair again.
+        if closed_without_activity(root / 'runs' / run) and \
+                queued['bindingSha256'] == digest(Path(scoped['binding']).read_bytes()):
+            return dict(run=run, status='no_card_activity')
+    queued = enqueue_workbook(root, combined, key, stage / 'originals' / (bank + '.xlsx'),
+                              stage / 'originals' / (issuer + '.xlsx'), pair['start'], pair['end'],
+                              inbox=True)
+    run = queued['run']
+    directory = root / 'runs' / run
+    if closed_without_activity(directory):
+        return dict(run=run, status='no_card_activity')
+    if (directory / 'published.json').is_file():
+        return dict(run=run, status='already_published')
+    active = active_run(root)
+    review = preview(root, scoped, active, directory)
+    info = dict(run=run, status=review['status'], inserted=review['inserted'],
+                matched=review['matched'], held=len(review['held']))
+    if review['status'] == 'preview':
+        if not review['issues'] and (review['inserted'] or review['matched'] or review.get('evidenceLinked')):
+            approve(root, run, review['reviewToken'], keep_holds=bool(review['held']))
+            info['status'] = apply(root, scoped, active, directory, review)['status']
+        elif not review['issues'] and not new_holds(root, active, read(Path(scoped['binding']))['accountId'],
+                                                    holds_in_shared_days(stage, pair, review['held'])):
+            # The days both files cover have nothing to add, and neither file changes. Rows on other days
+            # belong to another Samsung file, or to one the monthly reminder asks for.
+            atomic(directory / 'rejected.json', encode(dict(run=run, source=key, reason='no_card_activity')))
+            info['status'] = 'no_card_activity'
+        else:
+            info['status'] = 'awaiting_review'
+    return info
 
 
 def banksalad_spending_sources(config):
@@ -578,14 +669,23 @@ def changes_nothing(root, active, account, result):
     """Whether a BankSalad spending export adds no row, holds nothing new and releases no hold."""
     if result['issues'] or result['inserted']:
         return False
-    parent = root / 'runs' / active
-    listed = {hold['observationKey'] for hold in read(parent / 'snapshot.json')['snapshot']['holds']
-              if isinstance(hold, dict) and hold.get('observationKey')}
+    listed = {hold['observationKey'] for hold in snapshot_holds(root, active)}
     if listed & set(result['resolvedKeys']):
         return False
-    exclusions = owner_exclusions(parent / STORAGE)
-    return all(hold.get('observationKey') in listed or
-               owner_excluded(published_hold(hold, account, 'KRW', None), exclusions) for hold in result['held'])
+    return not holds_not_in(root, active, account, result['held'], listed)
+
+
+def snapshot_holds(root, active):
+    """The holds of the active snapshot that name their row."""
+    return [hold for hold in read(root / 'runs' / active / 'snapshot.json')['snapshot']['holds']
+            if isinstance(hold, dict) and hold.get('observationKey')]
+
+
+def holds_not_in(root, active, account, held, listed):
+    """The held rows whose key is not in `listed` and that the owner did not exclude from spending."""
+    exclusions = owner_exclusions(root / 'runs' / active / STORAGE)
+    return [hold for hold in held if hold.get('observationKey') not in listed and
+            not owner_excluded(published_hold(hold, account, 'KRW', None), exclusions)]
 
 
 def apply_owner_exclusions(root, config, active, before, exclusions):
@@ -824,8 +924,7 @@ def tick(root, config):
         except Exception as error:
             results[key] = dict(status='failed', reason=safe_reason(error))
             # Finish an interrupted publication before any later source stages changes.
-            if any((item / 'prepared.json').is_file() and not (item / 'published.json').is_file()
-                   for item in runs.iterdir()):
+            if unfinished_publication(root):
                 break
     for key, result in results.items():
         if result['status'] == 'awaiting_review':
@@ -848,18 +947,25 @@ def tick(root, config):
         report['autoCardReplay'] = replayed
         if any(x['status'] == 'failed' for x in replayed.values()):
             report['status'] = 'attention_required'
-    if 'workbookInbox' in config and not any((item / 'prepared.json').is_file() and
-            not (item / 'published.json').is_file() for item in runs.iterdir()):
+    mail = config.get('mailIntake')
+    # Runs even while an unfinished publication holds the inbox: it only places files.
+    if isinstance(mail, dict) and mail.get('enabled') is True:
+        report['mail'] = tick_mail_intake(root, config)
+    if 'workbookInbox' in config and not unfinished_publication(root):
         try:
             report['inbox'] = tick_workbook_inbox(root, config)
         except Exception as error:
-            report.update(status='attention_required', inbox={'status': 'failed', 'reason': safe_reason(error)})
-        if any('banksaladSpending' in source for source in sources.values()) and report['inbox'].get('status') != 'failed':
-            try:
-                report['inbox']['spending'] = tick_banksalad_spending(root, config)
-            except Exception as error:
-                report['status'] = 'attention_required'
-                report['inbox']['spending'] = {'status': 'failed', 'reason': safe_reason(error)}
+            report['inbox'] = {'status': 'failed', 'reason': safe_reason(error)}
+        else:
+            # Runs also after a failed pair: the workbooks are archived all the same.
+            if any('banksaladSpending' in source for source in sources.values()):
+                try:
+                    report['inbox']['spending'] = tick_banksalad_spending(root, config)
+                except Exception as error:
+                    report['status'] = 'attention_required'
+                    report['inbox']['spending'] = {'status': 'failed', 'reason': safe_reason(error)}
+        if report['inbox'].get('status') == 'failed':
+            report['status'] = 'attention_required'
         atomic(root / 'intake-status.json', encode(report['inbox']))
     try:
         summary = publish_automation_summary(root, config, results, report)
@@ -976,7 +1082,7 @@ def collection_failures(config):
 def inbox_summary(root, config, report):
     inbox = config['workbookInbox']
     result = report.get('inbox') or {}
-    through = {}
+    through, periods = {}, []
     index = root / 'intake' / 'index'
     for marker in sorted(index.glob('*.json')) if index.is_dir() else []:
         try:
@@ -986,6 +1092,8 @@ def inbox_summary(root, config, report):
         kind, end = item.get('kind'), item.get('end')
         if item.get('status') == 'archived' and kind in ('banksalad', 'samsung') and isinstance(end, str):
             through[kind] = max(through.get(kind, end), end)
+            if kind == 'samsung' and isinstance(item.get('start'), str):
+                periods.append((item['start'], end))
     cards = inbox.get('additionalCards') or []
     documents = inbox.get('chaseDocuments') or {}
     return dict(
@@ -995,7 +1103,9 @@ def inbox_summary(root, config, report):
         status='failed' if result.get('status') == 'failed' else 'checked' if result else 'unknown',
         reason=result.get('reason'),
         waiting=sum(1 for pair in result.get('pairs', []) if pair.get('status') == 'awaiting_review'),
-        through=through)
+        through=through,
+        # The latest end alone would hide a month no Samsung workbook covers.
+        samsungPeriods=[dict(start=start, end=end) for start, end in sorted(set(periods))])
 
 
 def publish_automation_summary(root, config, results, report):
@@ -1030,6 +1140,8 @@ def publish_automation_summary(root, config, results, report):
     packet = dict(schemaVersion=1, checkedAt=datetime.now(ZoneInfo('UTC')).isoformat(),
                   status=report['status'], sources=sources, ledger=ledger,
                   inbox=inbox_summary(root, config, report) if 'workbookInbox' in config else None)
+    if 'mail' in report:
+        packet['mail'] = report['mail']
     atomic(folder / 'automation-summary.json', encode(packet))
     return dict(sources=len(sources), ledger=ledger is not None)
 
@@ -1083,7 +1195,8 @@ def carry_decisions(runs, directory, key, active):
     carried.unlink(missing_ok=True)
 
 
-def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False):
+def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False, inbox=False):
+    """Queue the files as the source's next run. `inbox` marks a pair the scan found, which has a source of its own."""
     require(RUN_ID.fullmatch(key) and key in config.get('sources', {}), 'invalid_workbook_source')
     source = config['sources'][key]
     allowed = ('us-evidence', 'snaptrade-card') if us else ('workbook', 'banksalad-evidence')
@@ -1122,10 +1235,13 @@ def enqueue_workbook(root, config, key, banksalad, issuer, start, end, us=False)
         require(RUN_ID.fullmatch(previous), 'invalid_run_id')
         open_run = root / 'runs' / previous
         open_preview = open_run / 'preview.json'
+        # The key of an inbox pair names its files, so only the binding can differ here.
         require(previous == metadata['runId'] or (open_run / 'published.json').is_file() or
+                (inbox and not (open_run / 'prepared.json').is_file()) or
                 (open_run / 'rejected.json').is_file() or (open_preview.is_file() and read(open_preview)['status'] == 'already_applied'), 'workbook_review_pending')
     directory = root / 'runs' / metadata['runId']
-    require(not (directory / 'rejected.json').is_file(), 'workbook_rejected')
+    # The binding may be one the pair was already closed under: its run is found again, not refused.
+    require(not (directory / 'rejected.json').is_file() or inbox and closed_without_activity(directory), 'workbook_rejected')
     directory.mkdir(parents=True, exist_ok=True)
     for name, body in ((input_name, bank), (issuer_name, card), ('pointer.json', encode(metadata))):
         if body is None:
@@ -1800,7 +1916,7 @@ def main():
                     result['sources'] = last_sources(root)
                 atomic(root / 'status.json', encode(result))
     print(encode(result).decode().rstrip())
-    if result['status'] == 'attention_required':
+    if result.get('status') == 'attention_required':  # A publication receipt has no status.
         sys.exit(1)
 
 

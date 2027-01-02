@@ -70,6 +70,9 @@ function parseInbox(value: unknown): AutomationInbox | null {
       ...(isDay(through.banksalad) ? { banksalad: through.banksalad } : {}),
       ...(isDay(through.samsung) ? { samsung: through.samsung } : {}),
     },
+    ...(Array.isArray(value.samsungPeriods) ? {
+      samsungPeriods: value.samsungPeriods.flatMap(period => isObject(period) && isDay(period.start) && isDay(period.end) ? [{ start: period.start, end: period.end }] : []),
+    } : {}),
   }
 }
 

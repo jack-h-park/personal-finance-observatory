@@ -181,11 +181,14 @@ test('the adapter drops what it cannot read and marks an old summary stale', () 
     sources: [{ key: 'card-a', kind: 'mystery', accounts: ['card-a', 7], collection: 'sometimes', status: 'checked',
       policies: { card: { mode: 'allDebits', merchants: 0, since: '2026-11-01' } }, receivedAt: 'yesterday' }, { key: 3 }],
     ledger: [{ account: 'card-a', source: 'reviewed-x', count: 2, last: '2026-11-01', oneTime: true }, { account: 'bad' }],
-    inbox: { accounts: ['issuer-d'], waiting: 2, through: { banksalad: '2026-11-30', samsung: 'soon' } },
+    inbox: { accounts: ['issuer-d'], waiting: 2, through: { banksalad: '2026-11-30', samsung: 'soon' },
+      samsungPeriods: [{ start: '2026-10-01', end: '2026-10-31' }, { start: '2026-11-01', end: 'soon' }, 3] },
   })!
   assert.deepEqual(parsed.sources.map(item => [item.kind, item.collection, item.accounts, item.receivedAt]), [['unknown', 'unknown', ['card-a'], null]])
   assert.equal(parsed.ledger!.length, 1)
   assert.deepEqual(parsed.inbox!.through, { banksalad: '2026-11-30' })
+  assert.deepEqual(parsed.inbox!.samsungPeriods, [{ start: '2026-10-01', end: '2026-10-31' }])
+  assert.equal(parseAutomationSummary(summary())!.inbox!.samsungPeriods, undefined)
 
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'automation-summary-'))
   try {
@@ -225,7 +228,8 @@ test('received dates: a published bank feed by its as-of day, a file only when i
       source('file-ok', ['wallet-c'], { kind: 'banksalad-evidence', collection: 'inbox', spending: { since: '2026-11-04' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' }),
       source('file-gap', ['wallet-g'], { kind: 'banksalad-evidence', collection: 'inbox', spending: { since: '2026-09-05' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' }),
     ],
-    inbox: { accounts: ['issuer-d'], documentAccounts: [], status: 'checked', reason: null, waiting: 0, through: { banksalad: '2026-11-30', samsung: '2026-11-22' } },
+    inbox: { accounts: ['issuer-d'], documentAccounts: [], status: 'checked', reason: null, waiting: 0, through: { banksalad: '2026-11-30', samsung: '2026-11-22' },
+      samsungPeriods: [{ start: '2026-10-01', end: '2026-11-22' }] },
   })
   const received = receivedByAccount(packet, true)
   assert.deepEqual(received.get('card-a'), { through: '2026-11-29', basis: 'provider', failedAt: '2026-12-01T18:05:06Z' })
@@ -235,6 +239,35 @@ test('received dates: a published bank feed by its as-of day, a file only when i
   assert.deepEqual(received.get('issuer-d'), { through: '2026-11-22', basis: 'file', failedAt: null }, 'both files must reach the day')
   assert.equal(receivedByAccount(packet, false).size, 0)
   assert.equal(receivedByAccount({ ...packet, inbox: { ...packet.inbox!, waiting: 1 } }, true).has('issuer-d'), false)
+})
+
+test('a paired card is received only up to a gap in the Samsung periods after its last ledger row', () => {
+  const day = (first: string, last: string) => ({ start: first, end: last })
+  const [september, october, november, december] = [day('2026-09-01', '2026-09-30'), day('2026-10-01', '2026-10-31'), day('2026-11-01', '2026-11-30'), day('2026-12-01', '2026-12-04')]
+  const last: Record<string, string> = { 'card-one': '2026-10-20', 'card-two': '2026-12-02', 'card-new': '' }
+  const packet = (samsungPeriods: ReturnType<typeof day>[] | undefined, ledger: AutomationSummary['ledger'] = Object.entries(last).filter(([, posted]) => posted)
+    .flatMap(([account, posted]) => ['2026-05-05', posted].map((at, index) => ({ account, source: `source-${index}`, count: 1, last: at, oneTime: index === 0 })))) =>
+    summary({ sources: [], ledger, inbox: { accounts: Object.keys(last), documentAccounts: [], status: 'checked', reason: null, waiting: 0,
+      through: { banksalad: '2026-12-04', samsung: '2026-12-04' }, ...(samsungPeriods ? { samsungPeriods } : {}) } })
+  const through = (...args: Parameters<typeof packet>) => {
+    const received = receivedByAccount(packet(...args), true)
+    return Object.keys(last).map(account => received.get(account)?.through)
+  }
+  // Per card: the first card's last row is in October, the second one's after the gap. A card without a row starts at the first file.
+  assert.deepEqual(through([december, october]), ['2026-10-31', '2026-12-04', '2026-10-31'])
+  assert.deepEqual(through([december, october, november]), ['2026-12-04', '2026-12-04', '2026-12-04'])
+  // Overlapping files join too, and an old one-time file with a gap behind it takes nothing back.
+  assert.deepEqual(through([day('2026-01-01', '2026-03-31'), october, day('2026-10-15', '2026-11-30'), december]).slice(0, 2), ['2026-12-04', '2026-12-04'])
+  assert.deepEqual(through([september, december]).slice(0, 2), ['2026-10-20', '2026-12-04'])
+  // Without the periods or the ledger dates nothing is claimed.
+  assert.deepEqual(through(undefined), [undefined, undefined, undefined])
+  assert.deepEqual(through([october, november, december], null), [undefined, undefined, undefined])
+
+  const snapshot = { rows: [], coverage: [{ accountId: 'card-one', currency: 'KRW' as const, first: '2026-05-05', last: '2026-10-20', count: 2 }] }
+  const months = (periods: ReturnType<typeof day>[]) => assessSpendingCoverage(snapshot, { today: '2026-12-05', months: 3, received: receivedByAccount(packet(periods), true) })
+    .accounts[0].cells.map(cell => cell.status)
+  assert.deepEqual(months([october, december]), ['covered', 'behind', 'behind'])
+  assert.deepEqual(months([october, november, december]), ['covered', 'covered', 'covered'])
 })
 
 test('a source whose newest export changed nothing is judged like a published one', () => {
@@ -289,4 +322,11 @@ test('the adapter keeps data dates and the last attempt, and drops malformed one
   assert.deepEqual(parsed.sources[0].lastAttempt, { status: 'failed', at: '2026-12-01T18:05:06Z', code: 'x' })
   assert.equal(parsed.sources[1].lastAttempt, undefined)
   assert.equal(parsed.inbox!.status, 'unknown')
+})
+
+test('the adapter ignores the mail step the runner adds beside the sources', () => {
+  const mail = { status: 'failed', reason: 'mail_unavailable', outcomes: { received: 1 } }
+  const parsed = parseAutomationSummary({ ...summary(), mail })
+  assert.ok(parsed)
+  assert.deepEqual(parsed, parseAutomationSummary(summary()))
 })

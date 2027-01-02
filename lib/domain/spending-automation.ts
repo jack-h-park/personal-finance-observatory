@@ -55,6 +55,8 @@ export type AutomationInbox = {
   waiting: number
   /** The last day each kind of workbook it archived reaches. */
   through: { banksalad?: string; samsung?: string }
+  /** The query periods of the Samsung workbooks it archived; missing in a summary written before the runner listed them. */
+  samsungPeriods?: { start: string; end: string }[]
 }
 
 export type AutomationSummary = {
@@ -245,13 +247,31 @@ export function buildSpendingIntake(input: {
 const IN_LEDGER = new Set(['already_published', 'published', 'already_applied', 'applied', 'no_posted_activity', 'covered_by_primary', 'nothing_new'])
 
 /**
+ * The last day the Samsung periods reach from the account's last ledger row on, without a day between
+ * them that none covers. What lies before that row is in the ledger, so a gap among old one-time files
+ * does not matter; an account without a row starts at the first file. Null when the summary does not say.
+ */
+function samsungReach(summary: AutomationSummary, account: string): string | null {
+  const periods = summary.inbox?.samsungPeriods
+  if (!periods?.length || !summary.ledger) return null
+  const ordered = [...periods].sort((a, b) => a.start.localeCompare(b.start))
+  const dayAfter = (day: string) => new Date(Date.parse(day + 'T00:00:00Z') + 86_400_000).toISOString().slice(0, 10)
+  let reach = summary.ledger.filter(row => row.account === account).map(row => row.last).sort().at(-1) ?? ordered[0].end
+  for (const period of ordered) {
+    if (period.start > dayAfter(reach)) break
+    if (period.end > reach) reach = period.end
+  }
+  return reach
+}
+
+/**
  * How far each account's data reaches, from a fresh summary; empty when the summary is missing or old,
  * so coverage falls back to the transaction rhythm rather than trusting stale dates.
  *
  * A bank feed counts once its capture is in the ledger. A BankSalad spending source counts only when
  * its export reaches back to the source's start date: a later start leaves a gap no file covers, and
  * the account is then judged by its transactions. An inbox-paired card counts through the last day
- * both of its files reach, once no pair waits for approval.
+ * both of its files reach without a gap between the Samsung periods, once no pair waits for approval.
  *
  * An account its newest export no longer lists is null, unless another source reached it: the
  * transaction rhythm must not call it current.
@@ -282,8 +302,11 @@ export function receivedByAccount(summary: AutomationSummary | null, fresh: bool
   const inbox = summary.inbox
   const { banksalad, samsung } = inbox?.through ?? {}
   if (inbox && inbox.status === 'checked' && !inbox.waiting && banksalad && samsung) {
-    const through = banksalad < samsung ? banksalad : samsung
-    for (const account of inbox.accounts) add(account, { through, basis: 'file', failedAt: null })
+    for (const account of inbox.accounts) {
+      const reach = samsungReach(summary, account)
+      // The ledger may already hold a later row from another source, which no file here vouches for.
+      if (reach) add(account, { through: [banksalad, samsung, reach].sort()[0], basis: 'file', failedAt: null })
+    }
   }
   return received
 }

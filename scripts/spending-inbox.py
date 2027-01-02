@@ -1,4 +1,5 @@
 """Identify stable spending workbooks and retain checksum-addressed originals."""
+from copy import copy
 from datetime import date, datetime
 import hashlib
 from io import BytesIO
@@ -7,14 +8,17 @@ import os
 from pathlib import Path
 import runpy
 import stat
+import struct
 import sys
 import tempfile
 import time
 import zipfile
+import zlib
 
 reader = runpy.run_path(str(Path(__file__).with_name('read-spending-workbooks.py')))
 MAX_INPUT = 16 * 1024 * 1024
 MAX_EXPANDED = 64 * 1024 * 1024
+CHUNK = 64 * 1024
 
 
 def stable_bytes(path, now):
@@ -35,10 +39,33 @@ def stable_bytes(path, now):
     return data
 
 
-def identify(data, binding):
+def check_expansion(data):
+    """Refuse a workbook whose parts really expand beyond the limit, whatever sizes they declare."""
+    total = 0
     with zipfile.ZipFile(BytesIO(data)) as archive:
-        if sum(member.file_size for member in archive.infolist()) > MAX_EXPANDED:
-            raise ValueError('workbook_too_large')
+        for member in archive.infolist():
+            # zipfile bounds how far one read expands only for these methods.
+            if member.flag_bits & 1 or member.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise ValueError('unsupported_workbook')
+            # zipfile hides what follows the declared size, so read as if more had been declared.
+            whole = copy(member)
+            whole.file_size = sys.maxsize
+            size = 0
+            try:
+                with archive.open(whole) as stream:
+                    while chunk := stream.read(CHUNK):
+                        size += len(chunk)
+                        if total + size > MAX_EXPANDED:
+                            raise ValueError('workbook_too_large')
+            except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, struct.error) as error:
+                raise ValueError('invalid_workbook') from error
+            if size != member.file_size:
+                raise ValueError('invalid_workbook')
+            total += size
+
+
+def identify(data, binding):
+    check_expansion(data)
     book = reader['load_workbook'](BytesIO(data), read_only=True, data_only=True, keep_links=False)
     try:
         if '가계부 내역' in book.sheetnames:

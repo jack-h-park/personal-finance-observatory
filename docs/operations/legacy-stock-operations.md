@@ -696,11 +696,12 @@ repo working directory just as the cron wrapper does.
 
 `install-cron.sh` declares jobs for two Hermes profiles. `trader` runs the refresh,
 health and rebalance jobs. `finance-ops` runs the ones about whether the household's
-records are complete: `observatory-coverage`, `ledger-monthly-inputs` and
-`observatory-spending-health`. The first and the last have run under other profiles
-(`trader` and `ops`), and the installer does not remove those copies. When moving
-one, pause the old job before resuming the new one, so that two schedulers never own
-it, then remove the old one.
+records are complete: `observatory-coverage`, `ledger-monthly-inputs`,
+`observatory-spending-health` and `banksalad-mail-notice` (every 30 minutes, one
+Telegram line per BankSalad export mail). `observatory-coverage` and
+`observatory-spending-health` have run under other profiles (`trader` and `ops`), and
+the installer does not remove those copies. When moving one, pause the old job before
+resuming the new one, so that two schedulers never own it, then remove the old one.
 
 The finance-ops jobs need the profile to exist and `FINANCE_OPS_CRON_DELIVER` to be
 set (`telegram:<chat-id>[:<thread-id>]`). Without either, the installer says it
