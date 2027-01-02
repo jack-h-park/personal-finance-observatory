@@ -88,7 +88,7 @@ function rank(groups: Map<string, SpendingRank>) {
   return [...groups.values()].sort((a, b) => b.amountMinor - a.amountMinor || a.name.localeCompare(b.name))
 }
 
-function summarizePurchases(purchases: SpendingViewRow[], value = (row: SpendingViewRow) => row.amountMinor) {
+export function summarizePurchases(purchases: SpendingViewRow[], value = (row: SpendingViewRow) => row.amountMinor) {
   const categories = new Map<string, SpendingRank>()
   const merchants = new Map<string, SpendingRank>()
   const uncategorized = { amountMinor: 0, count: 0 }

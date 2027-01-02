@@ -97,3 +97,13 @@ Run after the token is set, and record the result in [installation status](insta
 - [ ] A request from an unapproved address receives `403` from the gateway.
 - [ ] A request without the token receives `401`.
 - [ ] The gateway passes the `Authorization` header and a POST body through, and its proxy timeout covers the slowest tool.
+
+## Ledger server (stdio)
+
+Household ledger questions from the finance-ops agent use a separate, read-only server that the agent process starts itself through `deploy/hermes/ledger-mcp.sh`. It has no port and no token, and its five tools (`spending_summary`, `spending_find`, `budget_status`, `ledger_status`, `cannot_answer`) are not served by `/mcp`, whose token also opens the tax tools. Each call returns one finished sentence: totals, categories and the merchant word the question used, never a transaction list.
+
+To check a figure that no page shows, run the same call in a terminal on the host, which also prints the transactions behind it:
+
+```bash
+NODE_ENV=production node_modules/.bin/tsx scripts/ledger-mcp.ts --rows spending_summary '{"period":"this_week","language":"en"}'
+```

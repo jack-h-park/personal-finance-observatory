@@ -1,4 +1,4 @@
-import { batchApprovalExists, readBatchQueue } from '@/lib/adapters/spending-batch-review'
+import { awaitsDecision, readBatchQueue } from '@/lib/adapters/spending-batch-review'
 import { ownerReviewDirectory } from '@/lib/adapters/spending-owner-review'
 import { loadSpendingPilot } from '@/lib/adapters/spending-view'
 
@@ -13,7 +13,7 @@ export function pendingSpendingDecisions(): number | null {
   const directory = ownerReviewDirectory()
   const queue = directory ? readBatchQueue(directory) : null
   const batches = queue && directory
-    ? queue.batches.filter((batch) => (batch.inserted > 0 || batch.held > 0) && (batch.conflict || !batchApprovalExists(directory, batch.key))).length
+    ? queue.batches.filter((batch) => awaitsDecision(directory, batch)).length
     : 0
   return batches + spending.snapshot.holds.length
 }
