@@ -94,6 +94,7 @@ def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None, card
             continue
         report = {'filename': path.name}
         try:
+            modified = path.lstat().st_mtime_ns
             data = stable_bytes(path, now())
             checksum = hashlib.sha256(data).hexdigest()
             report['sha256'] = checksum
@@ -105,7 +106,8 @@ def scan(folder, stage, binding, now=time.time, ledger=None, accounts=None, card
             else:
                 suffix = path.suffix.lower()
                 save(originals / (checksum + suffix), data)
-                marker = {'suffix': suffix, 'status': 'unsupported_format'}
+                # One scan writes markers in filename order, so only the file's own time tells which is newer.
+                marker = {'suffix': suffix, 'status': 'unsupported_format', 'modifiedNs': modified}
                 if suffix == '.xlsx':
                     try:
                         kind, start, end = identify(data, binding)

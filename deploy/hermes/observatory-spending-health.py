@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Hermes cron `--no-agent --script` entrypoint: is spending collection working?
 
-Checks the SimpleFIN collector, the review runner's heartbeat and outcome per source, and the
-SnapTrade fallback captures. Exits 1 with the failing source names on stderr, 0 otherwise.
+Checks the SimpleFIN collector, the review runner's heartbeat and outcome per source, the
+SnapTrade fallback captures, and whether BankSalad still lists each account it feeds. Exits 1
+with the failing source names on stderr, 0 otherwise.
 Prints operational names only, never financial data or paths.
 
 A batch that waits for approval is not a fault, however long it waits. It is an owner to-do,
@@ -88,7 +89,11 @@ def evaluate(root, now):
                         failures.append(source + ": fallback provider data stale")
                 except (KeyError, ValueError, TypeError):
                     failures.append(source + ": fallback status unavailable")
-    except (OSError, ValueError, KeyError, TypeError):
+        # The runner closes such an export by itself, so nothing waits in the approval queue to show it.
+        for source, item in (review.get("sources") or {}).items():
+            if item.get("status") == "account_missing":
+                failures.append(source + ": account missing from the BankSalad export")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         failures.append("spending review: status unavailable")
     return failures
 

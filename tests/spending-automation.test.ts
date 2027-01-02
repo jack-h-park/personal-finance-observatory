@@ -5,7 +5,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { parseAutomationSummary, readAutomationSummary } from '../lib/adapters/spending-automation'
 import { buildSpendingIntake, INTAKE_MODES, INTAKE_RUN_STATES, receivedByAccount, type AutomationSource, type AutomationSummary } from '../lib/domain/spending-automation'
-import type { SpendingAccountCoverage } from '../lib/domain/spending-coverage'
+import { assessSpendingCoverage, type SpendingAccountCoverage } from '../lib/domain/spending-coverage'
 import { SPENDING_INTAKE_COVERAGE_TONE, SPENDING_INTAKE_MODE_TONE, SPENDING_INTAKE_RUN_TONE } from '../lib/tone'
 import { spendingIntake } from '../lib/ui-copy/pages/spendingIntake'
 
@@ -235,6 +235,48 @@ test('received dates: a published bank feed by its as-of day, a file only when i
   assert.deepEqual(received.get('issuer-d'), { through: '2026-11-22', basis: 'file', failedAt: null }, 'both files must reach the day')
   assert.equal(receivedByAccount(packet, false).size, 0)
   assert.equal(receivedByAccount({ ...packet, inbox: { ...packet.inbox!, waiting: 1 } }, true).has('issuer-d'), false)
+})
+
+test('a source whose newest export changed nothing is judged like a published one', () => {
+  const judge = (status: string) => {
+    const packet = summary({ sources: [source('spending-c', ['wallet-c'], { kind: 'banksalad-evidence', collection: 'inbox', status,
+      spending: { since: '2026-11-04' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' })] })
+    const { run, waiting } = byId(buildSpendingIntake({ summary: packet, fresh: true, coverage: ledgerCoverage, batches: [] })).get('wallet-c')!
+    return { run, waiting, received: receivedByAccount(packet, true).get('wallet-c') }
+  }
+  assert.equal(judge('already_published').run, 'ran')
+  assert.deepEqual(judge('nothing_new'), judge('already_published'))
+})
+
+test('an export that lost the account reads as failed, and its coverage never as current', () => {
+  const missing = source('spending-c', ['wallet-c'], { kind: 'banksalad-evidence', collection: 'inbox', status: 'account_missing',
+    spending: { since: '2026-11-04' }, dataFrom: '2026-10-01', dataThrough: '2026-11-30' })
+  const packet = summary({ sources: [missing], inbox: null })
+  const received = receivedByAccount(packet, true)
+  assert.equal(received.get('wallet-c'), null, 'the export says nothing about how far the account reaches')
+
+  // Weekly rows up to two days ago: the rhythm alone would call the account current.
+  const days = Array.from({ length: 10 }, (_, index) => new Date(Date.UTC(2026, 10, 29 - 7 * index)).toISOString().slice(0, 10)).reverse()
+  const snapshot = {
+    rows: days.map((day, index) => ({ id: String(index), accountId: 'wallet-c', postedDate: day, activityDate: day, currency: 'KRW' as const,
+      amountMinor: -100, kind: 'purchase' as const, description: 'Sample' })),
+    coverage: [{ accountId: 'wallet-c', currency: 'KRW' as const, first: days[0], last: days.at(-1)!, count: days.length }],
+  }
+  const assess = (map?: typeof received) => assessSpendingCoverage(snapshot, { today: '2026-12-01', received: map }).accounts
+  assert.equal(assess()[0].status, 'current')
+  assert.equal(assess(received)[0].status, 'unknown')
+
+  const report = buildSpendingIntake({ summary: packet, fresh: true, coverage: assess(received), batches: [] })
+  const row = byId(report).get('wallet-c')!
+  assert.deepEqual([row.run, row.coverage], ['failed', 'unknown'])
+  assert.deepEqual(row.waiting, [{ kind: 'failed', source: 'spending-c', reason: 'account_missing' }])
+  assert.equal(report.needsPerson, 1)
+
+  // Another source that did deliver the account still decides, in either order.
+  const feed = source('feed', ['wallet-c'], { dataThrough: '2026-11-30' })
+  for (const sources of [[missing, feed], [feed, missing]]) {
+    assert.equal(receivedByAccount(summary({ sources }), true).get('wallet-c')?.through, '2026-11-30')
+  }
 })
 
 test('the adapter keeps data dates and the last attempt, and drops malformed ones', () => {

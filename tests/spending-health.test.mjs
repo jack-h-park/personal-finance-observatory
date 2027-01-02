@@ -12,7 +12,7 @@ const script = fileURLToPath(new URL('../deploy/hermes/observatory-spending-heal
 const ago = (hours) => new Date(Date.now() - hours * 3_600_000).toISOString().replace('Z', '+00:00')
 const pacificToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date())
 
-function run({ collector = {}, fallback = {}, primary = { status: 'already_published' }, review = {} } = {}) {
+function run({ collector = {}, fallback = {}, primary = { status: 'already_published' }, others = {}, review = {} } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'spending-health-'))
   const root = path.join(home, 'workspace/data/financial-records/outputs/personal-finance-observatory/state/spending-pipeline/studio-v1')
   const write = (name, value) => {
@@ -23,7 +23,7 @@ function run({ collector = {}, fallback = {}, primary = { status: 'already_publi
   write('bank/runtime/simplefin/live/status/card.json', { status: 'success', attemptedAt: ago(1), ...collector })
   write('status.json', {
     status: 'checked',
-    sources: { card: primary, backup: { status: 'covered_by_primary', capture: { through: pacificToday(), providerSyncDay: pacificToday() }, ...fallback } },
+    sources: { card: primary, backup: { status: 'covered_by_primary', capture: { through: pacificToday(), providerSyncDay: pacificToday() }, ...fallback }, ...others },
     ...review,
   })
   try {
@@ -54,5 +54,17 @@ test('real faults still fail, naming the source', () => {
     const result = run(state)
     assert.equal(result.status, 1)
     assert.match(result.stderr, expected)
+  }
+})
+
+test('an account missing from the BankSalad export is reported in every state of the review', () => {
+  const others = { 'bank-a': { status: 'account_missing', run: 'x' }, 'bank-b': { status: 'nothing_new', run: 'y' } }
+  assert.deepEqual(run({ others }), {
+    status: 1, stderr: 'Observatory health: bank-a: account missing from the BankSalad export\n',
+  })
+  for (const status of ['published', 'attention_required', 'failed']) {
+    const { stderr } = run({ others, review: { status } })
+    assert.match(stderr, /bank-a: account missing from the BankSalad export/)
+    assert.doesNotMatch(stderr, /bank-b/)
   }
 })

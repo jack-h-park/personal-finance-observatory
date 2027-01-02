@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 import tempfile
 from datetime import datetime
@@ -756,6 +757,7 @@ b.save(sys.argv[1])
         with patch.object(daily, 'publish', self.publish):
             preview = daily.tick(self.root, cfg)['sources']['korea']
             self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, 1))
+            self.assertNotIn('resolvedKeys', daily.read(run / 'preview.json'))
             daily.approve(self.root, q['run'], daily.read(run / 'preview.json')['reviewToken'], keep_holds=True)
             self.assertEqual(daily.tick(self.root, cfg)['sources']['korea']['status'], 'published')
             after = self.remote.read_bytes()
@@ -896,6 +898,692 @@ b.save(sys.argv[1])
         with patch.object(daily, 'publish', self.publish):
             second = daily.tick(self.root, cfg)['sources']['korea']
         self.assertEqual((second['status'], second['inserted'], second['matched']), ('awaiting_review', 1, 4))
+
+    def publish_export(self, cfg, rows, review=None):
+        """Queue `rows` as the only export in the inbox and publish it when it adds or links anything."""
+        shutil.rmtree(self.root / 'intake')
+        self.drop_banksalad_export(rows)
+        queued = daily.tick_banksalad_spending(self.root, cfg)['korea']
+        run = self.root / 'runs' / queued['run']
+        if review:
+            checksum = daily.read(run / 'pointer.json')['bankSaladSha256']
+            (run / 'decisions.json').write_bytes(daily.encode(dict(review, bankSaladSha256=checksum)))
+        with patch.object(daily, 'publish', self.publish):
+            status = daily.tick(self.root, cfg)['sources']['korea']['status']
+            preview = daily.read(run / 'preview.json')
+            if status == 'awaiting_review' and (preview['inserted'] or preview['matched']):
+                daily.approve(self.root, queued['run'], preview['reviewToken'], keep_holds=bool(preview['held']))
+                self.assertEqual(daily.tick(self.root, cfg)['sources']['korea']['status'], 'published')
+        return queued['run'], preview
+
+    def banksalad_ledger_rows(self, run):
+        """The BankSalad spending payloads in a run's ledger, keyed by day, description and amount."""
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            payloads = [json.loads(p) for p, in db.execute(
+                "SELECT payload FROM spending_transaction WHERE source='offline-banksalad-spending'")]
+        return {(row['postedDate'], row['description'], row['amountMinor']): row for row in payloads}
+
+    def test_a_later_export_adds_rows_dated_before_the_last_inserted_row(self):
+        first = [('2026-10-07', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture'),
+                 ('2026-10-10', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        later = first + [('2026-10-10', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'),
+                         ('2026-10-10', '지출', '카페', 'Cafe C', -700, 'KRW', 'fixture'),
+                         ('2026-10-08', '지출', '카페', 'Cafe A', 4500, 'KRW', 'fixture')]
+        run, preview = self.publish_export(cfg, later)
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (3, 2, []))
+        rows = self.banksalad_ledger_rows(run)
+        self.assertEqual(rows['2026-10-08', 'Cafe A', 4500]['relatedSourceId'],
+                         rows['2026-10-07', 'Cafe A', -4500]['sourceId'])
+
+    def test_rows_up_to_the_one_time_import_stay_held(self):
+        rows = [('2026-10-05', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture'),
+                ('2026-10-06', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-01'})
+        _, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(2, 'on_or_before_ledger_end')])
+        self.assertEqual(preview['inserted'], 1)
+
+    def test_a_renamed_merchant_is_held_not_inserted_twice(self):
+        old = ('2026-10-07', '지출', '카페', 'Old Name', -4500, 'KRW', 'fixture')
+        new = ('2026-10-07', '지출', '카페', 'New Name', -4500, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([old], {'from': '2026-10-06'})
+        self.publish_export(cfg, [old])
+        run, preview = self.publish_export(cfg, [new])
+        self.assertEqual(preview['inserted'], 0)
+        self.assertEqual([item['reason'] for item in preview['held']], ['possible_changed_row'])
+        daily.reject_workbook(self.root, cfg, 'korea', run)
+        # With the old row still in the export, the other one is a second purchase.
+        run, preview = self.publish_export(cfg, [old, new])
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, []))
+        self.assertIn(('2026-10-07', 'New Name', -4500), self.banksalad_ledger_rows(run))
+
+    def test_a_cancellation_listed_above_its_purchase_is_linked(self):
+        rows = [('2026-10-08', '지출', '카페', 'Cafe A', 4500, 'KRW', 'fixture'),
+                ('2026-10-07', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture')]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual((preview['inserted'], preview['held']), (2, []))
+        ledger = self.banksalad_ledger_rows(run)
+        self.assertEqual(ledger['2026-10-08', 'Cafe A', 4500]['relatedSourceId'],
+                         ledger['2026-10-07', 'Cafe A', -4500]['sourceId'])
+
+    def test_a_changed_cancellation_is_held_and_leaves_its_purchase_for_another(self):
+        purchases = [('2026-10-07', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture'),
+                     ('2026-10-07', '지출', '카페', 'Cafe B', -4500, 'KRW', 'fixture')]
+        first = purchases + [('2026-10-08', '지출', '카페', 'Cafe A', 4500, 'KRW', 'fixture')]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        later = purchases + [('2026-10-08', '지출', '카페', 'Cafe B', 4500, 'KRW', 'fixture'),
+                             ('2026-10-09', '지출', '카페', 'Cafe B', 4500, 'KRW', 'fixture')]
+        run, preview = self.publish_export(cfg, later)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(4, 'possible_changed_row')])
+        ledger = self.banksalad_ledger_rows(run)
+        self.assertEqual(ledger['2026-10-09', 'Cafe B', 4500]['relatedSourceId'],
+                         ledger['2026-10-07', 'Cafe B', -4500]['sourceId'])
+
+    FEE = ('2026-10-07', '지출', '금융', '당발송금수수료(Ref No: AB12)', -500, 'KRW', 'fixture')
+
+    def publish_reviewed_fee(self):
+        """Publish FEE through a review. Returns the config and the run."""
+        cfg = self.banksalad_spending_setup([self.FEE], {'from': '2026-10-06'})
+        review = dict(links=[], issuerFees=[dict(row=2, date='2026-10-07', amountMinor=-500, reference='AB12')])
+        run, preview = self.publish_export(cfg, [self.FEE], review)
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+        return cfg, run
+
+    def ledger_total(self, run):
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            return db.execute('SELECT count(*), sum(amount_minor) FROM spending_transaction').fetchone()
+
+    def test_a_posted_issuer_fee_is_linked_by_a_later_export_without_its_review(self):
+        cfg, first = self.publish_reviewed_fee()
+        before = self.ledger_total(first)
+        anchor = ('2026-10-08', '수입', '금융수입', 'Interest', 10, 'KRW', 'fixture')
+        run, preview = self.publish_export(cfg, [self.FEE, anchor])
+        self.assertNotEqual(run, first)
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (0, 1, []))
+        self.assertEqual(self.ledger_total(run), before)
+
+    def assert_later_fee_row_is_held(self, row, reason):
+        cfg, _ = self.publish_reviewed_fee()
+        _, preview = self.publish_export(cfg, [self.ANCHOR, row])
+        self.assertEqual((preview['inserted'], preview['matched']), (0, 0))
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, reason)])
+
+    def test_a_posted_fee_on_another_day_is_held(self):
+        self.assert_later_fee_row_is_held(('2026-10-08', *self.FEE[1:]), 'possible_changed_row')
+
+    def test_a_posted_fee_with_another_amount_is_held(self):
+        self.assert_later_fee_row_is_held((*self.FEE[:4], -600, *self.FEE[5:]), 'possible_changed_row')
+
+    def test_a_reversed_fee_is_not_taken_for_the_fee(self):
+        reversed_fee = (*self.FEE[:4], 500, *self.FEE[5:])
+        self.assert_later_fee_row_is_held(reversed_fee, 'unlinked_cancellation')
+
+    def second_export(self, first, second):
+        """The preview of `second` after `first` was published."""
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        return self.publish_export(cfg, second)[1]
+
+    def assert_held_as_changed(self, preview):
+        self.assertEqual(preview['inserted'], 0)
+        self.assertEqual([item['reason'] for item in preview['held']], ['possible_changed_row'])
+
+    # Skipped income rows: they only set the export's first day.
+    ANCHOR = ('2026-10-06', '수입', '금융수입', 'Interest', 10, 'KRW', 'fixture')
+    CAFE = ('2026-10-07', '지출', '카페', 'Cafe A', -4500, 'KRW', 'fixture')
+
+    def test_a_purchase_whose_date_moved_is_held(self):
+        moved = ('2026-10-08', *self.CAFE[1:])
+        self.assert_held_as_changed(self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, moved]))
+
+    def test_a_purchase_whose_amount_changed_on_the_same_day_is_held(self):
+        changed = (*self.CAFE[:4], -4600, *self.CAFE[5:])
+        self.assert_held_as_changed(self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, changed]))
+
+    def test_the_same_merchant_and_amount_four_days_from_a_missing_row_is_inserted(self):
+        later = ('2026-10-11', *self.CAFE[1:])
+        preview = self.second_export([self.ANCHOR, self.CAFE], [self.ANCHOR, later])
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    def test_a_repeat_purchase_is_inserted_when_nothing_is_missing(self):
+        repeat = ('2026-10-08', *self.CAFE[1:])
+        preview = self.second_export([self.CAFE], [self.CAFE, repeat])
+        self.assertEqual((preview['inserted'], preview['matched'], preview['held']), (1, 1, []))
+
+    def test_a_ledger_row_just_before_the_export_window_may_be_the_original(self):
+        self.assert_held_as_changed(self.second_export([self.CAFE], [('2026-10-10', *self.CAFE[1:])]))
+
+    def test_a_ledger_row_four_days_before_the_export_window_is_not_missing(self):
+        preview = self.second_export([self.CAFE], [('2026-10-11', *self.CAFE[1:])])
+        self.assertEqual((preview['inserted'], preview['held']), (1, []))
+
+    def test_other_rows_just_after_a_ledger_row_before_the_window_are_inserted(self):
+        # Only the same merchant and amount make a row outside the window a possible original.
+        preview = self.second_export([self.CAFE], [('2026-10-08', *self.CAFE[1:4], -4600, *self.CAFE[5:]),
+                                                   ('2026-10-08', *self.CAFE[1:3], 'Cafe B', *self.CAFE[4:])])
+        self.assertEqual((preview['inserted'], preview['held']), (2, []))
+
+    def test_a_row_moved_across_a_month_boundary_is_not_offered_by_the_next_months_export(self):
+        original, moved = ('2026-10-31', *self.CAFE[1:]), ('2026-11-01', *self.CAFE[1:])
+        cfg = self.banksalad_spending_setup([original], {'from': '2026-10-06'})
+        self.publish_export(cfg, [self.ANCHOR, original])
+        run, preview = self.publish_export(cfg, [self.ANCHOR, moved, ('2026-11-08', *self.LATER[1:])])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, 'possible_changed_row')])
+        run, preview = self.publish_export(cfg, [moved, ('2026-12-02', *self.LATER[1:])])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'possible_changed_row')])
+        self.assertEqual(sorted(self.banksalad_ledger_rows(run)), [
+            ('2026-10-31', 'Cafe A', -4500), ('2026-11-08', 'Cafe B', -900), ('2026-12-02', 'Cafe B', -900)])
+
+    TRANSFER = ('2026-10-07', '이체', '이체', 'Someone', -30000, 'KRW', 'fixture')
+
+    def published_holds(self):
+        holds = json.loads(self.remote.read_bytes())['snapshot']['holds']
+        return [hold for hold in holds if isinstance(hold, dict)]
+
+    def test_a_held_row_is_listed_once_across_exports(self):
+        first = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        later = [self.CAFE, self.ANCHOR, ('2026-10-08', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'),
+                 self.TRANSFER]
+        _, preview = self.publish_export(cfg, later)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(5, 'unclassified_transfer')])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual(len(holds), 1)
+        self.assertEqual((holds[0]['description'], holds[0]['observationKey']),
+                         ('Someone', preview['held'][0]['observationKey']))
+        self.assertNotIn(holds[0]['observationKey'], preview['resolvedKeys'])
+        # Every other row has been decided, including the skipped income.
+        self.assertEqual(len(preview['resolvedKeys']), 3)
+
+    def test_a_hold_leaves_when_its_row_is_accepted(self):
+        refund = ('2026-10-09', '지출', '카페', 'Cafe A', 4500, 'KRW', 'fixture')
+        other = ('2026-10-09', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([refund, other], {'from': '2026-10-06'})
+        _, preview = self.publish_export(cfg, [refund, other])
+        self.assertEqual([item['reason'] for item in preview['held']], ['unlinked_cancellation'])
+        self.assertEqual([hold['amountMinor'] for hold in self.published_holds() if hold.get('observationKey')], [4500])
+        run, preview = self.publish_export(cfg, [self.CAFE, refund, other])
+        self.assertEqual(preview['held'], [])
+        self.assertIn(('2026-10-09', 'Cafe A', 4500), self.banksalad_ledger_rows(run))
+        self.assertEqual([hold for hold in self.published_holds() if hold.get('amountMinor') == 4500], [])
+
+    def test_holds_without_an_identity_are_replaced_by_the_next_export(self):
+        rows = [self.ANCHOR, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        old = dict(accountId='checking', source='banksalad', row=9, reason='unclassified_transfer',
+                   date='2026-10-07', amountMinor=-100, currency='KRW', ingestSource='korea:workbook-old')
+        kept = [dict(old, amountMinor=-200, date='2026-10-05'),
+                dict(old, amountMinor=-300, ingestSource='other:x'),
+                dict(old, amountMinor=-400, observationKey='f' * 64)]
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'] += [old, *kept]
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.publish_export(cfg, rows)
+        holds = self.published_holds()
+        self.assertNotIn(old, holds)
+        for hold in kept:
+            self.assertIn(hold, holds)
+
+    def enable_owner_review(self, cfg):
+        """Turn on the Data Ops decision folder for `cfg` and return it."""
+        cfg.update(ownerReview=True, publishCommand=['receiver', str(self.remote), 'url'])
+        folder = self.root / 'owner-review'
+        folder.mkdir()
+        (folder / '.enabled').touch()
+        return folder
+
+    def exclude_by_owner_key(self, row, reason):
+        """Seed an exclusion of `row` on row 2, stored the way it was before holds had an identity."""
+        legacy = dict(accountId='checking', source='banksalad', row=2, date=row[0], currency='KRW',
+                      amountMinor=row[4], reason=reason)
+        choice = dict(key=daily.owner_hold_key(legacy), hold=legacy, outcome='exclude', note='Not spending')
+        with sqlite3.connect(self.root / 'runs/seed' / daily.STORAGE) as db:
+            db.execute('CREATE TABLE spending_owner_exclusion (identity TEXT NOT NULL, account_id TEXT NOT NULL, '
+                       'decision TEXT NOT NULL, PRIMARY KEY(identity, account_id))')
+            db.execute('INSERT INTO spending_owner_exclusion VALUES (?,?,?)',
+                       (choice['key'], 'checking', json.dumps(choice)))
+
+    def exclude_hold(self, cfg, hold):
+        """Exclude a published hold the way the Data Ops page does."""
+        key = daily.owner_hold_key(hold)
+        (self.root / 'owner-review' / (key + '.json')).write_bytes(daily.encode(dict(
+            key=key, hold=hold, outcome='exclude', note='Not spending', reviewedAt='2026-11-25T00:00:00Z')))
+        self.tick_korea(cfg)
+        self.assertNotIn(hold, self.published_holds())
+
+    def test_an_exclusion_made_before_holds_had_an_identity_still_applies(self):
+        rows = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.TRANSFER, 'unclassified_transfer')
+        _, preview = self.publish_export(cfg, rows)
+        self.assertTrue(preview['held'][0]['observationKey'])
+        self.assertEqual([hold for hold in self.published_holds() if hold['amountMinor'] == -30000], [])
+
+    def test_identical_held_rows_keep_separate_owner_keys_across_exports(self):
+        first = [self.ANCHOR, self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        self.publish_export(cfg, [self.TRANSFER, self.TRANSFER, self.CAFE])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual(sorted(hold['row'] for hold in holds), [2, 3])
+        self.assertEqual(len({daily.owner_hold_key(hold) for hold in holds}), 2)
+
+    def test_a_row_held_again_shows_its_new_reason_and_row(self):
+        first = [self.ANCHOR, self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        self.publish_export(cfg, first)
+        abroad = (*self.TRANSFER[:5], 'USD', self.TRANSFER[6])
+        self.publish_export(cfg, [abroad, self.CAFE, ('2026-10-08', *self.CAFE[1:])])
+        holds = [hold for hold in self.published_holds() if hold['amountMinor'] == -30000]
+        self.assertEqual([(hold['row'], hold['reason']) for hold in holds], [(2, 'unsupported_currency')])
+
+    def test_a_held_row_that_banksalad_renamed_is_replaced(self):
+        first = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(first, {'from': '2026-10-06'})
+        # Another source's entry for the same row is not this export's to replace.
+        other = dict(accountId='checking', source='banksalad', row=2, reason='unclassified_transfer', date='2026-10-07',
+                     amountMinor=-30000, currency='KRW', ingestSource='other:x', observationKey='f' * 64)
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'].append(other)
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.publish_export(cfg, first)
+        renamed = (*self.TRANSFER[:3], 'Someone else', *self.TRANSFER[4:])
+        self.publish_export(cfg, [renamed, self.CAFE, ('2026-10-08', *self.CAFE[1:])])
+        holds = self.published_holds()
+        self.assertEqual([hold.get('description') for hold in holds], [None, 'Someone else'])
+        self.assertEqual(holds[0], other)
+
+    def test_a_row_held_as_unmatched_evidence_is_not_resolved(self):
+        rows = [('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture'), self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'unconfirmed_match')])
+        with sqlite3.connect(self.root / 'runs' / run / daily.STORAGE) as db:
+            inserted = [key for key, in db.execute(
+                "SELECT id FROM spending_transaction WHERE source='offline-banksalad-spending'")]
+        self.assertEqual(preview['resolvedKeys'], inserted)
+
+    LATER = ('2026-10-08', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
+
+    def tick_export(self, cfg, rows):
+        """Drop `rows` as the newest export, queue it and tick once. Returns the run and the source's result."""
+        self.drop_banksalad_export(rows)
+        queued = daily.tick_banksalad_spending(self.root, cfg)['korea']
+        self.assertEqual(queued['status'], 'queued')
+        return self.root / 'runs' / queued['run'], self.tick_korea(cfg)
+
+    def tick_korea(self, cfg):
+        with patch.object(daily, 'publish', self.publish):
+            return daily.tick(self.root, cfg)['sources']['korea']
+
+    def published_with_a_held_transfer(self):
+        rows = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.publish_export(cfg, rows)
+        return cfg
+
+    def test_an_export_with_nothing_new_closes_without_approval(self):
+        cfg = self.published_with_a_held_transfer()
+        before = self.remote.read_bytes()
+        run, status = self.tick_export(cfg, [self.CAFE, self.ANCHOR, self.TRANSFER])
+        self.assertEqual(status, dict(status='nothing_new', run=run.name))
+        self.assertEqual(daily.read(run / 'rejected.json')['reason'], 'nothing_new')
+        self.assertFalse((run / 'approval.json').exists())
+        self.assertEqual(self.tick_korea(cfg), dict(status='nothing_new', run=run.name))
+        self.assertEqual(self.remote.read_bytes(), before)
+        _, status = self.tick_export(cfg, [self.CAFE, self.TRANSFER, self.LATER])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
+
+    def test_an_export_without_the_account_closes(self):
+        # The ledger has no row of this account inside the export either.
+        cfg = self.published_with_a_held_transfer()
+        _, status = self.tick_export(cfg, [(*self.LATER[:6], 'other-label')])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def test_a_new_hold_still_waits(self):
+        cfg = self.published_with_a_held_transfer()
+        _, status = self.tick_export(cfg, [self.CAFE, self.TRANSFER, ('2026-10-08', *self.TRANSFER[1:])])
+        self.assertEqual((status['status'], status['inserted'], status['held']), ('awaiting_review', 0, 2))
+
+    def test_a_hold_the_owner_excluded_does_not_wait_again(self):
+        cfg = self.published_with_a_held_transfer()
+        self.enable_owner_review(cfg)
+        [hold] = self.published_holds()
+        self.exclude_hold(cfg, hold)
+        self.assertEqual(self.published_holds(), [])
+        _, status = self.tick_export(cfg, [self.CAFE, self.ANCHOR, self.TRANSFER])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def test_a_hold_excluded_before_it_had_an_identity_does_not_wait_again(self):
+        rows = [self.TRANSFER, self.CAFE]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.TRANSFER, 'unclassified_transfer')
+        self.publish_export(cfg, rows)
+        self.assertEqual(self.published_holds(), [])
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, self.ANCHOR])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def test_a_row_excluded_before_holds_had_an_identity_is_held_visibly(self):
+        # The earlier code held a late row as on_or_before_ledger_end. It would be inserted now.
+        rows = [self.CAFE, self.LATER]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.CAFE, 'on_or_before_ledger_end')
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(2, 'owner_excluded')])
+        self.assertEqual(list(self.banksalad_ledger_rows(run)), [('2026-10-08', 'Cafe B', -900)])
+        [hold] = self.published_holds()
+        self.assertEqual((hold['description'], hold['reason']), ('Cafe A', 'owner_excluded'))
+        # Excluding it once more records its identity, and it is never offered or listed again.
+        self.exclude_hold(cfg, hold)
+        _, status = self.tick_export(cfg, [self.ANCHOR, *rows])
+        self.assertEqual(status['status'], 'nothing_new')
+        self.assertEqual(self.published_holds(), [])
+
+    def test_an_old_exclusion_holds_every_row_it_can_stand_for(self):
+        twin = (*self.CAFE[:3], 'Cafe C', *self.CAFE[4:])
+        rows = [self.ANCHOR, self.CAFE, twin, self.CAFE, self.LATER, ('2026-10-08', *twin[1:])]
+        cfg = self.banksalad_spending_setup(rows, {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.exclude_by_owner_key(self.CAFE, 'on_or_before_ledger_end')
+        run, preview = self.publish_export(cfg, rows)
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']],
+                         [(number, 'owner_excluded') for number in (3, 4, 5)])
+        self.assertEqual([hold['row'] for hold in self.published_holds()], [3, 4, 5])
+        self.assertEqual(set(self.banksalad_ledger_rows(run)),
+                         {('2026-10-08', 'Cafe B', -900), ('2026-10-08', 'Cafe C', -4500)})
+
+    def test_an_excluded_cancellation_stays_out_when_its_purchase_appears(self):
+        refund = ('2026-10-08', *self.CAFE[1:4], 4500, *self.CAFE[5:])
+        cfg = self.banksalad_spending_setup([refund, self.LATER], {'from': '2026-10-06'})
+        self.enable_owner_review(cfg)
+        self.publish_export(cfg, [refund, self.LATER])
+        [hold] = self.published_holds()
+        self.assertEqual(hold['reason'], 'unlinked_cancellation')
+        self.exclude_hold(cfg, hold)
+        # A purchase of the same day and amount is another row: the exclusion names one row now.
+        other = ('2026-10-08', *self.CAFE[1:3], 'Cafe D', 4500, *self.CAFE[5:])
+        bought = ('2026-10-07', *other[1:4], -4500, *other[5:])
+        run, preview = self.publish_export(cfg, [self.CAFE, refund, self.LATER, bought, other])
+        self.assertEqual([(item['row'], item['reason']) for item in preview['held']], [(3, 'owner_excluded')])
+        self.assertEqual(preview['inserted'], 3)
+        self.assertNotIn(('2026-10-08', 'Cafe A', 4500), self.banksalad_ledger_rows(run))
+        self.assertEqual(self.published_holds(), [])
+
+    def test_the_later_of_two_exports_ending_the_same_day_is_queued(self):
+        import os
+
+        cfg = self.banksalad_spending_setup([self.CAFE], {'from': '2026-10-06'})
+        shutil.rmtree(self.root / 'intake')
+        exports = [self.drop_banksalad_export(rows) for rows in ([self.CAFE], [self.ANCHOR, self.CAFE])]
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        for order in (exports, exports[::-1]):
+            for second, checksum in enumerate(order):
+                os.utime(self.root / 'intake/index' / (checksum + '.json'), (second, second))
+            pointer.unlink(missing_ok=True)
+            daily.tick_banksalad_spending(self.root, cfg)
+            self.assertEqual(daily.read(pointer)['bankSaladSha256'], order[-1])
+
+    def test_an_export_that_lost_the_account_closes_as_missing(self):
+        cfg = self.published_with_a_held_transfer()
+        before = self.remote.read_bytes()
+        renamed = [(*row[:6], 'renamed-label') for row in (self.TRANSFER, self.CAFE, self.LATER)]
+        run, status = self.tick_export(cfg, renamed)
+        self.assertEqual(status, dict(status='account_missing', run=run.name))
+        self.assertEqual(daily.read(run / 'rejected.json')['reason'], 'account_missing')
+        self.assertEqual(self.tick_korea(cfg), status)
+        self.assertEqual(self.remote.read_bytes(), before)
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, self.LATER])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
+
+    def test_a_missing_account_stays_missing_until_an_export_has_it_again(self):
+        cfg = self.published_with_a_held_transfer()
+        other = [(*self.ANCHOR[:6], 'renamed-label'), ('2026-11-20', *self.LATER[1:6], 'renamed-label')]
+        self.assertEqual(self.tick_export(cfg, other)[1]['status'], 'account_missing')
+        # The next window has slid past the account's last ledger row, and the last tick failed.
+        (self.root / 'status.json').write_bytes(daily.encode(dict(status='failed', sources={})))
+        for day in ('2026-12-05', '2026-12-12'):
+            other = [('2026-11-01', *self.LATER[1:6], 'renamed-label'), (day, *self.LATER[1:6], 'renamed-label')]
+            run, status = self.tick_export(cfg, other)
+            self.assertEqual(status, dict(status='account_missing', run=run.name))
+            self.assertEqual(self.tick_korea(cfg), status)
+        # The label is back.
+        _, status = self.tick_export(cfg, [('2026-11-10', *self.LATER[1:]), ('2026-12-19', *self.LATER[1:])])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 2))
+        self.approve_and_publish(cfg, status['run'])
+        # An export without a row after that is an account without activity again.
+        _, status = self.tick_export(cfg, [('2026-12-20', *self.LATER[1:6], 'other-label')])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def test_an_export_that_changes_nothing_also_ends_a_missing_account(self):
+        cfg = self.published_with_a_held_transfer()
+        renamed = [(*row[:6], 'renamed-label') for row in (self.TRANSFER, self.LATER)]
+        self.assertEqual(self.tick_export(cfg, renamed)[1]['status'], 'account_missing')
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, ('2026-10-09', *self.ANCHOR[1:])])
+        self.assertEqual(status['status'], 'nothing_new')
+        _, status = self.tick_export(cfg, [('2026-10-20', *self.LATER[1:6], 'other-label')])
+        self.assertEqual(status['status'], 'nothing_new')
+
+    def cafe_b(self, *days):
+        """One purchase a day. Each has its own amount, so none reads as an edited copy of another."""
+        return [(day, *self.LATER[1:4], -int(day[5:].replace('-', '')), *self.LATER[5:]) for day in days]
+
+    def test_exports_that_reach_back_to_a_long_pending_batch_are_queued_first(self):
+        oct7, oct25, nov5, nov20, dec5 = rows = self.cafe_b(
+            '2026-10-07', '2026-10-25', '2026-11-05', '2026-11-20', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        first = daily.tick_banksalad_spending(self.root, cfg)['korea']
+        # Two-month windows: only the two November exports still list the October 25 purchase.
+        self.drop_banksalad_export([oct7, oct25, nov5])
+        middle = self.drop_banksalad_export([oct7, oct25, nov5, nov20])
+        newest = self.drop_banksalad_export([nov5, nov20, dec5])
+        self.assertEqual(self.tick_korea(cfg)['status'], 'awaiting_review')
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea'],
+                         dict(status='review_pending', end='2026-11-20'))
+        self.approve_and_publish(cfg, first['run'])
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        for checksum, inserted in ((middle, 3), (newest, 1)):
+            run = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+            self.assertEqual(daily.read(pointer)['bankSaladSha256'], checksum)
+            # It keeps its place until it is decided.
+            self.assertEqual(self.tick_korea(cfg)['inserted'], inserted)
+            self.assertEqual(daily.read(pointer)['bankSaladSha256'], checksum)
+            self.approve_and_publish(cfg, run)
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea']['run'], run)
+        self.assertEqual(sorted(self.banksalad_ledger_rows(run)), [(row[0], row[3], row[4]) for row in rows])
+
+    def test_the_newest_export_is_queued_when_none_reaches_back(self):
+        oct7, nov5, dec5 = self.cafe_b('2026-10-07', '2026-11-05', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        self.publish_export(cfg, [oct7])
+        self.drop_banksalad_export([nov5])
+        self.drop_banksalad_export([dec5])
+        self.assertEqual(daily.tick_banksalad_spending(self.root, cfg)['korea']['end'], '2026-12-05')
+
+    def test_a_closed_export_does_not_block_the_catch_up(self):
+        oct7, oct25, nov5, dec5 = self.cafe_b('2026-10-07', '2026-10-25', '2026-11-05', '2026-12-05')
+        cfg = self.banksalad_spending_setup([oct7], {'from': '2026-10-06'})
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        first = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        self.tick_korea(cfg)
+        self.approve_and_publish(cfg, first)
+        before = pointer.read_bytes()
+        self.drop_banksalad_export([oct7, oct25])
+        run = daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        daily.reject_workbook(self.root, cfg, 'korea', run)
+        # The pointer names the first export again, as after a repeated enqueue by hand.
+        pointer.write_bytes(before)
+        self.drop_banksalad_export([oct25, nov5])
+        self.drop_banksalad_export([('2026-11-01', *self.ANCHOR[1:]), dec5])
+        for end in ('2026-11-05', '2026-12-05'):
+            queued = daily.tick_banksalad_spending(self.root, cfg)['korea']
+            self.assertEqual((queued['status'], queued['end']), ('queued', end))
+            self.tick_korea(cfg)
+            self.approve_and_publish(cfg, queued['run'])
+
+    def test_a_run_with_recorded_decisions_is_not_closed(self):
+        lunch = ('2026-10-05', '지출', '카페', 'Cafe B', -900, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([lunch], {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        packet = json.loads(self.remote.read_bytes())
+        packet['snapshot']['holds'].append(dict(
+            accountId='checking', source='banksalad', row=2, reason='unconfirmed_match', date='2026-10-05',
+            amountMinor=-900, currency='KRW', ingestSource='korea:workbook-old'))
+        for path in (self.root / 'runs/seed/snapshot.json', self.remote):
+            path.write_bytes(daily.encode(packet))
+        self.drop_banksalad_export([lunch, self.ANCHOR])
+        run = self.root / 'runs' / daily.tick_banksalad_spending(self.root, cfg)['korea']['run']
+        (run / 'decisions.json').write_bytes(daily.encode(dict(
+            bankSaladSha256=daily.read(run / 'pointer.json')['bankSaladSha256'],
+            links=[dict(rows=[2], transactionId='known', basis='issuer_row')])))
+        status = self.tick_korea(cfg)
+        self.assertEqual((status['status'], status['inserted'], status['matched'], status['held']),
+                         ('awaiting_review', 0, 1, 0))
+        daily.approve(self.root, run.name, daily.read(run / 'preview.json')['reviewToken'])
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+        with sqlite3.connect(run / daily.STORAGE) as db:
+            self.assertEqual(db.execute('SELECT row_number, transaction_id FROM spending_banksalad_evidence').fetchall(),
+                             [(2, 'known')])
+        self.assertEqual(self.published_holds(), [])
+
+    def test_a_batch_queued_before_the_source_opted_in_still_waits(self):
+        cfg = self.banksalad_spending_setup([self.CAFE], {'from': '2026-10-06'})
+        plain = {**cfg, 'sources': {'korea': {k: v for k, v in cfg['sources']['korea'].items() if k != 'banksaladSpending'}}}
+        issuer = self.root / 'issuer.pdf'
+        issuer.write_bytes(b'synthetic issuer original')
+        bank = next((self.root / 'intake/originals').iterdir())
+        daily.enqueue_workbook(self.root, plain, 'korea', bank, issuer, '2026-10-07', '2026-10-07')
+        self.assertEqual(self.tick_korea(cfg)['status'], 'awaiting_review')
+
+    def test_an_unmatched_row_before_the_start_is_listed_once(self):
+        early = ('2026-10-05', '지출', '카페', 'Cafe B', -1200, 'KRW', 'fixture')
+        cfg = self.banksalad_spending_setup([early, self.CAFE], {'from': '2026-10-06'})
+        self.binding.write_bytes(daily.encode(dict(daily.read(self.binding), showUnmatched=True)))
+        self.publish_export(cfg, [early, self.CAFE])
+        [hold] = self.published_holds()
+        self.assertEqual((hold['reason'], hold['description'], len(hold['observationKey'])),
+                         ('unconfirmed_match', 'Cafe B', 64))
+        # The same rows in another order: the hold is on another row number.
+        _, status = self.tick_export(cfg, [self.CAFE, early])
+        self.assertEqual(status['status'], 'nothing_new')
+        _, status = self.tick_export(cfg, [self.CAFE, early, self.LATER])
+        self.assertEqual(status['status'], 'awaiting_review')
+        self.approve_and_publish(cfg, status['run'])
+        self.assertEqual([hold['description'] for hold in self.published_holds()], ['Cafe B'])
+
+    def approve_and_publish(self, cfg, run):
+        preview = daily.read(self.root / 'runs' / run / 'preview.json')
+        daily.approve(self.root, run, preview['reviewToken'], keep_holds=bool(preview['held']))
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+
+    def test_exports_archived_by_one_scan_are_ordered_by_their_file_time(self):
+        import os
+        import runpy
+        from openpyxl import Workbook
+
+        inbox = runpy.run_path(str(Path(daily.__file__).with_name('spending-inbox.py')))
+        cfg = self.banksalad_spending_setup([self.CAFE], {'from': '2026-10-06'})
+        shutil.rmtree(self.root / 'intake')
+        drop = self.root / 'drop'
+        drop.mkdir()
+        # The scan reads files by name, so it archives the newer file first.
+        for name, amount, modified in (('a.xlsx', -100, 2000), ('b.xlsx', -200, 1000)):
+            book = Workbook()
+            book.active.title = '가계부 내역'
+            book.active.append(inbox['reader']['BANKSALAD_COLUMNS'])
+            book.active.append([datetime(2026, 10, 7), None, '지출', '', '', 'Store', amount, 'KRW', 'fixture', None])
+            book.save(drop / name)
+            os.utime(drop / name, (modified, modified))
+        main = dict(accountId='main', samsungCardNumber='0000-1')
+        result = inbox['scan'](drop, self.root / 'intake', main, now=lambda: 5000)
+        newest, older = (item['sha256'] for item in result['files'])
+        daily.tick_banksalad_spending(self.root, cfg)
+        pointer = Path(cfg['sources']['korea']['pointer'])
+        self.assertEqual(daily.read(pointer)['bankSaladSha256'], newest)
+        # A marker written before the file time was kept falls back to its own time, and stays as it is.
+        marker = self.root / 'intake/index' / (older + '.json')
+        old = daily.encode({key: value for key, value in daily.read(marker).items() if key != 'modifiedNs'})
+        marker.write_bytes(old)
+        inbox['scan'](drop, self.root / 'intake', main, now=lambda: 5000)
+        self.assertEqual(marker.read_bytes(), old)
+        pointer.unlink()
+        daily.tick_banksalad_spending(self.root, cfg)
+        self.assertEqual(daily.read(pointer)['bankSaladSha256'], older)
+
+    def approve_waiting_batch(self, folder):
+        """Approve the one waiting batch the way the Data Ops page does."""
+        [batch] = daily.read(folder / 'batch-queue.json')['batches']
+        self.assertTrue(batch['canApprove'])
+        (folder / ('batch-' + batch['key'] + '.json')).write_bytes(daily.encode(dict(key=batch['key'], choices={})))
+
+    def test_a_batch_of_new_holds_alone_can_be_approved(self):
+        cfg = self.banksalad_spending_setup([self.TRANSFER], {'from': '2026-10-06'})
+        folder = self.enable_owner_review(cfg)
+        _, status = self.tick_export(cfg, [self.TRANSFER])
+        self.assertEqual((status['status'], status['inserted'], status['matched'], status['held']),
+                         ('awaiting_review', 0, 0, 1))
+        self.approve_waiting_batch(folder)
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+        self.assertEqual([hold['description'] for hold in self.published_holds()], ['Someone'])
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.LATER])
+        self.assertEqual((status['status'], status['inserted']), ('awaiting_review', 1))
+
+    def test_a_batch_that_only_releases_a_hold_can_be_approved(self):
+        cfg = self.published_with_a_held_transfer()
+        folder = self.enable_owner_review(cfg)
+        # A later start leaves the held row to the evidence rules.
+        cfg['sources']['korea']['banksaladSpending'] = {'from': '2026-10-08'}
+        _, status = self.tick_export(cfg, [self.TRANSFER, self.CAFE, ('2026-10-08', *self.ANCHOR[1:])])
+        self.assertEqual((status['status'], status['inserted'], status['matched'], status['held']),
+                         ('awaiting_review', 0, 0, 0))
+        self.approve_waiting_batch(folder)
+        self.assertEqual(self.tick_korea(cfg)['status'], 'published')
+        self.assertEqual(self.published_holds(), [])
+
+    def test_other_sources_still_refuse_a_batch_of_holds_alone(self):
+        cfg = self.banksalad_spending_setup([self.TRANSFER], {'from': '2026-10-06'})
+        folder = self.enable_owner_review(cfg)
+        run = self.root / 'runs/workbook-1'
+        run.mkdir()
+        result = dict(status='preview', issues=[], inserted=0, matched=0, keepHoldsAllowed=True, reviewToken=TOKEN,
+                      held=[dict(workbook='banksalad', row=2, reason='unconfirmed_match')])
+        (run / 'preview.json').write_bytes(daily.encode(result))
+        scoped = {**cfg, 'kind': 'workbook', 'binding': str(self.binding), 'sourceKey': 'kr'}
+        batch = daily.review_queue_batch(self.root, scoped, 'kr', dict(run=run.name, awaitingSince='2026-12-22T00:00:00Z'))
+        self.assertFalse(batch['canApprove'])
+        (folder / ('batch-' + batch['key'] + '.json')).write_bytes(daily.encode(dict(key=batch['key'], choices={})))
+        self.assertEqual(daily.apply_batch_review(self.root, scoped, 'seed', run, result), result)
+        with self.assertRaisesRegex(ValueError, 'unresolved_review'):
+            daily.approve(self.root, run.name, TOKEN, keep_holds=True)
+        self.assertFalse((run / 'approval.json').exists())
+
+    def test_banksalad_row_ids_do_not_change(self):
+        spec = importlib.util.spec_from_file_location(
+            'banksalad_evidence', Path(__file__).parents[1] / 'scripts/banksalad-evidence.py')
+        evidence = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(evidence)
+        row = dict(day='2026-10-07', amount=-4500, description='Sample Cafe')
+        self.assertEqual(evidence.row_keys({2: row, 3: dict(row)}, 'checking'), {
+            2: ('57f8690ca95e7331b518fcd89a59fa5dd95258f41a30798db7d04c867bbbfd29',
+                '0173d403628062e63f760d2f99fbe60bd931a4ee9c344a946f535010680ec2eb'),
+            3: ('d1322c6076f219c4aee36be75648f3d4f133f8e6834058f9d0dad3c394db5b51',
+                '2f0992a582ba0cf425db81f493fa06a9b753aaaf27e59fbb58007e163363880f')})
+        self.assertEqual(evidence.issuer_fee_id('checking', self.FEE[3]), (
+            'AB12', '726a9efa66a0d5f44683c6a994126d587a995dc0bd37ae41fa450e0f14873ecb',
+            'bf1738dfa85a50b3c5707a374a9718b09a14d417c1b1f8d4d158f68a624b7282'))
 
     def test_banksalad_spending_starts_at_its_from_date_and_needs_an_export_that_reaches_it(self):
         rows = [('2026-10-07', '지출', '카페', 'Sample Cafe', -4500, 'KRW', 'fixture'),
