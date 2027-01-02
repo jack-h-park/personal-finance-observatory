@@ -9,7 +9,7 @@ test('an overview link takes the snapshot selection to the Holdings chart', () =
   const url = new URL(snapshotTrendDetailsHref(selection), 'https://example.test')
   assert.equal(url.pathname, '/holdings')
   assert.equal(url.hash, '#snapshot-trend')
-  assert.equal(url.searchParams.has('view'), false)
+  assert.equal(url.searchParams.get('view'), 'trend')
   assert.equal(url.searchParams.has('trend'), false)
   assert.equal(selection.metric, 'unrealized_gl')
   assert.deepEqual(holdingsSnapshotSelection(Object.fromEntries(url.searchParams)), selection)

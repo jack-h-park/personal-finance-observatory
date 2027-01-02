@@ -23,6 +23,7 @@ export function FilterBar({
   groups,
   search,
   summary,
+  collapsed = false,
 }: {
   basePath: string
   params: Record<string, string | string[] | undefined>
@@ -37,6 +38,8 @@ export function FilterBar({
   search?: { key: string; label: string; placeholder: string; value: string }
   /** e.g. "139 of 139" — rendered beside the chips, not inside the fold. */
   summary?: string
+  /** Keep the chips folded at every width, for a page whose list should come first. */
+  collapsed?: boolean
 }) {
   const active = groups.filter((group) => group.countsAsFilter !== false && group.selected !== (group.defaultValue ?? ALL)).length
   const chips = (
@@ -80,8 +83,8 @@ export function FilterBar({
       {/* Always open on a wide screen; foldable on a narrow one. Rendered twice
           rather than toggled with a responsive `open`, which does not exist —
           `open` is an attribute, and Tailwind cannot vary it by breakpoint. */}
-      <div className="hidden sm:block">{chips}</div>
-      <div className="sm:hidden">
+      {!collapsed && <div className="hidden sm:block">{chips}</div>}
+      <div className={collapsed ? undefined : 'sm:hidden'}>
         <Disclosure size="caption" tone="ink-2" weight="medium" summary={<><CommonLabel label="filters" />{active ? ` (${active})` : ''}</>}>
           <div className="mt-2">{chips}</div>
         </Disclosure>

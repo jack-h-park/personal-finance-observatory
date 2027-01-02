@@ -50,6 +50,6 @@ export function holdingsSnapshotSelection(params: SearchParams): SnapshotTrendSe
 }
 
 export function snapshotTrendDetailsHref(selection: SnapshotTrendSelection): string {
-  const query = new URLSearchParams(selectionKeys.map((key) => [HOLDINGS_SNAPSHOT_PARAMS[key], selection[key]]))
+  const query = new URLSearchParams([['view', 'trend'], ...selectionKeys.map((key) => [HOLDINGS_SNAPSHOT_PARAMS[key], selection[key]])])
   return `/holdings?${query}#${SNAPSHOT_TREND_ID}`
 }

@@ -58,3 +58,13 @@ test('the page subtitle shows only on the holdings tab', () => {
   // It offers a search the trend tabs do not have.
   assert.ok(source('app/holdings/page.tsx').includes("subtitle={view === 'holdings' ? copy.subtitle("))
 })
+
+test('the charts and composition panels live on the trend tab, so the list comes first', () => {
+  const page = source('app/holdings/page.tsx')
+  const trend = source('app/holdings/TrendView.tsx')
+  for (const part of ['<PeriodChangeCard', '<SnapshotTrendCard', 'securityWeights(']) {
+    assert.ok(trend.includes(part), part)
+    assert.ok(!page.includes(part), part)
+  }
+  assert.ok(page.indexOf("view === 'trend'") < page.indexOf('getValuationBasis('))
+})

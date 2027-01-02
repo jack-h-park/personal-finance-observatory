@@ -4,25 +4,20 @@ import { Tabs } from '@/components/Tabs'
 import { HOLDINGS_VIEWS, holdingsViewHref, resolveHoldingsView } from '@/lib/holdings-tabs'
 import { MarketMixView } from './MarketMixView'
 import { WeightsView } from './WeightsView'
+import { TrendView } from './TrendView'
+import { Label } from '@/components/metric'
+import { SortSelect } from '@/components/SortSelect'
+import { HoldingList } from '@/components/HoldingList'
+import { LinkSegmentedControl } from '@/components/LinkChips'
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { FilterBar } from '@/components/FilterBar'
-import { Badge, Card, Note, Signed, TextLink, marketTone } from '@/components/ui'
-import { HelpPopover } from '@/components/HelpPopover'
-import { Columns, MiniStat, MiniStatGrid, Total, TotalsStrip } from '@/components/layout'
-import { Panel } from '@/components/card'
-import { Label } from '@/components/metric'
-import { DivergingBarList, RankedBarList } from '@/components/RankedBars'
-import { aggregateSecurities, concentration, gainContributors, securityWeights } from '@/lib/holdings-composition'
+import { Badge, Button, Card, Signed, TextLink, marketTone } from '@/components/ui'
 import { getHoldings, getPositionTrendRows, getValuationBasis } from '@/lib/adapters/portfolio-db'
-import { PeriodChangeCard } from '@/components/PeriodChangeCard'
-import { SnapshotTrendCard } from '@/components/SnapshotTrendCard'
-import { HOLDINGS_SNAPSHOT_PARAMS, holdingsSnapshotSelection } from '@/lib/snapshot-trend-navigation'
 import { periodChangeView } from './period-change-view'
-import { resolveBasis, resolvePeriod } from '@/lib/period-change'
 import { ValuationBasisStrip } from '@/components/ValuationBasisStrip'
 import { groupBySecurity, holdingWeight, trendChangePct, trendDates, trendSeries, weightTotal, type GroupAccount } from '@/lib/holdings-view'
 import { marketColor } from '@/lib/palette'
-import { DivergingBar, InlineBar, ShareBar } from '@/components/bars'
+import { DivergingBar, InlineBar } from '@/components/bars'
 import { Sparkline } from '@/components/Sparkline'
 import { createMoneyFormatter, formatMoneyIn, needsDisplayLine } from '@/lib/currency'
 import { getCurrencyPreferences } from '@/lib/currency-server'
@@ -59,6 +54,9 @@ const ROW_FIGURES_INCOMPLETE = new Set(['missing_cost', 'unpriced'])
 type TableRow = Omit<ReturnType<typeof getHoldings>[number], 'id'> & { id: number | string; accounts?: GroupAccount[] }
 
 const DEFAULT_SORT: TableSort = { key: 'base_market_value', direction: 'desc' }
+
+/** Rows the list shows before the reader asks for all of them. */
+const FIRST_ROWS = 20
 
 export default async function HoldingsPage({
   searchParams,
@@ -103,6 +101,15 @@ export default async function HoldingsPage({
       <>
         {header}
         <WeightsView params={params} rows={rows} language={language} />
+      </>
+    )
+  }
+
+  if (view === 'trend') {
+    return (
+      <>
+        {header}
+        <TrendView params={params} rows={rows} language={language} />
       </>
     )
   }
@@ -159,7 +166,7 @@ export default async function HoldingsPage({
             <Badge tone={marketTone(r.market)}>{r.market}</Badge>
             <span className="font-mono text-caption text-info">{r.ticker}</span>
           </span>
-          <span className="mt-1 block max-w-[13rem] truncate text-caption font-medium text-ink">{r.name}</span>
+          <span className="mt-1 block max-w-[11rem] truncate text-caption font-medium text-ink xl:max-w-[13rem]">{r.name}</span>
           {/* Below 2xl the status column is hidden, so a row whose own figures
               are incomplete says so here. The figures of an estimated row are
               whole (only its tax-lot coverage is not), so it stays quiet. */}
@@ -172,7 +179,8 @@ export default async function HoldingsPage({
       ),
     },
     { key: 'account', label: copy.account, sortable: true, sortFirst: 'asc', sortValue: accountSortValue, priority: 'secondary',
-      render: (r) =>
+      // Narrower until 2xl, so a long account name truncates instead of widening the table.
+      render: (r) => <div className="max-w-[9rem] xl:max-w-[11rem] 2xl:max-w-none">{
         r.accounts && r.accounts.length > 1 ? (
           <AccountGroupCell
             accounts={r.accounts}
@@ -181,7 +189,8 @@ export default async function HoldingsPage({
           />
         ) : (
           <AccountCell brokerage={r.brokerage} account={r.account} />
-        ),
+        )
+      }</div>,
     },
     {
       key: 'weight',
@@ -202,7 +211,7 @@ export default async function HoldingsPage({
         )
       },
     },
-    { key: 'quantity', label: copy.quantity, priority: 'wide', align: 'right', sortable: true, nowrap: true, render: (r) => fmtQuantity(r.quantity, 2) },
+    { key: 'quantity', label: copy.quantity, priority: 'tertiary', align: 'right', sortable: true, nowrap: true, render: (r) => fmtQuantity(r.quantity, 2) },
     {
       key: 'base_cost',
       label: copy.costBasis,
@@ -210,7 +219,7 @@ export default async function HoldingsPage({
       align: 'right',
       sortable: true,
       sortValue: (r) => r.base_cost ?? r.total_cost_krw,
-      priority: 'secondary',
+      priority: 'tertiary',
       nowrap: true,
       render: (r) => twoCurrencies(r.native_cost, r.base_cost ?? r.total_cost_krw, r.currency, amount),
     },
@@ -231,7 +240,15 @@ export default async function HoldingsPage({
       sortable: true,
       priority: 'secondary',
       nowrap: true,
-      render: (r) => twoCurrencies(r.native_unrealized_gl, r.base_unrealized_gl, r.currency, signedAmount),
+      render: (r) => (
+        <>
+          {twoCurrencies(r.native_unrealized_gl, r.base_unrealized_gl, r.currency, signedAmount)}
+          {/* The return has its own column only from 2xl. */}
+          <span className="mt-0.5 block text-label 2xl:hidden">
+            <Signed value={r.native_unrealized_gl_pct} format={(m) => fmtPct(m)} />
+          </span>
+        </>
+      ),
     },
     {
       key: 'native_unrealized_gl_pct',
@@ -239,6 +256,7 @@ export default async function HoldingsPage({
       description: copy.returnDescription,
       align: 'right',
       sortable: true,
+      priority: 'wide',
       nowrap: true,
       render: (r) => (
         <div className="min-w-[4rem]">
@@ -296,7 +314,7 @@ export default async function HoldingsPage({
       key: 'trend',
       label: copy.trend,
       description: copy.trendDescription,
-      priority: 'secondary',
+      priority: 'tertiary',
       render: (r) => {
         const values = trends.get(`${r.market}:${r.ticker}`) ?? []
         const change = trendChangePct(values)
@@ -310,25 +328,25 @@ export default async function HoldingsPage({
       },
     })
   }
-  const sort = knownSort(parseSort(params.sort, DEFAULT_SORT), sortableKeys(columns), DEFAULT_SORT)
+  const sort = knownSort(parseSort(params.sort, DEFAULT_SORT), sortableKeys(columns), DEFAULT_SORT) ?? DEFAULT_SORT
   const filtered = sortRows(shownRows, sort, columnSortValue(columns))
   const totals = holdingsTotals(filtered)
   const incompleteTotals = filtered.length > 0 && Object.values(totals).includes(null)
 
-  // Composition panels over the rows the table shows (filters apply), per
-  // security across accounts.
-  const compositionCopy = copy.composition
-  const securities = aggregateSecurities(matched)
-  const topSecurities = securityWeights(securities).slice(0, 10)
-  const concentrationNow = concentration(securities)
-  const contributors = gainContributors(securities)
-  const krw = (value: number) => money(value, 'KRW')
-  const securityItem = (s: { key: string; market: string; ticker: string; name: string }) => ({ key: s.key, label: s.name, href: positionHref(s.market, s.ticker) })
-
-
-  // The period change card's own parameters (?chg=, ?basis=); the table's filters do not apply to it.
-  const changePeriod = resolvePeriod(params.chg)
-  const changeBasis = resolveBasis(params.basis)
+  const gainPct = totals.unrealized != null && totals.cost != null && totals.cost > 0 ? (totals.unrealized / totals.cost) * 100 : null
+  // The last month's profit and loss over every holding, as a way into the trend tab.
+  const month = periodChangeView('1m', 'actual', rows)
+  const monthChange = month.kind === 'actual' ? month.summary.marketEffect : null
+  const showAll = params.all === '1'
+  const listed = showAll ? filtered : filtered.slice(0, FIRST_ROWS)
+  const total = perSecurity ? new Set(rows.map((r) => `${r.market}:${r.ticker}`)).size : rows.length
+  const groupHref = (value: 'account' | 'security') => withParam(BASE, params, 'group', value === 'account' ? null : value)
+  const sortHref = (next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))
+  const phoneSorts = [
+    { key: 'base_market_value', direction: 'desc', label: copy.sort.value },
+    { key: 'native_unrealized_gl_pct', direction: 'desc', label: copy.sort.return },
+    { key: 'ticker', direction: 'asc', label: copy.sort.name },
+  ] as const
 
   const groupLabels: Record<string, string> = {
     market: copy.market,
@@ -340,153 +358,101 @@ export default async function HoldingsPage({
   return (
     <>
       {header}
-      {/* The period change covers every holding, so it sits above the filtered table. */}
-      <PeriodChangeCard
-        view={periodChangeView(changePeriod, changeBasis, rows)}
-        period={changePeriod}
-        basis={changeBasis}
-        copy={copy.periodChange}
-        language={language}
-        currencyPreferences={currencyPreferences}
-        money={(krw) => money(krw, 'KRW')}
-        href={(param, value) => withParam(BASE, params, param, (param === 'chg' ? value === '1d' : value === 'actual') ? null : value)}
-      />
-      <SnapshotTrendCard
-        language={language}
-        currencyPreferences={currencyPreferences}
-        selection={holdingsSnapshotSelection(params)}
-        hrefFor={(key, value) => withParam(BASE, params, HOLDINGS_SNAPSHOT_PARAMS[key], value)}
-      />
-      <Card title={copy.caption}>
+      <section aria-label={copy.summaryLabel} className="mb-4 space-y-1">
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <div>
+            <Label>{copy.marketValue}</Label>
+            <p className="flex flex-wrap items-baseline gap-x-3">
+              <span className="text-title font-semibold tabular-nums text-ink">{totals.marketValue == null ? labels.noValue : money(totals.marketValue, 'KRW')}</span>
+              <span className="text-body font-semibold">
+                <span className="sr-only">{copy.sort.gain} </span>
+                {totals.unrealized != null && <Signed value={totals.unrealized} format={(m) => money(m, 'KRW')} />}
+                {gainPct != null && <> · <Signed value={gainPct} format={(m) => fmtPct(m)} /></>}
+              </span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-2">
+            <span>{copy.costBasis} <span className="tabular-nums">{totals.cost == null ? labels.noValue : money(totals.cost, 'KRW')}</span></span>
+            <TextLink href={holdingsViewHref(params, 'trend')} className="inline-flex min-h-6 items-center gap-1">
+              {monthChange != null && <>{copy.lastMonth} <Signed value={monthChange} format={(m) => money(m, 'KRW')} /> · </>}
+              {copy.trendLink}
+            </TextLink>
+          </div>
+        </div>
+        {incompleteTotals && <p className="text-caption text-ink-2">{copy.incompleteTotals}</p>}
+        {/* How old the prices and FX behind the value and gain are, under the figures they qualify. */}
+        {/* On a phone the chips carry the name and status; the date is in each popover. */}
+        <div className="md:hidden">
+          <ValuationBasisStrip items={valuationBasis} language={language} compact />
+        </div>
+        <div className="hidden md:block">
+          <ValuationBasisStrip items={valuationBasis} language={language} />
+        </div>
+      </section>
+      <Card>
         <div className="space-y-3">
           <FilterBar
+            collapsed
             basePath={BASE}
             params={params}
             search={{ key: 'q', label: labels.search, placeholder: copy.searchPlaceholder, value: query }}
-            groups={[
-              ...GROUPS.map((group) => ({
-                key: group.key,
-                label: groupLabels[group.key] ?? group.label,
-                // The status column stores a machine value; the chip shows the
-                // wording, and the URL keeps the value.
-                options: options[group.key].map((value: string) => ({
-                  value,
-                  label: group.key === 'status' ? (copy.costStatus[value] ?? value) : value,
-                })),
-                selected: selected[group.key],
+            groups={GROUPS.map((group) => ({
+              key: group.key,
+              label: groupLabels[group.key] ?? group.label,
+              // The status column stores a machine value; the chip shows the
+              // wording, and the URL keeps the value.
+              options: options[group.key].map((value: string) => ({
+                value,
+                label: group.key === 'status' ? (copy.costStatus[value] ?? value) : value,
               })),
-              {
-                // Regroups the rows rather than narrowing them: last, set apart, and never counted as a filter.
-                // (Label before key: tests/holdings-columns.test.ts reads `key: …, label: copy.` as a table column.)
-                label: copy.rowsFilter,
-                key: 'group',
-                options: [
-                  { value: 'account', label: copy.perAccount },
-                  { value: 'security', label: copy.perSecurity },
-                ],
-                selected: perSecurity ? 'security' : 'account',
-                defaultValue: 'account',
-                countsAsFilter: false,
-                separated: true,
-              },
-            ]}
+              selected: selected[group.key],
+            }))}
           />
-          <TotalsStrip columns="sm-4">
-            <Total label={copy.filtered} value={<>{fmtNumber(filtered.length)} / {fmtNumber(perSecurity ? new Set(rows.map((r) => `${r.market}:${r.ticker}`)).size : rows.length)}</>} />
-            <Total label={copy.costBasis} value={totals.cost == null ? labels.noValue : money(totals.cost, 'KRW')} />
-            <Total label={copy.marketValue} value={totals.marketValue == null ? labels.noValue : money(totals.marketValue, 'KRW')} />
-            <Total label={copy.sort.gain} value={<Signed value={totals.unrealized} format={(m) => money(m, 'KRW')} />} />
-          </TotalsStrip>
-          {incompleteTotals && <p className="text-caption text-ink-2">{copy.incompleteTotals}</p>}
-          {/* How old the prices and FX behind the value and gain columns are, under the totals they qualify. */}
-          <ValuationBasisStrip items={valuationBasis} language={language} />
-          <Columns columns="lg-3" gap={3}>
-            <Panel pad="md" layout="stack-2">
-              <Label size="micro" className="flex items-center">
-                {compositionCopy.topTitle}
-                <HelpPopover>{compositionCopy.topInfo}</HelpPopover>
-              </Label>
-              {topSecurities.length ? (
-                <RankedBarList
-                  items={topSecurities.map((s) => ({ ...securityItem(s), value: s.pct, valueText: fmtPct(s.pct, { digits: 1 }), color: marketColor(s.market) }))}
-                />
-              ) : (
-                <Note size="caption">{compositionCopy.empty}</Note>
-              )}
-            </Panel>
-            <Panel pad="md" layout="stack-2">
-              <Label size="micro" className="flex items-center">
-                {compositionCopy.concentrationTitle}
-                <HelpPopover>{compositionCopy.concentrationInfo}</HelpPopover>
-              </Label>
-              {concentrationNow ? (
-                <>
-                  <MiniStatGrid columns={3}>
-                    <MiniStat label={compositionCopy.top5} value={fmtPct(concentrationNow.top5Pct, { digits: 1 })} />
-                    <MiniStat label={compositionCopy.top10} value={fmtPct(concentrationNow.top10Pct, { digits: 1 })} />
-                    <MiniStat
-                      label={compositionCopy.effective}
-                      value={compositionCopy.effectiveValue(fmtNumber(concentrationNow.effectiveCount, 1), fmtNumber(concentrationNow.count))}
-                    />
-                  </MiniStatGrid>
-                  <ShareBar
-                    ariaHidden
-                    height="md"
-                    segments={[
-                      { key: 'top5', pct: concentrationNow.top5Pct, className: 'bg-info' },
-                      { key: 'next5', pct: concentrationNow.top10Pct - concentrationNow.top5Pct, className: 'bg-ink-3' },
-                    ]}
-                  />
-                  <div className="flex flex-wrap gap-x-4 text-label text-ink-3" aria-hidden="true">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="h-2 w-2 rounded-pill bg-info" />
-                      {compositionCopy.barTop5}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="h-2 w-2 rounded-pill bg-ink-3" />
-                      {compositionCopy.barNext5}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span aria-hidden className="h-2 w-2 rounded-pill bg-line-subtle" />
-                      {compositionCopy.barRest}
-                    </span>
-                  </div>
-                </>
-              ) : (
-                <Note size="caption">{compositionCopy.empty}</Note>
-              )}
-            </Panel>
-            <Panel pad="md" layout="stack-2">
-              <Label size="micro" className="flex items-center">
-                {compositionCopy.gainTitle}
-                <HelpPopover>{compositionCopy.gainInfo}</HelpPopover>
-              </Label>
-              <span className="block text-label text-ink-3">{compositionCopy.gainers}</span>
-              {contributors.gainers.length ? (
-                <DivergingBarList
-                  items={contributors.gainers.map((s) => ({ ...securityItem(s), value: s.gain, valueText: <Signed value={s.gain} format={krw} /> }))}
-                />
-              ) : (
-                <Note size="caption">{compositionCopy.noGainers}</Note>
-              )}
-              <span className="block pt-1 text-label text-ink-3">{compositionCopy.losers}</span>
-              {contributors.losers.length ? (
-                <DivergingBarList
-                  items={contributors.losers.map((s) => ({ ...securityItem(s), value: s.gain, valueText: <Signed value={s.gain} format={krw} /> }))}
-                />
-              ) : (
-                <Note size="caption">{compositionCopy.noLosers}</Note>
-              )}
-            </Panel>
-          </Columns>
-          <DataTable
-            rows={filtered}
-            caption={copy.caption}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4">
+            {/* Regroups the rows rather than narrowing them, so it is not one of the filters. */}
+            <LinkSegmentedControl
+              label={copy.rowsFilter}
+              current={perSecurity ? 'security' : 'account'}
+              items={[
+                { key: 'account', href: groupHref('account'), label: copy.perAccount },
+                { key: 'security', href: groupHref('security'), label: copy.perSecurity },
+              ]}
+            />
+            <span className="hidden text-caption text-ink-3 md:inline">{copy.filtered} {fmtNumber(filtered.length)} / {fmtNumber(total)}</span>
+            {/* The list below md has no column headers to sort by. */}
+            <div className="md:hidden">
+              <SortSelect
+                label={copy.sortLabel}
+                value={sort.key}
+                options={phoneSorts.map((o) => ({ key: o.key, href: sortHref({ key: o.key, direction: o.direction }), label: o.label }))}
+              />
+            </div>
+          </div>
+          <HoldingList
+            rows={listed}
+            totalValue={displayedValue ?? 0}
+            language={language}
+            amount={(krw) => money(krw, 'KRW')}
             emptyMessage={rows.length ? copy.noMatchingHoldings : copy.noHoldings}
-            sort={sort}
-            sortHref={(next: TableSort) => withParam(BASE, params, 'sort', formatSort(next))}
-            columns={columns}
           />
+          <div className="hidden md:block">
+            <DataTable
+              rows={listed}
+              caption={copy.caption}
+              emptyMessage={rows.length ? copy.noMatchingHoldings : copy.noHoldings}
+              sort={sort}
+              sortHref={sortHref}
+              columns={columns}
+              minWidth="0"
+            />
+          </div>
+          {listed.length < filtered.length && (
+            <div className="px-4 pb-3">
+              <Button href={withParam(BASE, params, 'all', '1')} scroll={false} className="w-full">
+                {copy.showAll(fmtNumber(filtered.length - listed.length))}
+              </Button>
+            </div>
+          )}
         </div>
       </Card>
     </>
