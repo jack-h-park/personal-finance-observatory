@@ -73,6 +73,8 @@ export const config = {
   // Which rebalance notification events were sent on which channel. Host-owned, never pushed.
   stockRebalanceNotifyStatePath: env('STOCK_REBALANCE_NOTIFY_STATE_PATH', repoPath('data/rebalance-notify-state.json')),
   stockTaxPlansPath: env('STOCK_TAX_PLANS_PATH', repoPath('data/tax-plans.json')),
+  // Amounts the owner copied from their returns for /taxes/extra. Private; read-only here.
+  taxExtraPath: env('STOCK_TAX_EXTRA_PATH', repoPath('data/tax-extra.json')),
   // Korea tickers the cash raise planner treats as not computed (listed REITs and funds Yahoo calls EQUITY). Gitignored.
   stockCashRaiseExclusionsPath: env('STOCK_CASH_RAISE_EXCLUSIONS_PATH', repoPath('data/cash-raise-exclusions.json')),
   // The gitignored account map (scripts/account-map.mjs). Same variable the ingest

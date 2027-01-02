@@ -51,6 +51,7 @@ export const ROUTE_HREFS = [
   '/taxes',
   '/taxes/history',
   '/taxes/children',
+  '/taxes/extra',
   '/tax-settings',
   '/lots',
   '/realized',

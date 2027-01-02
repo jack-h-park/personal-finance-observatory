@@ -34,6 +34,7 @@ export const FINANCE_FILES = Object.freeze({
   STOCK_GIFT_LEDGER_PATH: ['state', 'gift-ledger.local.json'],
   STOCK_TAX_POLICY_PATH: ['state', 'tax-policy.json'],
   STOCK_TAX_PLANS_PATH: ['state', 'tax-plans.json'],
+  STOCK_TAX_EXTRA_PATH: ['state', 'tax-extra.json'],
   STOCK_REBALANCE_POLICY_PATH: ['state', 'rebalance-policy.json'],
   STOCK_ALLOCATION_POLICY_PATH: ['state', 'allocation-policy.json'],
   STOCK_INSTRUMENT_CLASSES_PATH: ['state', 'instrument-classes.json'],
