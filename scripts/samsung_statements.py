@@ -28,7 +28,7 @@ So `거래수량` and `거래단가` are the two lines of one cell, not two colu
 text is split on newline and read by position.
 
 NOT EVERY CELL IS TWO LINES, which is why the split is tolerant rather than
-strict. 상대계좌명 runs to three (`박현웅` / `토스증권(주)` / `13701045831`) and
+strict. 상대계좌명 runs to three (`홍길동` / `토스증권(주)` / `00000000000`) and
 처리점 wraps mid-name (`수원금융센터 1` / `지점`). Requiring exactly two would
 drop the transfers — the rows this parser exists for.
 
@@ -150,7 +150,7 @@ DEFAULT_ACCOUNT = "삼성증권"
 def account_label(cell):
     """`삼성증권(주식보상)` — read from the 계좌번호 line, not hard-coded.
 
-    The statement prints `7162023456-01 종합(주식보상)(비대면)`. Two bracketed
+    The statement prints `0000000000-00 종합(주식보상)(비대면)`. Two bracketed
     groups: the product (주식보상) and the channel it was opened through
     (비대면). The first is the account type the portfolio cares about; the
     second says nothing about what the account holds, so it is dropped rather

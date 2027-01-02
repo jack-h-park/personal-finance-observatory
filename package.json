@@ -78,6 +78,8 @@
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "ui:guardrails": "node scripts/ui-guardrails.mjs",
+    "cards:check": "tsx scripts/check-card-benefits.ts",
+    "cards:remind": "tsx scripts/card-reminders.ts",
     "ui:a11y": "node scripts/a11y-audit.mjs",
     "ui:mobile": "node scripts/mobile-audit.mjs",
     "ui:shape": "node scripts/page-shape.mjs",

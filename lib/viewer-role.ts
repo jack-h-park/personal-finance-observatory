@@ -13,7 +13,7 @@
 export const VIEWER_ROLE_HEADER = 'x-studio-role'
 
 /** What a trusted viewer may change. Everything not named here is the owner's. */
-export const TRUSTED_CHANGES = ['spending-budget', 'spending-review'] as const
+export const TRUSTED_CHANGES = ['spending-budget', 'spending-review', 'spending-category'] as const
 export type TrustedChange = (typeof TRUSTED_CHANGES)[number]
 
 /** `reader` is any role this app does not know: it may change nothing. */

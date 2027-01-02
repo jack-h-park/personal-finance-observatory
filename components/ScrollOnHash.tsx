@@ -20,3 +20,15 @@ export function ScrollOnHash({ id }: { id: string }) {
   }, [id])
   return null
 }
+
+/**
+ * A server action's redirect drops the address's hash and lands at the top of the page, so the
+ * result of a save further down goes unseen. Render this only while there is a result to show.
+ */
+export function ScrollToResult({ id }: { id: string }) {
+  useEffect(() => {
+    const el = document.getElementById(id)
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 96 })
+  })
+  return null
+}

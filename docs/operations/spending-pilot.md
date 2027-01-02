@@ -797,6 +797,49 @@ empty by default, so the repository holds no personal values. A file that does
 not parse as `{"version": 1, "limits": {"USD": cents, "KRW": won},
 "fixed": {GROUP: [TEXT]}}` is reported on the page and no budget is used.
 
+### Cards
+
+`/spending/cards` lists each card's benefits, what has been used, what lapses
+next and the annual fee. It reads the published spending snapshot and the
+review queue and changes no ledger row or spending total. A statement credit is
+detected from its ledger text, including a credit still waiting for review, and
+a period whose data has not arrived reads "not confirmed", never "unused".
+
+The serving host owns two files, both gitignored and never pushed:
+
+| File | Setting | Written by | Holds |
+|---|---|---|---|
+| `data/card-benefits.json` | `CARD_BENEFITS_PATH` | hand, from `data/card-benefits.example.json` | cards, fees, benefits, the text that detects each credit, and where each term was read |
+| `data/card-status.json` | `CARD_STATUS_PATH` | the page | marks entered by hand (used, enrolled, received) and late credits moved to the previous period |
+
+After editing the benefit file, check it. A field it does not know is an
+error, so a mistyped name cannot turn a benefit or its reminder off unnoticed:
+
+```bash
+pnpm cards:check
+```
+
+Without a benefit file the page says so and shows no card. A benefit file with
+errors shows no card either. A status file that cannot be read leaves terms and
+detected use on the page and turns saving off, so the file is not overwritten.
+
+#### Reminders
+
+The Hermes job `card-reminders` (`finance-ops`, 08:00 daily, installed by
+`deploy/hermes/install-cron.sh`) sends a Telegram message for what is about to
+lapse: a credit with an amount left 10, 3 and 1 days before its period ends, a
+yearly opt-in in January, and an award 90, 30 and 7 days before it expires. A
+day with nothing due sends nothing, and a day that does not run sends nothing
+for that day. An input that cannot be read is reported, and the job exits 1. A
+stopped intake is not an error here: the item goes out marked as not confirmed,
+and the intake's own health check reports the stop.
+
+To see what would be sent:
+
+```bash
+pnpm cards:remind --today 2026-12-28
+```
+
 ### Kind corrections
 
 The ledger is append-only, so a posted row's kind is corrected beside it rather
@@ -866,6 +909,34 @@ Review the source descriptions and classify supported transactions there. A batc
 approval references the exact preview. The next runner tick revalidates the
 approval against the current ledger before applying it. A transaction that still
 conflicts with the ledger stays in review. Leaving a row undecided retains its hold.
+
+### Category edits
+
+`/spending/transactions` can set, split and exclude the category of a purchase, and
+undo the last change. The edits live in `spending-owner.sqlite`, never in the ledger
+or the publication: it sits in the state root on a serving host, beside
+`SPENDING_PILOT_DB` in development, or where `SPENDING_OWNER_DB` points.
+
+Editing is off until the file exists. Create it once:
+
+```sh
+pnpm exec tsx scripts/spending-owner-store.ts init "$state_root/spending-owner.sqlite"
+```
+
+The file cannot be rebuilt from sources, so confirm it is covered by the state backup
+(see [finance state backup and restore](finance-state-backup-and-restore.md)) before
+the first edit. A file that cannot be read makes the spending pages unavailable rather
+than showing totals without the edits.
+
+The pages apply the edits when they read the rows, after kind corrections. A split
+counts each part under its category's parent; a part marked as not household spending
+leaves every spending total, and the purchase stays listed. Cash flow still pairs a
+partly excluded purchase with the bank outflow for its full amount. An edit whose
+transaction changed amount, stopped counting as spending or disappeared is not applied
+and is listed on the review tab.
+
+Parts add up to the transaction exactly, in minor units. Two people saving from the
+same view cannot overwrite each other: the second save is refused.
 
 ### Intake paths page
 

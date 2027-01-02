@@ -1,42 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { createHash } from 'node:crypto'
 import { loadConnectorShadow, compareConnectorPositions } from '../scripts/connector-import.mjs'
+import { connectorFixture as fixture } from './connector-fixture.mjs'
 
-const hash = (data) => createHash('sha256').update(data).digest('hex')
-function fixture(t) {
-  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'connector-shadow-')))
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const records = path.join(root, 'records'), runtime = path.join(root, 'runtime')
-  const run = path.join(records, 'runs', 'synthetic-run')
-  fs.mkdirSync(path.join(run, 'normalized'), { recursive: true })
-  fs.mkdirSync(path.join(run, 'raw'), { recursive: true })
-  fs.mkdirSync(path.join(runtime, 'live/latest-good'), { recursive: true })
-  const source = { runId: 'synthetic-run', path: 'raw/observations.json', pointer: '/positions/0' }
-  const values = { accounts: [{ accountRef: 'snaptrade:test:acct', providerAccountId: 'acct', source }], balances: [], positions: [{ accountRef: 'snaptrade:test:acct', instrumentRef: 'snaptrade:security', ticker: 'TEST', currency: 'USD', quantity: '1.25', averageUnitCost: null, cashEquivalent: false, lotAvailability: 'unknown', source }], activities: [], 'tax-lots': [] }
-  const raw = JSON.stringify({ positions: [{ id: 'synthetic-security', units: '1.25' }] })
-  fs.writeFileSync(path.join(run, 'raw/observations.json'), raw)
-  const files = { 'raw/observations.json': { sha256: hash(raw), bytes: Buffer.byteLength(raw) } }
-  for (const [name, rows] of Object.entries(values)) {
-    const text = JSON.stringify(rows)
-    fs.writeFileSync(path.join(run, `normalized/${name}.json`), text)
-    files[`normalized/${name}.json`] = { sha256: hash(text), bytes: Buffer.byteLength(text), records: rows.length }
-  }
-  const section = { capability: 'supported', result: 'complete', asOf: null, asOfPrecision: 'unknown' }
-  const manifest = { schemaVersion: '1.0', runId: 'synthetic-run', provider: 'snaptrade', environment: 'live', sample: false, connectionKey: 'test', connectionId: 'synthetic-connection', accountIds: ['acct'], collectorVersion: '0.1.0', normalizerVersion: '1.0', startedAt: '2026-11-13T12:00:00Z', fetchedAt: '2026-11-13T12:00:00Z', historyScan: 'full', lastFullScanAt: '2026-11-13T12:00:00Z', accountStatus: [], dependencies: [], sections: Object.fromEntries(['accounts', 'balances', 'positions', 'activities'].map(k => [k, { ...section }])), files }
-  const pointer = { schemaVersion: '1.0', runId: manifest.runId, manifestSha256: hash(JSON.stringify(manifest)), connectionKey: 'test', environment: 'live' }
-  function write() {
-    fs.writeFileSync(path.join(run, 'manifest.json'), JSON.stringify(manifest))
-    pointer.manifestSha256 = hash(JSON.stringify(manifest))
-    fs.writeFileSync(path.join(runtime, 'live/latest-good/test.json'), JSON.stringify(pointer))
-  }
-  write()
-  const env = { FINANCE_MODE: 'private', FINANCE_CONNECTOR_EXPORT_DIR: runtime, FINANCE_CONNECTOR_RECORDS_DIR: records, FINANCE_CONNECTOR_CONNECTION: 'test' }
-  return { root, records, runtime, run, manifest, pointer, write, env }
-}
 test('unconfigured connector is inert', () => assert.equal(loadConnectorShadow({}), null))
 test('pins a completed run and reports freshness separately', (t) => {
   const f = fixture(t), result = loadConnectorShadow(f.env, new Date('2026-11-15T12:00:00Z'))

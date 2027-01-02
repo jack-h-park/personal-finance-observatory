@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "marks": [
+    { "id": "example-mark-1", "cardId": "example-card", "benefitId": "store-credit", "kind": "used", "date": "2026-11-05", "periodKey": "2026-11", "amountMinor": 2000, "note": "Paid at the counter" },
+    { "id": "example-mark-2", "cardId": "example-card", "benefitId": "guest-pass", "kind": "received", "date": "2026-07-01" }
+  ],
+  "assignments": {}
+}

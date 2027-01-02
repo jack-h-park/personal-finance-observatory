@@ -101,17 +101,17 @@ test("Merrill's tax-lot layout still files to the same doctype", () => {
 })
 
 test('a Fidelity positions export files as holdings, dated from its own footer', () => {
-  const { stdout } = fileDownloads({ 'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z37480490']) })
+  const { stdout } = fileDownloads({ 'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z00000002']) })
   assert.match(stdout, /→ us-holdings\/fidelity-holdings-20260731\.csv/)
   assert.doesNotMatch(stdout, /unidentified — left in the inbox[\s\S]*Portfolio_Positions/)
 })
 
 test('a multi-account Fidelity positions export is refused rather than filed under one account', () => {
   const { stdout } = fileDownloads({
-    'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z37480490', 'X12345678']),
+    'Portfolio_Positions_Jul-31-2026.csv': FIDELITY_POSITIONS(['Z00000002', 'X12345678']),
   })
   assert.doesNotMatch(stdout, /→ us-holdings\/fidelity-holdings/)
-  assert.match(stdout, /it holds 2 accounts \(Z37480490, X12345678\)/)
+  assert.match(stdout, /it holds 2 accounts \(Z00000002, X12345678\)/)
   assert.match(stdout, /re-export one account at a time/)
 })
 
@@ -186,7 +186,7 @@ test("the Merrill tax-lot layout still yields its tickers", () => {
 
 test('Fidelity positions yield tickers from the Symbol column', () => {
   assert.deepEqual(
-    tickersOf('Fidelity', 'fidelity-holdings-20260731.csv', FIDELITY_POSITIONS(['Z37480490'])),
+    tickersOf('Fidelity', 'fidelity-holdings-20260731.csv', FIDELITY_POSITIONS(['Z00000002'])),
     ['SCHD']
   )
 })
@@ -312,11 +312,15 @@ test('a Chase transactions export with no rows is refused, not filed as an as-of
 })
 
 test('a Chase transactions export with rows is still filed by them', () => {
-  const row = ['8/5/2026', '8/5/2026', '8/5/2026', 'Self-Directed', '...0000', 'Brokerage', 'Buy', 'JEPQ SHARES',
+  // A row dated today: an ended year is named by the year alone, so a fixed date would stop testing this.
+  const today = new Date()
+  const day = `${today.getMonth() + 1}/${today.getDate()}/${today.getFullYear()}`
+  const stamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`
+  const row = [day, day, day, 'Self-Directed', '...0000', 'Brokerage', 'Buy', 'JEPQ SHARES',
     '46641Q332', 'JEPQ', 'Stock', 'USD', '50.00', '50.00', '4', '', '', '', '', '-200.00', '-200.00', '', '',
     '0', '', '', '0', 'Buy', '', '0', '0'].map((c) => `"${c}"`).join(',')
   const { stdout } = fileDownloads({ 'Chase_Activity.csv': `${CHASE_TRANSACTIONS_HEADER}\n${row}\n` })
-  assert.match(stdout, /→ us-transactions\/chase-transactions-20260805-20260805\.csv/)
+  assert.match(stdout, new RegExp(`→ us-transactions/chase-transactions-${stamp}-${stamp}\\.csv`))
 })
 
 test('a Fidelity transactions export with no rows is refused, not filed as an as-of', () => {

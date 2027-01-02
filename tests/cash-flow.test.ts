@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { applyAllocations, type AllocationPart } from '../lib/domain/spending-allocation'
 import test from 'node:test'
 import {
   BANK_OUTFLOW_COUNTED,
@@ -149,6 +150,15 @@ test('an overlapping ledger purchase is dropped once', () => {
   const twice = run({ display: 'USD', outflows: [insurance], spending: spending([usd('2026-03-05'), usd('2026-03-05')]) })
   assert.equal(twice.totals.expenseParts.consumption, 120)
   assert.equal(twice.droppedOverlaps, 1)
+})
+
+test('a purchase with part of it excluded still pairs with the bank outflow that paid it', () => {
+  const insurance = outflow('2026-03-03', 120, 'insurance', 'USD', 120)
+  const edited = { ...ledger('2026-03-05', -9000, 'purchase', 'USD', '2026-03-05'), ledgerAmountMinor: -12000 }
+  const result = run({ display: 'USD', outflows: [insurance], spending: spending([edited]) })
+  assert.equal(result.totals.expenseParts.consumption, 0)
+  assert.equal(result.totals.expenseParts.insurance, 90)
+  assert.equal(result.droppedOverlaps, 1)
 })
 
 test('overlap pairs the nearest date first and ignores other currencies, amounts and distant dates', () => {
@@ -308,4 +318,23 @@ test('totals add the months, ascending', () => {
   assert.equal(result.totals.income, 33)
   assert.equal(result.totals.expenseParts.loan, 12)
   assert.equal(result.totals.leftOver, 21)
+})
+
+test('an excluded amount also leaves the bank outflow that paid the purchase', () => {
+  const insurance = outflow('2026-03-01', 120, 'insurance', 'USD', 120)
+  const paid = (parts: AllocationPart[], date = '2026-03-02') => {
+    const rows = [ledger(date, -12000, 'purchase', 'USD', date)]
+    applyAllocations(rows, [{ transactionId: rows[0].id, ledgerAmountMinor: -12000, actor: 'owner', parts }])
+    return run({ display: 'USD', outflows: [insurance], spending: spending(rows) })
+  }
+  const some: AllocationPart[] = [{ category: 'food', amountMinor: -9000 }, { category: 'excluded', amountMinor: -3000 }]
+  const all: AllocationPart[] = [{ category: 'excluded', amountMinor: -12000 }]
+
+  assert.equal(paid(some).totals.expenses, 90)
+  assert.equal(paid(some).totals.expenseParts.insurance, 90)
+  assert.equal(paid(all).totals.expenses, 0)
+  assert.equal(paid(all).droppedOverlaps, 0)
+  // The purchase date may fall outside the window its debit is counted in.
+  assert.equal(paid(some, '2026-02-28').totals.expenses, 90)
+  assert.equal(paid(all, '2026-02-28').totals.expenses, 0)
 })

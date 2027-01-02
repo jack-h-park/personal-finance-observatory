@@ -3,10 +3,11 @@
 // Imports React only: labels come from the caller's copy catalog, icons are
 // inline SVG. Started from WiseFrame's src/components/studio-ui/ui.tsx.
 //
-// ui-version: 4 (2026-12-25)
+// ui-version: 5 (2026-12-26)
 // Copies are compared byte for byte, so any change here makes every copy
 // outdated; this line and the list below say what changed. jhp-ui.css carries
 // the same version, and the two files move together.
+//   5  No change here: jhp-ui.css sets the status line in the UI size (D32).
 //   4  No change here: jhp-ui.css draws the drop-down select's chevron itself.
 //   3  Compact size, ghost icon button, form-submit confirmation, rich status
 //      text, disclosure id and variants, element children for Field,

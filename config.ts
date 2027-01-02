@@ -53,6 +53,10 @@ export const config = {
   stockHousingSettingsPath: env('STOCK_HOUSING_SETTINGS_PATH', repoPath('data/housing-settings.json')),
   // Monthly spending limits and fixed-cost patterns for /spending/budget. Owned by the host that serves the app, never pushed.
   spendingBudgetPath: env('SPENDING_BUDGET_PATH', repoPath('data/spending-budget.json')),
+  // Card terms (written by hand, checked with `pnpm cards:check`) and the marks saved on /spending/cards.
+  // Which cards the household holds is private: both are owned by the serving host and never pushed.
+  cardBenefitsPath: env('CARD_BENEFITS_PATH', repoPath('data/card-benefits.json')),
+  cardStatusPath: env('CARD_STATUS_PATH', repoPath('data/card-status.json')),
   // What the 2023 basis on /housing knows beyond the bank debits: a card's use by month and one-off spending.
   // Private, entered by hand on the host that serves the app, never pushed.
   stockHousingSpendingPath: env('STOCK_HOUSING_SPENDING_PATH', repoPath('data/housing-spending.json')),

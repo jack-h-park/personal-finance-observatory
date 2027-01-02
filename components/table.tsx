@@ -51,7 +51,9 @@ export function Table({
 }) {
   const mw = minWidth ?? (scroll ? '48rem' : undefined)
   const table = (
-    <table className={clsx('w-full', size === 'caption' ? 'text-caption' : 'text-body', className)} style={mw ? { minWidth: mw } : undefined}>
+    // break-keep: Korean otherwise breaks between any two characters, so a crowded
+    // column shrinks to one character per line instead of scrolling sideways.
+    <table className={clsx('w-full break-keep', size === 'caption' ? 'text-caption' : 'text-body', className)} style={mw ? { minWidth: mw } : undefined}>
       {children}
     </table>
   )

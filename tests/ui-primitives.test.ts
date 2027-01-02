@@ -2048,22 +2048,22 @@ test('EmptyCell renders the dash by default and its children otherwise', () => {
 
 test('Table scroll without a label is the bare focusable scroller', () => {
   const html = renderToStaticMarkup(h(Table, { scroll: true, children: h('tbody') }))
-  assert.equal(html, '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>')
+  assert.equal(html, '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full break-keep text-body" style="min-width:48rem"><tbody></tbody></table></div>')
 })
 
 test('Table scroll with a label is a named, focusable region', () => {
   const html = renderToStaticMarkup(h(Table, { scroll: true, label: 'Versions', children: h('tbody') }))
   assert.equal(
     html,
-    '<div tabindex="0" role="region" aria-label="Versions" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>'
+    '<div tabindex="0" role="region" aria-label="Versions" class="-mx-4 overflow-x-auto px-4"><table class="w-full break-keep text-body" style="min-width:48rem"><tbody></tbody></table></div>'
   )
   // An empty label names nothing, so it drops both the role and the aria-label.
   assert.equal(
     renderToStaticMarkup(h(Table, { scroll: true, label: '', children: h('tbody') })),
-    '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full text-body" style="min-width:48rem"><tbody></tbody></table></div>'
+    '<div tabindex="0" class="-mx-4 overflow-x-auto px-4"><table class="w-full break-keep text-body" style="min-width:48rem"><tbody></tbody></table></div>'
   )
   // Without scroll there is no wrapper to name.
-  assert.equal(renderToStaticMarkup(h(Table, { label: 'Versions', children: h('tbody') })), '<table class="w-full text-body"><tbody></tbody></table>')
+  assert.equal(renderToStaticMarkup(h(Table, { label: 'Versions', children: h('tbody') })), '<table class="w-full break-keep text-body"><tbody></tbody></table>')
 })
 
 test('Link looks render the same class lists after the shared parts refactor (F2)', () => {

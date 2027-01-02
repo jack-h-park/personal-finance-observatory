@@ -175,3 +175,78 @@ or create transactions, statement periods, or account ownership attestations.
 Web writes are not required. Preview against the existing current asset
 summary and compare both the overall change and the two class changes before
 publishing a private file.
+
+## US activity feed (first stage)
+
+The goal is for collected SnapTrade activity to feed the US trade ledger, so
+routine CSV downloads stop. The parts live under `scripts/us-feed/`. So far they
+change no figure.
+
+| Module | What it does |
+| --- | --- |
+| `activities.mjs` | Turns one brokerage account's raw activity into the rows the file parsers write. Core sweep trades make no row, a Merrill reinvestment's two rows become one, and anything unmapped is a finding, never a guess. |
+| `merge.mjs` | Decides what the feed adds beside the files. Files own every day up to the account's cutover and every day a later file covers; the last five days of each of those windows, and the four days before a later file, are matched row by row. |
+| `lots.mjs` | Rolls open lots forward from a holdings export. Chase sales consume first in, first out. Merrill and Fidelity sales, and shares transferred in, ask for a new export. A Fidelity position holds an average cost. |
+
+`tests/us-feed-replay.test.mjs` replays saved provider reads against the issuer
+files. Both hold private data, so it is skipped unless their folders are named:
+
+```bash
+STOCK_TRIAL_DIR=... STOCK_TRIAL_MERRILL_DIR=... STOCK_TRIAL_RECORDS_DIR=... pnpm exec tsx --test tests/us-feed-replay.test.mjs
+```
+
+`STOCK_TRIAL_RENAMES=OLD:NEW` applies a ticker rename to the run. The replay
+covers Chase, Merrill and the Fidelity brokerage account; the Fidelity cash
+management account comes with its own stage.
+
+### Shadow mode
+
+Each refresh compares the mapped accounts with their collected runs and changes
+no figure. Without `us-feed-accounts.local.json` in the private state directory
+(or `STOCK_US_FEED_MAP_PATH`) nothing runs. Create the file with mode 0600,
+outside Git:
+
+```json
+{
+  "schemaVersion": 1,
+  "connections": { "CONNECTION_KEY": { "exportDir": "/absolute/runtime", "recordsDir": "/absolute/records" } },
+  "accounts": [{
+    "connection": "CONNECTION_KEY",
+    "accountRef": "snaptrade:CONNECTION_KEY:PROVIDER_ACCOUNT_ID",
+    "brokerage": "Chase",
+    "fileAccounts": { "transactions": "LABEL_IN_TRANSACTION_ROWS", "positions": "LABEL_IN_HOLDINGS_EXPORT" },
+    "mode": "shadow",
+    "cutover": null
+  }]
+}
+```
+
+`brokerage` is `Chase`, `Fidelity` or `Merrill`, with at most one compared
+account each. `mode` is `off` or `shadow`; `live` is not supported yet. Each
+connection names its own folders, because the collector writes each under its
+own root.
+
+Every check is a warning, so none stops a refresh. Details carry codes, tickers
+and dates, never amounts.
+
+| Check | Fails when | What to do |
+| --- | --- | --- |
+| `us_feed_<broker>_collection` | the run cannot be read, was collected more than 36 hours ago, or the last collection failed | check the connector run |
+| `us_feed_<broker>_rows` | a row is on one side only, an activity cannot be mapped, or the lots could not be rolled cleanly | read the named rows; a lot finding asks for a holdings export |
+| `us_feed_<broker>_positions` | a rolled quantity differs from the provider's | `quantity_waiting` for three weekdays, then `quantity_differs` |
+| `us_feed_<broker>_cash` | the last printed balance plus later flows differs from the provider's | look for a missing or doubled row |
+| `us_feed_map` | the map is invalid or asks for `live` | fix the file |
+
+`positions` also says when it cannot compare: `export_account_not_found` means
+`fileAccounts.positions` matches no row of the holdings export, and
+`export_has_no_securities` that the export lists none while the provider does.
+
+A run is compared only up to the day it was collected. An export or a printed
+balance newer than that reports `run_older_than_export` or
+`run_older_than_anchor` until the next collection.
+
+Since when each quantity has differed is kept in `us-feed-state.json`
+(`STOCK_US_FEED_STATE_PATH`).
+
+Still to build, in order: Merrill collection in `finance-connectors`, the switch
+to live, Fidelity cash management, Robinhood gaps, and US bank balances.

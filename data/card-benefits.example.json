@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "cards": [
+    {
+      "id": "example-card",
+      "accountId": "us-card-example",
+      "name": { "en": "Example Rewards Card", "ko": "예시 리워드 카드" },
+      "currency": "USD",
+      "openedOn": "2026-02-14",
+      "fee": { "amountMinor": 42000, "nextOn": "2027-03-01", "basis": "estimate" },
+      "useFor": { "en": "Everyday shopping", "ko": "일상 쇼핑" },
+      "program": "example-points",
+      "benefits": [
+        {
+          "id": "store-credit",
+          "name": { "en": "Store credit", "ko": "매장 크레딧" },
+          "type": "credit",
+          "period": "month",
+          "amountMinor": 2000,
+          "startsOn": "2026-03-01",
+          "detect": ["example store credit"],
+          "enrolment": null,
+          "endsOn": null,
+          "source": { "url": "https://example.com/terms", "checkedOn": "2026-10-01", "state": "confirmed" }
+        },
+        {
+          "id": "guest-pass",
+          "name": { "en": "Guest pass", "ko": "동반 이용권" },
+          "type": "award",
+          "period": "card-year",
+          "count": 1,
+          "arrivesAfterFeeDays": [30, 60],
+          "validMonths": 12,
+          "source": { "url": "https://example.com/terms", "checkedOn": "2026-10-01", "state": "confirmed" }
+        }
+      ],
+      "downgradeTo": {
+        "name": { "en": "Example No-Fee Card", "ko": "예시 무료 카드" },
+        "fee": { "amountMinor": 0 },
+        "benefits": [],
+        "source": { "url": "https://example.com/other", "checkedOn": "2026-10-01", "state": "unconfirmed" }
+      }
+    }
+  ],
+  "programs": [{ "id": "example-points", "name": { "en": "Example Points", "ko": "예시 포인트" } }]
+}

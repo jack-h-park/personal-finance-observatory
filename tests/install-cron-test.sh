@@ -13,7 +13,7 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 INSTALLER="$HERE/../deploy/hermes/install-cron.sh"
 JOBS=(observatory-health observatory-refresh observatory-close-refresh rebalance-monthly rebalance-triggers rebalance-notify)
-FINANCE_JOBS=(observatory-coverage ledger-monthly-inputs observatory-spending-health)
+FINANCE_JOBS=(observatory-coverage ledger-monthly-inputs observatory-spending-health card-reminders)
 FAIL=0
 ACCOUNT="$(id -un)"   # expanded up front: a substitution inside a check's arguments would clobber $?
 
@@ -139,6 +139,8 @@ done
 check "each finance-ops job is created under finance-ops and not under trader" $OK
 grep -- '--name ledger-monthly-inputs ' "$FAKE_LOG" | grep -F -- '5 10 * * 6' | grep -q -- '--deliver telegram:3:4 '
 check "ledger-monthly-inputs is weekly and uses the finance-ops target" $?
+grep -- '--name card-reminders ' "$FAKE_LOG" | grep -F -- '0 8 * * *' | grep -q -- '--deliver telegram:3:4 '
+check "card-reminders is daily at 08:00 and uses the finance-ops target" $?
 grep -- '--name observatory-spending-health ' "$FAKE_LOG" | grep -q -- '--deliver local '
 check "observatory-spending-health delivers locally" $?
 grep -- '--name observatory-refresh ' "$FAKE_LOG" | grep -q -- '--deliver telegram:1:2 '

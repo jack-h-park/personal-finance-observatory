@@ -1,4 +1,6 @@
 import { AccountInventoryReview } from '@/components/AccountInventoryReview'
+import { UnmanagedAccountsNotice } from '@/components/UnmanagedAccountsNotice'
+import { getUnmanagedAccounts } from '@/lib/adapters/unmanaged-accounts'
 import { getAccountInventoryReview } from '@/lib/adapters/account-inventory'
 import { AccountTimeline, TimelineLegend, TimelineScale, timelineAxis } from '@/components/AccountTimeline'
 import { SupplementaryCoverageTable } from '@/components/SupplementaryCoverageTable'
@@ -70,6 +72,8 @@ export default async function AccountsPage() {
         subtitle={copy.subtitle(fmtDateTime(meta.ingested_at, language))}
       />
       <PageTabs page="/accounts" current="/accounts" language={language} />
+
+      <UnmanagedAccountsNotice review={getUnmanagedAccounts({ today: portfolioToday() })} language={language} />
 
       <AccountInventoryReview review={inventoryReview} language={language} />
 
@@ -172,7 +176,7 @@ export default async function AccountsPage() {
       </Card>
       <Card spacing="above" id="bank-coverage-calendar" title={calendarCopy.title} info={calendarCopy.info}>
         <CoverageCalendarGrid calendar={calendar} language={language} groups={['bankCma']}
-          actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops#coverage-calendar" />
+          actionHref={{ bankCma: '/data-ops#supplementary-coverage' }} fullCalendarHref="/data-ops/coverage#coverage-calendar" />
       </Card>
       <Card spacing="above" id="accounts-holdings" title={copy.accountAllocation} info={copy.accountAllocationInfo}>
         {holdingsByAccount.length === 0 ? (

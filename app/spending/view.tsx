@@ -1,3 +1,4 @@
+import { cookies, headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { DataTable } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
@@ -5,13 +6,14 @@ import { FilterBar } from '@/components/FilterBar'
 import { PageTabs } from '@/components/PageTabs'
 import { ALL } from '@/lib/table-filter'
 import { spendingCategoryName, withCanonicalCategories } from '@/lib/spending-categories'
-import { resolveTransactionOptions, spendingAmountMinor, visibleTransactions } from '@/lib/spending-transactions'
+import { matchesSpendingCategory, resolveTransactionOptions, spendingAmountText, spendingCategoryText, visibleTransactions } from '@/lib/spending-transactions'
 import { spendingFilterParams, spendingHref, spendingPath, type SpendingView } from '@/lib/spending-links'
+import { SpendingAllocationForm, SpendingOrphanedEdits } from '@/components/SpendingAllocationForm'
 import { SpendingAnalytics } from '@/components/SpendingAnalytics'
 import { Callout, Card, Disclosure, Label, MetricField, Note, TextLink } from '@/components/ui'
 import { KpiBand } from '@/components/layout'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
-import { loadSpendingPilot } from '@/lib/adapters/spending-view'
+import { loadSpendingPilot, spendingOwnerStorePath } from '@/lib/adapters/spending-view'
 import { readSpendingFxRates } from '@/lib/adapters/spending-fx'
 import { assessSpendingCoverage } from '@/lib/domain/spending-coverage'
 import { readSpendingReceived } from '@/lib/adapters/spending-automation'
@@ -22,6 +24,8 @@ import { spendingLinkedIssues, type HeaderStatus } from '@/lib/header-status'
 import { getLanguage } from '@/lib/i18n-server'
 import { getPageCopy } from '@/lib/ui-copy'
 import type { RouteHref } from '@/lib/page-names'
+import { viewerFrom } from '@/lib/viewer-role'
+import { decodeDraft, DRAFT_COOKIE } from '@/lib/spending/allocation-form'
 
 const pageSize = 25
 const currencies = ['USD', 'KRW'] as const
@@ -79,9 +83,12 @@ export async function SpendingScreen({ searchParams, view }: {
   const matches = ledgerRows.filter(row =>
     (month || row.activityDate >= analytics.firstDay && row.activityDate <= analytics.lastDay) &&
     (!currency || row.currency === currency) &&
-    (!category || row.category === category) &&
+    (!category || matchesSpendingCategory(row, category)) &&
     (!merchant || spendingMerchantKey(row.merchantLabel ?? row.description) === merchant && row.kind === 'purchase'))
   const selected = transaction ? matches.find(row => row.id === transaction) : undefined
+  // Whose edits read as "you" in the category editor.
+  const editor = selected && viewerFrom(await headers()) === 'owner' ? 'owner' : 'spouse'
+  const draft = selected && param('error') ? decodeDraft((await cookies()).get(DRAFT_COOKIE)?.value, selected.id) : undefined
   const options = resolveTransactionOptions({ kinds: param('kinds'), sort: param('sort') })
   const listed = visibleTransactions(matches, options, row => spendingInKrw(row, rates).amount)
   const rows = selected ? [selected] : listed.rows
@@ -265,7 +272,11 @@ export async function SpendingScreen({ searchParams, view }: {
           </div>
         </Card>
 
+        <SpendingOrphanedEdits ids={snapshot.orphanedEdits ?? []} rows={snapshot.rows} store={spendingOwnerStorePath()} language={language} />
         </> : null}
+
+        {view === 'transactions' && !selected && param('error') === 'not_found'
+          ? <Callout tone="danger" role="alert">{copy.allocation.errors.not_found}</Callout> : null}
 
         {view === 'transactions' ? <Card title={selected ? copy.selectedTransaction : copy.transactions} id="spending-transactions">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-caption text-ink-2">
@@ -288,10 +299,10 @@ export async function SpendingScreen({ searchParams, view }: {
               { key: 'description', label: copy.description, render: row => selected ? row.description
                 : <TextLink href={transactionHref(row)}>{row.merchantLabel ?? row.description}</TextLink> },
               { key: 'accountId', label: copy.account, priority: 'secondary', render: row => name(row.accountId) },
-              { key: 'category', label: copy.category, priority: 'secondary', render: row => row.category ? spendingCategoryName(row.category, copy.categoryNames) : EMPTY_VALUE },
+              { key: 'category', label: copy.category, priority: 'secondary', render: row => spendingCategoryText(row, value => spendingCategoryName(value, copy.categoryNames), copy.notHousehold) ?? EMPTY_VALUE },
               { key: 'kind', label: copy.type, priority: 'tertiary', render: row => copy.kinds[row.kind] },
               { key: 'amount', label: copy.originalAmount, priority: 'tertiary', nowrap: true, align: 'right',
-                render: row => <span className="tabular-nums">{amount(spendingAmountMinor(row), row.currency)}</span> },
+                render: row => <span className="tabular-nums">{spendingAmountText(row, value => amount(value, row.currency), copy.partOf)}</span> },
               { key: 'converted', label: copy.convertedKrw, nowrap: true, align: 'right',
                 render: row => <span className="tabular-nums">{transactionAmount(row)}</span> },
             ]}
@@ -303,6 +314,9 @@ export async function SpendingScreen({ searchParams, view }: {
             </div>
           ) : null}
         </Card> : null}
+
+        {view === 'transactions' && selected ? <SpendingAllocationForm row={selected} store={spendingOwnerStorePath()} language={language}
+          actor={editor} draft={draft} feedback={{ saved: param('saved'), error: param('error'), difference: param('difference') }} /> : null}
       </div>
     </>
   )

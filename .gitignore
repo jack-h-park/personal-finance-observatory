@@ -61,6 +61,8 @@ data/allocation-policy.json
 data/net-worth-settings.json
 data/housing-settings.json
 data/spending-budget.json
+data/card-benefits.json
+data/card-status.json
 data/housing-spending.json
 data/instrument-classes.json
 data/rebalance-proposals/
