@@ -657,3 +657,15 @@ export const TAX_RULE_TONE: Record<'verified' | 'partial' | 'press' | 'check', T
 export function checkTone(count: number): Tone {
   return count === 0 ? 'neutral' : 'warning'
 }
+
+/** How far a tax figure is confirmed. */
+export const TAX_FIGURE_STATUS_TONE: Record<'filed' | 'paid' | 'filed_basis' | 'estimate' | 'check' | 'not_taxed' | 'not_recorded' | 'unavailable', Tone> = {
+  paid: 'success',
+  filed: 'info',
+  filed_basis: 'info',
+  estimate: 'warning',
+  check: 'warning',
+  not_taxed: 'neutral',
+  not_recorded: 'neutral',
+  unavailable: 'neutral',
+}

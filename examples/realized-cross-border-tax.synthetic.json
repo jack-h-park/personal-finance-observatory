@@ -14,7 +14,12 @@
         "localTaxKrw": 15000,
         "evidence": [
           { "label": "Capital gains return (invented)", "sha256": null }
-        ]
+        ],
+        "paid": {
+          "nationalOn": "2026-05-02",
+          "localOn": "2026-05-02",
+          "evidence": [{ "label": "Payment receipt (invented)", "sha256": null }]
+        }
       },
       "us": {
         "status": "estimated",
@@ -22,9 +27,12 @@
         "stateCode": "CA",
         "rateSource": "Marginal rates from an invented return summary",
         "originalReturn": { "filedOn": "2026-10-01", "foreignTaxCreditUsd": 100 },
-        "amended": null
+        "amended": null,
+        "scheduleD": { "netShortUsd": -200, "netLongUsd": 1200, "deductionUsd": 0, "carryOutShortUsd": 0, "carryOutLongUsd": 0 },
+        "ordinaryIncomeUsd": 100000
       },
-      "koreaRefundClaim": { "status": "planned", "amountKrw": null }
+      "koreaRefundClaim": { "status": "planned", "amountKrw": null },
+      "choices": [{ "id": "refund-claim", "label": "Korean refund claim (invented)", "status": "planned", "amountKrw": null }]
     }
   ]
 }

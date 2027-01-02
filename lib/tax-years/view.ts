@@ -1,8 +1,14 @@
 /**
  * What the /tax-years page draws: one view per calendar year, gaps included, with every figure it
  * has no source for marked as not recorded rather than zero.
+ *
+ * Filed and paid figures come from the reviewed private record. Its figures cover the sales both
+ * countries tax, as on /realized/cross-border, not every sale of the year.
  */
-import type { SaleBucket } from '@/lib/tax-years/classify'
+import { summarizeCrossBorder, type CrossBorderRecord, type CrossBorderYear } from '@/lib/realized-cross-border'
+import type { RealizedLotView } from '@/lib/realized-lots'
+import type { TaxPolicy } from '@/lib/tax-policy'
+import type { ClassifyRefs, SaleBucket } from '@/lib/tax-years/classify'
 import type { BucketTotals, YearLedger } from '@/lib/tax-years/ledger'
 
 export type Figure = {
@@ -12,27 +18,78 @@ export type Figure = {
 
 export type YearView = {
   ledger: YearLedger
-  korea: { tax: Figure }
-  us: { tax: Figure }
+  /** `filedGainKrw` is the gain on the Korean return, beside the ledger's own. */
+  korea: { tax: Figure; filedGainKrw: number | null }
+  /** `amendmentPending`: a return is on file and its amended figures are not recorded yet. */
+  us: { tax: Figure; amendmentPending: boolean; excludedLots: number }
   saved: Figure
   carryOut: { shortUsd: number; longUsd: number; status: Figure['status'] } | null
 }
 
+export type UsEstimate = { totalUsd: number; excluded: number }
+
 const notRecorded = (): Figure => ({ value: null, status: 'not_recorded' })
 
-/** Every year from the first with a sale to `nextYear`. */
-export function buildYearViews(ledgers: YearLedger[], nextYear: number): YearView[] {
+/**
+ * The record's US estimate for each year still marked `estimated`, computed as on
+ * /realized/cross-border. A year with no sale to estimate from has none, not a zero.
+ */
+export function usEstimates(rows: RealizedLotView[], record: CrossBorderRecord | null, refs: ClassifyRefs, policy: TaxPolicy | null): Map<number, UsEstimate> {
+  const estimates = new Map<number, UsEstimate>()
+  for (const { year, us } of record?.years ?? []) {
+    if (us?.status !== 'estimated') continue
+    const summary = summarizeCrossBorder(rows, year, record, refs, policy)
+    if (summary.us && summary.both.length > summary.gains.excluded) {
+      estimates.set(year, { totalUsd: summary.us.totalUsd, excluded: summary.gains.excluded })
+    }
+  }
+  return estimates
+}
+
+function koreaSide(entry: CrossBorderYear | undefined): YearView['korea'] {
+  const korea = entry?.korea
+  if (!korea) return { tax: notRecorded(), filedGainKrw: null }
+  return {
+    tax: { value: korea.nationalTaxKrw + korea.localTaxKrw, status: korea.paid ? 'paid' : 'filed' },
+    filedGainKrw: korea.reportedGainKrw,
+  }
+}
+
+function usSide(entry: CrossBorderYear | undefined, estimate: UsEstimate | undefined): YearView['us'] {
+  const us = entry?.us
+  if (us?.status === 'filed' && us.amended) {
+    const { federalUsd, niitUsd, stateUsd } = us.amended
+    const value = Math.round((federalUsd + niitUsd + stateUsd) * 100) / 100
+    return { tax: { value, status: 'filed_basis' }, amendmentPending: false, excludedLots: 0 }
+  }
+  return {
+    tax: estimate ? { value: estimate.totalUsd, status: 'estimate' } : notRecorded(),
+    amendmentPending: us?.originalReturn != null,
+    excludedLots: estimate?.excluded ?? 0,
+  }
+}
+
+/** Every year from the first with a sale or a record to `nextYear`. */
+export function buildYearViews(
+  ledgers: YearLedger[],
+  nextYear: number,
+  record: CrossBorderRecord | null = null,
+  estimates: Map<number, UsEstimate> = new Map()
+): YearView[] {
   const byYear = new Map(ledgers.map((item) => [item.year, item]))
-  const first = Math.min(nextYear, ...byYear.keys())
-  const last = Math.max(nextYear, ...byYear.keys())
-  return Array.from({ length: last - first + 1 }, (_, i) => {
+  const entries = new Map((record?.years ?? []).map((item) => [item.year, item]))
+  const known = [nextYear, ...byYear.keys(), ...entries.keys()]
+  const first = Math.min(...known)
+  return Array.from({ length: Math.max(...known) - first + 1 }, (_, i) => {
     const year = first + i
+    const entry = entries.get(year)
+    const filed = entry?.us?.scheduleD
     return {
       ledger: byYear.get(year) ?? { year, buckets: [], leftOut: [] },
-      korea: { tax: notRecorded() },
-      us: { tax: notRecorded() },
+      korea: koreaSide(entry),
+      us: usSide(entry, estimates.get(year)),
       saved: notRecorded(),
-      carryOut: null,
+      carryOut: filed ? { shortUsd: filed.carryOutShortUsd, longUsd: filed.carryOutLongUsd, status: 'filed' } : null,
     }
   })
 }
@@ -101,4 +158,16 @@ export function checkItems(ledger: YearLedger): CheckItem[] {
     { kind: 'unclassified', lots: lots('unclassified') },
   ]
   return items.filter((item) => item.lots > 0)
+}
+
+export type RecordCheck = { kind: 'usAmendment' } | { kind: 'koreaGain'; filedKrw: number; ledgerKrw: number }
+
+/** What the record itself leaves open for a year. */
+export function recordChecks(view: YearView): RecordCheck[] {
+  const checks: RecordCheck[] = []
+  if (view.us.amendmentPending) checks.push({ kind: 'usAmendment' })
+  const ledgerKrw = krTaxedTotal(view.ledger)
+  const filedKrw = view.korea.filedGainKrw
+  if (filedKrw != null && ledgerKrw != null && Math.abs(ledgerKrw - filedKrw) >= 1) checks.push({ kind: 'koreaGain', filedKrw, ledgerKrw: Math.round(ledgerKrw) })
+  return checks
 }

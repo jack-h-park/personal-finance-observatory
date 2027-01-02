@@ -4,11 +4,24 @@ export const taxYears = defineCopy({
   en: {
     title: 'Tax by Year',
     emphasis: 'Year',
-    subtitle: 'What was realized in each tax year, by country and asset. Tax figures are not recorded yet.',
+    subtitle: 'What was realized in each tax year, by country and asset, with the tax from returns and receipts where they are recorded.',
     latestSale: (date: string) => `Latest recorded sale · ${date}`,
     yearLabel: 'Tax year',
     notRecorded: 'Not recorded',
     noSales: 'No sales',
+    figure: {
+      status: { filed: 'Filed', paid: 'Paid', filed_basis: 'From filed return', estimate: 'Estimate', check: 'Check', not_taxed: 'Not taxed', not_recorded: 'Not recorded', unavailable: 'Unavailable' },
+      korea: 'Korea',
+      us: 'US',
+      bothOnly: 'Tax on sales both countries tax',
+      excluded: (lots: number) => `${lots} ${lots === 1 ? 'lot' : 'lots'} not in the estimate`,
+      terms: (short: string, long: string) => `Short ${short} · Long ${long}`,
+      inTotal: 'In the total',
+    },
+    record: {
+      missing: 'No reviewed tax record on this server, so no filed or paid figures are shown.',
+      invalid: (reason: string) => `The tax record could not be read, so no filed or paid figures are shown: ${reason}`,
+    },
     tiles: {
       tax: (year: number) => `${year} capital gains tax`,
       saved: 'Saved by loss sales',
@@ -60,6 +73,8 @@ export const taxYears = defineCopy({
       goldKorea: (lots: number) => `Physical gold: ${lots} ${lots === 1 ? 'lot' : 'lots'}. Whether Korea taxes it is not confirmed.`,
       bondKorea: (lots: number) => `US Treasury: ${lots} ${lots === 1 ? 'lot' : 'lots'}. Korea's treatment is not confirmed.`,
       unclassified: (lots: number) => `Unclassified: ${lots} ${lots === 1 ? 'lot' : 'lots'} in no total.`,
+      usAmendment: 'US: a return is filed and its amended figures are not recorded yet.',
+      koreaGain: (filed: string, ledger: string) => `Korea: the filed return reports a gain of ${filed}, the ledger gives ${ledger}. The filed figure is what was taxed.`,
       refs: (reason: string) => `A list of Korean securities could not be read, so some Korea-listed sales are unclassified: ${reason}`,
     },
     charts: {
@@ -111,11 +126,24 @@ export const taxYears = defineCopy({
   ko: {
     title: '연도별 세금',
     emphasis: '세금',
-    subtitle: '해마다 나라와 자산별로 얼마를 실현했는지 보여줍니다. 세금 금액은 아직 기록되지 않았습니다.',
+    subtitle: '해마다 나라와 자산별로 얼마를 실현했는지, 신고서와 영수증이 기록된 해는 세금까지 보여줍니다.',
     latestSale: (date: string) => `마지막으로 기록된 매도 · ${date}`,
     yearLabel: '과세연도',
     notRecorded: '기록 없음',
     noSales: '매도 없음',
+    figure: {
+      status: { filed: '신고', paid: '납부 확인', filed_basis: '신고서 기반 계산', estimate: '추정', check: '확인 필요', not_taxed: '비과세', not_recorded: '기록 없음', unavailable: '계산 불가' },
+      korea: '한국',
+      us: '미국',
+      bothOnly: '두 나라 모두 과세하는 매도에 대한 세금',
+      excluded: (lots: number) => `추정에서 빠진 매도 ${lots}건`,
+      terms: (short: string, long: string) => `단기 ${short} · 장기 ${long}`,
+      inTotal: '합계에 포함',
+    },
+    record: {
+      missing: '이 서버에 검토한 세금 기록이 없어 신고·납부 금액을 보여주지 않습니다.',
+      invalid: (reason: string) => `세금 기록을 읽지 못해 신고·납부 금액을 보여주지 않습니다: ${reason}`,
+    },
     tiles: {
       tax: (year: number) => `${year} 양도 세금`,
       saved: '손실 매도로 아낀 세금',
@@ -167,6 +195,8 @@ export const taxYears = defineCopy({
       goldKorea: (lots: number) => `금 실물 매도 ${lots}건: 한국 과세 여부를 확인하지 못했습니다.`,
       bondKorea: (lots: number) => `미국 국채 매도 ${lots}건: 한국 과세 방식을 확인하지 못했습니다.`,
       unclassified: (lots: number) => `분류 안 된 매도 ${lots}건은 어느 합계에도 없습니다.`,
+      usAmendment: '미국: 신고한 건이 있고, 수정신고 금액은 아직 기록되지 않았습니다.',
+      koreaGain: (filed: string, ledger: string) => `한국: 신고서의 양도소득은 ${filed}, 장부 계산은 ${ledger}입니다. 과세된 금액은 신고서 값입니다.`,
       refs: (reason: string) => `국내 종목 목록을 읽지 못해 일부 국내 상장 매도가 분류되지 않았습니다: ${reason}`,
     },
     charts: {
