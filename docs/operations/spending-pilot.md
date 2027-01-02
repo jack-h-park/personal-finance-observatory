@@ -837,7 +837,7 @@ same policy and choices. The tick report names each replay under
 ### BankSalad mail intake
 
 BankSalad can mail an export as a password-protected ZIP. With `mailIntake` in the
-runner's `config.json`, each tick reads a dedicated Gmail mailbox before the folder scan
+runner's `config.json`, each tick reads a Gmail mailbox before the folder scan
 and places the workbooks it finds in the `workbookInbox` folder, as
 `banksalad-` and the start of their checksum. From there they are handled like a file
 dropped by hand, so `workbookInbox` must be configured too. A placed file's modification time
@@ -855,8 +855,11 @@ the app.
 ```
 
 `signingDomain` is the domain whose DKIM signature Gmail must have verified on the mail;
-its subdomains count too. Only a mail from the export address in
-`scripts/banksalad-mail.py` with that signature is opened. The mailbox is only read, never
+its subdomains count too. The mail step asks Gmail only for mails whose From header names the
+export address in `scripts/banksalad-mail.py`, so the mailbox may be used for other things and
+no other mail is fetched. Only a mail from that address with that signature is opened. The app
+password still gives access to the whole mailbox, so do not use one that receives sign-in or
+password-reset mail. The mailbox is only read, never
 changed: no mail is marked, moved or deleted. Only the inbox is read, and only the last 60
 days of it, so add a Gmail filter that keeps mail from the export address out of Spam and
 does not archive it.
@@ -874,7 +877,7 @@ WORKBOOK_PYTHON scripts/banksalad-mail.py check CONFIG
   The file must belong to the runner's user, allow no access to anyone else (mode 600) and
   not be a link; `setup` writes it that way into a folder that already exists. Keep it
   outside every backup set, and check that against the host's backup configuration.
-- **`check`** looks at every mail in the 60 days and writes nothing, also while `enabled`
+- **`check`** looks at every such mail in the 60 days and writes nothing, also while `enabled`
   is false. It prints each mail's outcome, the period of its workbook and `signedBy`, the
   domains whose signatures Gmail verified. `CONFIG` is the runner's own `config.json`,
   because the state is read from the folder it is in.
@@ -925,7 +928,7 @@ nothing when there is nothing new.
 | `password_rejected` | The ZIP password does not open it. | Export again with the saved password, or save the new one with `setup`. Announced once for each password saved. |
 | `invalid_attachment` | Not one ZIP with one readable BankSalad workbook, too large, or given up. | Export again. |
 | `unverified` | From the export address, without the required signature. Not opened. | Look at the mail in Gmail. If it is genuine, compare its signature with `signingDomain` using `check`. At most one line a day, however many arrive. |
-| `ignored` | From anyone else. Not opened. | Nothing. Not announced; counted only in a weekly request that is sent, for the last seven days. |
+| `ignored` | Names the export address in its From header and is not from it. Not opened. | Nothing. Not announced; counted only in a weekly request that is sent, for the last seven days. |
 
 A mail announced as `received` or `duplicate` is never announced as `password_rejected` or
 `invalid_attachment` later, for example when a lost record makes the intake judge an old
