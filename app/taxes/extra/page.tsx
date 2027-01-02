@@ -1,5 +1,6 @@
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { LinkChips } from '@/components/LinkChips'
+import { KpiBand } from '@/components/layout'
 import { PageHeader } from '@/components/PageHeader'
 import { PageTabs } from '@/components/PageTabs'
 import { MetricField } from '@/components/metric'
@@ -98,11 +99,13 @@ export default async function ExtraTaxPage({ searchParams }: { searchParams: Pro
         {summary.incomplete ? ` ${copy.incomplete}` : ''}
       </Note>
       <Card spacing="below">
-        <div className="grid grid-cols-2 gap-4 p-4 lg:grid-cols-4">
+        <div className="space-y-4 p-4">
           <MetricField size="metric" label={copy.total} value={money(summary.totalUsd)} />
-          <MetricField label={copy.groups.pfic} value={money(summary.byGroup.pfic)} />
-          <MetricField label={copy.owner} value={money(summary.ownerUsd)} />
-          <MetricField label={copy.later} value={money(summary.laterReductionUsd)} />
+          <KpiBand>
+            <MetricField label={copy.groups.pfic} value={money(summary.byGroup.pfic)} />
+            <MetricField label={copy.owner} value={money(summary.ownerUsd)} />
+            <MetricField label={copy.later} value={money(summary.laterReductionUsd)} />
+          </KpiBand>
         </div>
       </Card>
       <Card title={copy.itemsTitle} spacing="below">
