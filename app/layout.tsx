@@ -31,6 +31,8 @@ export const metadata: Metadata = {
   // Static metadata has no request, so it stays English by design.
   description: UI_COPY_BY_LANG.en.common.appDescription,
   applicationName: APP_NAME,
+  // The app ships its own English and Korean; see `translate="no"` below.
+  other: { google: 'notranslate' },
   // The app's own icon set (generated with the other private Studio surfaces'
   // icons from one construction: the JHP mark's tile with a per-app glyph).
   // Regenerate it at its source and recopy rather than editing these files.
@@ -63,8 +65,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     // data-jp scopes jp-theme.css. data-theme is the shared theme preference (guidelines
     // D15): light, dark, or absent to follow the OS. data-jhp-shell="workspace" lines the
     // Studio app bar up with the sidebar (D13; --jhp-sidebar-pad in globals.css).
+    // translate="no": a browser translator rewrites React's text nodes, and the next
+    // navigation then throws "removeChild ... not a child of this node". Korean is
+    // in the app's own language setting.
     <html
       lang={language}
+      translate="no"
       data-jp=""
       data-theme={theme}
       data-jhp-shell="workspace"
