@@ -821,6 +821,34 @@ approval references the exact preview. The next runner tick revalidates the
 approval against the current ledger before applying it. A transaction that still
 conflicts with the ledger stays in review. Leaving a row undecided retains its hold.
 
+### Category edits
+
+`/spending/transactions` can set, split and exclude the category of a purchase, and
+undo the last change. The edits live in `spending-owner.sqlite`, never in the ledger
+or the publication: it sits in the state root on a serving host, beside
+`SPENDING_PILOT_DB` in development, or where `SPENDING_OWNER_DB` points.
+
+Editing is off until the file exists. Create it once:
+
+```sh
+pnpm exec tsx scripts/spending-owner-store.ts init "$state_root/spending-owner.sqlite"
+```
+
+The file cannot be rebuilt from sources, so confirm it is covered by the state backup
+(see [finance state backup and restore](finance-state-backup-and-restore.md)) before
+the first edit. A file that cannot be read makes the spending pages unavailable rather
+than showing totals without the edits.
+
+The pages apply the edits when they read the rows, after kind corrections. A split
+counts each part under its category's parent; a part marked as not household spending
+leaves every spending total, and the purchase stays listed. Cash flow still pairs a
+partly excluded purchase with the bank outflow for its full amount. An edit whose
+transaction changed amount, stopped counting as spending or disappeared is not applied
+and is listed on the review tab.
+
+Parts add up to the transaction exactly, in minor units. Two people saving from the
+same view cannot overwrite each other: the second save is refused.
+
 ### Intake paths page
 
 `/accounts/spending-intake` shows, per spending account, how its data arrives, what a

@@ -2,13 +2,15 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import Database from 'better-sqlite3'
-import { spendingPilotEnabled, spendingPublicationPath } from './spending-gate'
+import { spendingOwnerStorePath, spendingPilotEnabled, spendingPublicationPath } from './spending-gate'
+import { readAllocations } from './spending-owner-store'
+import { applyAllocations } from '../domain/spending-allocation'
 import { strictIsoDate } from '../domain/assets/query-coverage'
 import { object } from '../domain/assets/account-inventory/validation'
 import { SPENDING_KINDS } from '../domain/spending-import'
 import { spendingMerchantKey, type SpendingCoverage, type SpendingHold, type SpendingSnapshot, type SpendingViewRow } from '../domain/spending-view'
 
-export { spendingPilotEnabled, spendingPublicationPath }
+export { spendingOwnerStorePath, spendingPilotEnabled, spendingPublicationPath }
 
 const sha = (input: Buffer) => createHash('sha256').update(input).digest('hex')
 
@@ -25,17 +27,31 @@ export function loadSpendingPilot() {
       // Corrections apply when the page reads the publication, never inside it: the runner
       // requires each published row's kind to equal its ledger event's.
       applyKindCorrections(packet.snapshot.rows as SpendingViewRow[], path.join(path.dirname(published), 'kind-corrections.json'))
-      return { status: 'available', snapshot: packet.snapshot as SpendingSnapshot,
+      const snapshot = packet.snapshot as SpendingSnapshot
+      applyOwnerEdits(snapshot)
+      return { status: 'available', snapshot,
         accounts: accountLabels(packet.accounts), publicationDate: packet.asOf as string } as const
     }
     const ledger = process.env.SPENDING_PILOT_DB!
     const snapshot = readSpendingSnapshot(ledger, process.env.SPENDING_PILOT_BANKSALAD_OBSERVATIONS)
     applyKindCorrections(snapshot.rows, path.join(path.dirname(path.dirname(ledger)), 'kind-corrections.json'))
+    applyOwnerEdits(snapshot)
     const accounts = readAccountLabels(path.join(path.dirname(path.dirname(ledger)), 'account-labels.json'))
     return { status: 'available', snapshot, accounts, publicationDate: undefined } as const
   } catch {
     return { status: 'unavailable' } as const
   }
+}
+
+/**
+ * The people's category edits, laid over the corrected rows at read time; neither the ledger nor the
+ * publication holds them. A store that cannot be read throws, so no page shows totals without the edits.
+ */
+function applyOwnerEdits(snapshot: SpendingSnapshot) {
+  const store = spendingOwnerStorePath()
+  if (!store) return
+  const { orphaned } = applyAllocations(snapshot.rows, readAllocations(store))
+  if (orphaned.length) snapshot.orphanedEdits = orphaned
 }
 
 function accountLabels(value: unknown) {

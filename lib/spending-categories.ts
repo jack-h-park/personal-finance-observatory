@@ -17,9 +17,18 @@ export const SPENDING_CATEGORY_KEYS = [
 ] as const
 export type SpendingCategoryKey = (typeof SPENDING_CATEGORY_KEYS)[number]
 
-export const SPENDING_CATEGORY_SOURCES: Record<SpendingCategoryKey, readonly string[]> = {
-  // Groceries joins food: BankSalad has no separate groceries label, so splitting it would skew KRW.
-  food: ['식비', '카페/간식', 'Dining & Drinks', 'Groceries'],
+/** The finer choices under a category. A total always counts them under the parent. */
+export const SPENDING_SUBCATEGORY_PARENT = {
+  groceries: 'food', dining: 'food', school: 'education', kids: 'education',
+} as const
+export type SpendingSubcategoryKey = keyof typeof SPENDING_SUBCATEGORY_PARENT
+export type SpendingAnyCategoryKey = SpendingCategoryKey | SpendingSubcategoryKey
+
+export const SPENDING_CATEGORY_SOURCES: Record<SpendingAnyCategoryKey, readonly string[]> = {
+  // A label that does not say which side of a split it is (BankSalad's meals) stays on the parent.
+  food: ['식비'],
+  groceries: ['Groceries'],
+  dining: ['카페/간식', 'Dining & Drinks'],
   shopping: ['온라인쇼핑', '패션/쇼핑', 'Shopping'],
   housing: ['주거/통신', '주거비', 'Utilities'],
   // The US issuers' Home is furnishings and supplies, not rent.
@@ -29,17 +38,30 @@ export const SPENDING_CATEGORY_SOURCES: Record<SpendingCategoryKey, readonly str
   travel: ['Travel'],
   entertainment: ['문화/여가', 'Entertainment'],
   beauty: ['뷰티/미용'],
-  education: ['자녀/육아', 'Education'],
+  education: [],
+  school: ['Education'],
+  kids: ['자녀/육아'],
   finance: ['금융'],
   giving: ['Charity & Donations'],
 }
 
-const BY_SOURCE = new Map<string, SpendingCategoryKey>(
-  SPENDING_CATEGORY_KEYS.flatMap((key) => SPENDING_CATEGORY_SOURCES[key].map((label) => [label, key] as const)),
+const BY_SOURCE = new Map<string, SpendingAnyCategoryKey>(
+  (Object.keys(SPENDING_CATEGORY_SOURCES) as SpendingAnyCategoryKey[])
+    .flatMap((key) => SPENDING_CATEGORY_SOURCES[key].map((label) => [label, key] as const)),
 )
 
-export function isSpendingCategoryKey(value: string): value is SpendingCategoryKey {
-  return (SPENDING_CATEGORY_KEYS as readonly string[]).includes(value)
+export function isSpendingCategoryKey(value: string): value is SpendingAnyCategoryKey {
+  return Object.hasOwn(SPENDING_CATEGORY_SOURCES, value)
+}
+
+/** The category a total counts this one under; itself when it has no parent. */
+export function parentCategory(value: string): string {
+  return Object.hasOwn(SPENDING_SUBCATEGORY_PARENT, value) ? SPENDING_SUBCATEGORY_PARENT[value as SpendingSubcategoryKey] : value
+}
+
+/** Whether a category answers a filter: itself, or the parent that was asked for. */
+export function categoryMatches(category: string, filter: string): boolean {
+  return category === filter || parentCategory(category) === filter
 }
 
 /** The key for a source label, the label itself when it is not mapped, or undefined for none. */
@@ -55,7 +77,7 @@ export function withCanonicalCategories(rows: SpendingViewRow[]): SpendingViewRo
 }
 
 /** What a reader sees for a category: its name for a key, the label itself when it is not mapped. */
-export function spendingCategoryName(value: string, names: Readonly<Record<SpendingCategoryKey, string>>): string {
+export function spendingCategoryName(value: string, names: Readonly<Record<SpendingAnyCategoryKey, string>>): string {
   return isSpendingCategoryKey(value) ? names[value] : value
 }
 
