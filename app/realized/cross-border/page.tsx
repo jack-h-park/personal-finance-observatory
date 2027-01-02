@@ -13,6 +13,8 @@ import { getUsdKrwRate } from '@/lib/currency-server'
 import { EMPTY_VALUE, fmtNumber, fmtPct, fmtQuantity } from '@/lib/format'
 import { getLanguage } from '@/lib/i18n-server'
 import { positionHref } from '@/lib/position-url'
+import { getTaxPolicyState } from '@/lib/tax-policy'
+import { readClassifyRefs } from '@/lib/tax-years/refs'
 import { groupSales, saleScope, summarizeCrossBorder, type SaleGroup, type SaleScope } from '@/lib/realized-cross-border'
 import { defaultSoldYear, sumRealized, type RealizedLotView } from '@/lib/realized-lots'
 import { columnSortValue, formatSort, knownSort, parseSort, sortRows, sortableKeys, type TableSort } from '@/lib/table-sort'
@@ -87,7 +89,9 @@ export default async function RealizedCrossBorderPage({
   const defaultYear = recordYears[0] ?? defaultSoldYear(years, todayLosAngeles().slice(0, 4))
   const asked = first(params.year)
   const year = asked && years.includes(asked) ? asked : defaultYear
-  const summary = summarizeCrossBorder(rows, Number(year), record)
+  const { refs, problem: refsProblem } = readClassifyRefs()
+  const { policy } = getTaxPolicyState()
+  const summary = summarizeCrossBorder(rows, Number(year), record, refs, policy)
   const entry = summary.record
 
   const scopeAsked = first(params.scope)
@@ -96,7 +100,7 @@ export default async function RealizedCrossBorderPage({
   const term = termAsked === 'Short-term' || termAsked === 'Long-term' ? termAsked : 'all'
   const query = (first(params.q) ?? '').trim().toLowerCase()
 
-  const inYear: Row[] = [...summary.both, ...summary.usOnly].map((row) => ({ ...row, scope: saleScope(row, entry) }))
+  const inYear: Row[] = [...summary.both, ...summary.usOnly].map((row) => ({ ...row, scope: saleScope(row, entry, refs, policy) }))
   const filtered = inYear.filter(
     (row) =>
       (scope === 'all' || row.scope === scope) &&
@@ -288,6 +292,11 @@ export default async function RealizedCrossBorderPage({
         subtitle={copy.subtitle}
       />
       <div className="space-y-4">
+        {refsProblem ? (
+          <Callout tone="warning" role="status">
+            {copy.refsUnreadable(refsProblem)}
+          </Callout>
+        ) : null}
         <Card title={copy.summaryCard(Number(year))}>{summaryBody}</Card>
         <Card title={copy.salesCard}>
           <div className="space-y-3">
