@@ -2,8 +2,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { SpendingViewRow } from '../lib/domain/spending-view'
 import {
+  matchesSpendingCategory,
   resolveTransactionOptions,
   spendingAmountMinor,
+  spendingAmountText,
+  spendingCategoryText,
   visibleTransactions,
 } from '../lib/spending-transactions'
 
@@ -47,8 +50,43 @@ test('largest first orders by the KRW amount spent, and rows without a rate go l
   assert.deepEqual(result.rows.map(r => r.id), ['big', 'buy', 'fee', 'refund', 'usd'])
 })
 
+test('a purchase marked not household spending stays in the spending list', () => {
+  const excluded = { ...row('excluded', 'other', -700, '2026-07-08'), excluded: true }
+  const result = visibleTransactions([...rows, excluded], { kinds: 'spending', sort: 'recent' }, () => null)
+  assert.equal(result.rows[0].id, 'excluded')
+  assert.equal(result.hidden, 3)
+})
+
+test('a category filter matches any part, a sub-category under its parent, and never an excluded purchase', () => {
+  const split = { ...row('split', 'purchase', -5000), parts: [{ category: 'groceries' as const, amountMinor: -3000 }, { category: 'kids' as const, amountMinor: -2000 }] }
+  for (const filter of ['food', 'groceries', 'education', 'kids']) assert.equal(matchesSpendingCategory(split, filter), true, filter)
+  assert.equal(matchesSpendingCategory(split, 'school'), false)
+  assert.equal(matchesSpendingCategory({ ...row('one', 'purchase', -1), category: 'dining' }, 'food'), true)
+  assert.equal(matchesSpendingCategory(row('none', 'purchase', -1), 'food'), false)
+  assert.equal(matchesSpendingCategory({ ...row('out', 'other', -1), category: 'food', excluded: true }, 'food'), false)
+})
+
+test('the category column names each part once, or says the purchase is not household spending', () => {
+  const names = (value: string) => value.toUpperCase()
+  const split = { ...row('split', 'purchase', -5000), parts: [{ category: 'groceries' as const, amountMinor: -2000 }, { category: 'groceries' as const, amountMinor: -1000 }, { category: 'kids' as const, amountMinor: -2000 }] }
+  assert.equal(spendingCategoryText(split, names, 'excluded'), 'GROCERIES, KIDS')
+  assert.equal(spendingCategoryText({ ...row('one', 'purchase', -1), category: 'dining' }, names, 'excluded'), 'DINING')
+  assert.equal(spendingCategoryText({ ...row('out', 'other', -1), excluded: true }, names, 'excluded'), 'excluded')
+  assert.equal(spendingCategoryText(row('none', 'purchase', -1), names, 'excluded'), undefined)
+  // Part of it was taken out, so the amount shown is not the statement's: the column says why.
+  const some = { ...row('some', 'purchase', -3412), ledgerAmountMinor: -5412, category: 'groceries' }
+  assert.equal(spendingCategoryText(some, names, 'excluded'), 'GROCERIES, excluded')
+})
+
 test('a spending amount is money out as positive, so a purchase reads positive and a refund negative', () => {
   assert.equal(spendingAmountMinor(row('p', 'purchase', -5000)), 5000)
   assert.equal(spendingAmountMinor(row('r', 'refund', 1000)), -1000)
   assert.equal(spendingAmountMinor(row('t', 'own_transfer', 40000)), -40000)
+})
+
+test('a partly excluded purchase shows what counts of what was paid', () => {
+  const format = (amountMinor: number) => `${amountMinor}`
+  const of = (counted: string, paid: string) => `${counted} of ${paid}`
+  assert.equal(spendingAmountText(row('a', 'purchase', -5412), format, of), '5412')
+  assert.equal(spendingAmountText({ ...row('b', 'purchase', -3412), ledgerAmountMinor: -5412 }, format, of), '3412 of 5412')
 })

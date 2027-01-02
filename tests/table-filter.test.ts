@@ -59,7 +59,8 @@ test('the ticker chip is named for removing the filter, in both languages', asyn
 for (const page of ['app/lots/page.tsx', 'app/transactions/page.tsx']) {
   test(`${page} counts the filtered rows out of the ticker-scoped rows`, async () => {
     const { readFileSync } = await import('node:fs')
-    const source = readFileSync(page, 'utf8')
+    // A page subtitle may state every row read; the rule is about the filter's count.
+    const source = readFileSync(page, 'utf8').replace(/subtitle=.*\n/g, '')
     assert.ok(source.includes('fmtNumber(scoped.length)'), 'the denominator is the ticker-scoped count')
     assert.ok(!source.includes('fmtNumber(rows.length)'), 'the denominator is not every row read')
   })

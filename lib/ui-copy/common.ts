@@ -51,12 +51,12 @@ export const UI_COPY_BY_LANG = {
       privateAccess: {
         title: 'Private to approved accounts',
         description:
-          'This website, including assets, taxes and evidence, is limited to the owner and the accounts the owner trusts, on Tailscale. Trusted accounts can change the spending budget and review single entries; every other change is the owner’s.',
+          'This website, including assets, taxes and evidence, is limited to the owner and the accounts the owner trusts, on Tailscale. Trusted accounts can change the spending budget, categorize purchases and review single entries; every other change is the owner’s.',
       },
       viewerNotice: {
         trusted: {
           title: 'Some changes only',
-          description: 'You can see everything here, change the spending budget and review held spending entries one at a time. Only the owner can save other changes.',
+          description: 'You can see everything here, change the spending budget, categorize purchases and review held spending entries one at a time. Only the owner can save other changes.',
         },
         reader: {
           title: 'Read only',
@@ -223,12 +223,12 @@ export const UI_COPY_BY_LANG = {
       privateAccess: {
         title: '승인된 계정만 접근 가능',
         description:
-          '이 웹사이트의 자산·세금·증빙은 Tailscale에서 소유자와 소유자가 신뢰하는 계정만 볼 수 있습니다. 신뢰하는 계정은 지출 예산을 바꾸고 보류된 지출을 한 건씩 검토할 수 있으며, 그 외 변경은 소유자만 할 수 있습니다.',
+          '이 웹사이트의 자산·세금·증빙은 Tailscale에서 소유자와 소유자가 신뢰하는 계정만 볼 수 있습니다. 신뢰하는 계정은 지출 예산을 바꾸고, 지출을 분류하고, 보류된 지출을 한 건씩 검토할 수 있으며, 그 외 변경은 소유자만 할 수 있습니다.',
       },
       viewerNotice: {
         trusted: {
           title: '일부만 변경 가능',
-          description: '모든 내용을 볼 수 있고, 지출 예산 변경과 보류된 지출의 건별 검토를 할 수 있습니다. 그 외 변경은 소유자만 저장할 수 있습니다.',
+          description: '모든 내용을 볼 수 있고, 지출 예산 변경, 지출 분류, 보류된 지출의 건별 검토를 할 수 있습니다. 그 외 변경은 소유자만 저장할 수 있습니다.',
         },
         reader: {
           title: '읽기 전용',

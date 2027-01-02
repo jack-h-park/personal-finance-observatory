@@ -27,6 +27,8 @@ export const FINANCE_FILES = Object.freeze({
   STOCK_MANUAL_MAPPINGS_PATH: ['state', 'manual-mappings.json'],
   STOCK_ACCOUNT_MAP_PATH: ['state', 'accounts.local.json'],
   STOCK_CONNECTOR_ACCOUNT_MAP_PATH: ['state', 'connector-accounts.local.json'],
+  STOCK_US_FEED_MAP_PATH: ['state', 'us-feed-accounts.local.json'],
+  STOCK_US_FEED_STATE_PATH: ['state', 'us-feed-state.json'],
   STOCK_ASSET_EVENT_LABELS_PATH: ['state', 'asset-event-labels.local.json'],
   STOCK_PROPERTY_LEDGER_PATH: ['state', 'property-ledger.local.json'],
   STOCK_GIFT_LEDGER_PATH: ['state', 'gift-ledger.local.json'],

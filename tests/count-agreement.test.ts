@@ -34,21 +34,19 @@ function text(node: React.ReactNode): string {
 }
 
 // 1. A position break is one severity everywhere: red on /data-ops/reconciliation's
-// pill and card, and red on the /data-ops tile that counts the same breaks.
-test('position breaks read one severity on /data-ops/reconciliation and on the /data-ops tile', () => {
+// pill and card.
+test('position breaks read one severity on /data-ops/reconciliation', () => {
   const pair = reconciliationLinkedIssues(getPageCopy('reconciliation', 'en'), 3, 'en')
   assert.equal(pair.issues.severity, POSITION_BREAK_SEVERITY.some)
   assert.equal(pair.status?.severity, POSITION_BREAK_SEVERITY.some)
   assert.equal(countTone(POSITION_BREAK_SEVERITY, 3), severityTone(pair.issues.severity))
-  const page = readFileSync('app/data-ops/page.tsx', 'utf8')
-  assert.ok(page.includes('tone={countTone(POSITION_BREAK_SEVERITY, tiles.breaks)}'), 'the /data-ops breaks tile reads POSITION_BREAK_SEVERITY')
 })
 
-// 3. The mapping tile counts income rows (as the queue row does), so the card
+// 3. The queue row for mappings counts income rows, so the card
 // that lists the suggestions badges the same income rows, not its row count.
-test('the mapping suggestions card badges income rows, as the mapping tile counts them', () => {
+test('the mapping suggestions card badges income rows, as the queue row counts them', () => {
   assert.equal(mappingSuggestionRows([{ row_count: 4 }, { row_count: 7 }, { row_count: null }]), 11)
-  const page = readFileSync('app/data-ops/page.tsx', 'utf8')
+  const page = readFileSync('app/data-ops/mappings/page.tsx', 'utf8')
   const card = page.slice(page.indexOf('<Card id="data-ops-manual-mappings"'))
   assert.ok(
     card.slice(0, card.indexOf('>')).includes('issues={{ count: mappingSuggestionRows(ops.mappingSuggestions) }}'),
@@ -105,7 +103,7 @@ test('/data-ops/reconciliation and /data-ops show break counts through fmtCount,
   const reconciliation = readFileSync('app/data-ops/reconciliation/page.tsx', 'utf8')
   assert.ok(reconciliation.includes('value={fmtCount(breaks.issues.count, breaks.issues.capped, language)}'))
   const dataOps = readFileSync('app/data-ops/page.tsx', 'utf8')
-  assert.ok(dataOps.includes('value={fmtCount(issueCount, priorityWork.issues.capped, language)}'))
+  assert.ok(dataOps.includes('value: fmtCount(issueCount, priorityWork.issues.capped, language)'))
   assert.ok(dataOps.includes('fmtCount(r.count, queueRowCapped(r), language)'))
   const health = readFileSync('app/health/page.tsx', 'utf8')
   assert.ok(!/const POSITION_BREAK_CAP\b/.test(health), '/health reads the shared cap')

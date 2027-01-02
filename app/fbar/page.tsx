@@ -1,5 +1,7 @@
 import { DataTable, type DataTableColumn } from '@/components/DataTable'
 import { PageHeader } from '@/components/PageHeader'
+import { UnmanagedAccountsNotice } from '@/components/UnmanagedAccountsNotice'
+import { getUnmanagedAccounts } from '@/lib/adapters/unmanaged-accounts'
 import { Badge, Card, SectionHeading } from '@/components/ui'
 import { CardRow } from '@/components/layout'
 import { LinkChips } from '@/components/LinkChips'
@@ -77,6 +79,7 @@ export default async function FbarPage({ searchParams }: { searchParams: Promise
         emphasis={copy.emphasis}
         subtitle={copy.subtitle}
       />
+      <UnmanagedAccountsNotice review={getUnmanagedAccounts({ today: portfolioToday(), year })} language={language} filing="fbar_8938" />
       <CardRow columns={1}>
         <Card
           title={copy.card}

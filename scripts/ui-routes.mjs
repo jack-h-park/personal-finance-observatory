@@ -35,6 +35,8 @@ export const UI_ROUTES = [
   '/health',
   '/data-ops',
   '/data-ops/reconciliation',
+  '/data-ops/coverage',
+  '/data-ops/mappings',
   '/accounts/sources',
   // The two detail routes. They were missing until the copy work reached them,
   // so a page could be rewritten end to end and the capture would report
@@ -47,6 +49,7 @@ export const UI_ROUTES = [
   // A 404 where no spending ledger or snapshot is configured; captured as that page then.
   '/spending',
   '/spending/budget',
+  '/spending/cards',
   '/spending/transactions',
   '/spending/review',
   '/accounts/spending-intake',

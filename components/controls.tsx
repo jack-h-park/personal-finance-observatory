@@ -255,6 +255,7 @@ export function Button({
   linkSize = 'caption',
   loading = false,
   href,
+  scroll,
   className,
   disabled,
   type = 'button',
@@ -271,6 +272,8 @@ export function Button({
   loading?: boolean
   /** Render as a Next.js <Link> instead of a <button>; a disabled one renders a disabled button. */
   href?: string
+  /** With `href`: false keeps the reader's place, for a link that only adds to the page. */
+  scroll?: boolean
   /** Reaches the rendered <button>: the kit's, or the local one of the link variant. A Link takes none. */
   ref?: Ref<HTMLButtonElement>
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -279,7 +282,7 @@ export function Button({
     const kitVariant: KitButtonVariant = variant === 'outline' ? (tone === 'danger' ? 'danger' : 'default') : KIT_VARIANT[variant]
     if (href && !isDisabled) {
       return (
-        <Link href={href} className={clsx('jhp-btn', KIT_VARIANT_CLASS[kitVariant], size === 'sm' && 'jhp-btn--sm', className)}>
+        <Link href={href} scroll={scroll} className={clsx('jhp-btn', KIT_VARIANT_CLASS[kitVariant], size === 'sm' && 'jhp-btn--sm', className)}>
           {children}
         </Link>
       )

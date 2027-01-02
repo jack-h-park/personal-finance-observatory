@@ -63,6 +63,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/spending', label: spending.en.views.summary },
               { href: '/spending/budget', label: spending.en.views.budget },
+              { href: '/spending/cards', label: spending.en.views.cards },
               { href: '/spending/transactions', label: spending.en.views.transactions },
               { href: '/spending/review', label: spending.en.views.review },
             ],
@@ -122,6 +123,8 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/data-ops', label: 'To do' },
               { href: '/data-ops/reconciliation', label: 'Reconciliation' },
+              { href: '/data-ops/coverage', label: 'Coverage' },
+              { href: '/data-ops/mappings', label: 'Mappings' },
             ],
           },
           {
@@ -210,6 +213,7 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/spending', label: spending.ko.views.summary },
               { href: '/spending/budget', label: spending.ko.views.budget },
+              { href: '/spending/cards', label: spending.ko.views.cards },
               { href: '/spending/transactions', label: spending.ko.views.transactions },
               { href: '/spending/review', label: spending.ko.views.review },
             ],
@@ -269,6 +273,8 @@ export const sidebar = defineCopy({
             tabs: [
               { href: '/data-ops', label: '할 일' },
               { href: '/data-ops/reconciliation', label: '정합성' },
+              { href: '/data-ops/coverage', label: '자료 범위' },
+              { href: '/data-ops/mappings', label: '매핑' },
             ],
           },
           {

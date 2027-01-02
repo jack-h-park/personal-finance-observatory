@@ -12,6 +12,7 @@
  */
 import type { CoverageMonthStatus } from '@/lib/application/coverage-calendar'
 import type { SpendingCoverageStatus } from '@/lib/domain/spending-coverage'
+import type { CreditState } from '@/lib/domain/card-use'
 import type { BudgetStatus } from '@/lib/domain/spending-budget'
 import type { IntakeCoverage, IntakeMode, IntakeRunState } from '@/lib/domain/spending-automation'
 import type { ProposalStatus } from '@/lib/rebalance/proposal-store'
@@ -292,6 +293,16 @@ export const SPENDING_BUDGET_TONE: Record<BudgetStatus, Tone> = {
   ahead: 'warning',
   over: 'danger',
   unset: 'neutral',
+}
+
+/** A card credit's state. Not confirmed waits on data, so it warns; a missed credit is past acting on. */
+export const CARD_STATE_TONE: Record<CreditState, Tone> = {
+  used: 'success',
+  partly: 'info',
+  'not-confirmed': 'warning',
+  'no-record': 'neutral',
+  missed: 'neutral',
+  unused: 'info',
 }
 
 /** The amount left under a budget: plain while any is left, danger once it reads as the amount over. */

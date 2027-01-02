@@ -112,7 +112,7 @@ export function SpendingAnalytics({ data, language, currentMonth, amount, count,
           ) : <Note size="caption">{copy.noPurchases}</Note>}
           {data.combined.categories.length ? <Disclosure variant="row" size="caption" tone="ink-2" summary={copy.source}>
             <Note size="caption">{copy.categoryEvidence(count(data.combined.categorySources.issuer),
-              count(data.combined.categorySources.notion), count(data.combined.categorySources.banksalad))}</Note>
+              count(data.combined.categorySources.notion), count(data.combined.categorySources.banksalad), count(data.combined.categorySources.edited))}</Note>
           </Disclosure> : null}
         </Card>
 

@@ -61,6 +61,8 @@ const INGEST_PATHS: Record<string, string> = {
   STOCK_PENSION_DIR: 'pension',
   STOCK_PENSION_EVIDENCE_PATH: 'pension-evidence.json',
   STOCK_GOLD_PRICES_PATH: 'gold-prices.json',
+  STOCK_US_FEED_MAP_PATH: 'us-feed-accounts.local.json',
+  STOCK_US_FEED_STATE_PATH: 'us-feed-state.json',
 }
 
 /**

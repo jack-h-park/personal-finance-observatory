@@ -743,15 +743,15 @@ export type DataOpsQueueKind = 'validation' | 'source_freshness' | 'manual_mappi
 export type ActionQueueItem = { kind: DataOpsQueueKind; priority: ActionPriority; count: number; href: string }
 /**
  * Where each queue row leads: the card that lists its items, never the queue's
- * own page. `#` ids are Cards on /data-ops (tests/work-queue.test.ts checks
- * each one renders there).
+ * own page. `#` ids are Cards on the page named (tests/work-queue.test.ts
+ * checks each one renders there).
  */
 export const WORK_QUEUE_HREF: Record<DataOpsQueueKind, string> = {
   validation: '/health',
   source_freshness: '/health',
-  manual_mappings: '#data-ops-manual-mappings',
+  manual_mappings: '/data-ops/mappings#data-ops-manual-mappings',
   position_breaks: '/data-ops/reconciliation#reconciliation-breaks',
-  valuation: '#data-ops-valuation',
+  valuation: '/data-ops/mappings#data-ops-valuation',
 }
 export type TickerlessSuggestion = 'keep_interest' | 'keep_stock_lending' | 'keep_other' | 'review_override'
 export type ValuationReason = 'price_snapshot_missing' | 'ticker_missing_from_price_snapshot' | 'source_missing_market_value'

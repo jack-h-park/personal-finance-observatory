@@ -132,7 +132,7 @@ test('a free-text code that names an Object.prototype member falls back to itsel
 
 test('the /data-ops tickerless table renders its type through the transaction type labels', () => {
   // The page reads the database, so the column definition is checked in source.
-  const source = readFileSync('app/data-ops/page.tsx', 'utf8')
+  const source = readFileSync('app/data-ops/mappings/page.tsx', 'utf8')
   assert.match(source, /\{ key: 'type', label: copy\.columns\.type, render: \(r\) => labelFor\(transactionTypes, r\.type\) \}/)
   assert.doesNotMatch(source, /\{ key: 'type', label: copy\.columns\.type \}/)
   assert.equal(labelFor(getUiCopy('ko').transactionTypes, 'INTEREST'), '이자')

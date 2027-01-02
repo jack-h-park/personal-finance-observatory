@@ -2,7 +2,7 @@
 
 Durable state includes tax history and its embedded audit log, saved tax plans, rebalance proposals/fills/events, policies, account mappings, trigger state, and notification deduplication. Briefing archives and irreplaceable fetched history also need retention even when kept outside the state root.
 
-The property ledger (`property-ledger.local.json` under the state root, see [data sources](../data-sources.md#the-property-ledger)) and the gift ledger (`gift-ledger.local.json`, see [the gift ledger](../data-sources.md#the-gift-ledger)) are owner-entered durable state. A backup scope that allowlists reviewed configuration files by name does not cover them until they are added there.
+The property ledger (`property-ledger.local.json` under the state root, see [data sources](../data-sources.md#the-property-ledger)) and the gift ledger (`gift-ledger.local.json`, see [the gift ledger](../data-sources.md#the-gift-ledger)) are owner-entered durable state. So is the spending edit store, `spending-owner.sqlite` (see [category edits](spending-pilot.md#category-edits)), which cannot be rebuilt from sources. A backup scope that allowlists reviewed configuration files by name does not cover them until they are added there.
 
 The application host is the sole tax-history writer. Source-custodian mapping files and application-host policies retain their existing ownership until an explicit migration changes it. Source sync must not overwrite host-owned state.
 

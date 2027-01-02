@@ -1,6 +1,8 @@
+import { parentCategory } from '@/lib/spending-categories'
+import { rowCategoryParts, splitProportionally, type AllocationActor, type AllocationPart } from './spending-allocation'
 import { countsAsSpending, isSpendingCharge, type Currency, type SpendingRow } from './spending-import'
 
-export type SpendingCategorySource = 'issuer' | 'notion' | 'banksalad'
+export type SpendingCategorySource = 'issuer' | 'notion' | 'banksalad' | AllocationActor
 
 export type SpendingViewRow = {
   id: string
@@ -14,6 +16,14 @@ export type SpendingViewRow = {
   merchantLabel?: string
   category?: string
   categorySource?: SpendingCategorySource
+  /** The split of a purchase between categories, when someone made one. */
+  parts?: AllocationPart[]
+  /** Marked as not household spending; `kind` is `other`, so no total counts it. */
+  excluded?: boolean
+  /** The kind the ledger gave an excluded row, which reads as `other`. */
+  excludedKind?: SpendingViewRow['kind']
+  /** The ledger's amount, when part of it was excluded and `amountMinor` is the rest. */
+  ledgerAmountMinor?: number
 }
 
 /** Rolling 12 or 24 months ending today, this calendar year to date, or the previous calendar year. */
@@ -71,7 +81,7 @@ function summarizePurchases(purchases: SpendingViewRow[], value = (row: Spending
   const categories = new Map<string, SpendingRank>()
   const merchants = new Map<string, SpendingRank>()
   const uncategorized = { amountMinor: 0, count: 0 }
-  const categorySources = { issuer: 0, notion: 0, banksalad: 0 }
+  const categorySources = { issuer: 0, notion: 0, banksalad: 0, edited: 0 }
   const add = (groups: Map<string, SpendingRank>, key: string, name: string, amountMinor: number) => {
     const summary = groups.get(key) ?? { name, amountMinor: 0, count: 0 }
     summary.amountMinor += amountMinor
@@ -82,9 +92,19 @@ function summarizePurchases(purchases: SpendingViewRow[], value = (row: Spending
     const amount = -value(row)
     const merchant = row.merchantLabel ?? row.description
     add(merchants, spendingMerchantKey(merchant), merchant, amount)
-    if (row.category && row.categorySource) {
-      add(categories, row.category, row.category, amount)
-      categorySources[row.categorySource]++
+    if ((row.category || row.parts) && row.categorySource) {
+      // A split purchase counts under each of its categories' parents, once each; a converted
+      // amount is shared in the same proportion, so the categories add up to the purchase.
+      const parts = rowCategoryParts(row)
+      const shares = row.parts ? splitProportionally(amount, parts.map(part => part.amountMinor)) : [amount]
+      const byCategory = new Map<string, number>()
+      parts.forEach((part, index) => {
+        const key = parentCategory(part.category!)
+        byCategory.set(key, (byCategory.get(key) ?? 0) + shares[index])
+      })
+      for (const [key, share] of byCategory) add(categories, key, key, share)
+      const source = row.categorySource
+      categorySources[source === 'issuer' || source === 'notion' || source === 'banksalad' ? source : 'edited']++
     } else {
       uncategorized.amountMinor += amount
       uncategorized.count++
@@ -185,6 +205,8 @@ export type SpendingSnapshot = {
   coverage: SpendingCoverage[]
   holds: SpendingHold[]
   reviewIncomplete: boolean
+  /** Transaction ids whose category edit no longer fits its row, so it was not applied. */
+  orphanedEdits?: string[]
 }
 
 export function summarizeSpendingAccounts(snapshot: Pick<SpendingSnapshot, 'coverage' | 'holds'>) {

@@ -24,7 +24,7 @@ test('only the exact roles the gateway sends count, and no header is the operato
 })
 
 test('a trusted viewer may make the named changes and no others', () => {
-  assert.deepEqual([...TRUSTED_CHANGES], ['spending-budget', 'spending-review'])
+  assert.deepEqual([...TRUSTED_CHANGES], ['spending-budget', 'spending-review', 'spending-category'])
   for (const change of TRUSTED_CHANGES) {
     assert.equal(mayChange('owner', change), true)
     assert.equal(mayChange('trusted', change), true)
@@ -56,7 +56,7 @@ test('the notice says what the viewer may change, and the owner sees none', () =
 const sources = ['app', 'components', 'lib'].flatMap((dir) =>
   (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f)))
 
-test('every server action asks who is looking first, and only the budget is open to a trusted viewer', () => {
+test('every server action asks who is looking first, and only the named ones are open to a trusted viewer', () => {
   const open: string[] = []
   let actions = 0
   for (const file of sources) {
@@ -74,7 +74,9 @@ test('every server action asks who is looking first, and only the budget is open
     assert.equal(source.match(/^ {2}await assertMayChange\(/gm)?.length, source.match(/^export async function /gm)?.length, file)
   }
   assert.ok(actions >= 26, `found ${actions} actions`)
-  assert.deepEqual(open, ["saveSpendingBudgetAction 'spending-budget'"])
+  assert.deepEqual(open.sort(), [
+    "saveAllocationAction 'spending-category'", "saveSpendingBudgetAction 'spending-budget'", "undoAllocationAction 'spending-category'",
+  ])
 })
 
 test('no route handler accepts a change except the two that check it themselves', () => {
