@@ -14,6 +14,7 @@
 #   observatory-coverage        Saturday 10:00 — weekly list of broker statements to download
 #   ledger-monthly-inputs       Saturday 10:05 — spending exports owed, batches waiting for approval
 #   observatory-spending-health every 30 min   — spending collector and review runner faults
+#   card-reminders              daily 08:00    — card credits and awards about to lapse
 #
 # The finance-ops jobs are skipped, and said to be skipped, until that profile exists and
 # FINANCE_OPS_CRON_DELIVER is set. The installer never creates a profile.
@@ -127,6 +128,9 @@ hermes() { "$PY" -m hermes_cli.main "$@"; }
 # PAUSED and leaves the old one alone; pause the old one before resuming the new one, or
 # both deliver.
 #
+# card-reminders is daily: it speaks only on the fixed days before a deadline, and it says so when
+# it cannot read its inputs.
+#
 # The rebalance jobs (docs/rebalancing.md § Operations). rebalance-monthly is the only
 # one that calls an LLM. Its expression fires on days 1-7 and on every Monday, since
 # cron ORs the two day fields; the wrapper exits quietly unless it is both, so it
@@ -144,6 +148,7 @@ JOBS=(
   "finance-ops|observatory-coverage|0 10 * * 6|observatory-coverage-cron.sh"
   "finance-ops|ledger-monthly-inputs|5 10 * * 6|ledger-monthly-inputs-cron.sh"
   "finance-ops|observatory-spending-health|*/30 * * * *|observatory-spending-health.py|local"
+  "finance-ops|card-reminders|0 8 * * *|card-reminders-cron.sh"
 )
 
 # Files the wrappers source rather than run. Hermes runs the installed copies, so a

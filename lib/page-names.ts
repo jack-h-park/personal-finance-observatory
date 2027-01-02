@@ -37,6 +37,7 @@ export const ROUTE_HREFS = [
   '/cash-flow/dividends-interest',
   '/spending',
   '/spending/budget',
+  '/spending/cards',
   '/spending/transactions',
   '/spending/review',
   '/housing',
