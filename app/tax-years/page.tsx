@@ -15,7 +15,7 @@ import { getTaxPolicyState } from '@/lib/tax-policy'
 import { buildYearLedgers } from '@/lib/tax-years/ledger'
 import { readClassifyRefs } from '@/lib/tax-years/refs'
 import { TAX_RULES } from '@/lib/tax-years/rules'
-import { buildYearViews, checkItems, gainRows, krTaxedTotal, usTotal, type YearView } from '@/lib/tax-years/view'
+import { buildYearViews, checkItems, gainRows, krLeftOut, krTaxedTotal, usLeftOut, usTotal, type YearView } from '@/lib/tax-years/view'
 import { TAX_RULE_TONE, checkTone } from '@/lib/tone'
 import { getPageCopy } from '@/lib/ui-copy'
 
@@ -28,7 +28,7 @@ export default async function TaxYearsPage({ searchParams }: { searchParams: Pro
   const params = await searchParams
   const language = await getLanguage()
   const copy = getPageCopy('taxYears', language)
-  const rows = getRealizedLots({ includeGold: true })
+  const rows = getRealizedLots({ includeGold: true, includeRetirement: true })
   const { refs, problem: refsProblem } = readClassifyRefs()
   const { policy } = getTaxPolicyState()
   const currentYear = Number(todayLosAngeles().slice(0, 4))
@@ -45,6 +45,14 @@ export default async function TaxYearsPage({ searchParams }: { searchParams: Pro
   const latestSale = rows.reduce((latest, row) => (row.sold_date && row.sold_date > latest ? row.sold_date : latest), '')
   const charts = gainRows(views)
   const notRecorded = <span className="text-ink-3">{copy.notRecorded}</span>
+  const incomplete = (lots: (ledger: YearView['ledger']) => number) =>
+    views.flatMap((view) => (lots(view.ledger) > 0 ? [{ year: view.ledger.year, lots: lots(view.ledger) }] : []))
+  const total = (value: number | null, format: (amount: number) => string, missing: number) => (
+    <>
+      <Signed value={value} format={format} />
+      {missing > 0 ? <span className="block text-label text-ink-3">{copy.matrix.notCounted(missing)}</span> : null}
+    </>
+  )
   const yearHref = (value: number) => `${BASE}?year=${value}`
 
   const columns: DataTableColumn<YearView>[] = [
@@ -63,8 +71,8 @@ export default async function TaxYearsPage({ searchParams }: { searchParams: Pro
       nowrap: true,
       render: (view) => (view.ledger.buckets.length === 0 ? <span className="text-ink-3">{copy.noSales}</span> : <Badge tone="neutral">{copy.notRecorded}</Badge>),
     },
-    { key: 'usGain', label: copy.table.columns.usGain, align: 'right', nowrap: true, render: (view) => <Signed value={usTotal(view.ledger)} format={formatUsd} /> },
-    { key: 'krGain', label: copy.table.columns.krGain, align: 'right', nowrap: true, render: (view) => <Signed value={krTaxedTotal(view.ledger)} format={formatKrw} /> },
+    { key: 'usGain', label: copy.table.columns.usGain, align: 'right', nowrap: true, render: (view) => total(usTotal(view.ledger), formatUsd, usLeftOut(view.ledger)) },
+    { key: 'krGain', label: copy.table.columns.krGain, align: 'right', nowrap: true, render: (view) => total(krTaxedTotal(view.ledger), formatKrw, krLeftOut(view.ledger)) },
     { key: 'krTax', label: copy.table.columns.krTax, align: 'right', nowrap: true, render: () => notRecorded },
     { key: 'usTax', label: copy.table.columns.usTax, align: 'right', nowrap: true, render: () => notRecorded },
     { key: 'saved', label: copy.table.columns.saved, align: 'right', nowrap: true, render: () => notRecorded },
@@ -124,10 +132,10 @@ export default async function TaxYearsPage({ searchParams }: { searchParams: Pro
         </Card>
         <CardRow columns={2} spacing="none">
           <Card title={copy.charts.usd}>
-            <GainByYearChart rows={charts.usd} currency="USD" copy={copy.charts} language={language} />
+            <GainByYearChart rows={charts.usd} currency="USD" copy={copy.charts} language={language} leftOut={incomplete(usLeftOut)} />
           </Card>
           <Card title={copy.charts.krw}>
-            <GainByYearChart rows={charts.krw} currency="KRW" copy={copy.charts} language={language} />
+            <GainByYearChart rows={charts.krw} currency="KRW" copy={copy.charts} language={language} leftOut={incomplete(krLeftOut)} />
           </Card>
         </CardRow>
         <Card title={copy.table.card}>

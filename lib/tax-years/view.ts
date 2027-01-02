@@ -58,6 +58,18 @@ export function krTaxedTotal(ledger: YearLedger): number | null {
   return sum(ledger.buckets.map((bucket) => bucket.krGainKrw))
 }
 
+const count = (ledger: YearLedger, lots: (bucket: BucketTotals) => number) => ledger.buckets.reduce((total, bucket) => total + lots(bucket), 0)
+
+/** Lots sold in the year that the dollar total does not hold. */
+export function usLeftOut(ledger: YearLedger): number {
+  return count(ledger, (bucket) => (NOT_A_US_GAIN.has(bucket.bucket) ? bucket.lots : bucket.missingUsd))
+}
+
+/** Lots the won total may lack: ones with no won figure, and ones whose Korea treatment is unknown. */
+export function krLeftOut(ledger: YearLedger): number {
+  return count(ledger, (bucket) => (bucket.bucket === 'unclassified' ? bucket.lots : bucket.missingKrw))
+}
+
 export type GainGroup = 'stock' | 'crypto' | 'gold'
 export type GainRow = { year: string } & Record<GainGroup, number | null>
 

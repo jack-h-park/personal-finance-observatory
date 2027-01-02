@@ -56,6 +56,27 @@ export function readKrInstrumentTypes(filePath = config.stockKrPricesPath): Map<
   )
 }
 
+/**
+ * Types of sold Korea codes, which the snapshot lists apart from its prices. A snapshot
+ * written before that list existed has none.
+ */
+export function readKrSoldTypes(filePath = config.stockKrPricesPath): Map<string, string> {
+  let text: string
+  try {
+    text = fs.readFileSync(filePath, 'utf8')
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Map()
+    throw error
+  }
+  const list = (JSON.parse(text) as { soldTypes?: unknown } | null)?.soldTypes
+  return new Map(
+    (Array.isArray(list) ? list : []).flatMap((entry) => {
+      const { ticker, instrumentType } = (entry ?? {}) as { ticker?: unknown; instrumentType?: unknown }
+      return typeof ticker === 'string' && typeof instrumentType === 'string' ? [[ticker, instrumentType] as const] : []
+    }),
+  )
+}
+
 /** The exclusion list could not be used. The page shows this instead of a plan; the message names the file. */
 export class ExclusionListError extends Error {
   override name = 'ExclusionListError'

@@ -25,7 +25,7 @@ const CHECKED = '2026-12-28'
 
 export const TAX_RULES: TaxRule[] = [
   { id: 'usLossLimit', status: 'verified', url: 'https://www.irs.gov/taxtopics/tc409', checkedOn: CHECKED },
-  { id: 'usCollectibles', status: 'verified', url: 'https://www.irs.gov/taxtopics/tc409', checkedOn: CHECKED },
+  { id: 'usCollectibles', status: 'partial', url: 'https://www.irs.gov/taxtopics/tc409', checkedOn: CHECKED },
   { id: 'caLimit', status: 'check', url: null, checkedOn: CHECKED },
   { id: 'caCarryoverAfterMove', status: 'check', url: null, checkedOn: CHECKED },
   { id: 'usCarryoverAfterMove', status: 'check', url: null, checkedOn: CHECKED },

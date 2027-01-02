@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Badge, EmptyCell, Note, Signed, Table, Tbody, Td, Th, Tr } from '@/components/ui'
 import { formatKrw, formatUsd } from '@/lib/currency'
 import type { BucketTotals, YearLedger } from '@/lib/tax-years/ledger'
-import { krTaxedTotal, usGain, usTotal } from '@/lib/tax-years/view'
+import { krLeftOut, krTaxedTotal, usGain, usLeftOut, usTotal } from '@/lib/tax-years/view'
 import type { getPageCopy } from '@/lib/ui-copy'
 
 type Copy = ReturnType<typeof getPageCopy<'taxYears'>>
@@ -105,6 +105,7 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
             </Th>
             <Td density="padded" align="right">
               <Signed value={krTaxedTotal(ledger)} format={formatKrw} className="font-medium" />
+              {krLeftOut(ledger) > 0 ? <Sub>{copy.matrix.notCounted(krLeftOut(ledger))}</Sub> : null}
             </Td>
             <Td density="padded" align="right">
               {notRecorded}
@@ -114,6 +115,7 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
             </Td>
             <Td density="padded" align="right">
               <Signed value={usTotal(ledger)} format={formatUsd} className="font-medium" />
+              {usLeftOut(ledger) > 0 ? <Sub>{copy.matrix.notCounted(usLeftOut(ledger))}</Sub> : null}
             </Td>
             <Td density="padded" align="right">
               {notRecorded}

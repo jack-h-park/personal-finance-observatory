@@ -13,11 +13,14 @@ export function GainByYearChart({
   currency,
   copy,
   language,
+  leftOut,
 }: {
   rows: GainRow[]
   currency: 'USD' | 'KRW'
   copy: ReturnType<typeof getPageCopy<'taxYears'>>['charts']
   language: Language
+  /** Years whose bars lack some lots, and how many. */
+  leftOut: { year: number; lots: number }[]
 }) {
   const blank = rows.filter((row) => GROUPS.every((group) => row[group] == null)).map((row) => row.year)
   return (
@@ -31,6 +34,7 @@ export function GainByYearChart({
         emptyMessage={copy.empty}
       />
       {blank.length > 0 ? <Note size="caption">{copy.noRecord(blank.join(', '))}</Note> : null}
+      {leftOut.length > 0 ? <Note size="caption">{copy.incomplete(leftOut.map((entry) => `${entry.year} (${entry.lots})`).join(', '))}</Note> : null}
     </>
   )
 }

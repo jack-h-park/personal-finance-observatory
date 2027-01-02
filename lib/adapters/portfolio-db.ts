@@ -6558,8 +6558,10 @@ export function getTaxLots(limit = 300) {
  * `includeGold` adds the physical gold slices (first in, first out, already in
  * dollars) from `realized_lots_all`, marked as collectibles. A database too old
  * to have the table returns nothing rather than throw.
+ * `includeRetirement` adds the IRP and pension-savings lots, which the view
+ * leaves out, for a page that has to say how many it does not total.
  */
-export function getRealizedLots(options: { includeSuperseded?: boolean; includeGold?: boolean } = {}): RealizedLotView[] {
+export function getRealizedLots(options: { includeSuperseded?: boolean; includeGold?: boolean; includeRetirement?: boolean } = {}): RealizedLotView[] {
   const conn = db()
   try {
     const hasTable = (name: string) =>
@@ -6582,6 +6584,8 @@ export function getRealizedLots(options: { includeSuperseded?: boolean; includeG
     }
     const lots = read('realized_lots', '', false)
     if (options.includeGold && hasTable('realized_lots_all')) lots.push(...read('realized_lots_all', " and asset_class = 'gold'", true))
+    if (options.includeRetirement && hasTable('realized_lots_all'))
+      lots.push(...read('realized_lots_all', " and account_wrapper in ('irp', 'pension_savings') and asset_class <> 'gold'", false))
     lots.sort(
       (a, b) =>
         (b.sold_date ?? '').localeCompare(a.sold_date ?? '') ||

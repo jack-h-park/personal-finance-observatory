@@ -843,7 +843,7 @@ See [docs/rebalancing.md](../../docs/rebalancing.md) for setup order, the status
 
 ## KR price policy
 
-`data/kr-prices.json` is a read-only external price snapshot generated from the Korea holdings tickers. Run `pnpm fetch:kr-prices && pnpm ingest` to refresh KR market value and unrealized gain/loss without modifying the source spreadsheets.
+`data/kr-prices.json` is a read-only external price snapshot generated from the Korea holdings tickers. Run `pnpm fetch:kr-prices && pnpm ingest` to refresh KR market value and unrealized gain/loss without modifying the source spreadsheets. It also lists, under `soldTypes`, the instrument type of Korea codes that appear only in closed lots, which `/tax-years` uses to tell a share from a fund; those entries carry no price, and a code Yahoo no longer knows is left out without failing the run.
 
 ## US price policy
 

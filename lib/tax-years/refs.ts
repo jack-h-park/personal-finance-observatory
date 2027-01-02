@@ -1,5 +1,11 @@
-import { readKrInstrumentTypes, readListedFundTickers } from '@/lib/cash-raise/classify'
+import { readKrInstrumentTypes, readKrSoldTypes, readListedFundTickers } from '@/lib/cash-raise/classify'
 import type { ClassifyRefs } from '@/lib/tax-years/classify'
+
+/** Yahoo's type for every Korea code the price snapshot knows, held or sold. */
+export function readKrTypes(filePath?: string): Map<string, string> {
+  const held = readKrInstrumentTypes(filePath)
+  return new Map([...readKrSoldTypes(filePath), ...held])
+}
 
 /**
  * The files that tell a Korea-listed share from a fund. One that cannot be read leaves its codes
@@ -16,7 +22,7 @@ export function readClassifyRefs(): { refs: ClassifyRefs; problem: string | null
     }
   }
   const refs = {
-    krTypes: read(() => readKrInstrumentTypes(), new Map<string, string>()),
+    krTypes: read(() => readKrTypes(), new Map<string, string>()),
     listedFunds: read(() => readListedFundTickers(), new Set<string>()),
   }
   return { refs, problem: problems.length ? problems.join('; ') : null }

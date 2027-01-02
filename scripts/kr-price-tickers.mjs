@@ -5,6 +5,11 @@
 // at the KR price when one exists. Rows of a non-security asset class (the
 // 미래에셋 금현물 account's KRX gold code) are left out: Yahoo has no quote for
 // them, and gold is priced by its own step.
+//
+// A position that has been sold is not priced, but its instrument type is still
+// needed to tell a Korea-listed share from a fund (`/tax-years`). Those codes
+// come from the ledger's closed lots and are written beside the prices.
+import Database from 'better-sqlite3'
 import fs from 'node:fs'
 import path from 'node:path'
 import { assetClassFor } from './account-map.mjs'
@@ -75,4 +80,50 @@ export function krPriceTickers({ holdingsRows, pensionDir, accountMap }) {
     .filter((r) => assetClassFor({ account: text(r.Account) }, accountMap) === 'security')
     .map((r) => text(r.Ticker).replace(/^'/, ''))
   return [...new Set([...fromHoldings, ...pensionEtfTickers(pensionDir)].filter(Boolean))].sort()
+}
+
+/** A Korea exchange code: six characters starting with a digit. */
+const KR_CODE = /^\d[0-9A-Z]{5}$/
+
+/** Korea codes with a closed security lot in the ledger, sorted. No ledger yet means none. */
+export function realizedKrCodes(dbPath) {
+  if (!dbPath || !fs.existsSync(dbPath)) return []
+  const db = new Database(dbPath, { readonly: true, fileMustExist: true })
+  try {
+    const found = (name) => db.prepare("select 1 from sqlite_master where type in ('table', 'view') and name = ?").get(name)
+    const table = ['realized_lots_all', 'realized_lots'].find(found)
+    if (!table) return []
+    const columns = db.prepare(`pragma table_info(${table})`).all().map((c) => c.name)
+    const securities = columns.includes('asset_class') ? " and asset_class = 'security'" : ''
+    return db
+      .prepare(`select distinct ticker from ${table} where market = 'KR' and currency = 'KRW'${securities}`)
+      .all()
+      .map((row) => text(row.ticker))
+      .filter((ticker) => KR_CODE.test(ticker))
+      .sort()
+  } finally {
+    db.close()
+  }
+}
+
+/**
+ * The instrument type of each sold code that has no quote this run. A type seen by an
+ * earlier run is kept (it does not change, and a delisted code can no longer be asked
+ * about). A lookup that fails or finds nothing leaves the code out until a later run.
+ */
+export async function soldKrTypes({ codes, priced, previous, lookup }) {
+  const have = new Set(priced)
+  const known = new Map(
+    [...(previous?.soldTypes ?? []), ...(previous?.prices ?? [])]
+      .filter((entry) => entry?.ticker && entry.instrumentType)
+      .map((entry) => [entry.ticker, entry.instrumentType])
+  )
+  const types = []
+  for (const ticker of codes) {
+    if (have.has(ticker)) continue
+    let instrumentType = known.get(ticker)
+    if (!instrumentType) instrumentType = (await lookup(ticker).catch(() => null))?.instrumentType
+    if (instrumentType) types.push({ ticker, instrumentType })
+  }
+  return types
 }

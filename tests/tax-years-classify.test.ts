@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import test from 'node:test'
+import { readKrTypes } from '../lib/tax-years/refs'
 import { classifySale, treatmentFor, type ClassifyRefs } from '../lib/tax-years/classify'
 import { TAX_RULES } from '../lib/tax-years/rules'
 import type { TaxPolicy } from '../lib/tax-policy'
@@ -54,4 +58,16 @@ test('every rule says how far it was checked', () => {
     assert.match(rule.checkedOn, /^\d{4}-\d{2}-\d{2}$/)
     if (rule.status === 'verified') assert.ok(rule.url?.startsWith('https://'), rule.id)
   }
+})
+
+test('a code no longer held takes its type from the sold list; a held quote wins', () => {
+  const file = path.join(mkdtempSync(path.join(tmpdir(), 'kr-types-')), 'kr-prices.json')
+  writeFileSync(file, JSON.stringify({ prices: [{ ticker: '111111', instrumentType: 'EQUITY' }], soldTypes: [{ ticker: '111111', instrumentType: 'ETF' }, { ticker: '222222', instrumentType: 'ETF' }] }))
+  assert.deepEqual([...readKrTypes(file)].sort(), [['111111', 'EQUITY'], ['222222', 'ETF']])
+  writeFileSync(file, JSON.stringify({ prices: [] }))
+  assert.deepEqual([...readKrTypes(file)], [])
+})
+
+test('a collectible rate seen only for bullion is not marked verified', () => {
+  assert.equal(TAX_RULES.find((rule) => rule.id === 'usCollectibles')!.status, 'partial')
 })

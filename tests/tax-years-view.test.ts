@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildYearViews, checkItems, gainRows, krTaxedTotal, usTotal } from '../lib/tax-years/view'
+import { buildYearViews, checkItems, gainRows, krTaxedTotal, usTotal, krLeftOut, usLeftOut } from '../lib/tax-years/view'
 import type { BucketTotals, YearLedger } from '../lib/tax-years/ledger'
 
 // Every figure below is invented.
@@ -83,4 +83,16 @@ test('lists what has to be checked before the year can be trusted', () => {
     { kind: 'unclassified', lots: 4 },
   ])
   assert.deepEqual(checkItems(ledger(2025, [bucket()])), [])
+})
+
+test('a total says how many lots it does not hold', () => {
+  const year = ledger(2025, [
+    bucket({ lots: 3, missingUsd: 1, missingKrw: 2 }),
+    bucket({ bucket: 'kr_fund', lots: 4, missingUsd: 4, krGainKrw: null, krTreatments: ['dividend_income'] }),
+    bucket({ bucket: 'unclassified', lots: 5, krGainKrw: null, krTreatments: ['check'] }),
+  ])
+  assert.equal(usLeftOut(year), 10)
+  assert.equal(krLeftOut(year), 7)
+  assert.equal(usLeftOut(ledger(2025, [bucket()])), 0)
+  assert.equal(krLeftOut(ledger(2025, [bucket()])), 0)
 })
