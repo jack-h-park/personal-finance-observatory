@@ -31,7 +31,21 @@ brokerage: the Korean foreign-stock return covers securities only.
 | `us.rates` | Marginal federal short- and long-term rates, NIIT and state rate, as fractions, with `rateSource` saying where they came from. |
 | `us.originalReturn` | Filing date and the foreign tax credit claimed on the original return, shown as context. |
 | `us.amended` | Federal, NIIT and state tax attributable to these gains from the amended return. Once present with `status: "filed"`, these figures replace the estimate. |
+| `korea.paid` | Payment dates of the national and local tax, with at least one receipt or payment confirmation as `evidence`. Without it the tax is shown as filed, not paid. A payment slip with no stamp is not a receipt. |
+| `us.scheduleD` | The filed return's Schedule D: `netShortUsd` and `netLongUsd` (signed), `deductionUsd`, `carryOutShortUsd`, `carryOutLongUsd`. Enter only from a return. |
+| `us.ordinaryIncomeUsd` | Ordinary income on the filed return, kept for later estimates. |
+| `choices` | Recorded decisions: `id`, `label`, `status` (`planned`, `filed`, `decided`) and `amountKrw` (`null` until known). |
 | `koreaRefundClaim` | `planned`, `filed` or `decided`, with the amount once known (`null` until then). |
+
+## On Tax by Year
+
+`/tax-years` reads the same file. Korea's tax is `paid` with `korea.paid`, else
+`filed`. A US figure from `us.amended` is labelled as computed from the return,
+never as paid, and while `us.status` is `estimated` the estimate below is shown
+as an estimate. These figures cover the sales both countries tax, not every sale
+of the year. `us.scheduleD` supplies the carried loss. A gain on the Korean
+return that differs from the ledger's is listed under "items to check". A
+missing or invalid file leaves the ledger figures and says so.
 
 ## The US estimate
 

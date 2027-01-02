@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { Badge, EmptyCell, Note, Signed, Table, Tbody, Td, Th, Tr } from '@/components/ui'
 import { formatKrw, formatUsd } from '@/lib/currency'
-import type { BucketTotals, YearLedger } from '@/lib/tax-years/ledger'
-import { krLeftOut, krTaxedTotal, usGain, usLeftOut, usTotal } from '@/lib/tax-years/view'
+import { TaxFigure } from '@/components/tax-years/TaxFigure'
+import type { BucketTotals } from '@/lib/tax-years/ledger'
+import { krLeftOut, krTaxedTotal, usGain, usLeftOut, usTotal, type YearView } from '@/lib/tax-years/view'
 import type { getPageCopy } from '@/lib/ui-copy'
 
 type Copy = ReturnType<typeof getPageCopy<'taxYears'>>
@@ -29,9 +30,10 @@ function KoreaGain({ bucket, copy }: { bucket: BucketTotals; copy: Copy }) {
   )
 }
 
-function KoreaTax({ bucket, copy }: { bucket: BucketTotals; copy: Copy }) {
+function KoreaTax({ bucket, copy, filed }: { bucket: BucketTotals; copy: Copy; filed: boolean }) {
   const treatments = bucket.krTreatments
-  if (treatments.includes('taxed')) return <span className="text-ink-3">{copy.notRecorded}</span>
+  // One return taxes every bucket together, so a bucket has no amount of its own.
+  if (treatments.includes('taxed')) return <span className="text-ink-3">{filed ? copy.figure.inTotal : copy.notRecorded}</span>
   if (treatments.includes('check')) return <Badge tone="warning">{copy.matrix.check}</Badge>
   if (treatments.includes('not_yet')) return <span>{copy.matrix.notYet}</span>
   if (treatments.includes('dividend_income')) return <span>{copy.matrix.dividend}</span>
@@ -50,7 +52,18 @@ function UsGain({ bucket, copy }: { bucket: BucketTotals; copy: Copy }) {
 }
 
 /** Asset by country for one year. The US nets every asset together, so its tax and carry are one cell. */
-export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy: Copy; caption: string }) {
+export function YearMatrix({ view, copy, caption }: { view: YearView; copy: Copy; caption: string }) {
+  const { ledger, carryOut } = view
+  const usTax = (
+    <>
+      <TaxFigure figure={view.us.tax} format={formatUsd} copy={copy} />
+      {view.us.tax.value != null ? <Sub>{copy.figure.bothOnly}</Sub> : null}
+      {view.us.excludedLots > 0 ? <Sub>{copy.figure.excluded(view.us.excludedLots)}</Sub> : null}
+    </>
+  )
+  const usCarry = carryOut ? (
+    <TaxFigure figure={{ value: carryOut.shortUsd + carryOut.longUsd, status: carryOut.status }} format={formatUsd} copy={copy} />
+  ) : null
   const columns = copy.matrix.columns
   const notRecorded = <span className="text-ink-3">{copy.notRecorded}</span>
   return (
@@ -79,7 +92,7 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
                 <KoreaGain bucket={bucket} copy={copy} />
               </Td>
               <Td density="padded" align="right">
-                <KoreaTax bucket={bucket} copy={copy} />
+                <KoreaTax bucket={bucket} copy={copy} filed={view.korea.tax.value != null} />
               </Td>
               <Td density="padded" align="right">
                 {bucket.krTreatments.includes('taxed') ? notRecorded : <EmptyCell />}
@@ -90,10 +103,10 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
               {index === 0 ? (
                 <>
                   <td rowSpan={ledger.buckets.length} className="border-l border-line-subtle px-3 py-2 text-right align-middle">
-                    {notRecorded}
+                    {usTax}
                   </td>
                   <td rowSpan={ledger.buckets.length} className="px-3 py-2 text-right align-middle">
-                    {notRecorded}
+                    {usCarry ?? notRecorded}
                   </td>
                 </>
               ) : null}
@@ -108,7 +121,7 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
               {krLeftOut(ledger) > 0 ? <Sub>{copy.matrix.notCounted(krLeftOut(ledger))}</Sub> : null}
             </Td>
             <Td density="padded" align="right">
-              {notRecorded}
+              <TaxFigure figure={view.korea.tax} format={formatKrw} copy={copy} />
             </Td>
             <Td density="padded" align="right">
               {notRecorded}
@@ -118,10 +131,10 @@ export function YearMatrix({ ledger, copy, caption }: { ledger: YearLedger; copy
               {usLeftOut(ledger) > 0 ? <Sub>{copy.matrix.notCounted(usLeftOut(ledger))}</Sub> : null}
             </Td>
             <Td density="padded" align="right">
-              {notRecorded}
+              <TaxFigure figure={view.us.tax} format={formatUsd} copy={copy} />
             </Td>
             <Td density="padded" align="right">
-              {notRecorded}
+              {usCarry ?? notRecorded}
             </Td>
           </Tr>
         </Tbody>

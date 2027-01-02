@@ -33,7 +33,23 @@ export type KoreaFiling = {
   /** Local income tax as paid. */
   localTaxKrw: number
   evidence: EvidenceRef[]
+  /** Set only from a receipt or payment confirmation; without it the tax is filed, not paid. */
+  paid: KoreaPayment | null
 }
+
+export type KoreaPayment = { nationalOn: string; localOn: string; evidence: EvidenceRef[] }
+
+/** The filed return's Schedule D: signed nets, and the deduction and carryover as positive amounts. */
+export type ScheduleD = {
+  netShortUsd: number
+  netLongUsd: number
+  deductionUsd: number
+  carryOutShortUsd: number
+  carryOutLongUsd: number
+}
+
+/** A recorded decision beside a year's return, with its amount once known. */
+export type TaxChoice = { id: string; label: string; status: 'planned' | 'filed' | 'decided'; amountKrw: number | null }
 
 export type UsRates = {
   federalShortTerm: number
@@ -64,6 +80,8 @@ export type UsSide = {
     foreignTaxCreditUsd: number | null
   } | null
   amended: UsFiledFigures | null
+  scheduleD: ScheduleD | null
+  ordinaryIncomeUsd: number | null
 }
 
 export type RefundClaim = {
@@ -81,6 +99,7 @@ export type CrossBorderYear = {
   korea: KoreaFiling | null
   us: UsSide | null
   koreaRefundClaim: RefundClaim | null
+  choices: TaxChoice[]
 }
 
 export type CrossBorderRecord = { version: 1; years: CrossBorderYear[] }
@@ -94,6 +113,11 @@ function fail(where: string): never {
 
 function money(value: unknown, where: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) fail(where)
+  return value
+}
+
+function signed(value: unknown, where: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) fail(where)
   return value
 }
 
@@ -118,6 +142,38 @@ function evidence(value: unknown, where: string): EvidenceRef[] {
   })
 }
 
+function readPayment(value: unknown, where: string): KoreaPayment | null {
+  if (value == null) return null
+  const p = value as Record<string, unknown>
+  const proof = evidence(p.evidence, `${where}.evidence`)
+  if (proof.length === 0) fail(`${where}.evidence (a payment needs a receipt)`)
+  return { nationalOn: date(p.nationalOn, `${where}.nationalOn`), localOn: date(p.localOn, `${where}.localOn`), evidence: proof }
+}
+
+function readScheduleD(value: unknown, where: string): ScheduleD | null {
+  if (value == null) return null
+  const d = value as Record<string, unknown>
+  return {
+    netShortUsd: signed(d.netShortUsd, `${where}.netShortUsd`),
+    netLongUsd: signed(d.netLongUsd, `${where}.netLongUsd`),
+    deductionUsd: money(d.deductionUsd, `${where}.deductionUsd`),
+    carryOutShortUsd: money(d.carryOutShortUsd, `${where}.carryOutShortUsd`),
+    carryOutLongUsd: money(d.carryOutLongUsd, `${where}.carryOutLongUsd`),
+  }
+}
+
+function readChoices(value: unknown, where: string): TaxChoice[] {
+  if (value === undefined) return []
+  if (!Array.isArray(value)) fail(where)
+  return value.map((item, i) => {
+    const c = item as Record<string, unknown> | null
+    if (!c || typeof c.id !== 'string' || !c.id) fail(`${where}[${i}].id`)
+    if (typeof c.label !== 'string' || !c.label) fail(`${where}[${i}].label`)
+    if (c.status !== 'planned' && c.status !== 'filed' && c.status !== 'decided') fail(`${where}[${i}].status`)
+    return { id: c.id, label: c.label, status: c.status, amountKrw: c.amountKrw == null ? null : money(c.amountKrw, `${where}[${i}].amountKrw`) }
+  })
+}
+
 function readKorea(value: unknown, where: string): KoreaFiling | null {
   if (value == null) return null
   const k = value as Record<string, unknown>
@@ -131,6 +187,7 @@ function readKorea(value: unknown, where: string): KoreaFiling | null {
     nationalTaxKrw: money(k.nationalTaxKrw, `${where}.nationalTaxKrw`),
     localTaxKrw: money(k.localTaxKrw, `${where}.localTaxKrw`),
     evidence: evidence(k.evidence, `${where}.evidence`),
+    paid: readPayment(k.paid, `${where}.paid`),
   }
 }
 
@@ -168,6 +225,8 @@ function readUs(value: unknown, where: string): UsSide | null {
           evidence: evidence(amended.evidence, `${where}.amended.evidence`),
         }
       : null,
+    scheduleD: readScheduleD(u.scheduleD, `${where}.scheduleD`),
+    ordinaryIncomeUsd: u.ordinaryIncomeUsd == null ? null : money(u.ordinaryIncomeUsd, `${where}.ordinaryIncomeUsd`),
   }
   // A filed status with nothing filed would show an estimate labelled as final.
   if (side.status === 'filed' && !side.amended) fail(`${where}.amended (required when status is filed)`)
@@ -196,6 +255,7 @@ export function readCrossBorderRecord(data: unknown): CrossBorderRecord {
       korea: readKorea(y.korea, `${where}.korea`),
       us: readUs(y.us, `${where}.us`),
       koreaRefundClaim: readRefund(y.koreaRefundClaim, `${where}.koreaRefundClaim`),
+      choices: readChoices(y.choices, `${where}.choices`),
     }
   })
   const seen = new Set<number>()
