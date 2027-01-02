@@ -86,6 +86,23 @@ test('getRealizedLots reads the account wrapper and acquisition-date won basis w
   assert.equal(row.acquisition_cost_krw, 875)
 })
 
+test('getRealizedLots adds pension-account lots from the full table only when asked', async () => {
+  rebuild('account_wrapper text, asset_class text, owner text', [lot('AAA', 'taxable', 'security', 'self')])
+  const db = new Database(dbPath)
+  db.exec('drop table if exists realized_lots_all')
+  db.exec('create table realized_lots_all as select * from realized_lots')
+  const insert = db.prepare(`insert into realized_lots_all values (${Array(20).fill('?').join(',')})`)
+  insert.run(...lot('IRP1', 'irp', 'security', 'self'))
+  insert.run(...lot('PEN1', 'pension_savings', 'security', 'spouse'))
+  db.close()
+  const { getRealizedLots } = await import('../lib/adapters/portfolio-db')
+  assert.deepEqual(getRealizedLots().map((r) => r.ticker), ['AAA'])
+  assert.deepEqual(getRealizedLots({ includeRetirement: true }).map((r) => r.ticker).sort(), ['AAA', 'IRP1'])
+  const cleanup = new Database(dbPath)
+  cleanup.exec('drop table realized_lots_all')
+  cleanup.close()
+})
+
 test('getIngestedAt reads the meta value, or null', async () => {
   const db = new Database(dbPath)
   db.exec('drop table if exists meta; create table meta (key text primary key, value text)')

@@ -18,6 +18,8 @@
  * position or credit eligibility. Those are inputs.
  */
 import type { RealizedLotView } from '@/lib/realized-lots'
+import { classifySale, treatmentFor, type ClassifyRefs } from '@/lib/tax-years/classify'
+import type { TaxPolicy } from '@/lib/tax-policy'
 
 export type KoreaFiling = {
   status: 'filed'
@@ -208,14 +210,18 @@ export function readCrossBorderRecord(data: unknown): CrossBorderRecord {
 export type SaleScope = 'both' | 'us-only'
 
 /**
- * A brokerage listed in `koreaReturnBrokerages` puts its stock sales on the
- * Korean return. Crypto sales never are: the Korean foreign-stock return
- * covers securities only, so a listed US brokerage that also sells crypto
- * keeps those sales US-only.
+ * A brokerage listed in `koreaReturnBrokerages` puts a sale on the Korean return only when Korea
+ * taxes what was sold: its foreign stock, and its domestic shares where the policy says so. A
+ * Korea-listed share of a minor shareholder, crypto, physical gold and bonds stay US-only.
  */
-export function saleScope(row: Pick<RealizedLotView, 'brokerage' | 'market'>, year: CrossBorderYear | null): SaleScope {
-  if (!year || row.brokerage == null || row.market === 'CRYPTO') return 'us-only'
-  return year.koreaReturnBrokerages.includes(row.brokerage) ? 'both' : 'us-only'
+export function saleScope(
+  row: Pick<RealizedLotView, 'brokerage' | 'market' | 'currency' | 'ticker' | 'asset_class'>,
+  year: CrossBorderYear | null,
+  refs: ClassifyRefs,
+  policy: TaxPolicy | null = null
+): SaleScope {
+  if (!year || row.brokerage == null || !year.koreaReturnBrokerages.includes(row.brokerage)) return 'us-only'
+  return treatmentFor(row, classifySale(row, refs), year.year, policy).kr === 'taxed' ? 'both' : 'us-only'
 }
 
 export type TermGains = {
@@ -308,11 +314,17 @@ export type CrossBorderSummary = {
   us: UsTaxFigures | null
 }
 
-export function summarizeCrossBorder(rows: RealizedLotView[], year: number, record: CrossBorderRecord | null): CrossBorderSummary {
+export function summarizeCrossBorder(
+  rows: RealizedLotView[],
+  year: number,
+  record: CrossBorderRecord | null,
+  refs: ClassifyRefs,
+  policy: TaxPolicy | null = null
+): CrossBorderSummary {
   const entry = record?.years.find((y) => y.year === year) ?? null
   const inYear = rows.filter((row) => row.sold_year === String(year))
-  const both = inYear.filter((row) => saleScope(row, entry) === 'both')
-  const usOnly = inYear.filter((row) => saleScope(row, entry) === 'us-only')
+  const both = inYear.filter((row) => saleScope(row, entry, refs, policy) === 'both')
+  const usOnly = inYear.filter((row) => saleScope(row, entry, refs, policy) === 'us-only')
   const bothGainKrw = both.reduce((sum, row) => sum + (row.realized_gl_krw ?? 0), 0)
   const gains = termGains(both)
   return {

@@ -94,6 +94,7 @@ export const sidebar = defineCopy({
               { href: '/taxes/children', label: childTax.en.tab, supplementary: true },
             ],
           },
+          { href: '/tax-years', label: 'Tax by Year' },
           {
             href: '/tax-planning',
             label: 'Tax Planning',
@@ -245,6 +246,7 @@ export const sidebar = defineCopy({
               { href: '/taxes/children', label: childTax.ko.tab, supplementary: true },
             ],
           },
+          { href: '/tax-years', label: '연도별 세금' },
           {
             href: '/tax-planning',
             label: '세금 계획',

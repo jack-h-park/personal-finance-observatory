@@ -8,6 +8,7 @@ export const realizedCrossBorder = defineCopy({
     link: 'Tax by country',
     year: 'Sold in',
     summaryCard: (year: number) => `${year} tax on these sales`,
+    refsUnreadable: (reason: string) => `A list of Korean securities could not be read, so some Korea-listed sales may be counted as US only: ${reason}`,
     korea: {
       label: 'Korea',
       national: 'Capital gains tax',
@@ -97,6 +98,7 @@ export const realizedCrossBorder = defineCopy({
     link: '국가별 세금',
     year: '매도 연도',
     summaryCard: (year: number) => `${year}년 매도분에 대한 세금`,
+    refsUnreadable: (reason: string) => `국내 종목 목록을 읽지 못해 일부 국내 상장 매도가 미국 신고 전용으로 분류될 수 있습니다: ${reason}`,
     korea: {
       label: '한국',
       national: '양도소득세',

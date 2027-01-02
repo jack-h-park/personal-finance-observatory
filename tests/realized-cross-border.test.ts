@@ -16,6 +16,7 @@ import {
 import type { RealizedLotView } from '../lib/realized-lots'
 
 // Every figure below is invented.
+const REFS = { krTypes: new Map([['005930', 'EQUITY']]), listedFunds: new Set<string>() }
 const RATES = { federalShortTerm: 0.24, federalLongTerm: 0.15, niit: 0.038, state: 0.093 }
 
 function sale(over: Partial<RealizedLotView> = {}): RealizedLotView {
@@ -103,7 +104,7 @@ test('splits the year by return scope and reconciles the won gain with the Korea
     sale({ brokerage: 'Invented US Broker', gain_usd: 10 }),
     sale({ sold_year: '2024', sold_date: '2024-03-01' }),
   ]
-  const summary = summarizeCrossBorder(rows, 2025, record())
+  const summary = summarizeCrossBorder(rows, 2025, record(), REFS)
   assert.equal(summary.both.length, 2)
   assert.equal(summary.usOnly.length, 1)
   assert.equal(summary.koreaGainDifferenceKrw, 50)
@@ -114,10 +115,17 @@ test('splits the year by return scope and reconciles the won gain with the Korea
 
 test('crypto sales stay US-only even at a brokerage on the Korean return', () => {
   const entry = record().years[0]
-  assert.equal(saleScope(sale(), entry), 'both')
-  assert.equal(saleScope(sale({ market: 'CRYPTO', ticker: 'BTC' }), entry), 'us-only')
-  assert.equal(saleScope(sale({ brokerage: 'Invented US Broker' }), entry), 'us-only')
-  assert.equal(saleScope(sale(), null), 'us-only')
+  assert.equal(saleScope(sale(), entry, REFS), 'both')
+  assert.equal(saleScope(sale({ market: 'CRYPTO', ticker: 'BTC' }), entry, REFS), 'us-only')
+  assert.equal(saleScope(sale({ brokerage: 'Invented US Broker' }), entry, REFS), 'us-only')
+  assert.equal(saleScope(sale(), null, REFS), 'us-only')
+})
+
+test('a Korea-listed share is not on the foreign-stock return, a US share sold there is', () => {
+  const entry = record().years[0]
+  const lot = { market: 'KR', currency: 'KRW' }
+  assert.equal(saleScope(sale({ ...lot, ticker: '005930' }), entry, REFS), 'us-only')
+  assert.equal(saleScope(sale({ ...lot, ticker: 'AAPL' }), entry, REFS), 'both')
 })
 
 test('recorded amended figures replace the estimate', () => {
@@ -140,7 +148,7 @@ test('rejects a record that would mislabel an estimate as filed, or carries bad 
 })
 
 test('a year without a record puts every sale in US-only scope', () => {
-  const summary = summarizeCrossBorder([sale()], 2025, null)
+  const summary = summarizeCrossBorder([sale()], 2025, null, REFS)
   assert.equal(summary.usOnly.length, 1)
   assert.equal(summary.us, null)
   assert.equal(summary.koreaTaxKrw, null)

@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { loadAccountMap } from './account-map.mjs'
 import { loadLocalEnv } from './env.mjs'
-import { krPriceTickers } from './kr-price-tickers.mjs'
+import { krPriceTickers, realizedKrCodes, soldKrTypes } from './kr-price-tickers.mjs'
 import { mergeQuotes } from './quote-sources.mjs'
 import { tossPricesOrEmpty } from './toss-client.mjs'
 
@@ -112,6 +112,26 @@ const tossUsed = merged.prices.filter((p) => p.source === 'toss').length
 console.log(`KR quotes: ${tossUsed} from Toss, ${merged.prices.length - tossUsed} from Yahoo, ${stillMissing.length} missing`)
 for (const row of merged.divergent) console.warn(`KR quote divergence over 2%: ${JSON.stringify(row)}`)
 
+// Sold positions: their type only, never a price, and never a reason to fail the run.
+function previousOutput() {
+  try {
+    return JSON.parse(fs.readFileSync(outPath, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+function soldCodes() {
+  try {
+    return realizedKrCodes(financeFile('STOCK_DB_PATH'))
+  } catch (error) {
+    console.warn(`Sold KR codes not read: ${error.message}`)
+    return []
+  }
+}
+
+const soldTypes = await soldKrTypes({ codes: soldCodes(), priced: [...kept], previous: previousOutput(), lookup: fetchPrice })
+
 const output = {
   generatedAt: new Date().toISOString(),
   source: 'Toss Securities Open API (regular session), Yahoo Finance chart API (otherwise)',
@@ -120,6 +140,7 @@ const output = {
   prices: merged.prices,
   missing: stillMissing,
   divergent: merged.divergent,
+  soldTypes,
 }
 
 fs.mkdirSync(path.dirname(outPath), { recursive: true })

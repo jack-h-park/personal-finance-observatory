@@ -644,3 +644,16 @@ export const PROPOSAL_STATUS_TONE: Record<ProposalStatus, Tone> = {
 export function priorityTone(priority: string | null | undefined): Tone {
   return severityTone(severityOf(PRIORITY_SEVERITY, priority, 'info'))
 }
+
+/** How far a tax rule was checked: only a verified one reads as settled. */
+export const TAX_RULE_TONE: Record<'verified' | 'partial' | 'press' | 'check', Tone> = {
+  verified: 'success',
+  partial: 'warning',
+  press: 'warning',
+  check: 'warning',
+}
+
+/** Anything counted as waiting on a check is amber; none is neutral. */
+export function checkTone(count: number): Tone {
+  return count === 0 ? 'neutral' : 'warning'
+}
