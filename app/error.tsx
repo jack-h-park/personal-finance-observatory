@@ -34,7 +34,13 @@ export default function RouteError({ error, reset }: { error: Error & { digest?:
         <Note spacing="above-3">
           {copy.reference} <code className="font-mono">{error.digest}</code>
         </Note>
-      ) : null}
+      ) : (
+        // No digest means it failed in this browser, where nothing reaches the server log:
+        // a screenshot of this line is the only record.
+        <Note spacing="above-3">
+          <code className="break-words font-mono">{`${error.name}: ${error.message}`}</code>
+        </Note>
+      )}
       <div className="mt-5 flex flex-wrap gap-2">
         <Button onClick={reset} variant="solid">
           {copy.retry}

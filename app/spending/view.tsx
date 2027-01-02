@@ -10,6 +10,7 @@ import { matchesSpendingCategory, resolveTransactionOptions, spendingAmountText,
 import { spendingFilterParams, spendingHref, spendingPath, type SpendingView } from '@/lib/spending-links'
 import { SpendingAllocationForm, SpendingOrphanedEdits } from '@/components/SpendingAllocationForm'
 import { SpendingAnalytics } from '@/components/SpendingAnalytics'
+import { SpendingTransactionTitle } from '@/components/SpendingTransactionTitle'
 import { Callout, Card, Disclosure, Label, MetricField, Note, TextLink } from '@/components/ui'
 import { KpiBand } from '@/components/layout'
 import { portfolioToday } from '@/lib/adapters/portfolio-db'
@@ -118,9 +119,11 @@ export async function SpendingScreen({ searchParams, view }: {
   const shown = rows.slice((page - 1) * pageSize, page * pageSize)
   const listOptions = { kinds: options.kinds === 'all' ? 'all' : undefined, sort: options.sort === 'largest' ? 'largest' : undefined }
   const pageHref = (next: number) => viewHref('transactions', { month, currency, category, merchant, ...listOptions, page: String(next) })
+  // The hash brings the selected transaction into view: on a phone the header fills the screen.
   const transactionHref = (row: typeof ledgerRows[number]) => viewHref('transactions', {
     month: row.activityDate.slice(0, 7), transaction: row.id, ...listOptions,
-  })
+  }) + '#spending-transactions'
+  const categoryText = (row: typeof ledgerRows[number]) => spendingCategoryText(row, value => spendingCategoryName(value, copy.categoryNames), copy.notHousehold)
   const merchantTitle = merchant && (matches[0]?.merchantLabel ?? matches[0]?.description ?? merchant)
   const byAccount = new Map<string, SpendingHold[]>()
   const holdReasons = new Map<string, number>()
@@ -292,14 +295,16 @@ export async function SpendingScreen({ searchParams, view }: {
           {selectedRate ? <p className="mb-3 text-caption text-ink-2">
             {copy.rateDetail(selectedRate.date, new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(selectedRate.rate), selectedRate.source)}
           </p> : null}
-          <DataTable rows={shown} caption={copy.transactions} emptyMessage={copy.noRows}
+          {/* No minimum width: a phone shows two columns, and they fit it. */}
+          <DataTable rows={shown} caption={copy.transactions} emptyMessage={copy.noRows} minWidth="0"
             getRowKey={row => row.id}
             columns={[
-              { key: 'activityDate', label: copy.activityDate, nowrap: true, render: row => fmtDate(row.activityDate, language) },
-              { key: 'description', label: copy.description, render: row => selected ? row.description
-                : <TextLink href={transactionHref(row)}>{row.merchantLabel ?? row.description}</TextLink> },
+              { key: 'activityDate', label: copy.activityDate, priority: 'secondary', nowrap: true, render: row => fmtDate(row.activityDate, language) },
+              { key: 'description', label: copy.description, render: row => <SpendingTransactionTitle language={language}
+                title={selected ? row.description : row.merchantLabel ?? row.description} href={selected ? undefined : transactionHref(row)}
+                date={row.activityDate} category={categoryText(row) ?? copy.uncategorized} /> },
               { key: 'accountId', label: copy.account, priority: 'secondary', render: row => name(row.accountId) },
-              { key: 'category', label: copy.category, priority: 'secondary', render: row => spendingCategoryText(row, value => spendingCategoryName(value, copy.categoryNames), copy.notHousehold) ?? EMPTY_VALUE },
+              { key: 'category', label: copy.category, priority: 'secondary', render: row => categoryText(row) ?? EMPTY_VALUE },
               { key: 'kind', label: copy.type, priority: 'tertiary', render: row => copy.kinds[row.kind] },
               { key: 'amount', label: copy.originalAmount, priority: 'tertiary', nowrap: true, align: 'right',
                 render: row => <span className="tabular-nums">{spendingAmountText(row, value => amount(value, row.currency), copy.partOf)}</span> },

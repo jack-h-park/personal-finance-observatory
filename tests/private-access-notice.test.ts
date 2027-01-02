@@ -4,6 +4,9 @@ import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PrivateAccessNotice } from '../components/PrivateAccessNotice'
 
+// tsx compiles JSX with the classic runtime, which reads a global React.
+;(globalThis as { React?: typeof React }).React = React
+
 function render(mode: string, notice?: string, language: 'en' | 'ko' = 'en') {
   return renderToStaticMarkup(React.createElement(PrivateAccessNotice, { mode, notice, language }))
 }
@@ -30,7 +33,7 @@ test('renders as the neutral soft Callout aside, on the type scale and the box r
   const english = render('private', 'owner-devices')
   const match = english.match(/^<aside aria-label="Private to approved accounts[^"]*" class="([^"]*)">/)
   assert.ok(match, english)
-  assert.equal(match[1], 'mb-5 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2')
-  assert.match(english, /<p class="font-medium text-ink">/)
+  assert.equal(match[1], 'mb-3 rounded-md border px-3 py-2 text-body border-line bg-card text-ink-2')
+  assert.match(english, /<summary[^>]*><span class="[^"]*font-medium">Private to approved accounts/)
   assert.match(english, /<p class="mt-1 leading-relaxed">/)
 })
