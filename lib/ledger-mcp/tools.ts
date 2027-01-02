@@ -5,7 +5,7 @@ import { assessSpendingCoverage } from '../domain/spending-coverage'
 import type { SpendingViewRow } from '../domain/spending-view'
 import type { Language } from '../i18n'
 import { SPENDING_SUBCATEGORY_PARENT, type SpendingSubcategoryKey } from '../spending-categories'
-import { APPROVAL_PAGE, categoryName, money, paidText, SPENDING_PAGE, TEXT } from './answers'
+import { APPROVAL_PAGE, categoryName, money, paidText, rangeText, SPENDING_PAGE, TEXT } from './answers'
 import { hasDirectCharge, matchCategory, sumCategory, sumMerchant, sumRange, type LedgerData } from './figures'
 import { institutionName } from './institutions'
 import { comparisonRange, resolvePeriod, type Period, type Range } from './period'
@@ -40,8 +40,8 @@ export function reach(data: LedgerData, language: Language = 'en') {
 
 function unreached(data: LedgerData, range: Range, language: Language): Answer | undefined {
   const { latest, earliest } = reach(data)
-  if (!latest || range.first > latest) return unavailable(TEXT[language].notReached(range, latest || '-'))
-  if (range.last < earliest) return unavailable(TEXT[language].beforeData(range, earliest))
+  if (!latest || range.first > latest) return unavailable(TEXT[language].notReached(rangeText(range), latest || '-'))
+  if (range.last < earliest) return unavailable(TEXT[language].beforeData(rangeText(range), earliest))
 }
 
 /** What the reader has to know about a figure for this range, ending with how far the data reaches. */
@@ -67,7 +67,7 @@ function summary(data: LedgerData, period: Period, language: Language): Answer {
   const text = TEXT[language]
   const rows = data.snapshot.rows
   const sum = sumRange(rows, period, data.rates)
-  if (!sum.rows.length) return ok([text.nothing(period), ...caveats(data, period, language)])
+  if (!sum.rows.length) return ok([text.nothing(rangeText(period)), ...caveats(data, period, language)])
   const krw = (amount: number | null) => amount === null ? text.noWon : money(amount, 'KRW')
   const charged = sum.categories.reduce((total, item) => total + item.amountMinor, sum.uncategorized.amountMinor)
   const categories = sum.categories.map(item => `${categoryName(item.name, language)} ${money(item.amountMinor, 'KRW')}` +
@@ -78,16 +78,16 @@ function summary(data: LedgerData, period: Period, language: Language): Answer {
   if (before) {
     const { earliest } = reach(data)
     const previous = sumRange(rows, before, data.rates)
-    if (before.last < earliest || previous.krw === null) compared.push(text.noCompare(before))
+    if (before.last < earliest || previous.krw === null) compared.push(text.noCompare(rangeText(before)))
     else {
-      compared.push(text.compare(before, krw(previous.krw)),
+      compared.push(text.compare(rangeText(before), krw(previous.krw)),
         before.first < earliest && text.partialCompare(earliest),
         previous.missingFx > 0 && text.missingFx(previous.missingFx))
     }
   }
 
   return ok([
-    text.total(period, krw(sum.krw)),
+    text.total(rangeText(period), krw(sum.krw)),
     !!paidText(sum.paid) && text.paid(paidText(sum.paid)),
     ...compared,
     !!categories && text.categories(categories),
@@ -114,13 +114,13 @@ function find(data: LedgerData, period: Period, subject: string, language: Langu
     const note = !!parent && hasDirectCharge(rows, period, parent) && text.parentNote(categoryName(parent, language))
     const name = categoryName(key, language)
     return ok([
-      part.count ? text.category(period, name, figure(), part.count) : text.noCategory(period, name),
+      part.count ? text.category(rangeText(period), name, figure(), part.count) : text.noCategory(rangeText(period), name),
       paid(), note, ...caveats(data, period, language, part.missingFx),
     ], part.rows)
   }
-  if (!part.count) return unavailable([text.noMerchant(period, word), ...caveats(data, period, language)].filter(Boolean).join(' '))
+  if (!part.count) return unavailable([text.noMerchant(rangeText(period), word), ...caveats(data, period, language)].filter(Boolean).join(' '))
   const names = (part as ReturnType<typeof sumMerchant>).names
-  return ok([text.merchant(period, word, figure(), part.count, names), paid(),
+  return ok([text.merchant(rangeText(period), word, figure(), part.count, names), paid(),
     ...caveats(data, period, language, part.missingFx)], part.rows)
 }
 

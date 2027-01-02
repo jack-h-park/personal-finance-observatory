@@ -99,3 +99,7 @@ test('SERVER_INFO names the server and the package version', () => {
   assert.equal(SERVER_INFO.name, 'personal-finance-observatory')
   assert.equal(SERVER_INFO.version, JSON.parse(readFileSync('package.json', 'utf8')).version)
 })
+
+test('the network endpoint carries no household ledger tool', () => {
+  assert.ok(!tools.some(t => /^(spending|budget|ledger)_|cannot_answer/.test(t.name)))
+})
