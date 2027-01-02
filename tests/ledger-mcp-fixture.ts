@@ -41,6 +41,7 @@ export function fixture(overrides: Partial<LedgerData> = {}): LedgerData {
       ['korea', { through: '2026-03-31', basis: 'file' as const, failedAt: null }],
     ]),
     accountNames: new Map([['card', 'Chase Invented 0000'], ['korea', '삼성카드 가상']]),
+    waiting: 0,
     ...overrides,
   }
 }

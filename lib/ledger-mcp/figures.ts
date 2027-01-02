@@ -23,6 +23,8 @@ export type LedgerData = {
   received: ReadonlyMap<string, SpendingReceived | null> | undefined
   /** accountId to the label the page shows. Never put into an answer as it is. */
   accountNames: ReadonlyMap<string, string>
+  /** Batches waiting for approval; null when the list cannot be read. */
+  waiting: number | null
 }
 
 type Paid = Record<Currency, number | null>

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { callTool } from '../lib/ledger-mcp/tools'
+import { EMPTY_SPENDING_BUDGET } from '../lib/domain/spending-budget'
+import { institutionName } from '../lib/ledger-mcp/institutions'
+import { callTool, TOOLS } from '../lib/ledger-mcp/tools'
 import { fixture } from './ledger-mcp-fixture'
 
 const ask = (name: string, args: object, d = fixture()) => callTool(name, args, d)
@@ -68,4 +70,45 @@ test('bad arguments throw', () => {
     assert.throws(() => ask('spending_summary', args), /invalid_arguments/)
   }
   assert.throws(() => ask('spending_delete', {}), /unknown_tool/)
+})
+
+test('the budget is answered per currency, as the budget page counts it', () => {
+  const a = ask('budget_status', { month: 'this_month', language: 'en' })
+  has(a.answer, '$100.00', '$15.00', '$85.00', '₩100,000', '₩40,000', '₩60,000')
+})
+
+test('no limit reads as unset, an unreadable file as unreadable', () => {
+  const none = fixture({ budget: { budget: EMPTY_SPENDING_BUDGET, error: null } })
+  assert.match(ask('budget_status', { month: 'this_month', language: 'en' }, none).answer, /no limit/i)
+  const broken = ask('budget_status', { month: 'this_month', language: 'en' }, fixture({ budget: { budget: EMPTY_SPENDING_BUDGET, error: 'invalid' } }))
+  assert.equal(broken.status, 'not_available')
+  assert.doesNotMatch(broken.answer, /no limit/i)
+})
+
+test('a budget month without data or outside the offered months is not available', () => {
+  assert.equal(ask('budget_status', { month: '2025-01', language: 'en' }).status, 'not_available')
+  const early = ask('budget_status', { month: '2026-01', language: 'en' })
+  assert.equal(early.status, 'not_available')
+  assert.doesNotMatch(early.answer, /\$100\.00/)
+})
+
+test('ledger status names institutions, never account labels', () => {
+  const a = ask('ledger_status', { language: 'en' })
+  has(a.answer, 'Chase', 'Samsung Card', '2026-03-28', '2026-03-31', 'https://finance.jackpark.me/data-ops#spending-batches')
+  assert.doesNotMatch(a.answer, /Invented|0000|가상/)
+  assert.equal(institutionName('My hidden nickname', 'ko'), '기타 계정')
+  assert.match(ask('ledger_status', { language: 'en' }, fixture({ waiting: 2 })).answer, /2 .*waiting/i)
+  assert.match(ask('ledger_status', { language: 'en' }, fixture({ waiting: null })).answer, /approval list cannot be read/i)
+})
+
+test('cannot_answer is fixed and gives the page', () => {
+  const a = ask('cannot_answer', { asked: 'SECRET balance', language: 'ko' })
+  assert.equal(a.status, 'not_available')
+  has(a.answer, 'https://finance.jackpark.me/spending')
+  assert.doesNotMatch(a.answer, /SECRET/)
+})
+
+test('five tools, and the unanswerable one says what goes to it', () => {
+  assert.deepEqual(TOOLS.map(tool => tool.name), ['spending_summary', 'spending_find', 'budget_status', 'ledger_status', 'cannot_answer'])
+  assert.match(TOOLS[4].description, /card.*balance.*income.*tax.*forecast/i)
 })

@@ -1,10 +1,11 @@
 // The ledger tools. Each returns one finished sentence in the language asked for; a figure that
 // cannot be computed is `not_available`, never zero and never a nearby figure.
+import { BUDGET_CURRENCIES, budgetMonth, budgetMonths } from '../domain/spending-budget'
 import { assessSpendingCoverage } from '../domain/spending-coverage'
 import type { SpendingViewRow } from '../domain/spending-view'
 import type { Language } from '../i18n'
 import { SPENDING_SUBCATEGORY_PARENT, type SpendingSubcategoryKey } from '../spending-categories'
-import { categoryName, money, paidText, TEXT } from './answers'
+import { APPROVAL_PAGE, categoryName, money, paidText, SPENDING_PAGE, TEXT } from './answers'
 import { hasDirectCharge, matchCategory, sumCategory, sumMerchant, sumRange, type LedgerData } from './figures'
 import { institutionName } from './institutions'
 import { comparisonRange, resolvePeriod, type Period, type Range } from './period'
@@ -123,6 +124,53 @@ function find(data: LedgerData, period: Period, subject: string, language: Langu
     ...caveats(data, period, language, part.missingFx)], part.rows)
 }
 
+function budget(data: LedgerData, asked: string, language: Language): Answer {
+  const text = TEXT[language]
+  const resolved = resolvePeriod(asked, data.today)
+  if (data.budget.error) return unavailable(`${text.noBudgetFile} ${text.page(SPENDING_PAGE + '/budget')}`)
+  const month = resolved?.first.slice(0, 7)
+  if (!resolved || !month || !budgetMonths(data.today).includes(month)) return unavailable(text.noBudgetMonth)
+  const blocked = unreached(data, resolved, language)
+  if (blocked) return blocked
+  const result = budgetMonth(data.snapshot.rows, data.budget.budget, { month, today: data.today })
+  const lines = BUDGET_CURRENCIES.flatMap(currency => {
+    const item = result.currencies[currency]
+    const spent = money(item.variableMinor, currency)
+    return [
+      item.status === 'unset' ? text.noLimit(currency, spent)
+        : text.limit(currency, money(item.limitMinor, currency), spent, money(item.remainingMinor, currency), text.status[item.status]),
+      text.fixed(money(item.fixedMinor, currency)),
+    ]
+  })
+  const rows = data.snapshot.rows.filter(row => row.activityDate.startsWith(month))
+  return ok([text.budgetMonth(month), ...lines, ...caveats(data, resolved, language)], rows)
+}
+
+function status(data: LedgerData, language: Language): Answer {
+  const text = TEXT[language]
+  // Accounts of one institution read as one line: the earliest date, the worst state.
+  const order = ['behind', 'unknown', 'current', 'dormant'] as const
+  const byName = new Map<string, { date: string; state: (typeof order)[number] }>()
+  for (const account of coverage(data)) {
+    const name = institutionName(data.accountNames.get(account.accountId), language)
+    const known = byName.get(name)
+    if (!known) byName.set(name, { date: account.reach, state: account.status })
+    else {
+      if (account.reach < known.date) known.date = account.reach
+      if (order.indexOf(account.status) < order.indexOf(known.state)) known.state = account.status
+    }
+  }
+  if (!byName.size) return unavailable(`${text.cannot} ${text.page(SPENDING_PAGE)}`)
+  const lines = [...byName].map(([name, item]) => text.institution(name, item.date, text.state[item.state])).join('; ')
+  return ok([
+    text.accounts(lines, data.snapshot.rows.length),
+    text.heldAll(data.snapshot.holds.length),
+    data.waiting === null ? text.noQueue : text.waiting(data.waiting),
+    data.snapshot.reviewIncomplete && text.reviewIncomplete,
+    text.page(APPROVAL_PAGE),
+  ])
+}
+
 const language = { type: 'string', enum: ['ko', 'en'], description: 'The language of the question.' }
 const period = {
   type: 'string',
@@ -141,6 +189,22 @@ export const TOOLS = [
     name: 'spending_find',
     description: 'The total for one category or one merchant the user names, in a period.',
     inputSchema: schema({ period, subject: { type: 'string', description: "The user's own word for the category or merchant." }, language }),
+  },
+  {
+    name: 'budget_status',
+    description: 'The monthly budget: limit, spent and left, per currency.',
+    inputSchema: schema({ month: { type: 'string', description: 'this_month, last_month or YYYY-MM.' }, language }),
+  },
+  {
+    name: 'ledger_status',
+    description: 'How far the ledger data reaches, what is held and what waits for approval.',
+    inputSchema: schema({ language }),
+  },
+  {
+    name: 'cannot_answer',
+    description: 'Use this for anything the other tools do not cover: a card, a payment method, delivery or another sub-item, ' +
+      'an account balance, income, tax owed, a forecast, or a request to approve or change something.',
+    inputSchema: schema({ asked: { type: 'string', description: 'What was asked.' }, language }),
   },
 ]
 
@@ -164,6 +228,12 @@ const looksDated = (word: string) => /^\d{4}-\d{2}(-\d{2})?$/.test(word)
 export function callTool(name: string, input: unknown, data: LedgerData): Answer {
   const args = read(name, input)
   const lang = args.language as Language
+  if (name === 'cannot_answer') return unavailable(`${TEXT[lang].cannot} ${TEXT[lang].page(SPENDING_PAGE)}`)
+  if (name === 'ledger_status') return status(data, lang)
+  if (name === 'budget_status') {
+    if (!/^(this_month|last_month|\d{4}-(0[1-9]|1[0-2]))$/.test(args.month)) throw new Error('invalid_arguments')
+    return budget(data, args.month, lang)
+  }
   const resolved = resolvePeriod(args.period, data.today)
   if (!resolved) {
     if (looksDated(args.period) && args.period > data.today.slice(0, args.period.length)) return unavailable(TEXT[lang].future)
