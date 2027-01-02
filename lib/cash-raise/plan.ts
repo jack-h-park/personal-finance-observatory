@@ -3,7 +3,7 @@ import { afterSellingCosts, sellingCostKrw } from '@/lib/cash-raise/costs'
 import { selectForYear, type Blocked, type SalePick } from '@/lib/cash-raise/select'
 import { withDerivedYtd, type YtdRealized } from '@/lib/rebalance/ytd-realized'
 import { KRW_EPS, scaleLot } from '@/lib/rebalance/sell-selection'
-import { compactSaleSet, estimateSaleSet, repriceForSaleDate, usGainUsd, type SaleSetEstimate, type TaxPlanningLot } from '@/lib/tax-planning'
+import { compactSaleSet, estimateSaleSet, longTermEligibleOn, repriceForSaleDate, usGainUsd, type SaleSetEstimate, type TaxPlanningLot } from '@/lib/tax-planning'
 import { annualProfileForYear, assumptionNumber, assumptionString, projectedWagesUsd, scenarioFromTaxYearProfile, type FilingScenario, type TaxPolicy } from '@/lib/tax-policy'
 import { lossDeductionSavingUsd, netUsCapitalGains, type CapitalGainNetting } from '@/lib/us-tax-engine'
 
@@ -302,6 +302,44 @@ export function buildCashRaisePlans(args: {
       : year.base
   const breakdownOf = (year: Year, picks: SalePick[]) => ({ without: partsOf(year.base), with: partsOf(estimateFor(year, picks)) })
 
+  const lotsById = new Map<number, TaxPlanningLot>(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot] as [number, TaxPlanningLot])))
+
+  /**
+   * A loss lot that turns long-term inside the window keeps that date only where waiting lowers the
+   * year's tax. Otherwise it is sold short-term from the first day open to it, which costs the same or
+   * less (see `timed` in select.ts). With no stored rate no tax can be compared, and the date stays.
+   */
+  const dropIdleWaits = (year: Year, picks: SalePick[]): SalePick[] => {
+    if (!hasRate) return picks
+    const early = new Map<number, SalePick>()
+    picks.forEach((pick, i) => {
+      const { candidate } = pick
+      if (candidate.holdingBucket !== 'long' || !(usGainUsd(candidate, rate) < -LOSS_EPS)) return
+      const from = pick.washClear ?? year.windowStart
+      if (!(weekdayFrom(from, 1) < longTermEligibleOn(candidate.acquired_date))) return
+      const short = repriceForSaleDate([scaleLot(lotsById.get(pick.lotId)!, pick.quantity)], { saleDate: from, usdKrwRate: rate })[0]
+      early.set(i, {
+        positionId: pick.positionId,
+        lotId: pick.lotId,
+        quantity: pick.quantity,
+        candidate: short,
+        earliest: from,
+        ...(pick.washClear ? { washClear: pick.washClear, waitsFor: 'wash_sale' as const } : {}),
+      })
+    })
+    if (!early.size) return picks
+    const taxKrw = (rows: SalePick[]) => estimateFor(year, rows).totalUsd * rate
+    let best = picks.map((pick, i) => early.get(i) ?? pick)
+    let tax = taxKrw(best)
+    for (const i of early.keys()) {
+      const waited = best.with(i, picks[i])
+      const waitedTax = taxKrw(waited)
+      if (waitedTax < tax - RANK_TOLERANCE_KRW) [best, tax] = [waited, waitedTax]
+    }
+    // Lots may only pay off together, which one at a time does not show.
+    return taxKrw(picks) < tax - RANK_TOLERANCE_KRW ? picks : best
+  }
+
   const runYear = (year: Year, need: number, remaining: Map<number, number>, forcedHere: Forced, waitUntil?: string, onlyLosses = false): YearRun => {
     const addedUsd = (rows: SalePick['candidate'][]) =>
       estimateSaleSet({ candidates: rows, policy: year.policy, scenario: year.scenario, year: year.year, usdKrwRate: rate }).totalUsd -
@@ -322,7 +360,7 @@ export function buildCashRaisePlans(args: {
       compact: compactSaleSet,
       onlyLosses,
     })
-    const { picks } = selection
+    const picks = dropIdleWaits(year, selection.picks)
     const candidates = picks.map((p) => p.candidate)
     return {
       plan: {
@@ -371,7 +409,6 @@ export function buildCashRaisePlans(args: {
     }
   }
 
-  const lotsById = new Map<number, TaxPlanningLot>(input.positions.flatMap((p) => p.lots.map((lot) => [lot.id, lot] as [number, TaxPlanningLot])))
   const tickerOf = new Map(input.positions.map((p) => [p.id, p.ticker]))
   /** What these sales add to each part of the two years' tax, in won, as runYear measures it. */
   const added = (year: Year, picks: SalePick[]) => {
@@ -411,7 +448,9 @@ export function buildCashRaisePlans(args: {
           continue
         }
         const kept = from.filter((p) => p.positionId !== positionId)
-        const [newOne, newTwo] = fromYear === firstYear ? [kept, [...to, ...moved]] : [[...to, ...moved], kept]
+        const [one2, two2] = fromYear === firstYear ? [kept, [...to, ...moved]] : [[...to, ...moved], kept]
+        const newOne = dropIdleWaits(yearOne, one2)
+        const newTwo = dropIdleWaits(yearTwo(carryOut(yearOne, newOne)), two2)
         const change = combineParts(pairParts(newOne, newTwo), parts, -1)
         moves.push({
           positionId,

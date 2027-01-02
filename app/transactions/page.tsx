@@ -53,8 +53,9 @@ export default async function TransactionsPage({
   const selected = readFilters(params, GROUPS)
   const options = filterOptions(scoped, GROUPS, selected)
   const query = typeof params.q === 'string' ? params.q : ''
+  // Market, source and page wait for 2xl: with them the table is wider than a 1440px screen leaves it.
   const columns: DataTableColumn<(typeof rows)[number]>[] = [
-    { key: 'market', label: copy.columns.market, priority: 'secondary', sortable: true, sortFirst: 'asc', render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
+    { key: 'market', label: copy.columns.market, priority: 'wide', sortable: true, sortFirst: 'asc', render: (r) => <Badge tone={marketTone(r.market)}>{r.market}</Badge> },
     { key: 'date', label: copy.columns.date, sortable: true, nowrap: true },
     { key: 'account', label: copy.columns.account, sortable: true, sortFirst: 'asc', sortValue: accountSortValue, priority: 'secondary', render: (r) => <AccountCell brokerage={r.brokerage} account={r.account} /> },
     { key: 'type', label: copy.columns.type, sortable: true, sortFirst: 'asc', render: (r) => <Badge tone={categoryTone(TRANSACTION_TYPE_TONE, r.type, 'info')}>{labelFor(transactionTypes, r.type)}</Badge> },
@@ -63,8 +64,8 @@ export default async function TransactionsPage({
     { key: 'quantity', label: copy.columns.quantity, priority: 'secondary', align: 'right', sortable: true, render: (r) => fmtQuantity(r.quantity, 2) },
     { key: 'native_amount', label: copy.columns.amount, align: 'right', sortable: true, render: (r) => formatMoneyIn(r.native_amount, r.currency) },
     { key: 'amount_krw', label: copy.columns.baseAmount, priority: 'secondary', align: 'right', sortable: true, render: (r) => (r.amount_krw == null ? EMPTY_VALUE : money(r.amount_krw, 'KRW')) },
-    { key: 'source', label: copy.columns.source, priority: 'tertiary' },
-    { key: 'page', label: copy.columns.page, align: 'right', priority: 'tertiary' },
+    { key: 'source', label: copy.columns.source, priority: 'wide' },
+    { key: 'page', label: copy.columns.page, align: 'right', priority: 'wide' },
   ]
   const sort = knownSort(parseSort(params.sort, DEFAULT_SORT), sortableKeys(columns), DEFAULT_SORT)
 

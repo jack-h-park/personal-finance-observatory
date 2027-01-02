@@ -15,6 +15,8 @@ import { createHash } from 'node:crypto'
 import Database from 'better-sqlite3'
 import { rateOnOrBefore, toRealizedView, type RealizedLotRow, type RealizedLotView } from '@/lib/realized-lots'
 import { config } from '@/config'
+import { listingMarket, periodStart, type Period, type Position, type ReturnsInput, type RowKey } from '@/lib/investment-returns'
+import { monthEndBefore } from '@/lib/total-assets-change'
 import { datedAmountSql, NET_DIVIDEND_SQL, type DisplayCurrency } from '@/lib/adapters/income-fx'
 import { buildTaxPlan, longTermEligibleOn, summarizeTaxCandidates, type TaxPlanningLot } from '@/lib/tax-planning'
 import { allocateTax, buildInvestmentEpisodes, mergeAssetEvents, type AssetEvent, type ClosedLot, type DividendRow, type InflowEvent, type OpenLot } from '@/lib/asset-events'
@@ -1478,6 +1480,26 @@ function withCumulativeRealized(conn: Database.Database, snapshots: PortfolioSna
   })
 }
 
+/** Physical gold's trades and the KRX prices, as the gold book is rebuilt from them. */
+function readGoldTradesAndPrices(conn: Database.Database): { trades: GoldTrade[]; prices: GoldPricePoint[] } {
+  const columns = new Set((conn.prepare('pragma table_info(transactions_all)').all() as { name: string }[]).map((column) => column.name))
+  const feeSql = columns.has('fee') && columns.has('tax') ? 'abs(coalesce(fee, 0)) + abs(coalesce(tax, 0))' : '0'
+  const trades = columns.has('asset_class')
+    ? (
+        conn
+          .prepare(
+            `select substr(date, 1, 10) as date, type, abs(coalesce(quantity, 0)) as grams,
+                    abs(coalesce(amount_krw, settlement_krw, 0)) as costKrw, ${feeSql} as feeKrw
+               from transactions_all where asset_class = 'gold' and type in ('BUY', 'SELL') order by date, id`
+          )
+          .all() as GoldTrade[]
+      ).filter((trade) => trade.grams > 0)
+    : []
+  const hasPrices = conn.prepare("select 1 from sqlite_master where type in ('table', 'view') and name = 'gold_prices'").get()
+  const prices = hasPrices ? (conn.prepare('select date, price from gold_prices order by date').all() as GoldPricePoint[]) : []
+  return { trades, prices }
+}
+
 /**
  * Adds the gold scope's fields to each snapshot: physical gold (금현물) plus the
  * gold ETFs in GOLD_ETF_TICKERS. Derived on read, like the cumulative realized
@@ -1501,23 +1523,7 @@ export function withGoldScope(snapshots: PortfolioSnapshot[]): PortfolioSnapshot
     const tickers = [...GOLD_ETF_TICKERS]
     const marks = tickers.map(() => '?').join(', ')
 
-    const transactionColumns = hasTable('transactions_all') ? columnsOf('transactions_all') : new Set<string>()
-    const feeSql = transactionColumns.has('fee') && transactionColumns.has('tax') ? 'abs(coalesce(fee, 0)) + abs(coalesce(tax, 0))' : '0'
-    const trades: GoldTrade[] =
-      transactionColumns.has('asset_class')
-        ? (
-            conn
-              .prepare(
-                `select substr(date, 1, 10) as date, type, abs(coalesce(quantity, 0)) as grams,
-                        abs(coalesce(amount_krw, settlement_krw, 0)) as costKrw, ${feeSql} as feeKrw
-                   from transactions_all where asset_class = 'gold' and type in ('BUY', 'SELL') order by date, id`
-              )
-              .all() as GoldTrade[]
-          ).filter((trade) => trade.grams > 0)
-        : []
-    const prices: GoldPricePoint[] = hasTable('gold_prices')
-      ? (conn.prepare('select date, price from gold_prices order by date').all() as GoldPricePoint[])
-      : []
+    const { trades, prices } = readGoldTradesAndPrices(conn)
 
     const openLots = hasTable('tax_lots')
       ? (conn
@@ -6774,4 +6780,161 @@ export function getAssetCoverageReview(summary: NetWorth) {
     accounts: getAccountCoverage, supplementary: getSupplementaryCoverage,
     checks: getValidationChecks, files: getOperationalHealth,
   })
+}
+
+/**
+ * The rows the returns view is built from (lib/investment-returns.ts), for the
+ * owner's own accounts. Positions come from the per-security history, so each
+ * security can be placed in its listing market. Null with no position history.
+ */
+export function getInvestmentReturnInput(
+  period: Period,
+  today: string,
+  confirmed: ReadonlySet<string>,
+  usdKrwRate: number | null
+): { input: ReturnsInput; earliest: Partial<Record<RowKey, string>> } | null {
+  const accounts = getPensionAccounts().filter((account) => account.owner === 'self')
+  const conn = db()
+  try {
+    const hasTable = (name: string) =>
+      Boolean(conn.prepare("select 1 from sqlite_master where type in ('table', 'view') and name = ?").get(name))
+    const tables = ['position_snapshots', 'long_period_position_snapshots'].filter(hasTable)
+    if (!tables.includes('position_snapshots')) return null
+    const asOf = (conn.prepare('select max(snapshot_date) as date from position_snapshots').get() as { date: string | null }).date
+    if (!asOf) return null
+
+    const positionsAt = (table: string, date: string) =>
+      conn
+        .prepare(`select market, ticker, cost_krw as costKrw, market_value_krw as marketValueKrw from ${table} where snapshot_date = ? order by market, ticker`)
+        .all(date) as Position[]
+    const start = periodStart(period, today)
+    // A past value is held at that day's rate, but its cost at today's. Restate
+    // dollar-quoted values at today's rate so a period change has no exchange-rate
+    // move in it; with either rate unknown the value is unknown.
+    function restated(positions: Position[], date: string): Position[] {
+      if (!hasTable('historical_prices') || !hasTable('historical_fx_rates')) return positions
+      const dollar = new Set(
+        (conn.prepare("select distinct market || ':' || ticker as key from historical_prices where currency = 'USD'").all() as { key: string }[]).map((r) => r.key)
+      )
+      const then = (conn.prepare('select rate from historical_fx_rates where price_date <= ? order by price_date desc limit 1').get(date) as { rate: number } | undefined)?.rate
+      return positions.map((p) =>
+        p.marketValueKrw == null || !dollar.has(`${p.market}:${p.ticker}`)
+          ? p
+          : { ...p, marketValueKrw: then && usdKrwRate ? (p.marketValueKrw * usdKrwRate) / then : null }
+      )
+    }
+    // The history keeps month ends, so a base older than a month before the start is a gap, not the start.
+    const latestIn = (table: string, from: string, through: string) =>
+      (conn.prepare(`select max(snapshot_date) as date from ${table} where snapshot_date >= ? and snapshot_date <= ?`).get(from, through) as { date: string | null }).date
+    let base: Position[] | null = null
+    if (start) {
+      for (const table of tables) {
+        const date = latestIn(table, monthEndBefore(start, 1), start)
+        if (!date) continue
+        base = restated(positionsAt(table, date), date)
+        break
+      }
+    }
+
+    const income = hasTable('dividends')
+      ? (conn
+          .prepare(
+            `select market, ticker, currency, substr(date, 1, 10) as date, ${datedAmountSql('KRW')} as amountKrw
+               from dividends where ${datedAmountSql('KRW')} is not null${selfOnlyAnd(conn, 'dividends')} order by date`
+          )
+          .all() as ReturnsInput['income'])
+      : []
+    const sales = hasTable('realized_lots')
+      ? (conn
+          .prepare(
+            `select market, ticker, currency, substr(sold_date, 1, 10) as soldDate, cost_basis_krw as costKrw, realized_gl_krw as realizedKrw
+               from realized_lots
+              where sold_date is not null and sold_date != '' and realized_gl_krw is not null
+                and coalesce(superseded_by, '') = ''${selfOnlyAnd(conn, 'realized_lots')}
+              order by sold_date, market, ticker`
+          )
+          .all() as ReturnsInput['sales'])
+      : []
+
+    const { trades, prices } = hasTable('transactions_all') ? readGoldTradesAndPrices(conn) : { trades: [], prices: [] }
+    const goldState = (date: string) => {
+      const { cost, pricedCost, marketValue } = physicalGoldBookAt(trades, prices, date)
+      return { cost, pricedCost, marketValue }
+    }
+    const goldSales = hasTable('realized_lots_all')
+      ? (conn
+          .prepare(
+            `select 'KR' as market, ticker, 'KRW' as currency, substr(sold_date, 1, 10) as soldDate, cost_basis_krw as costKrw, realized_gl_krw as realizedKrw
+               from realized_lots_all
+              where asset_class = 'gold' and sold_date is not null and sold_date != '' and realized_gl_krw is not null
+                and coalesce(superseded_by, '') = ''${selfOnlyAnd(conn, 'realized_lots_all')}`
+          )
+          .all() as ReturnsInput['sales'])
+      : []
+    const firstGoldTrade = trades[0]?.date ?? null
+
+    const flows = hasTable('pension_flows')
+      ? conn.prepare('select substr(date, 1, 10) as date, kind, amount_krw as amountKrw from pension_flows where account = ? and account_wrapper = ? order by date')
+      : null
+    const points = hasTable('pension_points')
+      ? conn.prepare(
+          `select date, value_krw as valueKrw from pension_points
+            where account = ? and account_wrapper = ? and coalesce(derivation, '') != 'contributions' order by date`
+        )
+      : null
+    const pensions = accounts.map((account) => {
+      // Cash carries no cost in a holdings file and gains nothing, so its cost is its value.
+      const costs = account.holdings.map((h) => (h.kind === 'CASH' && h.costKrw === 0 ? h.valueKrw : h.costKrw))
+      return {
+        wrapper: account.wrapper as 'pension_savings' | 'irp',
+        confirmed: confirmed.has(account.account),
+        valueKrw: account.valueKrw,
+        costKrw: costs.reduce((total, cost) => total + cost, 0),
+        holdingWithoutCost: account.holdings.some((h) => h.kind !== 'CASH' && h.costKrw === 0 && h.valueKrw > 0),
+        asOf: account.snapshotDate ?? asOf,
+        flows: (flows?.all(account.account, account.wrapper) ?? []) as ReturnsInput['pensions'][number]['flows'],
+        points: (points?.all(account.account, account.wrapper) ?? []) as ReturnsInput['pensions'][number]['points'],
+      }
+    })
+
+    const missingDisposalMarkets = hasTable('missing_disposals')
+      ? [...new Set((conn.prepare('select market, ticker from missing_disposals').all() as { market: string; ticker: string }[]).map((r) => listingMarket(r.market, r.ticker)))]
+      : []
+
+    const earliest: Partial<Record<RowKey, string>> = {}
+    const seen = (key: RowKey, date: string | null | undefined) => {
+      if (date && (!earliest[key] || date < earliest[key]!)) earliest[key] = date
+    }
+    const historyFrom: NonNullable<ReturnsInput['historyFrom']> = {}
+    for (const table of tables) {
+      for (const row of conn.prepare(`select market, ticker, min(snapshot_date) as date from ${table} group by market, ticker`).all() as { market: string; ticker: string; date: string }[]) {
+        const market = listingMarket(row.market, row.ticker)
+        seen(market, row.date)
+        if (!historyFrom[market] || row.date < historyFrom[market]!) historyFrom[market] = row.date
+      }
+    }
+    for (const sale of sales) seen(listingMarket(sale.market, sale.ticker, sale.currency), sale.soldDate)
+    for (const row of income) seen(listingMarket(row.market, row.ticker, row.currency), row.date)
+    seen('GOLD', firstGoldTrade)
+    for (const pension of pensions) seen(pension.wrapper === 'irp' ? 'IRP' : 'PENSION_SAVINGS', pension.flows[0]?.date)
+
+    return {
+      input: {
+        asOf,
+        now: positionsAt('position_snapshots', asOf),
+        base,
+        historyFrom,
+        sales,
+        income,
+        gold: firstGoldTrade
+          ? { now: goldState(asOf), base: start && firstGoldTrade <= start ? goldState(start) : null, sales: goldSales }
+          : null,
+        pensions,
+        missingDisposalMarkets,
+      },
+      earliest,
+    }
+  } finally {
+    conn.close()
+  }
 }

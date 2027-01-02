@@ -186,16 +186,17 @@ sheet groups the orders by the first day they can be sold with the tax shown; a 
 that falls on a weekend moves to the Monday. Prices and the exchange rate are
 today's: what they do while a sale waits is not modeled.
 
-A lot at a loss keeps its long-term date too, because the term of a loss can change
-the tax. It does so only in a year with both net short-term and net long-term gains
-left: a short-term loss then comes off the short-term gains, which are taxed at the
-higher rates. Selling earlier, as short-term, usually costs less in that case, but
-when Korea credits US tax on US-stock gains the credit can fall by more than the US
-tax does, and waiting costs less. With no net short-term gain left the tax is the
-same either way. The page therefore says what the tax shown assumes instead of
-forbidding an earlier sale. A wash-sale date is different: selling before it loses
-the loss, and the page says so on the stock's own row with that date, even when
-another lot of the stock waits longer for its long-term date.
+A lot at a loss keeps its long-term date only when waiting lowers the year's
+estimated tax. The term of a loss changes the tax only in a year with both net
+short-term and net long-term gains left: a short-term loss then comes off the
+short-term gains, which are taxed at the higher rates. Selling earlier, as
+short-term, usually costs less in that case, but when Korea credits US tax on
+US-stock gains the credit can fall by more than the US tax does, and waiting costs
+less. With no net short-term gain left the tax is the same either way. Wherever
+waiting does not lower the tax, the lot is valued short-term and can be sold from
+the first day open to it. A recent-buy (wash-sale) date still holds: selling before
+it loses the loss. With no stored exchange rate no tax can be compared, so the
+long-term date stays.
 
 ## Scope
 

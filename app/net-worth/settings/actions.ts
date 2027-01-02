@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { resetNetWorthSettings, saveNetWorthSettings, settingsFromFormData } from '@/lib/net-worth-settings'
+import { savePensionConfirmations } from '@/lib/pension-confirmations'
 import { assertMayChange } from '@/lib/viewer-role-server'
 
 const PATH = '/net-worth/settings'
@@ -41,4 +42,17 @@ export async function resetNetWorthSettingsAction() {
   }
   refresh()
   redirect(`${PATH}?reset=1`)
+}
+
+export async function savePensionConfirmationsAction(formData: FormData) {
+  await assertMayChange()
+  try {
+    savePensionConfirmations(formData.getAll('account').map(String))
+  } catch (error) {
+    console.error('[pension-confirmations] write failed:', error)
+    redirect(`${PATH}?error=1&code=write_failed`)
+  }
+  refresh()
+  revalidatePath('/net-worth/returns')
+  redirect(`${PATH}?saved=1`)
 }
