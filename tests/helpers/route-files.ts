@@ -35,6 +35,7 @@ export const PAGE_FILE: Record<RouteHref, string> = {
   '/taxes': 'app/taxes/page.tsx',
   '/taxes/history': 'app/taxes/history/page.tsx',
   '/taxes/children': 'app/taxes/children/page.tsx',
+  '/taxes/extra': 'app/taxes/extra/page.tsx',
   '/tax-settings': 'app/tax-settings/page.tsx',
   '/tax-years': 'app/tax-years/page.tsx',
   '/lots': 'app/lots/page.tsx',

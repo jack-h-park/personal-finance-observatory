@@ -56,6 +56,7 @@ const COPY_FOR: Record<RouteHref, PageKey | { page: PageKey; title: string }> = 
   '/taxes': 'taxHistory',
   '/taxes/history': 'taxHistory',
   '/taxes/children': 'taxHistory',
+  '/taxes/extra': 'taxHistory',
   '/tax-settings': 'settings',
   '/tax-years': 'taxYears',
   '/lots': 'lots',

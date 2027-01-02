@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "asOf": "2026-01-31",
+  "ownerShare": { "2025": 0.8 },
+  "items": [
+    { "id": "2025-pfic-fund", "year": 2025, "group": "pfic", "label": { "en": "Pension funds (Form 8621)", "ko": "연금 펀드 (Form 8621)" }, "federalUsd": 400, "stateUsd": 0, "status": "filed", "source": "Synthetic example", "laterReductionUsd": 250 },
+    { "id": "2025-isa", "year": 2025, "group": "isa", "label": { "en": "Savings account dividends and interest", "ko": "ISA 배당·이자" }, "federalUsd": 90, "stateUsd": 30, "status": "filed", "source": "Synthetic example" },
+    { "id": "2025-children", "year": 2025, "group": "children", "label": { "en": "Children's returns", "ko": "자녀 신고" }, "federalUsd": 40, "stateUsd": 0, "status": "filed", "source": "Synthetic example", "ownerShare": 1 },
+    { "id": "2025-correction", "year": 2025, "group": "correction", "label": { "en": "Income found in review", "ko": "검토에서 찾은 소득" }, "federalUsd": 60, "stateUsd": null, "status": "pending", "source": "Synthetic example" }
+  ]
+}

@@ -7,6 +7,7 @@ import { annualTaxSummary } from '@/lib/ui-copy/pages/annualTaxSummary'
 import { assetCoverage } from '@/lib/ui-copy/pages/assetCoverage'
 import { taxSettings } from '@/lib/ui-copy/pages/taxSettings'
 import { childTax } from '@/lib/ui-copy/pages/childTax'
+import { taxExtra } from '@/lib/ui-copy/pages/taxExtra'
 import { taxHistory } from '@/lib/ui-copy/pages/taxHistory'
 import { taxPlanning } from '@/lib/ui-copy/pages/taxPlanning'
 import { sidebar } from '@/lib/ui-copy/pages/sidebar'
@@ -64,6 +65,7 @@ export const PAGE_COPY = {
   assetCoverage,
   taxHistory,
   childTax,
+  taxExtra,
   taxSettings,
   taxPlanning,
   sidebar,

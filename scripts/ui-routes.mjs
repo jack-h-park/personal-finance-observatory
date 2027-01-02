@@ -59,6 +59,7 @@ export const UI_ROUTES = [
   '/taxes',
   '/taxes/history',
   '/taxes/children',
+  '/taxes/extra',
   '/taxes/records/us-2025',
   '/cash-flow',
   // Pages no net visited before S0.
