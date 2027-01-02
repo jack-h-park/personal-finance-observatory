@@ -16,7 +16,7 @@ import type { SpendingSnapshot } from '@/lib/domain/spending-view'
 export type CardInputs = {
   snapshot: SpendingSnapshot | null
   queued: QueuedCredit[]
-  received: ReadonlyMap<string, SpendingReceived>
+  received: ReadonlyMap<string, SpendingReceived | null>
   /** The files that could not be read. */
   problems: string[]
   /** The review queue, or a source in it, could not be read: a waiting credit may be missing. */

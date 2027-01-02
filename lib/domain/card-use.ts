@@ -184,7 +184,7 @@ function place(periods: Period[], items: Item[], max: number, marked: number[], 
 
 function useCredit(input: {
   card: CardDefinition; benefit: CreditBenefit; items: Item[]; marks: Mark[]; status: CardStatus
-  snapshot: SpendingSnapshot | null; received: ReadonlyMap<string, SpendingReceived>; today: string
+  snapshot: SpendingSnapshot | null; received: ReadonlyMap<string, SpendingReceived | null>; today: string
 }): { periods: PeriodUse[]; shownThisYear: boolean } {
   const { card, benefit, snapshot, today } = input
   const max = benefit.amountMinor
@@ -277,7 +277,7 @@ export function buildCardUse(input: {
   file: CardFile
   status: CardStatus
   snapshot: SpendingSnapshot | null
-  received: ReadonlyMap<string, SpendingReceived>
+  received: ReadonlyMap<string, SpendingReceived | null>
   queued: QueuedCredit[]
   today: string
 }): { cards: { card: CardDefinition; benefits: BenefitUse[] }[]; todos: Todo[] } {
