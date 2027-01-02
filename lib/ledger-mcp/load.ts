@@ -3,18 +3,23 @@
 import path from 'node:path'
 import { portfolioToday } from '../adapters/portfolio-db'
 import { readSpendingReceived } from '../adapters/spending-automation'
-import { readBatchQueue } from '../adapters/spending-batch-review'
+import { awaitsDecision, readBatchQueue } from '../adapters/spending-batch-review'
 import { readSpendingFxRates } from '../adapters/spending-fx'
 import { loadSpendingPilot, spendingPublicationPath } from '../adapters/spending-view'
 import { withCanonicalCategories } from '../spending-categories'
 import { getBudgetSettings } from '../spending/budget-settings'
 import type { LedgerData } from './figures'
 
-/** Batches waiting for approval; null when the list is missing, stale or incomplete. */
+/** Batches waiting for approval, as the app counts them; null when the list is missing or stale. */
+export function batchesWaiting(directory: string): LedgerData['waiting'] {
+  const queue = readBatchQueue(directory)
+  if (!queue?.fresh) return null
+  return { count: queue.batches.filter(batch => awaitsDecision(directory, batch)).length, partial: queue.unreadable.length > 0 }
+}
+
 function waiting() {
   const published = spendingPublicationPath()
-  const queue = published ? readBatchQueue(path.join(path.dirname(published), 'owner-review')) : undefined
-  return queue?.fresh && !queue.unreadable.length ? queue.batches.length : null
+  return published ? batchesWaiting(path.join(path.dirname(published), 'owner-review')) : null
 }
 
 export function loadLedger(): LedgerData {

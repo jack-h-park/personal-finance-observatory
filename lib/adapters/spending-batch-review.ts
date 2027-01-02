@@ -56,6 +56,11 @@ export function batchApprovalExists(directory: string, key: string) {
   return keyPattern.test(key) && fs.existsSync(path.join(directory, 'batch-' + key + '.json'))
 }
 
+/** A batch with rows to post or to judge that no approval covers yet. */
+export function awaitsDecision(directory: string, batch: Pick<ReviewBatch, 'key' | 'inserted' | 'held' | 'conflict'>) {
+  return (batch.inserted > 0 || batch.held > 0) && (batch.conflict || !batchApprovalExists(directory, batch.key))
+}
+
 export function saveBatchApproval(directory: string, fields: URLSearchParams) {
   const key = fields.get('key')
   const queue = readBatchQueue(directory)

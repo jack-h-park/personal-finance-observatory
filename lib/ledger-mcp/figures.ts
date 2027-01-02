@@ -23,8 +23,8 @@ export type LedgerData = {
   received: ReadonlyMap<string, SpendingReceived | null> | undefined
   /** accountId to the label the page shows. Never put into an answer as it is. */
   accountNames: ReadonlyMap<string, string>
-  /** Batches waiting for approval; null when the list cannot be read. */
-  waiting: number | null
+  /** Batches waiting for approval; null when the list cannot be read, `partial` when a source was not turned into a batch. */
+  waiting: { count: number; partial: boolean } | null
 }
 
 type Paid = Record<Currency, number | null>
@@ -36,7 +36,8 @@ export type Sum = {
   /** Net converted to won; null when nothing converted. */
   krw: number | null
   missingFx: number
-  taxKrw: number
+  /** Tax paid less tax refunded, per paid currency; outside spending. */
+  tax: Paid
   /** Charges before refunds, in won, under parent categories. */
   categories: SpendingRank[]
   uncategorized: { amountMinor: number; count: number }
@@ -50,22 +51,22 @@ export function sumRange(rows: SpendingViewRow[], range: Range, rates: Rates): S
   const paid: Paid = { USD: null, KRW: null }
   let krw: number | null = null
   let missingFx = 0
-  let taxKrw = 0
+  const tax: Paid = { USD: null, KRW: null }
   const counted: SpendingViewRow[] = []
   const charges: SpendingViewRow[] = []
   const converted = new Map<string, number>()
   for (const row of rows.filter(within(range))) {
-    const tax = row.kind === 'tax'
-    if (!tax && !countsAsSpending(row.kind)) continue
-    counted.push(row)
-    const { amount } = spendingIn(row, rates, 'KRW')
-    if (!tax) paid[row.currency] = (paid[row.currency] ?? 0) - row.amountMinor
-    if (amount === null) {
-      missingFx++
+    if (row.kind === 'tax') {
+      tax[row.currency] = (tax[row.currency] ?? 0) - row.amountMinor
+      counted.push(row)
       continue
     }
-    if (tax) {
-      taxKrw -= amount
+    if (!countsAsSpending(row.kind)) continue
+    counted.push(row)
+    paid[row.currency] = (paid[row.currency] ?? 0) - row.amountMinor
+    const { amount } = spendingIn(row, rates, 'KRW')
+    if (amount === null) {
+      missingFx++
       continue
     }
     krw = (krw ?? 0) - amount
@@ -75,7 +76,7 @@ export function sumRange(rows: SpendingViewRow[], range: Range, rates: Rates): S
     }
   }
   const { categories, uncategorized } = summarizePurchases(charges, row => converted.get(row.id)!)
-  return { paid, krw, missingFx, taxKrw, categories, uncategorized, rows: counted }
+  return { paid, krw, missingFx, tax, categories, uncategorized, rows: counted }
 }
 
 export type Part = { krw: number; paid: Paid; count: number; missingFx: number; rows: SpendingViewRow[] }
@@ -98,7 +99,8 @@ function sumCharges(rows: SpendingViewRow[], range: Range, rates: Rates,
   return part
 }
 
-export function sumCategory(rows: SpendingViewRow[], range: Range, rates: Rates, key: SpendingAnyCategoryKey): Part {
+/** `key` is a category key, or a feed's own label that no key covers. */
+export function sumCategory(rows: SpendingViewRow[], range: Range, rates: Rates, key: string): Part {
   return sumCharges(rows, range, rates, (row, total) => {
     if (!row.categorySource) return null
     if (!row.parts) return row.category && categoryMatches(row.category, key) ? total : null
@@ -137,4 +139,22 @@ export function matchCategory(word: string): SpendingAnyCategoryKey | null {
     if (found && isSpendingCategoryKey(found[0])) return found[0]
   }
   return null
+}
+
+/** The label the rows carry that an owner's word names, for a category outside the fixed list. */
+export function labelledCategory(rows: SpendingViewRow[], word: string): string | null {
+  const wanted = budgetText(word)
+  for (const row of rows) {
+    if (!row.categorySource) continue
+    const found = rowCategoryParts(row).map(part => part.category).find(category => !!category && budgetText(category) === wanted)
+    if (found) return found
+  }
+  return null
+}
+
+/** Whether a record that the merchant figure does not count carries the name: a refund, tax or an excluded row. */
+export function hasUncountedName(rows: SpendingViewRow[], range: Range, word: string) {
+  const needle = spendingMerchantKey(word)
+  return rows.filter(within(range)).some(row => (row.kind === 'refund' || row.kind === 'tax' || row.excluded) &&
+    spendingMerchantKey(row.merchantLabel ?? row.description).includes(needle))
 }

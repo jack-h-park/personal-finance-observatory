@@ -35,7 +35,7 @@ test('a month sums like the spending page and the budget', () => {
   const sum = sumRange(d.snapshot.rows, march, d.rates)
   assert.deepEqual(sum.paid, { USD: 1500, KRW: 40000 })
   assert.equal(sum.krw, 55000)
-  assert.equal(sum.taxKrw, 5000)
+  assert.deepEqual(sum.tax, { USD: null, KRW: 5000 })
   const page = analyzeSpending(d.snapshot.rows, { today: d.today, period: 12, rates: d.rates, to: 'KRW' })
   assert.equal(sum.krw, page.combined.months[0].amount)
   const only = analyzeSpending(d.snapshot.rows.filter(r => r.activityDate.startsWith('2026-03')), { today: d.today, period: 12, rates: d.rates })

@@ -14,6 +14,12 @@ const result = (id: RpcId, value: unknown) => JSON.stringify({ jsonrpc: '2.0', i
 const failure = (id: RpcId, code: number, message: string) => JSON.stringify({ jsonrpc: '2.0', id, error: { code, message } })
 const content = (text: string, isError: boolean) => ({ content: [{ type: 'text', text }], isError })
 
+/** What the model has to send, so it can call again. */
+function usage(name: string) {
+  const keys = TOOLS.find(tool => tool.name === name)!.inputSchema.required
+  return `Invalid arguments. ${name} takes exactly: ${keys.map(key => key === 'language' ? 'language (ko or en)' : key).join(', ')}.`
+}
+
 function call(id: RpcId, params: unknown, load: () => LedgerData) {
   if (!isObject(params) || !TOOLS.some(tool => tool.name === params.name)) return failure(id, -32602, 'unknown tool')
   try {
@@ -21,7 +27,7 @@ function call(id: RpcId, params: unknown, load: () => LedgerData) {
   } catch (error) {
     // No detail: the text reaches a chat, and an exception can carry a path or a row.
     const invalid = (error as Error).message === 'invalid_arguments'
-    return result(id, content(invalid ? 'Invalid arguments.' : 'The ledger could not be read.', true))
+    return result(id, content(invalid ? usage(params.name as string) : 'The ledger could not be read.', true))
   }
 }
 

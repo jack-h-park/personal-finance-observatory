@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
+import { batchesWaiting } from '../lib/ledger-mcp/load'
 import { handleMessage } from '../lib/ledger-mcp/server'
 import { fixture } from './ledger-mcp-fixture'
 
@@ -41,7 +42,7 @@ test('a ledger that cannot be read is an error with no detail, and bad arguments
   const failed = send('tools/call', args, () => { throw new Error('/private/path broke') }).result
   assert.deepEqual(failed, { content: [{ type: 'text', text: 'The ledger could not be read.' }], isError: true })
   const bad = send('tools/call', { name: 'spending_summary', arguments: {} }).result
-  assert.deepEqual(bad, { content: [{ type: 'text', text: 'Invalid arguments.' }], isError: true })
+  assert.deepEqual(bad, { content: [{ type: 'text', text: 'Invalid arguments. spending_summary takes exactly: period, language (ko or en).' }], isError: true })
 })
 
 const repo = path.resolve(__dirname, '..')
@@ -98,4 +99,19 @@ test('the wrapper keeps its failure off standard output', () => {
   assert.equal(out.stdout, '')
   assert.match(out.stderr, /nonexistent/)
   assert.ok((fs.statSync(path.join(repo, 'deploy/hermes/ledger-mcp.sh')).mode & 0o111) !== 0)
+})
+
+test('the batches counted as waiting are those the app counts', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-queue-'))
+  try {
+    const key = (letter: string) => letter.repeat(64)
+    const batch = (letter: string, extra: object) => ({ key: key(letter), inserted: 1, held: 0, conflict: false, ...extra })
+    fs.writeFileSync(path.join(directory, 'batch-queue.json'), JSON.stringify({ checkedAt: new Date().toISOString(),
+      batches: [batch('a', {}), batch('b', {}), batch('c', { inserted: 0 })], unreadable: [{ source: 's', reason: 'r' }] }))
+    fs.writeFileSync(path.join(directory, `batch-${key('b')}.json`), '{}')
+    assert.deepEqual(batchesWaiting(directory), { count: 1, partial: true })
+    assert.equal(batchesWaiting(path.join(directory, 'missing')), null)
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true })
+  }
 })

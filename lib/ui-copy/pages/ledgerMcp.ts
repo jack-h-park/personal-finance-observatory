@@ -24,7 +24,17 @@ export const ledgerMcpCopy = defineCopy({
     merchant: (range: string, word: string, krw: string, count: number, names: number) =>
       `Purchases and fees whose merchant name contains "${word}" for ${range}, before refunds: ${krw}, ${count} in all (names matched: ${names}).`,
     noMerchant: (range: string, word: string) =>
-      `No transaction for ${range} carries the name "${word}". That is not the same as nothing spent.`,
+      `No purchase or fee for ${range} carries the name "${word}". That is not the same as nothing spent.`,
+    uncounted: 'A refund, tax or excluded record carries that name; it is not counted here.',
+    badPeriod: 'That period is not supported. Use today, yesterday, this week, last week, this month, last month, one month (YYYY-MM) or one day (YYYY-MM-DD).',
+    noCurrency: (currency: string, range: string, through: string) =>
+      `No ${currency} data has arrived for ${range}, so none is in the figure. It reaches ${through}.`,
+    noCurrencyBudget: (currency: string, through: string) => `${currency}: no data has arrived for this month yet (it reaches ${through}).`,
+    someStartLate: (date: string) => `Some accounts only have data from ${date}; earlier days miss them.`,
+    compareStartsLate: (date: string) => `In the compared period some accounts only have data from ${date}.`,
+    compareMissingFx: (count: number) => `In the compared period: ${count} without an exchange rate are left out.`,
+    compareHeld: (count: number) => `In the compared period: ${count} held for review and not counted.`,
+    unread: 'Some sources could not be read.',
     badWord: 'Give a name of 2 to 60 characters to look for.',
     missingFx: (count: number) => `${count} without an exchange rate are left out of the won total.`,
     held: (count: number) => `${count} held for review and not in the total.`,
@@ -72,8 +82,17 @@ export const ledgerMcpCopy = defineCopy({
     merchant: (range: string, word: string, krw: string, count: number, names: number) =>
       `${range} 가맹점 이름에 "${word}"가 들어간 구매·수수료(환불 전)는 ${krw}, ${count}건입니다(이름 ${names}개).`,
     noMerchant: (range: string, word: string) =>
-      `${range}에 "${word}"라는 이름이 붙은 거래가 없습니다. 지출이 없다는 뜻은 아닙니다.`,
-    badWord: '찾을 이름은 2자 이상 60자 이하로 말해 주세요.',
+      `${range}에 "${word}"라는 이름이 붙은 구매·수수료가 없습니다. 지출이 없다는 뜻은 아닙니다.`,
+    uncounted: '환불·세금·제외 처리된 기록에는 그 이름이 있지만 여기서는 세지 않습니다.',
+    badPeriod: '지원하지 않는 기간입니다. 오늘, 어제, 이번 주, 지난주, 이번 달, 지난달, 특정한 달이나 하루만 됩니다.',
+    noCurrency: (currency: string, range: string, through: string) =>
+      `${range} ${currency} 자료는 아직 들어오지 않아 금액에 없습니다. ${currency} 자료는 ${through}까지입니다.`,
+    noCurrencyBudget: (currency: string, through: string) => `${currency}: 이번 달 자료가 아직 들어오지 않았습니다(${through}까지).`,
+    someStartLate: (date: string) => `일부 계정은 ${date}부터 자료가 있어 그 전 날짜에는 빠져 있습니다.`,
+    compareStartsLate: (date: string) => `비교 구간에는 일부 계정의 자료가 ${date}부터만 있습니다.`,
+    compareMissingFx: (count: number) => `비교 구간에서 환율이 없는 ${count}건은 빠졌습니다.`,
+    compareHeld: (count: number) => `비교 구간에서 보류된 ${count}건은 빠졌습니다.`,
+    unread: '일부 자료는 읽지 못했습니다.',    badWord: '찾을 이름은 2자 이상 60자 이하로 말해 주세요.',
     missingFx: (count: number) => `환율이 없는 ${count}건은 원화 합계에서 빠졌습니다.`,
     held: (count: number) => `확인이 필요해 보류된 ${count}건은 합계에 없습니다.`,
     reviewIncomplete: '일부 검토 기록을 읽지 못해 빠진 건이 더 있을 수 있습니다.',
